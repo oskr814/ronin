@@ -10,6 +10,11 @@ vi.mock('../settings.js', async (original) => ({
   record: async (entry: { what: string; from: string; to: string }) => void at.log.push({ what: entry.what, from: entry.from, to: entry.to }),
 }));
 
+// An account's models aren't asked when it's connected.
+vi.mock('@platform/workers/worker-launch.js', () => ({ launchWorker: () => undefined }));
+
+const { connectWorkspaceClaude, removeWorkspaceClaude } = await import('../manage.js');
+const { listWorkspaces, setDefaultAgent } = await import('../workspaces.js');
 const { checkWorkspaceGateway, connectWorkspaceGateway, editWorkspaceGateway, removeWorkspaceGateway, workspaceGatewayState } = await import('../gateways.js');
 const { agentGatewayOf, claudeGatewayOf } = await import('@platform/claude/claude-tokens.js');
 const { codexAccountsView } = await import('../codex-accounts.js');
@@ -99,6 +104,48 @@ describe.skipIf(!TEST_DATABASE_URL)("a workspace's gateway", () => {
       'Esa URL no sirve: va con https:// o http://, como https://gateway.example.com.',
       'Falta la clave del gateway.',
     ]);
+  });
+
+  describe('next to a subscription', () => {
+    const TOKEN = 'sk-ant-oat01-de-tienda';
+    const agents = async () => (await listWorkspaces(db))[0]!.agents;
+    const sealed = async (kind: string) =>
+      (await db.selectFrom('connections').select('credential_sealed').where('credential_kind', '=', kind).executeTakeFirstOrThrow()).credential_sealed;
+
+    it('leaves the token connect too, and a second one refused', async () => {
+      const { id } = await connectWorkspaceGateway('ana', 'tienda', body, gateway());
+
+      await connectWorkspaceClaude('ana', 'tienda', { token: TOKEN });
+      const second = await connectWorkspaceClaude('ana', 'tienda', { token: `${TOKEN}-otro` }).catch((e: Error) => e.message);
+
+      expect((await agents()).map((a) => a.account).sort()).toEqual([`gateway-${id}`, 'tienda']);
+      expect(await claudeGatewayOf(`gateway-${id}`)).toMatchObject({ key: 'sk-prueba' });
+      expect(second).toBe('Tienda ya tiene su cuenta de Claude (tienda) con su token: quítala antes de conectar otra');
+    });
+
+    it('stays, with its key, when the subscription is taken out, also as the default', async () => {
+      // Arrange
+      await connectWorkspaceClaude('ana', 'tienda', { token: TOKEN });
+      const { id } = await connectWorkspaceGateway('ana', 'tienda', body, gateway());
+      await setDefaultAgent(db, 'tienda', id, 'ana');
+
+      // Act
+      await removeWorkspaceClaude('ana', 'tienda');
+
+      // Assert
+      expect(await agents()).toEqual([expect.objectContaining({ id, kind: 'gateway', default: true })]);
+      expect(await claudeGatewayOf(`gateway-${id}`)).toMatchObject({ key: 'sk-prueba' });
+      expect(await sealed('subscription')).toBeNull();
+    });
+
+    it("isn't taken out as if it were the account, without one", async () => {
+      await connectWorkspaceGateway('ana', 'tienda', body, gateway());
+
+      const error = await removeWorkspaceClaude('ana', 'tienda').catch((e: Error) => e.message);
+
+      expect(error).toBe('Tienda no tiene una cuenta de Claude');
+      expect(await agents()).toHaveLength(1);
+    });
   });
 
   it("names Claude's aliases after the account's levels", async () => {
