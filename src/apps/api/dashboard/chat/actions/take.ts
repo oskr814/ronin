@@ -15,7 +15,7 @@ import { isAskReview, runAskReview } from './ask-review.js';
 import { isMark, runMark } from './mark.js';
 import { isUndo, runUndo } from './undo.js';
 import { isPartChange, partChangeCard, runPartChange } from './part-change.js';
-import { isRequestAct, requestCard, requestDone } from './request.js';
+import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js';
 import { isPlanChange, isPlanRead, planChangeCard, readPlan, runPlanChange } from './plan-change.js';
 import { isVars, varsCard } from './vars.js';
 import { READ_PREVIEW, readPreview } from './preview-read.js';
@@ -71,7 +71,11 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
   const person = await personOf(asked.askedBy);
   // Deciding a person's request (#1467), and writing to them.
   if (isRequestAct(asked)) {
-    const made = await requestCard(asked, person);
+    // Named in the workspace's chat (#1500): from here on, that request's.
+    const aimed = await aimRequest(db, asked, person);
+    if (!aimed) return null;
+
+    const made = 'why' in aimed ? aimed : await requestCard(aimed.row, person);
     if ('why' in made) return moveChatAction(db, asked.id, ['asking'], 'refused', { error: made.why });
     if (made.waits && !again) return leaveCard(db, asked.id, made.card, null);
 

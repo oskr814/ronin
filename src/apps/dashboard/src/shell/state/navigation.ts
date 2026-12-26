@@ -1,5 +1,6 @@
 import { isMobile } from '@apps/dashboard/src/lib/format.js';
 import { type Item, type MetricsTab, METRICS_PATH, type Page, S, changed } from './store.js';
+import { requestOf } from './chat-item.js';
 import { itemById, knowItem } from './items.js';
 import { xplRow0, xplPath, xplOfItem, itemPath, itemUrl, loadExplorations } from './explorations.js';
 import { look } from './look.js';
@@ -302,6 +303,12 @@ export async function select(id: string, kind: 'issue' | 'pr' = 'issue') {
     const runId = S.pendingRun;
     S.pendingRun = null;
     openRequest(Number(ped[1]), runId);
+    return;
+  }
+  // A request the chat decided (#1500): its card links to its page.
+  const request = requestOf(id);
+  if (request) {
+    openRequest(request);
     return;
   }
   // A PR that moves an issue (its open slice's, the one that closes it) is

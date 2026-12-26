@@ -79,6 +79,8 @@ describe("the workspace's intro (#1083)", () => {
     expect(workspace).toContain('ronin:open-issue');
     expect(workspace).toContain('entrevista corta');
     expect(workspace).toContain('`today.attention`');
+    expect(workspace).toContain('`request.decide` con `request`');
+    expect(item).not.toContain('`request.decide` con `request`');
     expect(workspace).not.toContain('bloqueado');
     expect(workspace).not.toContain('work.answer');
     expect(item).toContain('work.answer');

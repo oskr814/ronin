@@ -303,7 +303,7 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     const offered = await workspaceOffered(db!, workspace, accessOf());
 
     // Assert
-    expect(offered.map((o) => o.action)).toEqual(['new-issue', 'attention', 'assign']);
+    expect(offered.map((o) => o.action)).toEqual(['new-issue', 'attention', 'assign', 'request-decide']);
   });
 
   it("finds an issue of the tracker by its key and keeps the item's card, naming it with a link to its page", async () => {

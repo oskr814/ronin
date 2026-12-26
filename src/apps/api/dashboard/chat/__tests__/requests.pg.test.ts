@@ -48,10 +48,12 @@ vi.mock('@apps/api/dashboard/spec/ask.js', () => spec);
 
 const { createUser } = await import('@domains/access/accounts.js');
 const { createRequest, getRequest, updateRequest } = await import('@domains/portal/requests.js');
-const { openConversation } = await import('@domains/chat/store.js');
+const { openConversation, startConversation } = await import('@domains/chat/store.js');
 const { askChatAction } = await import('@domains/chat/actions/store.js');
 const { CHAT_ACTION_OF } = await import('@platform/actions/catalog/chat.js');
 const { takeChatAction } = await import('../actions/take.js');
+const { NO_REQUEST, ONLY_THIS_REQUEST } = await import('../actions/request.js');
+const { workspaceItem } = await import('../workspace.js');
 const { confirmChatAction } = await import('../actions/confirm.js');
 const { itemOffered } = await import('../offered.js');
 const { itemViewed } = await import('../viewed.js');
@@ -207,6 +209,88 @@ describe('one that waits for the team’s approval', () => {
     expect(proposed.card).toMatchObject({ button: 'Aprobar con revisión' });
     expect(proposed.card).not.toHaveProperty('other');
     expect(await getRequest(r.number)).toMatchObject({ status: 'approved', devDecision: { kind: 'review', by: 'ana-dev', note: 'También en el PDF.' } });
+  });
+});
+
+// The same, asked from the workspace's chat, which names the request (#1500).
+async function askInWorkspace(input: Record<string, unknown>) {
+  const found = await getDb().selectFrom('workspaces').select('id').where('slug', '=', 'tienda').executeTakeFirst();
+  const workspace =
+    found ?? (await getDb().insertInto('workspaces').values({ slug: 'tienda', name: 'Tienda', issues_scope: '{}' }).returning('id').executeTakeFirstOrThrow());
+  await getDb()
+    .insertInto('projects')
+    .values({ workspace_id: workspace.id, repo: REPO, config: '{}' })
+    .onConflict((c) => c.doNothing())
+    .execute();
+  const conversation = await startConversation(getDb(), { workspaceId: workspace.id, owner: 'ana-dev', repo: REPO, text: 'Los pedidos' });
+  const row = await askChatAction(getDb(), {
+    conversationId: conversation.id,
+    messageN: null,
+    repo: REPO,
+    item: workspaceItem(workspace.id),
+    name: 'request.decide',
+    action: 'request-decide',
+    input,
+    askedBy: 'ana-dev',
+  });
+
+  return (await takeChatAction(row.id))!;
+}
+
+describe('deciding one from the workspace’s chat (#1500)', () => {
+  it('does what its own chat would, with what was agreed there, and its card links to it', async () => {
+    // Arrange
+    const small = await request({ status: 'awaiting-dev', issue: undefined });
+    const big = await request();
+
+    // Act
+    const approved = await askInWorkspace({ request: `P-${small.number}`, how: 'direct', text: 'El cambio va en el código.' });
+    const delegated = await askInWorkspace({ request: `P-${big.number}`, how: 'direct', text: 'Solo en Facturas.' });
+
+    // Assert
+    expect(approved).toMatchObject({
+      status: 'done',
+      item: `P-${small.number}`,
+      card: { title: `Hacerlo directo: P-${small.number}`, item: { id: `P-${small.number}`, title: small.title } },
+    });
+    expect(await getRequest(small.number)).toMatchObject({
+      status: 'approved',
+      devDecision: { kind: 'review', by: 'ana-dev', note: 'El cambio va en el código.' },
+    });
+    expect(delegated.status).toBe('done');
+    expect(acts.itemActionFor.mock.calls).toEqual([[expect.anything(), `${REPO}#48`, { action: 'assign', text: 'Solo en Facturas.' }, undefined]]);
+  });
+
+  it('does nothing without a request, with one the person does not see, or without acciones', async () => {
+    // Arrange
+    const r = await request({ status: 'awaiting-dev', issue: undefined });
+    const input = { request: `P-${r.number}`, how: 'direct' };
+
+    // Act
+    const unnamed = await askInWorkspace({ how: 'direct' });
+    const missing = await askInWorkspace({ request: 'P-99999', how: 'direct' });
+    team.acciones = false;
+    const reader = await askInWorkspace(input);
+
+    // Assert
+    expect(unnamed).toMatchObject({ status: 'refused', error: NO_REQUEST });
+    expect(missing).toMatchObject({ status: 'refused', error: 'Ese pedido ya no está, o ya no lo ves.' });
+    expect(reader).toMatchObject({ status: 'refused', error: 'Aquí no se ofrece eso.' });
+    expect((await getRequest(r.number))?.status).toBe('awaiting-dev');
+  });
+
+  it('stays the page’s own in a request’s chat', async () => {
+    // Arrange
+    const [open, other] = [await request(), await request()];
+
+    // Act
+    const refused = await ask(open, 'request.decide', { how: 'direct', request: `P-${other.number}` });
+    const own = await ask(open, 'request.decide', { how: 'direct', request: `P-${open.number}` });
+
+    // Assert
+    expect(refused).toMatchObject({ status: 'refused', error: ONLY_THIS_REQUEST });
+    expect(own.status).toBe('done');
+    expect((await getRequest(other.number))?.direct).toBeUndefined();
   });
 });
 
