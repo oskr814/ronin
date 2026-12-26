@@ -1,4 +1,5 @@
 import { S, changed } from './store.js';
+import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // ---------- the API
 export class Unauthorized extends Error {}
@@ -16,7 +17,7 @@ async function sessionEnded(response: Response) {
 export const LINK_ENTRY = 'En la carpeta de la instalación, corre scripts/local.sh open y abre el enlace que imprime. Vale 10 minutos y una sola vez.';
 
 export async function api<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { ...init, headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } });
+  const response = await apiFetch(path, { ...init, headers: { Accept: 'application/json', ...(init?.body ? { 'Content-Type': 'application/json' } : {}) } });
   if (response.status === 401) throw new Unauthorized(await sessionEnded(response));
   if (S.relogin && S.reloginOpened) {
     S.relogin = null;

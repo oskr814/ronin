@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { InferResponseType } from 'hono/client';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { queryClient } from '@apps/dashboard/src/shell/state.js';
+import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // A spec's conversation (#772), as the dashboard reads and drives it: the
 // issue's thread with ronin, asked for from Acciones, and what the team
@@ -65,7 +66,7 @@ export async function startSpec(item: string, ask: { app?: string; text?: string
 // The routes without a validator (they take multipart too): by hand, with the API's explanation when it refuses.
 async function post<T>(path: string, body: string | FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}) };
-  const response = await fetch(path, { method: 'POST', headers, body });
+  const response = await apiFetch(path, { method: 'POST', headers, body });
   const out = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!response.ok) throw new ApiError(out?.error ?? 'No se pudo. Vuelve a intentarlo.', response.status, out);
 

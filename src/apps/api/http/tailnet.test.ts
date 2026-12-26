@@ -124,6 +124,16 @@ describe('tailnet listener', () => {
     }
   });
 
+  it('says which files the page has with every answer of the API, for an old tab to load again (#1499)', async () => {
+    // Act
+    const answers = await Promise.all([fetch(`${base}/api/snapshot`), fetch(`${base}/api/snapshot`, { headers: { cookie: session() } })]);
+
+    // Assert
+    const [signedOut, signedIn] = answers.map((res) => res.headers.get('x-dashboard-version'));
+    expect(signedIn).toMatch(/^[0-9a-f]{12}$/);
+    expect(signedOut).toBe(signedIn);
+  });
+
   it('asks for a session on the API', async () => {
     expect((await fetch(`${base}/api/snapshot`)).status).toBe(401);
     expect((await fetch(`${base}/api/auth/me`)).status).toBe(401);

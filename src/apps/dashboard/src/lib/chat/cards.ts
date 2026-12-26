@@ -3,6 +3,7 @@ import { queryClient, S } from '@apps/dashboard/src/shell/state.js';
 import { reread } from '@apps/dashboard/src/shell/state/reading.js';
 import type { ChatActionView, ChatView } from '@apps/api/dashboard/chat/types.js';
 import { chatKey } from './api.js';
+import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // ronin's cards in the chat (#1081): what it asked for from the page, which
 // only who asked confirms. Each answer is the card as it is now, a 409 too:
@@ -27,7 +28,7 @@ const isCard = (out: unknown): out is ChatActionView =>
 
 // Why nothing was done, when it wasn't: the API's words.
 export async function answerCard(item: string | null, id: string, answer: CardAnswer): Promise<string | null> {
-  const response = await fetch(`/api/chat/actions/${encodeURIComponent(id)}/${answer === 'other' ? 'confirm' : answer}`, {
+  const response = await apiFetch(`/api/chat/actions/${encodeURIComponent(id)}/${answer === 'other' ? 'confirm' : answer}`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     // Its second button confirms it too, the other way (#1467).

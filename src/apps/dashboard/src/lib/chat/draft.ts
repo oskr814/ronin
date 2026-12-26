@@ -1,6 +1,7 @@
 import { changed } from '@apps/dashboard/src/shell/state.js';
 import { revealChat } from '@apps/dashboard/src/shell/state/chat.js';
 import { addChatRef, type ChatRef } from './refs.js';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What's written in the chat's box, per conversation (the item, or
 // 'workspace'), while the person is elsewhere; and what the page puts in it
@@ -8,6 +9,7 @@ import { addChatRef, type ChatRef } from './refs.js';
 // change it and send it.
 
 const drafts = new Map<string, string>();
+holdReload(() => [...drafts.values()].some((text) => text.trim()));
 let fills = 0;
 
 export const chatDraft = (key: string): string => drafts.get(key) ?? '';

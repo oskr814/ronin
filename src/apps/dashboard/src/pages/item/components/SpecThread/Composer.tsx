@@ -6,9 +6,11 @@ import { fileSize } from '@ui/components/conversation/types.js';
 import { AskPill } from './AskPill.js';
 import type { SpecQuestion } from './openQuestions.js';
 import { send } from './send.js';
+import { holdReload, useHoldReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What was being written, per issue, while the person is elsewhere.
 const drafts = new Map<string, string>();
+holdReload(() => [...drafts.values()].some((text) => text.trim()));
 
 // The box under the spec's conversation, with its attachments: the
 // conversation's chat box (#841). It writes also while ronin answers: the
@@ -33,6 +35,7 @@ export function Composer({
   const [text, setText] = useState(() => drafts.get(item.id) ?? '');
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useHoldReload(files.length > 0);
   useEffect(() => setText(drafts.get(item.id) ?? ''), [item.id]);
   if (session.status === 'closed' || !me.can(item.repo, 'acciones')) return null;
 

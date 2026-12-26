@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getRequestListener } from '@hono/node-server';
 import { Hono } from 'hono';
@@ -7,7 +5,7 @@ import { loadRepos } from '@platform/config/repos.js';
 import type { PortalConfig, PortalDeps } from '@domains/portal/types.js';
 import { portalRoutes } from '@domains/portal/routes.js';
 import { extname, join } from 'node:path';
-import { PORTAL_WEB_ROOT, serveStatic, staticAsk, WEB_ROOT } from './static.js';
+import { filesVersion, PORTAL_WEB_ROOT, serveStatic, staticAsk, WEB_ROOT } from './static.js';
 
 // The request portal (#114) on the public listener: its web app
 // (src/apps/portal/) and its API (/api/portal/*, in Hono: domains/portal/routes.ts),
@@ -26,21 +24,7 @@ const SECURITY_HEADERS = {
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
-// A fingerprint of the page's files, sent with every API answer: a page
-// opened before a deploy sees it change and reloads, instead of running its
-// old code against what the new server answers (src/apps/portal/src/api.ts).
-// The index.html names the built JS by its hash, so it changes with it.
-export function portalVersion(root: string): string {
-  const hash = createHash('sha256');
-  for (const file of ['index.html', 'portal.css']) {
-    try {
-      hash.update(readFileSync(join(root, file)));
-    } catch {
-      // Missing in a test's web root: it just doesn't count.
-    }
-  }
-  return hash.digest('hex').slice(0, 12);
-}
+export const portalVersion = (root: string) => filesVersion(root, ['index.html', 'portal.css']);
 
 export function createPortalHandler(config: PortalConfig, options: { webRoot?: string; fontsRoot?: string; deps?: Partial<PortalDeps> } = {}): Handler {
   const root = options.webRoot ?? PORTAL_WEB_ROOT;

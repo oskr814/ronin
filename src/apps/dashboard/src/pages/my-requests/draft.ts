@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What's written in a box of the role Pedidos (#1467), with its captures,
 // by conversation, while the person is elsewhere in the page.
@@ -10,6 +11,7 @@ export interface Draft {
 
 const EMPTY: Draft = { text: '', images: [] };
 const drafts = new Map<string, Draft>();
+holdReload(() => drafts.size > 0);
 const listeners = new Set<() => void>();
 
 const listen = (listener: () => void) => {

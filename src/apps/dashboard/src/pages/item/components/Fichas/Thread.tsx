@@ -8,9 +8,11 @@ import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
 import { fichaKey, pedidosOf, postFichaComment, type FindingCard } from '@apps/dashboard/src/pages/item/findingCards.js';
 import { Avatar, sameLogin } from '@apps/dashboard/src/pages/item/model.js';
 import { githubWebUrl } from '@apps/dashboard/src/lib/github-web.js';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What's written in each finding's box, by finding. Kept while the person is elsewhere.
 const drafts = new Map<string, string>();
+holdReload(() => [...drafts.values()].some((text) => text.trim()));
 
 // The finding's thread, and a box to comment on it, as on its file in
 // "Files changed".

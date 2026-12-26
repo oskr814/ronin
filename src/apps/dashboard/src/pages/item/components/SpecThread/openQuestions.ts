@@ -1,4 +1,5 @@
 import type { SpecMessage } from '@apps/dashboard/src/lib/spec.js';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 export type SpecQuestion = SpecMessage['questions'][number];
 
@@ -8,6 +9,7 @@ export const ASK_ID = 'spec-ask';
 // What was picked for each question of an answer, by question, while the
 // person goes from one to another (and elsewhere in the dashboard).
 const picks = new Map<string, Record<number, string>>();
+holdReload(() => picks.size > 0);
 
 export const pickedOf = (key: string): Record<number, string> => picks.get(key) ?? {};
 export function keepPicked(key: string, picked: Record<number, string>): void {

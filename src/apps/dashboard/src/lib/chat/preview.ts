@@ -2,6 +2,7 @@ import { ApiError } from '@apps/dashboard/src/api.js';
 import { queryClient } from '@apps/dashboard/src/shell/state.js';
 import type { ChatPreviewFailure, ChatView } from '@apps/api/dashboard/chat/types.js';
 import { chatKey } from './api.js';
+import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // A preview that didn't come up, in the chat (#1082): Volver a intentar asks
 // for it again as the page does, once. On a 409 someone already did: the
@@ -16,7 +17,7 @@ function keep(item: string | null, conversation: string, n: number, preview: Cha
 }
 
 export async function retryPreview(item: string | null, conversation: string, n: number): Promise<void> {
-  const response = await fetch(`/api/chat/${encodeURIComponent(conversation)}/messages/${n}/retry`, {
+  const response = await apiFetch(`/api/chat/${encodeURIComponent(conversation)}/messages/${n}/retry`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: '{}',
