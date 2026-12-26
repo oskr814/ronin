@@ -11,6 +11,7 @@ import { findIssues } from '@platform/integrations/registry/find-issues.js';
 import { activeRepo } from '../agents/repo-context.js';
 import type { TechnicalProposal } from '../agents/scope.js';
 import { ActionRefused, prNumberOf, type CheckoutState, type RunScope, type ValidAction } from './catalog.js';
+import { refusedImages } from './public-text.js';
 import { executeRead, isReading } from './run-reads.js';
 import type { RunStage } from './stage.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
@@ -270,6 +271,9 @@ export async function createIssue(body: string, title: string): Promise<{ number
   return { number, url: work.url };
 }
 
+// Why the pull request's description can't be replaced with this one; null when it can.
+const refusedBody = (current: string, next: string): string | null => bodyKeepsWhatItMust(current, next) ?? refusedImages(next, current);
+
 // The issues each run opened (issue.create), against its limit.
 const opened = new WeakMap<RunScope, number>();
 
@@ -325,14 +329,14 @@ export async function executeAction(
         const current = await stage.body?.();
         // tone: keep, an answer to the agent.
         if (current === null || current === undefined) throw new ActionRefused('esta corrida todavía no tiene un PR que describir');
-        const refused = bodyKeepsWhatItMust(current, action.input.body);
+        const refused = refusedBody(current, action.input.body);
         if (refused) throw new ActionRefused(refused);
         await stage.change({ body: action.input.body });
         return { staged: true };
       }
       const repo = await activeCode();
       const change = repo.change(prNumberOf(scope));
-      const refused = bodyKeepsWhatItMust((await repo.code.getChange(change)).body, action.input.body);
+      const refused = refusedBody((await repo.code.getChange(change)).body, action.input.body);
       if (refused) throw new ActionRefused(refused);
       await repo.code.updateChange(change, { body: withoutSignature(action.input.body) });
       return {};
@@ -387,7 +391,10 @@ export async function executeAction(
       if (issue.number === null) throw new ActionRefused('la descripción de este issue no se cambia desde una corrida');
       const repo = await activeIssues();
       const work = repo.ref(issue.number);
-      const next = issue.body === 'append' ? `${(await repo.issues.get(work)).body.trimEnd()}\n\n${action.input.body}` : action.input.body;
+      const current = (await repo.issues.get(work)).body;
+      const refused = refusedImages(action.input.body, current);
+      if (refused) throw new ActionRefused(refused);
+      const next = issue.body === 'append' ? `${current.trimEnd()}\n\n${action.input.body}` : action.input.body;
       await repo.issues.updateBody(work, next);
       return {};
     }

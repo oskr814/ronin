@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -98,7 +99,7 @@ function jsonIn(answer: string, open: '[' | '{', close: ']' | '}'): unknown {
   const to = answer.lastIndexOf(close);
   if (from < 0 || to < from) throw new Error('el agente no respondió con JSON');
 
-  return JSON.parse(answer.slice(from, to + 1));
+  return publicJson(answer.slice(from, to + 1));
 }
 
 export const parseFiles = (answer: string): string[] => z.array(z.string()).parse(jsonIn(answer, '[', ']'));

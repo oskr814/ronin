@@ -52,6 +52,7 @@ Cruza: el proceso `claude` de cada corrida y todo lo que lance.
 - El agente no recibe ningún token de GitHub, trabaje ronin como una App, con una cuenta propia o con la del dev. Lo que lee se lo pide a ronin con acciones que solo leen, siempre del repo de su corrida. En un runner de otra máquina, el token con que git trae el código lo tiene el runner, no el agente.
 - El prompt le llega al agente por su entrada estándar, nunca como argumento del proceso: los argumentos los puede leer cualquier otro usuario de la máquina.
 - Las escrituras en GitHub las pide el agente como acciones (`ronin-act`) a un servidor por corrida que escucha solo en local, con un bearer aleatorio, valida cada llamada y solo responde a procesos de esa corrida.
+- Lo que un agente publica (un comentario, un issue, la descripción de un PR) no puede traer una imagen de otro sitio, que quien abre la página iría a buscar allá, ni lo que por su forma es una credencial: ronin rechaza la acción y le dice por qué. Una descripción conserva las imágenes que ya tenía. En lo que una exploración, un pedido, una reunión o un reporte dejan para publicar, la imagen queda como enlace y la credencial se quita. El texto se lee con un parser de Markdown, no por su aspecto.
 - El agente no habla con Docker. Los servicios de una tarea usan el compose de la rama base.
 - Ninguna corrida recibe el token de una persona.
 

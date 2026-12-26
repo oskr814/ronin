@@ -316,6 +316,27 @@ describe('pr.update-body', () => {
   });
 });
 
+describe('the images of a description', () => {
+  const badge = '![estado](https://badge.example/a.svg)';
+  const added = '![x](https://evil.example/a)';
+
+  it("are the ones it had, in the pull request's and in the issue's", async () => {
+    const { scope, checkout } = await setup();
+    await code.updateChange(change(7), { body: badge });
+    const work = await issues.create({ title: 'Spike', body: badge, project: { repo: REPO } }, 'k-img');
+    const onIssue: RunScope = { ...scope, issue: { number: Number(work.ref.id), body: 'replace' } };
+    const write = (name: 'pr.update-body' | 'issue.update-body', body: string) => executeAction(onIssue, checkout, { name, input: { body } });
+
+    await write('pr.update-body', `${badge}\n\nDespués`);
+    await write('issue.update-body', `${badge}\n\nDespués`);
+
+    await expect(write('pr.update-body', `${badge} ${added}`)).rejects.toThrow('evil.example');
+    await expect(write('issue.update-body', `${badge} ${added}`)).rejects.toThrow('evil.example');
+    expect((await code.getChange(change(7))).body).toBe(`${badge}\n\nDespués`);
+    expect((await issues.get(work.ref)).body).toBe(`${badge}\n\nDespués`);
+  });
+});
+
 describe('git.push on its own branch', () => {
   // A new branch for a slice: built on origin's main, nothing on origin yet.
   async function ownBranch() {
