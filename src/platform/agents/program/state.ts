@@ -41,7 +41,7 @@ export interface ProgramStatus {
   retryAt: string | null;
 }
 
-const BEAT_MS = 5_000;
+export const BEAT_MS = 5_000;
 export const DEAD_MS = 30_000;
 
 const stateFile = (place: Place) => join(place.dir, 'state.json');

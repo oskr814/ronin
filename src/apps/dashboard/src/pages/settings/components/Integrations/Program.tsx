@@ -22,8 +22,13 @@ function Going({ p, onCancel }: { p: ProgramData; onCancel: () => void }) {
   return <Row label={`Instalando ${p.name}`} desc={amount} ctl={cancel} wide={bar} />;
 }
 
+const LIST = new Intl.ListFormat('es');
+
+// Where it's connected, which is why it can't be uninstalled (#1488).
+const connectedIn = ({ workspaces }: ProgramData) => (workspaces?.length ? ` · conectado en ${LIST.format(workspaces)}` : '');
+
 export function Program({ kind }: { kind: string }) {
-  const { of, install, cancel } = usePrograms();
+  const { of, install, cancel, uninstall } = usePrograms();
   const change = useChange();
   const shell = useShell();
   // Drawn again as the minutes go by.
@@ -57,6 +62,19 @@ export function Program({ kind }: { kind: string }) {
       () => cancel(kind),
       (message) => `No se pudo cancelar. ${message}`,
     );
+
+  const frees = p.frees ?? null;
+  const remove = () => {
+    const size = frees ? `, y libera ${mb(frees)} MB` : '';
+    if (!confirm(`¿Desinstalar ${p.name}? Se quita de toda la instalación, no solo de este workspace${size}. Se puede volver a instalar.`)) return;
+    void change(
+      async () => {
+        await uninstall(kind);
+        shell.toast(`${p.name} se desinstaló.`);
+      },
+      (message) => `No se pudo desinstalar. ${message}`,
+    );
+  };
 
   return (
     <>
@@ -101,9 +119,16 @@ export function Program({ kind }: { kind: string }) {
             desc={
               <>
                 <span className="ok-t">● Instalado</span> · versión {p.version}
+                {connectedIn(p)}
               </>
             }
-            ctl={null}
+            ctl={
+              frees === null ? null : (
+                <button className="btn-s" onClick={remove}>
+                  Desinstalar
+                </button>
+              )
+            }
           />
         )}
       </Sec>

@@ -2,6 +2,7 @@ import { log } from '@platform/logger.js';
 import { install, type InstallEnd } from './install.js';
 import { isInstalled, placeOf, programKinds } from './pins.js';
 import { programStatus, type ProgramStatus } from './state.js';
+import { isRemovable, takenBytes } from './uninstall.js';
 
 // What the rest of ronin asks about the agents' programs (#1381).
 
@@ -37,6 +38,13 @@ export async function statusOf(kind: string): Promise<ProgramStatus | null> {
   const place = placeOf(kind);
 
   return place ? programStatus(kind, place) : null;
+}
+
+// What uninstalling it frees; null when it isn't in the volume.
+export async function removableBytes(kind: string): Promise<number | null> {
+  const place = placeOf(kind);
+
+  return place && isRemovable(place) ? takenBytes(place) : null;
 }
 
 // The ones going in this process, to cancel them.
