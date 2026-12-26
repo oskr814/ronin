@@ -22,6 +22,7 @@ export async function executeRead(scope: RunScope, action: RunRead): Promise<Rec
   if (action.name === 'issue.read') return found(`el issue #${action.input.number}`, () => readIssue(action.input.number));
 
   const number = action.input.number ?? prNumberOf(scope);
+  // tone: keep, an answer to the agent.
   const what = `el PR #${number}`;
   switch (action.name) {
     case 'pr.read':
