@@ -1,0 +1,79 @@
+name: Agents
+
+# Every Monday, a pull request with the newest Claude Code and Codex that
+# ronin could install (#1490). A person approves it, and it merges by itself
+# once the CI passes, with the real programs among its tests.
+# The GitHub App ronin-releases opens it: with GITHUB_TOKEN, the CI wouldn't
+# start. The App skips none of main's rules, and its key is only in the
+# environment `releases`, which only main can use.
+# Each pair of versions has its branch and its pull request: an approval of
+# some versions never counts for others.
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: agents
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: releases
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      # Nothing is installed: no code but this repository's runs next to the key.
+      - id: versions
+        name: The versions there are
+        run: node scripts/agent-updates.ts "$RUNNER_TEMP/body.md"
+      - id: app
+        if: steps.versions.outputs.branch
+        # By its commit (v3.5.0): it gets the key.
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        with:
+          client-id: Iv23lixLkTIn3Rscc8vD
+          private-key: ${{ secrets.RELEASES_APP_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Its pull request
+        if: steps.versions.outputs.branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ steps.versions.outputs.branch }}
+          TITLE: ${{ steps.versions.outputs.title }}
+        run: |
+          mine='map(select(.author.login == "app/ronin-releases" and .isCrossRepository == false))'
+          known="$(gh pr list --head "$BRANCH" --state all --json number,author,isCrossRepository -q "$mine | .[0].number // empty")"
+          if [ -n "$known" ]; then
+            echo "Estas versiones ya se propusieron en #$known." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # By the API: the commit is the App's, and signed.
+          repo="repos/$GITHUB_REPOSITORY"
+          tree="$(jq -n --rawfile content agents.json --arg base "$(git rev-parse 'HEAD^{tree}')" \
+            '{base_tree: $base, tree: [{path: "agents.json", mode: "100644", type: "blob", content: $content}]}' |
+            gh api "$repo/git/trees" --input - -q .sha)"
+          commit="$(jq -n --arg message "$TITLE" --arg tree "$tree" --arg parent "$GITHUB_SHA" \
+            '{message: $message, tree: $tree, parents: [$parent]}' | gh api "$repo/git/commits" --input - -q .sha)"
+          # One left by a run that failed before its pull request.
+          gh api -X DELETE "$repo/git/refs/heads/$BRANCH" > /dev/null 2>&1 || true
+          gh api "$repo/git/refs" -f ref="refs/heads/$BRANCH" -f sha="$commit" > /dev/null
+
+          older="$(gh pr list --state open --limit 100 --json number,headRefName,author,isCrossRepository \
+            -q "$mine | .[] | select(.headRefName | startswith(\"chore/agents-\")) | .number")"
+          url="$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" --reviewer "$GITHUB_REPOSITORY_OWNER")"
+          gh pr merge "$url" --auto --squash
+          for number in $older; do gh pr close "$number" --delete-branch --comment "Lo reemplaza $url, con versiones más nuevas."; done
+          echo "$url" >> "$GITHUB_STEP_SUMMARY"

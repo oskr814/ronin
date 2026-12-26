@@ -28,11 +28,31 @@ Las instalaciones ven la versión cuando se publica esa release: es la que miran
 
 Una versión no cambia después de publicada: para corregir algo, se publica otra. No hay `latest`, así que ninguna instalación cambia de versión sin pedirlo.
 
+### Una por semana, sin acordarse
+
+Los jueves, el workflow [`weekly-version.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/weekly-version.yml) crea el tag solo, si `main` tiene algo que no está en la última versión y su CI está en verde. Los cambios que son solo de documentación o de los workflows no cuentan. La release queda en borrador, como siempre: falta publicarla. Se puede correr otro día desde **Actions → Weekly version**.
+
 ### Lo que no cambió no se descarga otra vez
 
 Una imagen son capas, y una instalación solo descarga las que no tiene. Por eso cada versión toma de la anterior las que no cambiaron, de una caché en GHCR por arquitectura (`:cache-amd64` y `:cache-arm64`, que no son versiones). Si solo cambió el código, son unos 4 MB de 390.
 
 Lo que viene de Debian (Chromium, `git`) y `gh` se renueva en la primera versión de cada semana, para traer sus arreglos de seguridad: esa pesa unos 230 MB. Para renovarlo antes, se borran esas dos etiquetas en GHCR y se publica otra versión.
+
+## Las versiones de Claude Code y Codex
+
+Cada versión de ronin fija la de los agentes en `agents.json`. Los lunes, el workflow [`agents.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/agents.yml) abre un pull request si hay una más nueva: de Claude Code, la que npm marca como `stable`; de Codex, la última con al menos 3 días publicada. El CI la prueba con los programas reales, y **al aprobarlo se mergea solo**.
+
+- Si salen otras antes de aprobarlo, se abre un pull request nuevo y se cierra el anterior: una aprobación vale solo para las versiones que se vieron.
+- Cerrarlo sin mergear descarta esas versiones: no se vuelven a proponer.
+- A mano, `pnpm pin-agent <claude|codex> <versión>` fija cualquier otra.
+
+### La GitHub App
+
+El pull request y el tag los crea la GitHub App `ronin-releases`, porque con el token de Actions no arrancarían los otros workflows. Puede escribir contenido y pull requests en este repositorio, y no se salta ninguna regla de `main`. Su clave es el secreto `RELEASES_APP_KEY` del environment `releases`, que solo se usa desde `main`. Para cambiarla, se genera otra en la página de la App, se guarda y se borra la anterior:
+
+```bash
+gh secret set RELEASES_APP_KEY --env releases --repo Oskr814/ronin < clave.pem
+```
 
 ## Publicar la release
 
