@@ -1,5 +1,6 @@
 import type { PlannedWork, TrackerCycle } from '../contract/planned.js';
 import { linearCycle, linearPlanned } from './cycles.js';
+import { linearMember, planningOf } from './planning.js';
 import type { ActorProfile, WorkState } from '@platform/db/schema.js';
 import { actorOf, type Actor, type Cursor, type ExternalRef, type IdempotencyKey, type IdentityRef, type Page } from '../contract/common.js';
 import { IntegrationError } from '../contract/errors.js';
@@ -11,6 +12,7 @@ import {
   type IssuesCapabilities,
   type IssuesIntegration,
   type NewProject,
+  type Person,
   type PlacedSpec,
   type NewWork,
   type Planning,
@@ -58,9 +60,6 @@ import { mappedState, statusesOf } from './states.js';
 // reopen it, and only done or discarded moves it.
 // A block is a label of the team's (ronin:blocked by default), made the
 // first time it's needed; it doesn't move the state.
-
-// A project's summary in the planning a meeting reads, and Linear's limit on it.
-const DESCRIPTION_MAX = 300;
 
 export interface LinearIssuesOptions {
   connectionId: string;
@@ -349,26 +348,12 @@ export class LinearIssues implements IssuesIntegration {
   // The team's projects (with a summary of each), its current and coming
   // cycles, and its active people.
   async planning(): Promise<Planning> {
-    const team = await this.planningNodes();
-    return {
-      projects: team.projects.nodes
-        .map((p) => {
-          const description = p.description?.replace(/\s+/g, ' ').trim();
-          return {
-            id: p.id,
-            name: p.name,
-            status: p.status?.name ?? '',
-            statusType: p.status?.type ?? '',
-            ...(description ? { description: description.length > DESCRIPTION_MAX ? `${description.slice(0, DESCRIPTION_MAX - 1)}…` : description } : {}),
-            ...(p.lead ? { lead: p.lead.name } : {}),
-          };
-        })
-        .sort((a, b) => a.name.localeCompare(b.name, 'es')),
-      cycles: team.cycles.nodes
-        .map((c) => ({ id: c.id, number: c.number, ...(c.name ? { name: c.name } : {}), startsAt: c.startsAt, endsAt: c.endsAt, current: c.isActive }))
-        .sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
-      people: team.members.nodes.filter((m) => m.active).map((m) => ({ id: m.id, name: m.name })),
-    };
+    return planningOf(await this.planningNodes());
+  }
+
+  // Someone of the team, without reading the rest.
+  personById(id: string): Promise<Person | null> {
+    return linearMember(this.client, this.teamId, id);
   }
 
   currentCycle(): Promise<TrackerCycle | null> {

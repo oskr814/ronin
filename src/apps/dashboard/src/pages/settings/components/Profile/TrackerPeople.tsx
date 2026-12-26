@@ -1,52 +1,35 @@
-import { onCommit, Row, Sec } from '@apps/dashboard/src/pages/settings/parts.js';
-import type { TrackerPeople as People, WhoTheyAre } from './model.js';
+import { Sec } from '@apps/dashboard/src/pages/settings/parts.js';
+import type { Tracker, TrackerPlace, WhoTheyAre } from './model.js';
+import { PersonFromList } from './PersonFromList.js';
+import { PersonSearch } from './PersonSearch.js';
 
 // Who the person is in the tracker of each workspace (#713, #1371): what
-// they delegate is assigned to that account there.
+// they delegate is assigned to that account there. Each workspace's people
+// are read apart, so Perfil shows without waiting for any tracker.
 
 interface Props {
   title: string;
   lead: string;
   // «equipo ENG», «proyecto APP».
   scope: string;
-  attr: 'linear' | 'jira';
-  list: People[];
+  tracker: Tracker;
+  list: TrackerPlace[];
   mine?: WhoTheyAre;
   onChoose: (key: string, id: string | null) => void;
 }
 
-export function TrackerPeople({ title, lead, scope, attr, list, mine, onChoose }: Props) {
+export function TrackerPeople({ title, lead, scope, tracker, list, mine, onChoose }: Props) {
   if (!list.length) return null;
 
   return (
     <Sec title={title} lead={lead}>
-      {list.map((t) => {
+      {list.map((place) => {
         // The workspace's, or what was chosen before in one of its repos.
-        const chosen = mine?.[t.key] ?? t.repos.map((r) => mine?.[r]).find(Boolean);
+        const chosen = mine?.[place.key] ?? place.repos.map((r) => mine?.[r]).find(Boolean);
+        const where = [place.workspace, `${scope} ${place.team}`, place.group && `equipo ${place.group}`].filter(Boolean).join(' · ');
+        const props = { tracker, place, where, chosen, onChoose: (id: string | null) => onChoose(place.key, id) };
 
-        return (
-          <Row
-            key={t.key}
-            label={t.name}
-            desc={`${t.workspace ? `${t.workspace} · ` : ''}${scope} ${t.team}`}
-            ctl={
-              <select
-                className="aj-in"
-                {...{ [`data-aj${attr}`]: t.key }}
-                aria-label={`Tu usuario en ${t.team}`}
-                defaultValue={chosen && t.people.some((x) => x.id === chosen.id) ? chosen.id : ''}
-                ref={onCommit((el) => onChoose(t.key, el.value || null))}
-              >
-                <option value="">Sin elegir</option>
-                {t.people.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-              </select>
-            }
-          />
-        );
+        return place.listed ? <PersonFromList key={place.key} {...props} /> : <PersonSearch key={place.key} {...props} />;
       })}
     </Sec>
   );

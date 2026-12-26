@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { programsRoutes } from '@domains/workspaces/programs.js';
 import { settingsRoutes } from '@domains/workspaces/routes.js';
 import { assignWaiting } from '@domains/model/responsible.js';
-import { jiraProjects, linearTeams } from '@domains/workspaces/tracker-people.js';
+import { trackerPeople, trackerPerson, trackerPlaces } from '@domains/workspaces/tracker-people.js';
 import { workspaceRef, workspaceRefs } from '@domains/workspaces/manage.js';
 import { accessRoutes } from '@domains/access/routes.js';
 import { autonomyRoutes } from '@domains/develop/autonomy/routes.js';
@@ -58,7 +58,7 @@ export const dashboardApp = new Hono<DashboardEnv>()
     accessRoutes({
       workspaceRefs,
       workspaceRef,
-      trackerPeople: { linear: linearTeams, jira: jiraProjects },
+      trackers: { places: trackerPlaces, people: trackerPeople, person: trackerPerson },
       assignWaiting: (login, tracker, workspace) => assignWaiting(getDb(), login, tracker, workspace),
     }),
   )

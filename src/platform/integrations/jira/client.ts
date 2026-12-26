@@ -18,7 +18,7 @@ export interface JiraReply {
   body: unknown;
 }
 
-// Sends one request to the site; `path` starts with /rest/.
+// Sends one request to the site; `path` starts with /rest/, or /gateway/ for Atlassian's own (teams.ts).
 export type JiraTransport = (method: string, path: string, body?: unknown) => Promise<JiraReply>;
 
 export interface JiraCredential {

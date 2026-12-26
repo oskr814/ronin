@@ -71,6 +71,16 @@ describeIssuesContract('Linear (simulado)', harness);
 describeIssuesPersonContract('Linear (simulado)', harness);
 
 describe('LinearIssues', () => {
+  it('reads one of its people alone, and nobody for an account it does not have', async () => {
+    const { ana, issues } = setup();
+
+    const found = await issues.personById(ana.id);
+    const stranger = await issues.personById('00000000-0000-0000-0000-000000000000');
+
+    expect(found).toEqual({ id: ana.id, name: 'Ana' });
+    expect(stranger).toBeNull();
+  });
+
   it("moves the team's states by their type, and in review to its review state", async () => {
     const { sim, issues, open } = setup();
     const ref = open('Exportar');

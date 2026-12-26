@@ -29,19 +29,25 @@ vi.mock('@platform/config/config.js', () => ({
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 // The workspace's Linear, by the issues contract.
 const planning = vi.fn();
+const personById = vi.fn(async (id: string) => (id === 'u1' ? { id: 'u1', name: 'Ana Rivera' } : null));
+const resolve = vi.fn(async () => ({ planning: () => planning(), personById }));
 vi.mock('@platform/integrations/registry/registry.js', async (original) => ({
   ...(await original<object>()),
-  connectionRegistry: () => ({ resolve: async () => ({ planning: () => planning() }) }),
+  connectionRegistry: () => ({ resolve }),
 }));
 
 const { getDb } = await import('@platform/db/db.js');
 const { SettingsError, settingsPageView, readSettingsLog, setValue } = await import('../settings.js');
-const { linearTeams } = await import('../tracker-people.js');
+const { trackerPeople, trackerPerson, trackerPlaces } = await import('../tracker-people.js');
 const { saveNotifications, saveProfile } = await import('@domains/access/profile.js');
 const { seedTeam } = await import('@domains/access/testing.js');
 const { readSettings } = await import('@platform/config/settings-store.js');
 
 const SC = { productRepo: 'northwind/shoppingcart', productRepoPath: '/tmp/sc' };
+const lookup = (entries: Array<typeof SC>) => ({
+  places: (tracker: 'linear' | 'jira') => trackerPlaces(tracker, entries),
+  person: (tracker: 'linear' | 'jira', key: string, id: string) => trackerPerson(tracker, entries, key, id),
+});
 const BM = { productRepo: 'Contoso/contoso', productRepoPath: '/tmp/bm' };
 
 beforeEach(() => {
@@ -117,25 +123,19 @@ describe('saveProfile', () => {
   });
 
   it("saves the person's name and who they are in Linear, never their email: an admin changes it (#663)", async () => {
-    const teams = await linearTeams([SC, BM]);
-    expect(teams).toEqual([
-      {
-        key: 'northwind',
-        name: 'Northwind',
-        repos: [SC.productRepo],
-        team: 'ENG',
-        workspace: 'northwind',
-        people: [
-          { id: 'u1', name: 'Ana Rivera' },
-          { id: 'u2', name: 'Luis Castro' },
-        ],
-      },
+    const people = await trackerPeople('linear', [SC, BM], 'northwind');
+    expect(people).toEqual([
+      { id: 'u1', name: 'Ana Rivera' },
+      { id: 'u2', name: 'Luis Castro' },
     ]);
+    planning.mockClear();
 
-    await saveProfile('ana-dev', { name: ' Ana Rivera ', linear: { key: 'northwind', id: 'u1' } }, { linear: teams });
-    const refused = saveProfile('ana-dev', { email: 'persona@gmail.com' }, { linear: teams });
+    await saveProfile('ana-dev', { name: ' Ana Rivera ', linear: { key: 'northwind', id: 'u1' } }, lookup([SC, BM]));
+    const refused = saveProfile('ana-dev', { email: 'persona@gmail.com' }, lookup([SC, BM]));
 
     await expect(refused).rejects.toThrow(/lo cambia un administrador/);
+    // Only the one chosen was asked for, not the team.
+    expect(planning).not.toHaveBeenCalled();
     const view = (await settingsPageView('ana-dev', false, [SC])) as { perfil: unknown; valores?: unknown };
     expect(view.perfil).toEqual({ name: 'Ana Rivera', linear: { northwind: { id: 'u1', name: 'Ana Rivera' } } });
     expect(view.valores).toBeUndefined();
@@ -143,14 +143,23 @@ describe('saveProfile', () => {
   });
 
   it("refuses a bad email, or someone who isn't in the team", async () => {
-    const teams = await linearTeams([SC]);
-    await expect(saveProfile('ana-dev', { linear: { key: 'northwind', id: 'u9' } }, { linear: teams })).rejects.toThrow(/equipo de Linear/);
-    await expect(saveProfile('ana-dev', { linear: { repo: BM.productRepo, id: 'u1' } }, { linear: teams })).rejects.toThrow(/no tiene Linear/);
+    await expect(saveProfile('ana-dev', { linear: { key: 'northwind', id: 'u9' } }, lookup([SC]))).rejects.toThrow(/equipo de Linear/);
+    await expect(saveProfile('ana-dev', { linear: { repo: BM.productRepo, id: 'u1' } }, lookup([SC]))).rejects.toThrow(/no tiene Linear/);
+  });
+
+  it('says where they can say who they are without asking the tracker', async () => {
+    resolve.mockClear();
+
+    const view = (await settingsPageView('ana-dev', false, [SC])) as { linear: unknown; jira: unknown };
+
+    expect(view.linear).toEqual([{ key: 'northwind', name: 'Northwind', repos: [SC.productRepo], team: 'ENG', workspace: 'northwind', listed: true }]);
+    expect(view.jira).toEqual([]);
+    expect(resolve).not.toHaveBeenCalled();
   });
 
   it('clears a field with an empty string', async () => {
-    await saveProfile('ana-dev', { name: 'Ana' }, {});
-    await saveProfile('ana-dev', { name: '' }, {});
+    await saveProfile('ana-dev', { name: 'Ana' }, lookup([]));
+    await saveProfile('ana-dev', { name: '' }, lookup([]));
     expect((await settingsPageView('ana-dev', false, [])) as { perfil: unknown }).toMatchObject({ perfil: {} });
   });
 });
