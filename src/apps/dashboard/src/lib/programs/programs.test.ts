@@ -12,6 +12,8 @@ describe('how an install goes, in words', () => {
     expect(leftText(at({}))).toBe('quedan 2 min');
     expect(leftText(at({ got: 65 * MB }))).toBe('quedan 30 s');
     expect(leftText(at({ got: 60 * MB, elapsedMs: 50_000 }))).toBe('queda 1 min');
+    expect(leftText(at({ from: 13 * MB }))).toBe('quedan 4 min');
+    expect(leftText(at({ from: 26 * MB }))).toBe('');
     expect(leftText(at({ elapsedMs: 1_000 }))).toBe('');
     expect(leftText(at({ got: 125 * MB }))).toBe('');
   });

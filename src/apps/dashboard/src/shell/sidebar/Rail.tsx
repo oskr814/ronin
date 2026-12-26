@@ -14,9 +14,9 @@ import { isSlicePage } from './SliceMark.js';
 // repo, as icons with their name in the tooltip. What filters the list
 // (Corriendo ahora, En cola, the search) is in the unfolded one.
 
-const UNFOLD = 'Desplegar la barra lateral';
+export const UNFOLD = 'Desplegar la barra lateral';
 
-function RailButton({ name, on, go, children }: { name: string; on?: boolean; go(): void; children: ReactNode }) {
+export function RailButton({ name, on, go, children }: { name: string; on?: boolean; go(): void; children: ReactNode }) {
   return (
     <button type="button" title={name} aria-label={name} aria-current={on} onClick={go}>
       {children}
@@ -85,6 +85,16 @@ function Settings() {
   );
 }
 
+export function UnfoldButton() {
+  return (
+    <button type="button" className="rail-open" title={`${UNFOLD} ([)`} aria-label={UNFOLD} aria-keyshortcuts="[" onClick={toggleRail}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m9 6 6 6-6 6" />
+      </svg>
+    </button>
+  );
+}
+
 export function Rail() {
   const workspace = currentWorkspace() ?? { slug: '', name: 'ronin' };
 
@@ -109,11 +119,7 @@ export function Rail() {
           </>
         )}
       </div>
-      <button type="button" className="rail-open" title={`${UNFOLD} ([)`} aria-label={UNFOLD} aria-keyshortcuts="[" onClick={toggleRail}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m9 6 6 6-6 6" />
-        </svg>
-      </button>
+      <UnfoldButton />
     </div>
   );
 }

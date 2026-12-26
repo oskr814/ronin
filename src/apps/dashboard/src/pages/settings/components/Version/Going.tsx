@@ -10,8 +10,10 @@ import { stepsOf, type StepLine } from '@apps/dashboard/src/shell/version/steps.
 const MARK = { done: '✓', todo: '○', skipped: '–' };
 
 function Download({ update }: { update: Update }) {
-  const elapsedMs = Date.now() - Date.parse(update.startedAt);
-  const { bar, amount } = useProgress({ step: 'installing', got: update.bytes, bytes: update.total, elapsedMs, quietMs: 0 });
+  // The pace, since the first bytes: what the update waited before them would say minutes for a download of seconds.
+  const [first] = useState(() => ({ at: Date.now(), bytes: update.bytes }));
+  const elapsedMs = Date.now() - first.at;
+  const { bar, amount } = useProgress({ step: 'installing', got: update.bytes, from: first.bytes, bytes: update.total, elapsedMs, quietMs: 0 });
 
   return (
     <>
