@@ -240,7 +240,8 @@ describe('tailnet listener', () => {
 
     resetAuthLimits();
     for (let i = 0; i < 31; i++) expect((await post('/api/auth/login', { email: 'oskr@example.com', password: PASSWORD })).status).toBe(200);
-  });
+    // Each attempt derives a key, slow on purpose: 36 don't fit the default 5 s on a loaded CI.
+  }, 30_000);
 
   it('sends the link for a forgotten password only to an account that enters, and answers the same either way', async () => {
     await account('oskr814');

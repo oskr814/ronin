@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +17,10 @@ describe('the runs index', () => {
     db = testDb();
     process.env.RONIN_LOGS_DIR = mkdtempSync(join(tmpdir(), 'ronin-runs-db-'));
   });
+
+  // A run is indexed without waiting for it: until the table has them all.
+  const indexed = (count: number) =>
+    vi.waitFor(async () => expect(await db.selectFrom('runs').select('run_id').execute()).toHaveLength(count), { timeout: 4000 });
 
   const context = {
     repo: 'acme/product',
@@ -85,7 +89,7 @@ describe('the runs index', () => {
     const going = RunRecord.start(context);
     going.step({ kind: 'text', text: 'Arranco' });
     const ended = RunRecord.start({ ...context, issueNumber: 880 });
-    await new Promise((r) => setTimeout(r, 50));
+    await indexed(2);
     // Its end, written to the file while the database was out.
     setDb(null);
     await ended.end('ok');
@@ -106,7 +110,7 @@ describe('the runs index', () => {
     await RunRecord.start({ ...plan }, new Date(now.getTime() - 60_000)).end('error');
     RunRecord.start(plan, now);
     RunRecord.start(context, new Date(now.getTime() + 60_000));
-    await new Promise((r) => setTimeout(r, 50));
+    await indexed(3);
 
     // Act
     const going = await lastRunOf(db, of, now);
