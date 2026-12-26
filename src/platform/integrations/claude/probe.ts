@@ -55,7 +55,8 @@ export async function probeClaudeAccount(opts: ProbeOptions): Promise<QuotaProbe
       (opts.spawn ?? spawnClaude)({
         command: opts.command ?? config.claudeCommand,
         cwd,
-        args: claudeArgs(PROBE_PROMPT, { model: 'haiku', noTools: true }),
+        args: claudeArgs({ model: 'haiku', noTools: true }),
+        prompt: PROBE_PROMPT,
         env: claudeEnv(opts.baseEnv ?? process.env, vars, true),
         claudeConfigDir: opts.claudeConfigDir,
         label,

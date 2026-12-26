@@ -139,7 +139,8 @@ describe('a run that goes well', () => {
     await agentFor().run(task, { path: worktree });
 
     const [call] = callsIn(worktree);
-    expect(call.argv.slice(0, 2)).toEqual(['-p', 'do it']);
+    expect(call.stdin).toBe('do it');
+    expect(call.argv).not.toContain('do it');
     expect(call.argv.join(' ')).toContain('--model haiku --effort low --agents /a.json --mcp-config /m.json --strict-mcp-config');
     expect(call.argv.join(' ')).toContain('--plugin-dir /plugin --setting-sources user');
     expect(call.argv).toContain('--disallowedTools');

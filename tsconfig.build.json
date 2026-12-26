@@ -9,6 +9,7 @@
     "src/platform/integrations/github/code/recorded.ts",
     "src/platform/integrations/claude/simulator/*.ts",
     "src/platform/integrations/codex/simulator",
+    "src/platform/integrations/real-agents",
     "src/apps/dashboard",
     "src/apps/live",
     "src/apps/portal",

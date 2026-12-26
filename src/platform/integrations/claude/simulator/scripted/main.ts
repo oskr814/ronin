@@ -1,3 +1,4 @@
+import { text } from 'node:stream/consumers';
 import { startStream } from './emit.js';
 import { converse } from './live.js';
 import { loadScript } from './script.js';
@@ -11,8 +12,8 @@ import { SKILLS, skillOf, textsFor } from './skills.js';
 // does and exits with 0, or with 1 when a step fails. With
 // `--input-format stream-json` it's a live conversation instead (live.ts).
 
-async function main(argv: string[]): Promise<number> {
-  const prompt = argv[argv.indexOf('-p') + 1] ?? '';
+async function main(): Promise<number> {
+  const prompt = await text(process.stdin);
   const skill = skillOf(prompt) ?? '';
   const emit = startStream();
 
@@ -42,4 +43,4 @@ async function main(argv: string[]): Promise<number> {
 const argv = process.argv.slice(2);
 const live = argv[argv.indexOf('--input-format') + 1] === 'stream-json';
 
-process.exitCode = live ? await converse(argv) : await main(argv);
+process.exitCode = live ? await converse(argv) : await main();

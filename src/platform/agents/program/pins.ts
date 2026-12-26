@@ -63,4 +63,12 @@ export const programKinds = (): string[] => ['claude', 'codex'];
 
 export const isInstalled = ({ dir, bundled, pin }: Place): boolean => [dir, bundled].some((at) => existsSync(join(at, pin.version, pin.build.bin)));
 
+// Where the executable of agents.json is, under `root`.
+export function programPath(kind: string, root: string): string {
+  const place = placeOf(kind, { RONIN_AGENTS_DIR: root });
+  if (!place) throw new Error(`no hay un programa de ${kind} para esta máquina`);
+
+  return join(place.dir, place.pin.version, place.pin.build.bin);
+}
+
 export const npmPage = (pin: Pin) => `https://www.npmjs.com/package/${pin.package}/v/${pin.version}`;
