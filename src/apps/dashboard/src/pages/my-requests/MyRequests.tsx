@@ -101,7 +101,7 @@ export function MyRequests() {
   return (
     <>
       <div
-        className={`shell mr${talks ? chatClass(false) : ' chat-hidden'}`}
+        className={`shell mr${S.rail ? ' rail' : ''}${talks ? chatClass(false) : ' chat-hidden'}`}
         id="shell"
         style={{ '--chat-w': `${S.chat.width}px` } as CSSProperties}
         data-m={m}

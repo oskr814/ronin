@@ -860,6 +860,7 @@ a {
   color: var(--muted);
 }
 .up-steps li {
+  position: relative;
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) auto;
   gap: var(--s-2);
@@ -877,8 +878,12 @@ a {
 .up-steps li.done i {
   color: var(--ok);
 }
+/* Between its row and the next: nothing moves when it comes or goes. */
 .up-steps .in-bar {
-  grid-column: 2 / -1;
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  left: calc(18px + var(--s-2));
 }
 .up-notes small {
   display: block;

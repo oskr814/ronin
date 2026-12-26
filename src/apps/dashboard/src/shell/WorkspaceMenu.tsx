@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { changed, logout, openSettings, S, toggleRail } from './state.js';
+import { changed, logout, openSettings, S } from './state.js';
+import { FoldButton } from './sidebar/FoldButton.js';
 import { openReport } from './report/flow.js';
 import { VersionBadge } from './version/VersionBadge.js';
 import { useVersionText, VersionItem } from './version/VersionItem.js';
@@ -112,16 +113,7 @@ export function WorkspaceMenu() {
       <span className="seal" title="ronin" aria-label="ronin">
         浪人
       </span>
-      <button
-        type="button"
-        className="side-fold"
-        title="Plegar la barra lateral ([)"
-        aria-label="Plegar la barra lateral"
-        aria-keyshortcuts="["
-        onClick={toggleRail}
-      >
-        «
-      </button>
+      <FoldButton />
       {notice.out ? <VersionPopover box={box} onSeen={notice.seen} /> : null}
       {open ? (
         <div className="wsm" role="menu" aria-label="Workspace y cuenta">

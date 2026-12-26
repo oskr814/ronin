@@ -104,6 +104,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   S.asker = null;
+  S.rail = false;
+  localStorage.removeItem('ronin-rail');
   Object.assign(S.chat, { view: 'side', over: false });
 });
 
@@ -308,6 +310,29 @@ describe('the requests of who has the role Pedidos', () => {
     dot();
 
     expect(S.chat.view).toBe('side');
+  });
+
+  it('folds the sidebar with its button, and unfolds it with [', async () => {
+    open('/pedidos/3');
+    await screen.findByText('Conversación');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plegar la barra lateral' }));
+    const folded = S.rail;
+    fireEvent.keyDown(document.body, { key: '[' });
+
+    expect(folded).toBe(true);
+    expect(S.rail).toBe(false);
+  });
+
+  it('has its pages and what is still going in the folded sidebar', async () => {
+    S.rail = true;
+    open('/pedidos/3');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'P-2 · Pedido 2' }));
+
+    expect(location.pathname).toBe('/pedidos/2');
+    expect(screen.getByRole('button', { name: 'Mis pedidos (2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Desplegar la barra lateral' })).toBeTruthy();
   });
 
   it('shows the request as it is now when a message is refused, and keeps what was written', async () => {

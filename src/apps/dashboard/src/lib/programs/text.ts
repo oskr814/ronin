@@ -2,7 +2,8 @@ import type { Program } from './query.js';
 
 // How an install goes, in words (#1381).
 
-export type Going = Pick<Program, 'step' | 'got' | 'bytes' | 'elapsedMs' | 'quietMs'>;
+// `from`: how much there was when `elapsedMs` began to count.
+export type Going = Pick<Program, 'step' | 'got' | 'bytes' | 'elapsedMs' | 'quietMs'> & { from?: number };
 
 export const mb = (bytes: number) => Math.round(bytes / 1e6);
 
@@ -12,10 +13,11 @@ export const isQuiet = (p: Going) => p.step === 'installing' && p.quietMs > QUIE
 
 // By the pace of the whole download, so it doesn't jump with each piece. In
 // seconds only by tens; the last ones aren't said.
-export function leftText({ got, bytes, elapsedMs }: Going): string {
-  if (elapsedMs < 3_000 || got <= 0) return '';
+export function leftText({ got, bytes, elapsedMs, from = 0 }: Going): string {
+  const came = got - from;
+  if (elapsedMs < 3_000 || came <= 0) return '';
 
-  const seconds = ((bytes - got) / got) * (elapsedMs / 1000);
+  const seconds = ((bytes - got) / came) * (elapsedMs / 1000);
   if (seconds < 15) return '';
   if (seconds <= 50) return `quedan ${Math.ceil(seconds / 10) * 10} s`;
 
