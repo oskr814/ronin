@@ -155,7 +155,8 @@ async function runOn(
     outcome = await spawnClaude({
       command: config.claudeCommand,
       cwd: toy.work,
-      args: claudeArgs(prompt, { model: claudeModel(settings.model), effort: settings.effort, pluginDir: resolve('plugin') }),
+      args: claudeArgs({ model: claudeModel(settings.model), effort: settings.effort, pluginDir: resolve('plugin') }),
+      prompt,
       env: claudeEnv(
         process.env,
         {

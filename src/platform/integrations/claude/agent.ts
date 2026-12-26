@@ -114,7 +114,7 @@ export class ClaudeAgent implements AgentIntegration {
 
     const outcome =
       (workspace.remote ? await this.elsewhere(workspace.remote, run, task, stats) : null) ??
-      (await this.spawn(label, workspace, env, claudeArgs(task.prompt, run), task, stats));
+      (await this.spawn(label, workspace, env, claudeArgs(run), task, stats));
     const durationMs = Math.max(0, this.now().getTime() - started);
 
     if (outcome.kind === 'limit') {
@@ -283,6 +283,7 @@ export class ClaudeAgent implements AgentIntegration {
             command: this.command,
             cwd: workspace.path,
             args,
+            prompt: task.prompt,
             env: runEnv,
             claudeConfigDir: this.claudeConfigDir,
             label,

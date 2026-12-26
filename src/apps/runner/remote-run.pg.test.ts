@@ -40,7 +40,7 @@ const SESSION = '0b6f1a52-6d0f-4a53-9a53-0d5b0d3e6a11';
 const line = (file: string) => `${JSON.stringify({ type: 'user', file })}\n`;
 const AGENT = `#!/usr/bin/env node
 const { readFileSync, writeFileSync, appendFileSync, existsSync } = require('node:fs');
-const prompt = process.argv[process.argv.indexOf('-p') + 1];
+const prompt = readFileSync(0, 'utf8');
 if (prompt.includes('programa')) {
   const { spawnSync } = require('node:child_process');
   const sh = (file, ...args) => spawnSync(file, args, { encoding: 'utf8' });

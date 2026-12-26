@@ -211,11 +211,12 @@ export interface ClaudeArgsOptions {
 // not a default — there is nobody to answer a permission prompt in a
 // headless run. The worktree is the only containment: never run it with the
 // main checkout as its cwd. stream-json (vs the default "text" format) is
-// what lets the run show its tool calls as they happen.
-export function claudeArgs(prompt: string, opts: ClaudeArgsOptions = {}): string[] {
+// what lets the run show its tool calls as they happen. The prompt isn't one
+// of them: any process of the machine can read another's arguments, so it goes
+// on stdin (ClaudeProcess.prompt).
+export function claudeArgs(opts: ClaudeArgsOptions = {}): string[] {
   return [
     '-p',
-    prompt,
     '--permission-mode',
     'bypassPermissions',
     '--output-format',
@@ -251,6 +252,8 @@ export interface ClaudeProcess {
   command: string;
   cwd: string;
   args: string[];
+  // Written to its stdin, never an argument.
+  prompt: string;
   env: NodeJS.ProcessEnv;
   // The account's own config dir, which its usage is kept under, whatever
   // config the run gets (claude-usage.ts).
@@ -298,16 +301,17 @@ export function spawnClaude(run: ClaudeProcess): Promise<ClaudeOutcome> {
   const { command, label, sink, usage = usageInDb(run.claudeConfigDir) } = run;
 
   return new Promise((resolve, reject) => {
-    const child = spawn(
-      command,
-      run.args,
-      // stdin explicitly closed ('ignore'): an unset stdio here defaults to
-      // an open, never-written pipe, which makes `claude -p` wait ~3s for
-      // input before warning and proceeding without it on every single run.
-      { cwd: run.cwd, env: run.env, stdio: ['ignore', 'pipe', 'pipe'], ...(run.runAs ? { uid: run.runAs.uid, gid: run.runAs.gid } : {}) },
-    );
+    const child = spawn(command, run.args, {
+      cwd: run.cwd,
+      env: run.env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      ...(run.runAs ? { uid: run.runAs.uid, gid: run.runAs.gid } : {}),
+    });
 
     if (child.pid !== undefined) run.onSpawn?.(child.pid);
+    // One that ends before reading it all (EPIPE) says why on its own.
+    child.stdin.on('error', () => {});
+    child.stdin.end(run.prompt);
     let finalResult = '';
     // The last thing it said: when claude exits without a word on stderr (an
     // API error, a message the model's safeguards flagged), that's why.

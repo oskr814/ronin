@@ -187,7 +187,7 @@ async function agent(
     outcome = await spawnClaude({
       command: home.command,
       cwd: at.repo,
-      args: claudeArgs(run.prompt, {
+      args: claudeArgs({
         ...(run.model ? { model: run.model } : {}),
         ...(run.effort ? { effort: run.effort } : {}),
         ...(run.subagents ? { agentsFile: at.subagents } : {}),
@@ -195,6 +195,7 @@ async function agent(
         noTools: run.noTools,
         ...(resumed ? { resume: run.work!.session!.id, fork: run.work!.session!.fork } : {}),
       }),
+      prompt: run.prompt,
       env,
       claudeConfigDir: '',
       label: run.label,
