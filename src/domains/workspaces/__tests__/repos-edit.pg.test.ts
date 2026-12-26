@@ -242,6 +242,41 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
   });
 });
 
+describe.runIf(TEST_DATABASE_URL)('the sites its agents may go out to', () => {
+  it('are kept in order and once each, and gone when none is left', async () => {
+    await edit({ egressHosts: ['*.example.org', ' Docs.example.com', 'docs.example.com'] });
+    const kept = (await file())[0].egressHosts;
+    const log = await readSettingsLog();
+    await edit({ egressHosts: [] });
+
+    expect(kept).toEqual(['*.example.org', 'docs.example.com']);
+    expect(JSON.stringify(log)).toContain('sitios permitidos');
+    expect((await file())[0]).not.toHaveProperty('egressHosts');
+  });
+
+  it("aren't an address, a wildcard for everything or too many", async () => {
+    await expect(edit({ egressHosts: ['https://docs.example.com/a'] })).rejects.toThrow('no es un sitio');
+    await expect(edit({ egressHosts: ['*'] })).rejects.toThrow('no es un sitio');
+    await expect(edit({ egressHosts: 'docs.example.com' })).rejects.toThrow('son una lista');
+    await expect(edit({ egressHosts: Array.from({ length: 101 }, (_, i) => `s${i}.example.com`) })).rejects.toThrow('hasta 100');
+    expect((await file())[0]).not.toHaveProperty('egressHosts');
+  });
+
+  it('are shown with the ones they went to, until those are allowed', async () => {
+    await db.deleteFrom('egress_hosts').execute();
+    await db
+      .insertInto('egress_hosts')
+      .values(['cdn.example.org', 'otro.example.net'].map((host) => ({ repo: SC, host, last_label: 'implement #1' })))
+      .execute();
+    await edit({ egressHosts: ['*.example.org'] });
+
+    const view = (await reposView(await loadRepos())) as { repos: Array<{ egress: { allowed: string[]; seen: Array<{ host: string }> } }> };
+
+    expect(view.repos[0].egress).toMatchObject({ allowed: ['*.example.org'], seen: [{ host: 'otro.example.net' }] });
+    expect(view.repos[1].egress).toEqual({ allowed: [], seen: [] });
+  });
+});
+
 describe.runIf(TEST_DATABASE_URL)('reposView', () => {
   it("lists each repo with its apps, its tracker's projects, and no key", async () => {
     const view = (await reposView(await loadRepos())) as {

@@ -8,6 +8,9 @@ import { issuesOf } from '@platform/integrations/registry/issues-of.js';
 import { getDb } from '@platform/db/db.js';
 import { SettingsError, record } from './settings.js';
 import { repoApps, repoOwnManifest } from '@domains/runtime/manifest.js';
+import { isAllowed } from '@platform/agents/egress/hosts.js';
+import { seenHosts, type SeenHost } from '@platform/agents/egress/seen.js';
+import { applyEgressChange } from './repo-egress.js';
 import { applyManifestChange } from './repo-manifest.js';
 import { patternProblem } from '@platform/git/tag-pattern.js';
 import { EFFORTS, MODELS } from '@platform/config/settings.js';
@@ -15,7 +18,7 @@ import { EFFORTS, MODELS } from '@platform/config/settings.js';
 // Ajustes → Repos (#174, stage 5), admins only:
 //   GET  /api/settings/repos                  each repo, with what can be changed from here
 //   POST /api/settings/repos/<owner>/<repo>   one change: { baseRef } | { portalName } | { app: { id, portal?, name?, description?, explore?, nightly?, project? } }
-//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { notifyTo }
+//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { egressHosts } | { notifyTo }
 //                                            | { appManifest: text | null, why? } | { appManifestRevert: at }   the manifest ronin keeps (#925, repo-manifest.ts)
 //
 // Each repo's entry lives in the database (#662), in its project: what
@@ -51,6 +54,10 @@ async function trackerProjects(repo: string, now = Date.now()): Promise<string[]
 }
 
 export async function reposView(entries: RepoEntry[]): Promise<unknown> {
+  const seen = await seenHosts(getDb()).catch(
+    (error) => (log.error('repositorios: no se pudieron leer las salidas a Internet', error), new Map<string, SeenHost[]>()),
+  );
+
   return {
     models: MODELS,
     efforts: EFFORTS,
@@ -88,6 +95,11 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
           mergeAsAdmin: entry.mergeAsAdmin === true,
           knowledgeCode: entry.knowledge?.code === true,
           concurrency: entry.concurrency ?? null,
+          // Where its agents go out to: the ones added, and the ones they went to that aren't.
+          egress: {
+            allowed: entry.egressHosts ?? [],
+            seen: (seen.get(entry.productRepo) ?? []).filter((s) => !isAllowed(s.host, entry.egressHosts ?? [])),
+          },
           // Where its apps come from (#925): the one ronin keeps for it,
           // with its versions, which wins, and the repo's own file.
           manifest: { own, stored: entry.appManifest ?? null },
@@ -293,6 +305,8 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
     const label = (n: number | null) => (n === null ? `el general (${config.tickConcurrency})` : String(n));
     if (before !== value) changes.push({ what: 'tareas en paralelo', from: label(before), to: label(value as number | null) });
   }
+
+  applyEgressChange(raw, body, changes);
 
   if (body.autoMerge !== undefined) {
     if (typeof body.autoMerge !== 'boolean') throw new SettingsError('Auto-merge: es sí o no.');

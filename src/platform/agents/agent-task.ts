@@ -14,7 +14,7 @@ import {
 import { requireAgentQuota } from '../quotas/gate.js';
 import { AgentTimeoutError, AgentQuotaError, isCancelled } from './errors.js';
 import { cancelledError, leftBehind, watchCancel } from './cancel.js';
-import { repoAccount, repoAgent } from './repo-agent.js';
+import { repoAccount, repoAgent, repoEgress } from './repo-agent.js';
 import type { AgentIntegration, AgentTask as ContractTask, AgentWorkspace } from '../integrations/contract/agent.js';
 import { isIntegrationError } from '../integrations/contract/errors.js';
 import { showsOf, watchChanges } from './run-changes.js';
@@ -441,7 +441,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
 // (or an agent that can't run here), an Error with why.
 export async function runOn(agent: AgentIntegration, task: ContractTask, workspace: AgentWorkspace): Promise<string> {
   try {
-    const result = await agent.run(task, workspace);
+    const result = await repoEgress(task.label ?? task.runId, (env) => agent.run(task, { ...workspace, env: { ...env, ...workspace.env } }));
     if (result.status === 'succeeded') return result.output;
     if (result.status === 'timed_out') throw new AgentTimeoutError(result.error ?? `${task.label ?? task.runId} pasó su tiempo`);
 

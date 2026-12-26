@@ -142,43 +142,46 @@ export class LiveCodex implements LiveAgent {
 
   start(): Promise<void> {
     const { opts } = this;
+    const within: NonNullable<LiveAgentOptions['within']> = opts.within ?? ((run) => run({}));
 
     return new Promise((resolveStart, rejectStart) => {
-      this.ended = withCodexHome(
-        {
-          account: opts.account,
-          home: opts.codexHome,
-          ...(opts.user ? { runAs: opts.user } : {}),
-          label: opts.label,
-          setup: { sandbox: 'danger-full-access', ...(opts.effort ? { effort: opts.effort } : {}), pluginDir: opts.pluginDir },
-          ...(opts.configDir ? { keep: { dir: opts.configDir } } : {}),
-        },
-        async (codexHome, extra) => {
-          const env = codexEnv(
-            process.env,
-            { ...(opts.env ?? {}), ...extra, [APP_PROCESS_ENV]: '1', ...(opts.user ? { HOME: opts.user.home } : {}), CODEX_HOME: codexHome },
-            true,
-          );
-          let exited!: () => void;
-          const gone = new Promise<void>((done) => {
-            exited = done;
-          });
-          try {
-            await this.spawn(env, exited);
-            await this.openThread();
-          } catch (error) {
-            // Up but without a thread: it goes. One that never started has nothing to wait for.
-            const child = this.child;
-            child?.kill('SIGTERM');
-            if (error instanceof CodexLoginMissingError) this.opts.onLoginLost?.();
-            rejectStart(error);
-            if (child) await gone;
-            return;
-          }
-          resolveStart();
-          await gone;
-        },
-      ).catch(rejectStart);
+      const up = (more: Record<string, string>) =>
+        withCodexHome(
+          {
+            account: opts.account,
+            home: opts.codexHome,
+            ...(opts.user ? { runAs: opts.user } : {}),
+            label: opts.label,
+            setup: { sandbox: 'danger-full-access', ...(opts.effort ? { effort: opts.effort } : {}), pluginDir: opts.pluginDir },
+            ...(opts.configDir ? { keep: { dir: opts.configDir } } : {}),
+          },
+          async (codexHome, extra) => {
+            const env = codexEnv(
+              process.env,
+              { ...more, ...(opts.env ?? {}), ...extra, [APP_PROCESS_ENV]: '1', ...(opts.user ? { HOME: opts.user.home } : {}), CODEX_HOME: codexHome },
+              true,
+            );
+            let exited!: () => void;
+            const gone = new Promise<void>((done) => {
+              exited = done;
+            });
+            try {
+              await this.spawn(env, exited);
+              await this.openThread();
+            } catch (error) {
+              // Up but without a thread: it goes. One that never started has nothing to wait for.
+              const child = this.child;
+              child?.kill('SIGTERM');
+              if (error instanceof CodexLoginMissingError) this.opts.onLoginLost?.();
+              rejectStart(error);
+              if (child) await gone;
+              return;
+            }
+            resolveStart();
+            await gone;
+          },
+        );
+      this.ended = within(up).catch(rejectStart);
     });
   }
 

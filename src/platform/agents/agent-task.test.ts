@@ -264,6 +264,20 @@ describe('runAgentTask — checkout', () => {
     expect(await runAgentTask(task({ type: 'fix-issue', issueNumber: 228 }))).toBe('Opened PR #42.\nRONIN_STATUS: done');
   });
 
+  it('goes out to the Internet through its own proxy, the one its environment names', async () => {
+    let answered = 0;
+    runAgent.mockImplementation(async (_task, workspace) => {
+      const { env } = workspace as { env: Record<string, string> };
+      answered = (await fetch(env.HTTPS_PROXY!)).status;
+      return 'ok';
+    });
+
+    await runAgentTask(task({ type: 'review-pr', prNumber: 7 }));
+
+    // It's up while the agent is: a proxy asked for a page of its own says no.
+    expect(answered).toBe(400);
+  });
+
   it('marks what the agent starts with its run, and kills what it left running when the run ends, however it ends (#1066)', async () => {
     // Arrange
     runAgent.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('boom'));
