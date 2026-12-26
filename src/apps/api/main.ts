@@ -9,6 +9,7 @@
 // portal.ts); the tailnet one serves the dashboard — the web app and the
 // whole API, behind a GitHub login (tailnet.ts). The second one only starts
 // once the dashboard is configured.
+import { agentUsersOn, NO_AGENT_USERS } from '@platform/agents/agent-user.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
 import { config, defaultGithubLogin, defaultGithubToken } from '@platform/config/config.js';
@@ -76,6 +77,7 @@ if (install.webhooks && !config.webhookSecret && !config.githubApp.webhookSecret
 }
 if (!install.ownAccount && !config.githubToken)
   log.error('integraciones: ronin no tiene con qué trabajar en GitHub: ni RONIN_GITHUB_TOKEN ni una GitHub App en su conexión de código');
+if (!agentUsersOn() && !config.agentsShareUser) log.error(`agentes: ${NO_AGENT_USERS}`);
 // What another process (the runner, the probe) says changed: the
 // dashboard's caches read it again (#641).
 eventHub()?.subscribe(applyLiveEvent);

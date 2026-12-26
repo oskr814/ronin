@@ -7,7 +7,7 @@ import { useTestDb } from '@platform/db/use-test-db.js';
 const testDb = useTestDb(['quotas', 'repo_state']);
 
 vi.mock('../config/config.js', () => ({
-  config: { worktreeBaseRef: 'origin/main' },
+  config: { worktreeBaseRef: 'origin/main', agentsShareUser: true },
   agentModelFor: (taskType: string) => `model-for-${taskType}`,
   agentEffortFor: (taskType: string) => `effort-for-${taskType}`,
   levelFor: () => 'balanced',

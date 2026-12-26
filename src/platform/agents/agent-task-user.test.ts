@@ -9,7 +9,7 @@ useTestDb(['quotas', 'repo_state', 'locks', 'lock_waits', 'runs']);
 // released when it ends, or the one of the checkout it runs in.
 
 vi.mock('../config/config.js', () => ({
-  config: { worktreeBaseRef: 'origin/main' },
+  config: { worktreeBaseRef: 'origin/main', agentsShareUser: true },
   agentModelFor: () => undefined,
   agentEffortFor: () => undefined,
   levelFor: () => 'balanced',
@@ -36,7 +36,6 @@ vi.mock('./repo-agent.js', async (importOriginal) => {
   const { agentOf } = await import('./testing.js');
   return { ...(await importOriginal<typeof import('./repo-agent.js')>()), repoAgent: () => agentOf((task, workspace) => runAgent(task, workspace)) };
 });
-vi.mock('@platform/integrations/github/read-token.js', () => ({ mintReadToken: async () => null }));
 
 const exec = vi.fn();
 vi.mock('../host/host.js', () => ({
@@ -124,7 +123,7 @@ describe("runAgentTask — the run's user", () => {
     expect(releaseAgentUser).toHaveBeenCalledWith(null);
   });
 
-  it('runs as ronin, with no user, without agent users or when it neither has actions on a branch nor is sealed', async () => {
+  it("asks for one whatever the run does, and goes without it only where agents share ronin's", async () => {
     leaseAgentUser.mockResolvedValue(null);
     ensureExternalReviewWorktree.mockResolvedValue('/tmp/worktrees/external-pr-305');
 
@@ -133,7 +132,7 @@ describe("runAgentTask — the run's user", () => {
 
     expect(ensureExternalReviewWorktree).toHaveBeenCalledWith(305, 'abc123');
     expect(runAgent.mock.calls.every(([, workspace]) => workspace.runAs === undefined)).toBe(true);
-    expect(leaseAgentUser).toHaveBeenCalledTimes(1);
-    expect(checkoutLease).not.toHaveBeenCalled();
+    expect(leaseAgentUser).toHaveBeenCalledTimes(2);
+    expect(checkoutLease).toHaveBeenCalledExactlyOnceWith('/tmp/novedades');
   });
 });

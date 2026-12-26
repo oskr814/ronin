@@ -1,6 +1,5 @@
 import { config } from '../config/config.js';
 import type { ActionsServer } from '../actions/server.js';
-import { runnerGithubToken } from '@platform/integrations/github/runner-token.js';
 import { host } from '../host/host.js';
 import type { AgentRemote, AgentStats, AgentStep, AgentTask } from '../integrations/contract/agent.js';
 import { log } from '../logger.js';
@@ -58,15 +57,10 @@ export async function remoteFor(prepared: PreparedTask, ctx: RemoteContext): Pro
   return async ({ session, ...launch }, onEvent) => {
     let files: RunFile[];
     let more: { tools?: RemoteTools; work?: RemoteWork };
-    let prompt = moved(launch.prompt);
+    const prompt = moved(launch.prompt);
     try {
       files = sealed ? await filesIn(sealed.outputDir, MAX_FILES_BYTES) : [];
       more = acts ? await workOf(prepared, ctx, sha, session) : {};
-      if (acts && !(await agentReadsGithub(repo))) {
-        if (!prepared.withoutGithub) throw new Error('necesita leer GitHub, y con un token personal el agente de un runner no puede');
-
-        prompt += `\n\n${await prepared.withoutGithub()}`;
-      }
     } catch (error) {
       log.info(`[${ctx.label}] corre en el nodo central: ${(error as Error).message}`);
 
@@ -126,10 +120,6 @@ export async function remoteFor(prepared: PreparedTask, ctx: RemoteContext): Pro
 
     return end.outcome;
   };
-}
-
-async function agentReadsGithub(repo: string): Promise<boolean> {
-  return (await runnerGithubToken(repo)).agent !== null;
 }
 
 async function workOf(

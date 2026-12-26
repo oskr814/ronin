@@ -19,6 +19,12 @@ vi.mock('../../src/domains/knowledge/code.js', async (original) => ({
   withCodeKnowledge: <T>(task: T) => task,
 }));
 
+// Nor GitHub: the review's title and description.
+vi.mock('../../src/domains/review/code.js', async (original) => ({
+  ...(await original<typeof import('../../src/domains/review/code.js')>()),
+  reviewCode: async () => ({ change: (n: number) => n, code: { getChange: async () => ({ title: 'Guardar el carrito', body: '' }) } }),
+}));
+
 const { PROMPT, skillOf, namedBranch } = await import('../../src/platform/integrations/claude/simulator/scripted/skills.js');
 const { presentedPaths, specDirOf } = await import('../../src/platform/integrations/claude/simulator/scripted/live.js');
 const { withActiveRepo } = await import('../../src/platform/agents/repo-context.js');

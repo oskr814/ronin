@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path';
 import { tableroConversation } from '../commands/mentions.js';
 import { currentCommands, linkRun } from '../commands/run-link.js';
-import { fenceBlock, INTERRUPTED_RULE, REPLY_STYLE_RULE } from './prompts.js';
+import { fenceBlock, GITHUB_READS_RULE, INTERRUPTED_RULE, REPLY_STYLE_RULE } from './prompts.js';
 import {
   ensureWorktree,
   ensureExternalReviewWorktree,
@@ -26,9 +26,9 @@ import { recordAgentRun } from './metrics.js';
 import { currentRunGroup } from './run-group.js';
 import { host } from '../host/host.js';
 import { agentCheckout, rootCheckout, type RunCheckout, type RunServices } from '../actions/executors.js';
-import { agentUsersOn, asAgent, checkoutLease, leaseAgentUser, releaseAgentUser, type AgentUser } from './agent-user.js';
+import { agentUsersOn, asAgent, checkoutLease, leaseAgentUser, releaseAgentUser, requireAgentUser, type AgentUser } from './agent-user.js';
+import { isRunRead } from '../actions/catalog/reads.js';
 import type { ActionsServer } from '../actions/server.js';
-import { mintReadToken } from '@platform/integrations/github/read-token.js';
 import { install } from '@platform/config/reach.js';
 import { findGuidelines, guidelinesRule, guidelinesUse } from './guidelines.js';
 import { storedManifestLine } from './stored-manifest.js';
@@ -98,14 +98,7 @@ async function checkoutDir(checkout: Exclude<TaskCheckout, { kind: 'dir' }>, bra
   }
 }
 
-// Which runs go as an agent's user (#257): one with actions on a branch
-// (a PR's, or its own), and one sealed that only reads. The rest still run
-// as ronin.
-function runsAsAgent({ checkout, actions, sealed }: PreparedTask): boolean {
-  return Boolean((actions && (checkout.kind === 'pr-branch' || checkout.kind === 'branch')) || sealed);
-}
-
-// The user a run goes as: a checkout's own when it runs in one that has a
+// The user a run goes as, always an agent's (#257), never ronin's own: a checkout's own when it runs in one that has a
 // user (a preview's, an app's: runtime/app.ts), which it shares
 // with whatever else works there; otherwise one leased for the run alone,
 // released when it ends, success or not — its clone, HOME and processes
@@ -122,6 +115,7 @@ export async function runAgentTask(task: AgentTask): Promise<string> {
 }
 
 async function runTask(task: AgentTask): Promise<string> {
+  if (!agentUsersOn()) requireAgentUser(null);
   await requireAgentQuota();
   // Its level's model, gone from the account (#1137): it waits like the quota.
   const stale = await staleModelWait(await runModelFor(task.type));
@@ -130,10 +124,9 @@ async function runTask(task: AgentTask): Promise<string> {
   const prepared = await task.prepare();
   const { checkout } = prepared;
   const dir = checkout.kind === 'dir' ? (typeof checkout.dir === 'string' ? checkout.dir : await checkout.dir()) : null;
-  const agent = runsAsAgent(prepared);
   // On a PR's branch, its workshop (#898): the clone and the session of the
   // runs before, with the user that owns them.
-  if (agent && isWorkshopCheckout(checkout) && agentUsersOn())
+  if (isWorkshopCheckout(checkout) && agentUsersOn())
     return inWorkshop(prepared.branch, checkout, `${task.type} ${prepared.branch}`, (workshop) =>
       runPrepared(
         task,
@@ -143,8 +136,8 @@ async function runTask(task: AgentTask): Promise<string> {
       ),
     );
 
-  const held = agent && dir ? await checkoutLease(dir) : null;
-  const own = agent && !held ? await leaseAgentUser(`${task.type} #${prepared.tag ?? task.issueNumber ?? task.prNumber ?? ''}`) : null;
+  const held = dir ? await checkoutLease(dir) : null;
+  const own = !held ? await leaseAgentUser(`${task.type} #${prepared.tag ?? task.issueNumber ?? task.prNumber ?? ''}`) : null;
   try {
     return await runPrepared(task, prepared, held ?? own, dir);
   } finally {
@@ -219,7 +212,14 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   const prompt =
     asked +
     (await tableroContext(task, actions?.triggers ?? [])) +
-    [guides, manifest, toolsLine(tools), instructions.line, conversation?.interrupted ? INTERRUPTED_RULE : '']
+    [
+      guides,
+      manifest,
+      toolsLine(tools),
+      actions?.allowed.some(isRunRead) ? GITHUB_READS_RULE : '',
+      instructions.line,
+      conversation?.interrupted ? INTERRUPTED_RULE : '',
+    ]
       .map((line) => (line ? `\n\n${line}` : ''))
       .join('');
 
@@ -294,9 +294,6 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   let services: RunServices | null = null;
   let sessionId: string | undefined;
   try {
-    // Read-only and for this repo, when ronin has an App (read-token.ts);
-    // without it the agent reads with the write token, as before.
-    const readToken = actions || sealed ? await mintReadToken(activeRepo().productRepo) : null;
     if (sealed && as) await handOutput(sealed.outputDir, as);
     if (actions) {
       const runCheckout: RunCheckout = as
@@ -323,18 +320,16 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
       );
     }
     // Every run is sealed (#257): the variables below and the little its
-    // tools need of ronin's environment, none of its secrets. GH_TOKEN, so
-    // the agent's own `gh` goes as ronin's account: the read token when
-    // ronin has its App, the write one otherwise.
+    // tools need of ronin's environment, none of its secrets. No credential of
+    // GitHub, with an App or without it: it reads and writes there through
+    // ronin's actions.
     const remote = await remoteFor(preparedTask, { record, label: `${task.type} #${tag}`, dir: worktreeDir, as, signal: cancel.signal, tools, server });
     const workspace: AgentWorkspace = {
       path: worktreeDir,
       env: {
-        ...(config.githubToken ? { GH_TOKEN: config.githubToken } : {}),
         ...(tools?.status === 'ready' ? tools.env : {}),
         PATH: withToolsPath(tools, server ? `${ACTIONS_BIN_DIR}:${process.env.PATH ?? ''}` : (process.env.PATH ?? '')),
         ...(server ? { RONIN_ACTIONS_URL: server.url, RONIN_ACTIONS_TOKEN: server.token } : {}),
-        ...(readToken ? { GH_TOKEN: readToken } : {}),
         ...(as ? { HOME: as.home } : {}),
         [AGENT_RUN_ENV]: mark,
       },

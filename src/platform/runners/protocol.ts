@@ -186,9 +186,8 @@ export type CallAnswer = ActionAnswer;
 
 // Opened when the run is handed over, for it alone; the machine keeps them in memory.
 export interface RunCredentials {
-  // To fetch the repo. `agentGithub`: what the agent reads GitHub with, only a read-only one.
+  // To fetch the repo: the machine's git has it, never the agent.
   git: string;
-  agentGithub?: string;
   claude: { token: string } | { gateway: { baseUrl: string; key: string; aliases?: { opus?: string; sonnet?: string; haiku?: string } } };
 }
 

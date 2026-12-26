@@ -4,6 +4,7 @@ import { closingRefs } from '@platform/integrations/contract/change-body.js';
 import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
+import { RUN_READ_ACTIONS } from './catalog/reads.js';
 
 // The actions an agent can ask the supervisor for (#257): everything that
 // changes something outside the agent's own checkout goes through one of
@@ -376,6 +377,7 @@ export const ACTIONS = {
         .describe('Con hallazgos de la review interna: uno por hallazgo de la lista'),
     }),
   },
+  ...RUN_READ_ACTIONS,
   ...CHAT_ACTIONS,
 } as const;
 

@@ -8,7 +8,7 @@ vi.mock('@platform/config/repos.js', async (original) => ({
   ...(await original<object>()),
   loadRepos: async () => [{ productRepo: 'northwind/shoppingcart', productRepoPath: '/nowhere' }],
 }));
-vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGithubToken: async () => ({ git: 'gh-lee', agent: 'gh-lee' }) }));
+vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGitToken: async () => 'gh-lee' }));
 vi.mock('@platform/claude/claude-tokens.js', () => ({ claudeAccountToken: async () => opened.claude, claudeGatewayOf: async () => opened.gateway }));
 
 const { addCall, addEvents, answerCall, callAnswer, endRun, runNews } = await import('@platform/runners/runs.js');
@@ -82,7 +82,8 @@ describe.skipIf(!TEST_DATABASE_URL)('handing a run over to a runner', () => {
     const run = await handOver(db, machine);
     const again = await handOver(db, machine);
 
-    expect(run).toMatchObject({ runId: 'r1', credentials: { git: 'gh-lee', agentGithub: 'gh-lee', claude: { token: 'sk-claude' } } });
+    expect(run).toMatchObject({ runId: 'r1', credentials: { git: 'gh-lee', claude: { token: 'sk-claude' } } });
+    expect(run!.credentials).not.toHaveProperty('agentGithub');
     expect(again).toBeNull();
     expect(JSON.stringify([waiting, await db.selectFrom('runner_runs').selectAll().execute()])).not.toMatch(/gh-lee|sk-claude/);
     expect((await listRunners(db, shop))[0].running).toEqual(['review-pr r1']);

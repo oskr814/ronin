@@ -68,14 +68,12 @@ export async function checkout(dir: string, to: string, run: Repo, token: string
   if (run.strip.length) await own('rm', ['-rf', '--', ...run.strip]);
 }
 
-// What a run with actions needs besides: whose commits they are, and
-// git reading GitHub as `gh` does.
+// What a run with actions needs besides: whose commits they are.
 async function withIdentity({ author }: NonNullable<Repo['work']>, git: (args: string[]) => Promise<unknown>): Promise<void> {
-  if (author) {
-    await git(['config', 'user.name', author.name]);
-    await git(['config', 'user.email', author.email]);
-  }
-  await git(['config', 'credential.https://github.com.helper', '!gh auth git-credential']);
+  if (!author) return;
+
+  await git(['config', 'user.name', author.name]);
+  await git(['config', 'user.email', author.email]);
 }
 
 // The base branch in `to`, root's: what a run brings up its services and its

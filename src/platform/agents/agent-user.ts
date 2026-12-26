@@ -57,8 +57,10 @@ export { asAgent, TEMP_DIRS, type AgentUser } from './own-user.js';
 // HOME are its uid's, with nothing for the group: another run of the same
 // repo can't open them.
 //
-// The image says where the users go (RONIN_AGENT_UID_BASE). Without it (a
-// runner installed by hand) agents run as ronin's own user, as before.
+// The image says where the users go (RONIN_AGENT_UID_BASE). Without it (an
+// installation by hand that doesn't set it) no agent runs: as ronin's own user
+// it would reach all of the above. Only to work on ronin itself, and in its
+// tests, RONIN_AGENTS_SHARE_USER lets them.
 
 export interface AgentLease extends AgentUser {
   id: string;
@@ -88,6 +90,16 @@ const APART_OFFSET = 20_000;
 const CLONE_GRACE_MS = 10 * 60_000;
 export function agentUsersOn(): boolean {
   return config.agentUidBase != null && Number.isFinite(config.agentUidBase);
+}
+
+export class AgentUserMissingError extends Error {}
+
+export const NO_AGENT_USERS =
+  'los agentes no tienen un usuario propio en esta máquina, y sin él no corren: falta RONIN_AGENT_UID_BASE, que la imagen de Docker ya trae';
+
+// Before an agent starts without a user of its own.
+export function requireAgentUser(user: AgentUser | null | undefined): void {
+  if (!user && !config.agentsShareUser) throw new AgentUserMissingError(agentUsersOn() ? 'el agente no recibió un usuario propio' : NO_AGENT_USERS);
 }
 
 // FNV-1a: the same repo, the same group, in every container.
@@ -269,10 +281,14 @@ async function fenceRepos(): Promise<void> {
 }
 
 // A user of its own for `purpose`, in the active repo: for one run, or,
-// with `checkout`, for as long as that checkout lives. Null without agent
-// users (a runner installed by hand).
+// with `checkout`, for as long as that checkout lives. Null only where
+// agents share ronin's (RONIN_AGENTS_SHARE_USER).
 export async function leaseAgentUser(purpose: string, opts: { checkout?: string } = {}): Promise<AgentLease | null> {
-  if (!agentUsersOn()) return null;
+  if (!agentUsersOn()) {
+    requireAgentUser(null);
+
+    return null;
+  }
   await fenceRepos();
   await readyDirs();
   const gid = repoGroup(activeRepo().productRepo);

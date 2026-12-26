@@ -6,8 +6,9 @@ import { repoAgent } from './repo-agent.js';
 
 // A short call to the repo's agent aside from any run (#994): a commit
 // subject. It goes with the same account and environment a run would: as
-// an agent's user, with its HOME and the account's token, when there are
-// such users; otherwise as ronin, in `dir`, with the account's own login.
+// an agent's user, with its HOME and the account's token, and
+// never as ronin; only where agents share its user (RONIN_AGENTS_SHARE_USER),
+// in `dir`, with the account's own login.
 // No run record, and a login it finds lost isn't recorded on the account
 // (AgentTask.aside): the caller has its fallback, and other runs go on.
 //

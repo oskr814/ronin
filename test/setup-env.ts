@@ -11,6 +11,9 @@ for (const name of ['RONIN_GITHUB_TOKEN', 'RONIN_GITHUB_LOGIN', 'GMAIL_USER', 'G
   process.env[name] ??= `test-${name.toLowerCase()}`;
 }
 
+// The tests' agents are fakes, run by whoever runs the tests.
+process.env.RONIN_AGENTS_SHARE_USER = '1';
+
 // Never the runner's own files: the checkout tests run in may be the live
 // runner, and a test using the real local state or locks with config's
 // defaults wrote into its .ronin-state (2026-10-16). Always overridden, even

@@ -5,7 +5,7 @@ import type { UpdateApp } from './types.js';
 
 // What the agent is told to write a release's entry in Novedades (#462);
 // platform/agents/agent-task.ts runs it. Sealed: its checkout is its output
-// directory, no code — it reads the PRs with the read token.
+// directory, no code — it reads the PRs with ronin's actions, and does nothing else.
 
 export type UpdateTask = {
   type: 'write-update';
@@ -28,11 +28,12 @@ async function buildUpdateTask(task: UpdateTask): Promise<PreparedTask> {
     branch: `update@${task.tag}`,
     checkout: { kind: 'dir', dir: task.dir },
     sealed: { outputDir: task.dir },
+    actions: { threads: [], triggers: [], allowed: ['pr.read', 'pr.diff'] },
     label: `release ${task.tag} (Novedades)`,
     tag: task.tag,
     prompt: [
       `Usa la skill ronin:write-update. Eres ronin: ${repoUrl()} publicó el release ${task.tag}. Escribe su novedad para las personas que usan las apps del portal de pedidos.`,
-      `El repo: ${repo}. Sus PRs en este release (léelos con gh pr view <n> --repo ${repo}):\n${task.changes.map((c) => `- ${c.pr ? `#${c.pr}` : 'sin PR'}: ${fence('SUBJECT', c.subject)}`).join('\n') || '(ninguno)'}`,
+      `El repo: ${repo}. Sus PRs en este release (léelos con ronin-act pr.read --number <n>):\n${task.changes.map((c) => `- ${c.pr ? `#${c.pr}` : 'sin PR'}: ${fence('SUBJECT', c.subject)}`).join('\n') || '(ninguno)'}`,
       `Las apps del portal, la única lista de ids que puedes usar:\n${task.apps.map((a) => `- ${a.id}: ${a.name}${a.description ? ` — ${a.description}` : ''}${a.path ? ` (carpeta ${a.path})` : ''}`).join('\n')}`,
       ...(task.requests.length
         ? [

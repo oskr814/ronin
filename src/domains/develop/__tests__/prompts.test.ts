@@ -1,3 +1,4 @@
+import { RUN_READS } from '@platform/actions/catalog/reads.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { AGENT_NOTES_REMINDER } from '@platform/agents/prompts.js';
@@ -105,7 +106,7 @@ describe('runAgentTask — spike', () => {
   it('may only append to its issue and comment on it: no push, no PR', async () => {
     const { actions } = await buildTask(task);
 
-    expect(actions).toMatchObject({ issue: { number: 571, body: 'append' }, allowed: ['issue.update-body', 'issue.comment', 'result.report'] });
+    expect(actions).toMatchObject({ issue: { number: 571, body: 'append' }, allowed: ['issue.update-body', 'issue.comment', 'result.report', ...RUN_READS] });
     expect(actions).not.toHaveProperty('pr');
   });
 

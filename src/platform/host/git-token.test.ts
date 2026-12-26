@@ -28,4 +28,13 @@ describe("git's GitHub token", () => {
     expect(inTienda.stdout.trim()).toBe('ghs_de_la_instalacion');
     expect(given.stdout.trim()).toBe('ghs_elegido');
   });
+
+  it("is never given to one that runs as another user, whose checkout's config is an agent's", async () => {
+    setGitToken(() => 'ghs_de_contoso');
+    const asAnother = { uid: process.getuid!(), env: { PATH: process.env.PATH } };
+
+    const { stdout } = await localHost.exec('git', ['-c', 'alias.token=!echo "[$GH_TOKEN]"', 'token'], asAnother);
+
+    expect(stdout.trim()).toBe('[]');
+  });
 });

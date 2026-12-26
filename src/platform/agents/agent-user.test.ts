@@ -4,7 +4,7 @@ import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const config = { agentUidBase: 1500 as number | null, agentHomeBase: '', agentLeasesDir: '' };
+const config = { agentUidBase: 1500 as number | null, agentsShareUser: false, agentHomeBase: '', agentLeasesDir: '' };
 vi.mock('../config/config.js', () => ({ config }));
 vi.mock('../logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 const exec = vi.fn();
@@ -41,6 +41,7 @@ const savedWorktrees = process.env.WORKTREE_BASE_PATH;
 beforeEach(async () => {
   vi.clearAllMocks();
   config.agentUidBase = 1500;
+  config.agentsShareUser = false;
   const root = await fsp.mkdtemp(join(tmpdir(), 'ronin-agent-users-'));
   config.agentHomeBase = join(root, 'home');
   config.agentLeasesDir = join(root, 'leases');
@@ -58,8 +59,17 @@ beforeEach(async () => {
 });
 
 describe('leaseAgentUser', () => {
-  it('is none without the image saying where the users go, and ronin runs the agents as itself', async () => {
+  it('refuses without the image saying where the users go: no agent runs as ronin itself', async () => {
     config.agentUidBase = null;
+    const { leaseAgentUser, AgentUserMissingError } = await load();
+
+    await expect(leaseAgentUser('fix-issue #1')).rejects.toThrow('RONIN_AGENT_UID_BASE');
+    await expect(leaseAgentUser('fix-issue #1')).rejects.toBeInstanceOf(AgentUserMissingError);
+  });
+
+  it('is none only where ronin is told to share its own, to work on it', async () => {
+    config.agentUidBase = null;
+    config.agentsShareUser = true;
     const { leaseAgentUser, checkoutLease } = await load();
 
     const lease = await leaseAgentUser('fix-issue #1');

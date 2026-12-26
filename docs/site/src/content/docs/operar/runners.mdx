@@ -90,7 +90,7 @@ Vale para lo que puede correr en un runner: lo demás sigue en el nodo central. 
 El nodo central las abre para cada corrida y las envía al runner, que las tiene solo en memoria:
 
 - **Claude:** el token de la cuenta, o la dirección y la clave de su gateway.
-- **GitHub:** con una GitHub App, un token de una hora que solo lee ese repositorio. Con un token personal se envía ese mismo, para traer el código; el agente no lo recibe. Por eso, con un token personal, lo que necesita leer un pull request sigue en el nodo central.
+- **GitHub:** con una GitHub App, un token de una hora que solo lee ese repositorio. Con un token personal se envía ese mismo. Solo sirve para traer el código: el agente no lo recibe en ningún caso, y lo que necesita leer de un issue o un pull request se lo pide al nodo central.
 
 <Aside type="caution">
 Quien controla la máquina puede ver esas credenciales mientras se usan. Quitar el runner corta las entregas, pero un token que se copió se revoca en su proveedor. Ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
