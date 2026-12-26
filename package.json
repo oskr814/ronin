@@ -8,6 +8,7 @@
   "scripts": {
     "tick": "tsx src/apps/api/tick/main.ts",
     "test": "bash scripts/test.sh",
+    "test:agents": "bash scripts/real-agents.sh",
     "typecheck": "tsc -p tsconfig.test.json && tsc --noEmit -p src/apps/portal && tsc --noEmit -p src/apps/dashboard && tsc --noEmit -p src/apps/live",
     "lint": "eslint src test",
     "format": "bash scripts/format.sh",

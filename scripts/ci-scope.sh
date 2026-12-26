@@ -5,14 +5,21 @@
 #   code      true when something outside the documentation changed
 #   backend   all | related | none
 #   frontend  all | related | none
+#   agents    true when it can break how ronin talks to the real Claude Code and Codex
 # `related`: that side didn't change, but it may import something that did.
 # Only the tests that reach a changed file run (vitest --changed).
 # A file it doesn't know counts as the backend's: when in doubt, it runs.
 set -euo pipefail
 
-format=false code=false backend=false frontend=false
+format=false code=false backend=false frontend=false agents=false
 while IFS= read -r file || [ -n "$file" ]; do
   case "$file" in *.md) ;; *) format=true ;; esac
+
+  case "$file" in
+    agents.json | scripts/real-agents.sh | scripts/ci-scope.sh | .github/workflows/ci.yml | src/platform/agents/program/* | \
+      src/platform/integrations/claude/* | src/platform/integrations/codex/* | src/platform/integrations/real-agents/*)
+      agents=true ;;
+  esac
 
   case "$file" in
     # What both sides are tested, checked or built with.
@@ -37,3 +44,4 @@ echo "format=$format"
 echo "code=$code"
 echo "backend=$(side "$backend")"
 echo "frontend=$(side "$frontend")"
+echo "agents=$agents"
