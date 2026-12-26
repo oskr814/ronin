@@ -78,6 +78,18 @@ const joined = (...texts: string[]) =>
     .filter(Boolean)
     .join('\n\n');
 
+// How full the context is, from `thread/tokenUsage/updated`: what the last
+// call to the model read and wrote (`total` adds up every call), and the most
+// the model takes, when codex knows it.
+export function codexContextOf(usage: any): TurnResult['context'] {
+  const used = usage?.last?.totalTokens;
+  if (typeof used !== 'number' || used <= 0) return undefined;
+
+  const window = usage.modelContextWindow;
+
+  return { used, window: typeof window === 'number' && window > 0 ? window : null };
+}
+
 // The files a patch changes, relative to the checkout; none outside it.
 export function patchPaths(changes: any[], cwd: string): string[] {
   return (changes ?? [])
@@ -100,6 +112,7 @@ type Turn = {
   message: string | null;
   text: string;
   said: string;
+  context: TurnResult['context'];
 };
 
 export class LiveCodex implements LiveAgent {
@@ -194,6 +207,7 @@ export class LiveCodex implements LiveAgent {
         message: null,
         text: '',
         said: '',
+        context: undefined,
       };
       this.turn = turn;
       this.call('turn/start', {
@@ -351,7 +365,9 @@ export class LiveCodex implements LiveAgent {
     if (!turn) return;
     if (method === 'turn/started' && params.turn?.id) turn.id ??= params.turn.id;
 
-    if (method === 'item/agentMessage/delta') this.delta(turn, String(params.itemId ?? ''), String(params.delta ?? ''));
+    // Its own thread's: a subagent's has another context.
+    if (method === 'thread/tokenUsage/updated' && params.threadId === this.thread) turn.context = codexContextOf(params.tokenUsage) ?? turn.context;
+    else if (method === 'item/agentMessage/delta') this.delta(turn, String(params.itemId ?? ''), String(params.delta ?? ''));
     else if (method === 'item/started' && item?.type === 'commandExecution') {
       const step = commandStep(item, this.opts.cwd);
       if (step) turn.onStep(step);
@@ -402,6 +418,12 @@ export class LiveCodex implements LiveAgent {
     if (!turn) return;
 
     this.turn = null;
-    turn.resolve({ ok: r.ok, reply: r.reply, durationMs: Date.now() - turn.started, interrupted: turn.interrupted });
+    turn.resolve({
+      ok: r.ok,
+      reply: r.reply,
+      durationMs: Date.now() - turn.started,
+      interrupted: turn.interrupted,
+      ...(turn.context ? { context: turn.context } : {}),
+    });
   }
 }

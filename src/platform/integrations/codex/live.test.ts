@@ -79,6 +79,31 @@ describe("Codex's live agent", () => {
     expect(codexCallsIn(cwd)[0]!.env).toMatchObject({ RONIN_APP_PROCESS: '1' });
   });
 
+  it("says how full its context is: its last call's, not the total nor a subagent's", async () => {
+    // Arrange
+    const used = (threadId: string, last: number, modelContextWindow: number | null = 272_000) => ({
+      method: 'thread/tokenUsage/updated',
+      params: { threadId, turnId: 'turn-1', tokenUsage: { total: { totalTokens: 900_000 }, last: { totalTokens: last }, modelContextWindow } },
+    });
+    scriptCodex(cwd, {
+      thread: 'thread-5',
+      turns: [
+        { notifications: [used('thread-5', 12_000), used('thread-5', 30_000), used('thread-sub', 5_000), said('Listo.')] },
+        { notifications: [used('thread-5', 31_000, null), said('Listo.')] },
+        { notifications: [said('Listo.')] },
+      ],
+    });
+    const agent = live();
+    await agent.start();
+
+    // Act
+    const results = [await agent.ask('uno', () => {}), await agent.ask('dos', () => {}), await agent.ask('tres', () => {})];
+    await agent.stop();
+
+    // Assert
+    expect(results.map((r) => r.context)).toEqual([{ used: 30_000, window: 272_000 }, { used: 31_000, window: null }, undefined]);
+  });
+
   it('goes on with the session it resumes, or on a copy of it', async () => {
     // Arrange
     scriptCodex(cwd, { thread: 'thread-copia', turns: [] });

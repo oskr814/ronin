@@ -196,8 +196,9 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
 
     // Assert
     expect(first).toMatchObject({ ok: true, reply: 'Vi: dato-accion' });
-    // Codex's conversation doesn't say it.
-    if (kind === 'claude') expect(first.context?.used).toBeGreaterThan(0);
+    // What the API says of its last call, not the turn's total.
+    expect(first.context?.used).toBe(110);
+    expect(first.context?.window).toBeGreaterThan(100_000);
     expect(second).toMatchObject({ ok: true, reply: 'Vi: dato-accion' });
     expect(existsSync(join(worktree, 'prohibido.txt'))).toBe(false);
     expect(steps.join('\n')).toContain('ronin-act ver');
