@@ -2,20 +2,20 @@
   "claude": {
     "name": "Claude Code",
     "package": "@anthropic-ai/claude-code",
-    "version": "2.1.304",
+    "version": "2.1.352",
     "builds": {
       "x64": {
-        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.304.tgz",
-        "integrity": "sha512-yZ/zZk3y7e0zbkMs740y9Z+bs40MmWApwM9qHQ8Adis01SycQlyaZnHYhB/+UOeFJcL+hzbiIGCIyuTKyL2U7Q==",
-        "bytes": 130438416,
-        "unpackedBytes": 288731066,
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.352.tgz",
+        "integrity": "sha512-vQxyky4iTGbBPk9U8I4LGM7TR7M2pqfxhuMtGp5naZCjBB6nPeCOs61EgMmPrcGwq89/Q9EjNnOV9U1rCVWzBQ==",
+        "bytes": 162471018,
+        "unpackedBytes": 319919354,
         "bin": "claude"
       },
       "arm64": {
-        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.304.tgz",
-        "integrity": "sha512-iS+JKciRosAtrrgb1UkD7h8f/8olkeVA+4aK6aeb9LkLGZ1d6ME6CQxpbUO56QGR/2oPJt0QgDv7MWwRNlwd7A==",
-        "bytes": 130978744,
-        "unpackedBytes": 288613130,
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.352.tgz",
+        "integrity": "sha512-O81z5EDWzCrJ6dHF53qDSODrD3Y2wnX2LkNanvryS9e3kkXXYQHiX4kdUQEgDz5ajDT/+sL1XZSpiw7nBIt7EQ==",
+        "bytes": 166808230,
+        "unpackedBytes": 343140506,
         "bin": "claude"
       }
     }
@@ -23,20 +23,20 @@
   "codex": {
     "name": "Codex",
     "package": "@openai/codex",
-    "version": "0.175.0",
+    "version": "0.180.0",
     "builds": {
       "x64": {
-        "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-x64.tgz",
-        "integrity": "sha512-Kl0Q6Kb+1/bNJn9p7N08e4bnW0S3vHQVzzJkVOMgamm8CNLs7EqjSb2sNu39LZmR3OibyLWJTakj21trlj99sg==",
-        "bytes": 153619436,
-        "unpackedBytes": 411068818,
+        "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-x64.tgz",
+        "integrity": "sha512-J4NDVus5omTCK+onN+a8KFUcXmP2ddc3FB/FPikrGQfIU5eJyMZ/5gu5bvp49+9pbbvx2YwO6VDMqmT+arcyQg==",
+        "bytes": 163489578,
+        "unpackedBytes": 436381162,
         "bin": "vendor/x86_64-unknown-linux-musl/bin/codex"
       },
       "arm64": {
-        "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.175.0-linux-arm64.tgz",
-        "integrity": "sha512-R92W06UmBMX8NaLnTFkytxO9jSvZYdNdTSqR1PGHwnuXa8Zb4slupDtOsw6RHWv9rMjHu8PUITqETi7fT2coAQ==",
-        "bytes": 155974079,
-        "unpackedBytes": 412377460,
+        "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-arm64.tgz",
+        "integrity": "sha512-8biBqj5XLrjfB1PKB5/WlZjKUGhQ8koRBVi5CIRwg97ZXlcd039vizJ3gOfr/3z/0sUaI+9Rx8GVEtS+fsQ5sA==",
+        "bytes": 165824016,
+        "unpackedBytes": 436339396,
         "bin": "vendor/aarch64-unknown-linux-musl/bin/codex"
       }
     }
