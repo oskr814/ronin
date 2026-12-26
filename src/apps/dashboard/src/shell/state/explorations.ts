@@ -4,6 +4,7 @@ import type { ExplorationListRow, ExplorationRow } from '@domains/explorations/b
 import { queryClient, EXPLORATIONS_KEY, S, changed } from './store.js';
 import { Unauthorized, api, showLogin } from './api.js';
 import { itemById, trackerKeyOf } from './items.js';
+import { requestOf } from './chat-item.js';
 import { closeExploreNow } from './overlays.js';
 import { refresh } from './reading.js';
 
@@ -31,6 +32,10 @@ export function xplOfItem(id: string, rows = xplRows()): ExplorationRow | null {
 // tracker's work (<workspace>/ENG-12) goes under its workspace:
 // /<workspace>/pulls/ENG-12 once it has a PR, /<workspace>/issues/ENG-12 before.
 export function itemPath(id: string) {
+  // A person's request, as the chat names it (#1500).
+  const request = requestOf(id);
+  if (request) return `/pedidos/${request}`;
+
   const xr = xplOfItem(id);
   if (xr) return xplPath(xr.repo, xr.app);
   const key = trackerKeyOf(id);

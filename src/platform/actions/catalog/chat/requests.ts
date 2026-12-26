@@ -2,11 +2,15 @@ import { z } from 'zod';
 
 // Deciding what someone asked for, in the chat of its page (#1467): ronin
 // proposes how to do it, the team decides, and the person is written to.
-// Offered to the chat only (apps/api/dashboard/chat/requests.ts).
+// Offered to the chat only (apps/api/dashboard/chat/requests.ts). Deciding
+// one is asked from the workspace's chat too, naming it (#1500).
 
 const MAX_TEXT = 2_000;
 
 const words = z.string().trim().min(1).max(MAX_TEXT);
+
+// A request's id in the chat: P-12.
+export const REQUEST_ITEM = /^P-[1-9]\d{0,8}$/;
 
 const said = 'Se publica en el issue del pedido: sin nada privado ni ajeno a él';
 
@@ -29,7 +33,7 @@ export const REQUEST_CHAT_ACTIONS = {
   },
   'request.decide': {
     summary:
-      'Decide el pedido de esta conversación, a nombre de la persona y en el momento, solo cuando ella dice qué hacer («hazlo directo», «pide el spec», «no lo hagamos porque…»). Queda una tarjeta con lo que se hizo.',
+      'Decide un pedido, el de esta conversación o, en el chat del workspace, el que dice `request`, a nombre de la persona y en el momento, solo cuando ella dice qué hacer («hazlo directo», «pide el spec», «no lo hagamos porque…»). Queda una tarjeta con lo que se hizo.',
     input: z
       .object({
         how: z
@@ -42,6 +46,12 @@ export const REQUEST_CHAT_ACTIONS = {
           .describe(
             `Con "direct" y "spec", lo que se acordó en esta conversación, si algo se acordó. ${said}. Con "redirect", cómo hacerlo. Con "decline", el motivo, con las palabras de la persona: le llega a quien hizo el pedido`,
           ),
+        request: z
+          .string()
+          .trim()
+          .regex(REQUEST_ITEM, 'va como P-12')
+          .optional()
+          .describe('Solo en el chat del workspace, y ahí siempre: qué pedido, como P-12'),
       })
       .strict()
       .refine((x) => x.text !== undefined || x.how === 'direct' || x.how === 'spec', { message: 'falta `text`: el enfoque o el motivo' }),
@@ -63,8 +73,5 @@ export const REQUEST_CHAT_ACTION_OF = {
   'request.decide': { action: 'request-decide', card: true },
   'request.message': { action: 'request-message', card: true },
 } as const;
-
-// A request's id in the chat: P-12.
-export const REQUEST_ITEM = /^P-[1-9]\d{0,8}$/;
 
 export const isRequestItem = (item: string) => REQUEST_ITEM.test(item);

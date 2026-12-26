@@ -446,8 +446,9 @@ export const CHAT_ACTION_OF = {
 export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>['action'];
 
 // What Hoy's page offers in the workspace's chat (#1083), and delegating an
-// issue that exists, checked against that issue's own list.
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign'] as const;
+// issue that exists, checked against that issue's own list; and deciding a
+// person's request (#1500), checked as in its own chat.
+export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign', 'request-decide'] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

@@ -1538,6 +1538,7 @@ Es `makePrototype` (§11.11), en `domains/runtime/prototype.ts`: levanta la app 
 
 - **`request.propose`** deja una tarjeta con lo que se haría y no hace nada hasta el clic. En un pedido grande tiene dos botones, el recomendado primero (`ChatActionCard.other`).
 - **`request.decide`** se hace en el momento, porque la persona ya lo dijo (#1334), y cierra la tarjeta que hubiera.
+- **Desde el chat del workspace** (#1500) se ofrece solo `request.decide`, con `request`, el número del pedido, donde la persona tiene `acciones`. Como `work.delegate`, `aimRequest` (`chat/actions/request.ts`) lo busca con su acceso y apunta la fila a ese pedido, y desde ahí es la de su chat, con las mismas comprobaciones; la tarjeta enlaza a su página (`card.item`). Lo acordado va en `text`: el chat del pedido no lee esa conversación. En el chat de un pedido, `request` con otro número se rechaza.
 - **`request.message`** le escribe a quien pidió, y espera un clic si nadie pidió enviarlo. Su respuesta entra en la conversación (`noteInChat`, `team-conversation.ts`).
 
 La tarjeta, el chat y los botones de la ficha pasan por `decideRequest` (`apps/api/dashboard/requests/decide.ts`), que vuelve a comprobar que el pedido espere una decisión. **Hacerlo directo** en uno grande delega su issue, con la autonomía de cualquier otro, y anota `direct` en el pedido, aparte de `devDecision`, para que Métricas no lo cuente como un ajuste chico aprobado.

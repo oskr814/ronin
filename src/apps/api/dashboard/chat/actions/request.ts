@@ -1,7 +1,9 @@
+import { isWorkspaceItem } from '@platform/actions/catalog/chat.js';
+import type { Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
 import { getUser } from '@domains/access/accounts.js';
 import { can } from '@domains/access/team.js';
-import type { ChatAction, ChatActionCard } from '@domains/chat/actions/store.js';
+import { moveChatAction, type ChatAction, type ChatActionCard } from '@domains/chat/actions/store.js';
 import { issueName, TEAM_HELD } from '@domains/portal/requests.js';
 import { writeToPerson } from '@domains/portal/team-conversation.js';
 import type { PortalRequest } from '@domains/portal/types.js';
@@ -9,6 +11,7 @@ import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { decideRequest, NOT_WAITING, requestSeen, waitsDecision, type HowDecided } from '@apps/api/dashboard/requests/decide.js';
 import { requestNumber } from '../requests.js';
+import { workspaceActionsOf, workspaceIdOf } from '../workspace.js';
 import { NO_PERMISSION } from './check.js';
 
 // What the chat of a request asks for (#1467): how to do it, on a card the
@@ -45,6 +48,36 @@ const DECIDED: Record<HowDecided, { title: string; label: string }> = {
 
 async function nameOf(r: PortalRequest): Promise<string> {
   return (await getUser(r.userId))?.name.split(' ')[0] || 'la persona';
+}
+
+// tone: keep, an answer to the agent.
+export const NO_REQUEST = 'Falta `request`: qué pedido se decide, como P-12.';
+
+export const ONLY_THIS_REQUEST = 'Desde aquí se decide el pedido de esta página. Otro se decide desde el chat del workspace.';
+
+const NOT_OFFERED = 'Aquí no se ofrece eso.';
+
+const FROM_WORKSPACE = 'workspace';
+
+// The row aimed at the request it decides, or why not (#1500): the
+// workspace's chat names it, found with the access of who wrote the message,
+// and from there it's the request's own: its checks, its card and its result.
+// Null when it isn't there to take any more.
+export async function aimRequest(db: Db, row: ChatAction, person: Person): Promise<{ row: ChatAction } | { why: string } | null> {
+  const given = typeof row.input.request === 'string' ? row.input.request : '';
+  if (!isWorkspaceItem(row.item)) return given && given !== row.item ? { why: ONLY_THIS_REQUEST } : { row };
+  if (!given) return { why: NO_REQUEST };
+
+  const listed = await workspaceActionsOf(db, workspaceIdOf(row.item), person.access);
+  if (!listed.some((a) => a.id === row.action)) return { why: NOT_OFFERED };
+
+  const r = await requestSeen(person.access, requestNumber(given));
+  if (!r) return { why: NOT_THERE };
+
+  // `from` keeps where it was asked, for its card and its retries: the agent can't pass it (the schema is strict).
+  const aimed = await moveChatAction(db, row.id, ['asking'], 'asking', { item: given, repo: r.repo, input: { ...row.input, from: FROM_WORKSPACE } });
+
+  return aimed && { row: aimed };
 }
 
 type Found = { r: PortalRequest } | { why: string };
@@ -100,7 +133,10 @@ export async function requestCard(row: ChatAction, person: Person): Promise<{ ca
   }
   const { title, label } = DECIDED[how];
 
-  return { card: { title: `${title}: P-${r.number}`, button: title, ...(value ? { text: { label, value } } : {}), notes: [] }, waits: false };
+  // Asked from the workspace's chat, it names the request, linking to its page.
+  const item = row.input.from === FROM_WORKSPACE ? { item: { id: row.item, title: r.title } } : {};
+
+  return { card: { title: `${title}: P-${r.number}`, button: title, ...item, ...(value ? { text: { label, value } } : {}), notes: [] }, waits: false };
 }
 
 // What the card says once it's done.
