@@ -1,7 +1,10 @@
 import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { openGate } from '@platform/agents/egress/gate.js';
 import { programPath } from '@platform/agents/program/pins.js';
 import { config } from '@platform/config/config.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
@@ -75,7 +78,7 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
     mutable.connectionsKey = savedKey;
   });
 
-  const run = async (prompt: string, task: Partial<AgentTask> = {}) => {
+  const run = async (prompt: string, task: Partial<AgentTask> = {}, env: Record<string, string> = {}) => {
     const steps: AgentStep[] = [];
     const stats: AgentStats = {};
     const result = await agent.run(
@@ -88,7 +91,7 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
         onStats: (s) => Object.assign(stats, s),
         ...task,
       },
-      { path: worktree, env: QUIET },
+      { path: worktree, env: { ...QUIET, ...env } },
     );
 
     return { result, steps, stats };
@@ -109,6 +112,41 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
     expect(stats).toMatchObject({ sessionId: expect.any(String), outputTokens: 20 });
     expect(new Set(api.asked.map((a) => a.auth))).toEqual(new Set(['Bearer sk-prueba']));
     expect(api.asked[0]!.body.model).toBe(model);
+  });
+
+  // What sends its way out through ronin (agents/egress/): both programs have to heed it.
+  it('calls its model through the proxy its environment names', async () => {
+    // Arrange: a proxy that knows where a site that doesn't exist is.
+    const sites: string[] = [];
+    const proxy = createServer((req, res) => {
+      const url = new URL(req.url!);
+      sites.push(url.hostname);
+      const { hostname: host, port } = new URL(api.url);
+      const out = request({ host, port, path: `${url.pathname}${url.search}`, method: req.method, headers: req.headers }, (answer) => {
+        res.writeHead(answer.statusCode!, answer.headers);
+        answer.pipe(res);
+      });
+      req.pipe(out);
+    });
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done));
+    const gate = await openGate(() => {});
+    const own = gate.env.HTTP_PROXY!;
+    const mine = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    const env = Object.fromEntries(Object.entries(gate.env).map(([name, value]) => [name, value === own ? mine : value]));
+    await db()
+      .updateTable('connections')
+      .set({ config: JSON.stringify({ account: 'gateway-1', baseUrl: 'http://modelos.invalid' }) })
+      .execute();
+
+    // Act
+    const { result } = await run('Hola dato-lejano', {}, env);
+    proxy.closeAllConnections();
+    proxy.close();
+    await gate.close();
+
+    // Assert
+    expect(result).toMatchObject({ status: 'succeeded', output: 'Vi: dato-lejano' });
+    expect(new Set(sites)).toEqual(new Set(['modelos.invalid']));
   });
 
   it('goes on with a session, and on a copy of it', async () => {

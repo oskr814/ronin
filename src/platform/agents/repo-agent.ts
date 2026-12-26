@@ -7,7 +7,8 @@ import { CodexAgent } from '../integrations/codex/agent.js';
 import type { AgentIntegration, LiveAgent, LiveAgentOptions } from '../integrations/contract/agent.js';
 import { agentQuotaKey } from './agent-names.js';
 import { requireAgentUser } from './agent-user.js';
-import { activeRepo, type RepoEntry } from './repo-context.js';
+import { withEgress } from './egress/with-egress.js';
+import { activeRepo, currentRepo, type RepoEntry } from './repo-context.js';
 
 // The agent a repo's tasks run on (#501, S3; #921): its workspace's
 // default agent, Claude's or Codex's account, behind the agent role's
@@ -76,7 +77,15 @@ export function repoAgent(entry: AccountOf = repoOrNone()): AgentIntegration {
 export function liveAgent(opts: LiveAgentOptions, agent: AgentIntegration = repoAgent()): LiveAgent {
   requireAgentUser(opts.user);
 
-  return agent.live(opts);
+  return agent.live({ ...opts, within: (run) => repoEgress(opts.label, run) });
+}
+
+// What an agent of the repo runs inside of: its way out to the Internet.
+export function repoEgress<T>(label: string, run: (env: Record<string, string>) => Promise<T>): Promise<T> {
+  const repo = currentRepo();
+  const { kind, account } = repoAccount(repo);
+
+  return withEgress({ repo, kind, account, label }, run);
 }
 
 function repoOrNone(): RepoEntry | null {

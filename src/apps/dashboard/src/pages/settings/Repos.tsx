@@ -4,6 +4,7 @@ import { useRepoColor, useShell, useWords } from '@apps/dashboard/src/shell/hook
 import { AppCard } from './components/Repo/AppCard.js';
 import { Crumbs } from './components/Repo/Crumbs.js';
 import { Deploys } from './components/Repo/Deploys.js';
+import { Egress } from './components/Repo/Egress.js';
 import { ManifestCard } from './components/Repo/Manifest.js';
 import { onCommit, Row, Sec, Switch, useChange } from './parts.js';
 import { repoShort, type Repos } from './model.js';
@@ -289,6 +290,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
           }
         />
       </Sec>
+      <Egress r={r} save={save} />
       <Deploys repo={repo} r={r} w={w} save={save} />
     </>
   );

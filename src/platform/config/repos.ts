@@ -1,4 +1,5 @@
 import type { RepoEntry, AgentDefaults, DeployConfig, PortalRepoConfig } from '../agents/repo-context.js';
+import { allowedHost, MAX_EGRESS_HOSTS } from '../agents/egress/hosts.js';
 import { isLevel, type Level, type LevelMap } from './levels.js';
 import { log } from '../logger.js';
 import { getDb } from '../db/db.js';
@@ -78,6 +79,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     autoMerge,
     mergeAsAdmin,
     concurrency,
+    egressHosts,
     apiFallback,
     model,
     appManifest,
@@ -127,6 +129,12 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     throw new Error(`${where}.concurrency debe ser un entero entre 1 y ${MAX_REPO_CONCURRENCY} si está presente`);
   }
   if (
+    egressHosts !== undefined &&
+    (!Array.isArray(egressHosts) || egressHosts.length > MAX_EGRESS_HOSTS || egressHosts.some((h) => typeof h !== 'string' || allowedHost(h) !== h))
+  ) {
+    throw new Error(`${where}.egressHosts debe ser una lista de hasta ${MAX_EGRESS_HOSTS} sitios, p. ej. docs.example.com o *.example.com`);
+  }
+  if (
     model !== undefined &&
     (typeof model !== 'object' ||
       model === null ||
@@ -154,6 +162,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     ...(autoMerge !== undefined ? { autoMerge } : {}),
     ...(mergeAsAdmin !== undefined ? { mergeAsAdmin } : {}),
     ...(concurrency !== undefined ? { concurrency: concurrency as number } : {}),
+    ...(egressHosts !== undefined ? { egressHosts: egressHosts as string[] } : {}),
     ...(model !== undefined ? { model: model as NonNullable<RepoEntry['model']> } : {}),
     ...(appManifest !== undefined ? { appManifest: appManifest as NonNullable<RepoEntry['appManifest']> } : {}),
   };

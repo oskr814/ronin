@@ -236,47 +236,49 @@ export class LiveClaude implements LiveAgent {
   start(): Promise<void> {
     const { opts } = this;
     const args = liveArgs(opts);
-    const env = liveEnv(process.env, opts.user, opts.env);
+    const within: NonNullable<LiveAgentOptions['within']> = opts.within ?? ((run) => run({}));
 
     return new Promise((resolveStart, rejectStart) => {
       const keep = opts.configDir ? { dir: opts.configDir } : {};
-      this.ended = withClaudeConfig(
-        opts.account,
-        opts.claudeConfigDir || undefined,
-        opts.user ?? undefined,
-        env,
-        opts.label,
-        async (runEnv) => {
-          let exited!: () => void;
-          const gone = new Promise<void>((done) => {
-            exited = done;
-          });
-          try {
-            this.stream = await spawnClaudeStream({
-              command: opts.command,
-              cwd: opts.cwd,
-              args,
-              env: runEnv,
-              label: opts.label,
-              ...(opts.user ? { runAs: opts.user } : {}),
-              ...(opts.onSpawn ? { onSpawn: opts.onSpawn } : {}),
-              onEvent: (event) => this.handle(event),
-              onExit: (why) => {
-                this.stream = null;
-                this.finishTurn({ ok: false, reply: why });
-                for (const listener of this.exitListeners) listener(why);
-                exited();
-              },
+      const up = (more: Record<string, string>) =>
+        withClaudeConfig(
+          opts.account,
+          opts.claudeConfigDir || undefined,
+          opts.user ?? undefined,
+          liveEnv(process.env, opts.user, { ...more, ...opts.env }),
+          opts.label,
+          async (runEnv) => {
+            let exited!: () => void;
+            const gone = new Promise<void>((done) => {
+              exited = done;
             });
-          } catch (error) {
-            rejectStart(error);
-            return;
-          }
-          resolveStart();
-          await gone;
-        },
-        keep,
-      ).catch(rejectStart);
+            try {
+              this.stream = await spawnClaudeStream({
+                command: opts.command,
+                cwd: opts.cwd,
+                args,
+                env: runEnv,
+                label: opts.label,
+                ...(opts.user ? { runAs: opts.user } : {}),
+                ...(opts.onSpawn ? { onSpawn: opts.onSpawn } : {}),
+                onEvent: (event) => this.handle(event),
+                onExit: (why) => {
+                  this.stream = null;
+                  this.finishTurn({ ok: false, reply: why });
+                  for (const listener of this.exitListeners) listener(why);
+                  exited();
+                },
+              });
+            } catch (error) {
+              rejectStart(error);
+              return;
+            }
+            resolveStart();
+            await gone;
+          },
+          keep,
+        );
+      this.ended = within(up).catch(rejectStart);
     });
   }
 

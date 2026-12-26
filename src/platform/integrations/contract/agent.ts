@@ -159,6 +159,9 @@ export interface LiveAgentOptions {
   env?: Record<string, string>;
   // Its pid, as soon as it starts: the actions server answers only it.
   onSpawn?: (pid: number) => void;
+  // What its process lives inside of, with more for its environment: its way
+  // out to the Internet (agents/egress/).
+  within?: <T>(run: (env: Record<string, string>) => Promise<T>) => Promise<T>;
 }
 
 export interface TurnResult {

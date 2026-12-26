@@ -61,6 +61,9 @@ export interface RepoEntry {
   // doesn't let its author approve) merged with --admin, for a repo whose
   // branch protection asks for an approval on GitHub. Off unless true.
   mergeAsAdmin?: boolean;
+  // The sites its agents may go out to besides the ones that always go
+  // (agents/egress/hosts.ts): a host, or `*.` and a host for all under it.
+  egressHosts?: string[];
   // How many agent tasks of this repo run at once (platform/locks/locks.ts's slots):
   // each repo has its own queue, so one with a lot assigned never holds
   // another back. Absent: General's (Ajustes → General).

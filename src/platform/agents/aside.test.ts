@@ -12,7 +12,10 @@ vi.mock('./agent-user.js', () => ({
 const runAgent = vi.fn<(task: AgentTask, workspace: AgentWorkspace) => Promise<string>>();
 vi.mock('./repo-agent.js', async () => {
   const { agentOf } = await import('./testing.js');
-  return { repoAgent: () => agentOf((task, workspace) => runAgent(task, workspace)) };
+  return {
+    repoAgent: () => agentOf((task, workspace) => runAgent(task, workspace)),
+    repoEgress: (_label: string, run: (env: Record<string, string>) => Promise<unknown>) => run({}),
+  };
 });
 
 const { askAside } = await import('./aside.js');
@@ -43,7 +46,7 @@ describe('askAside', () => {
     const answer = await askAside(task, '/repos/x/ronin-worktrees/exploration-1');
 
     expect(answer).toBe('exploración: agregar algo');
-    expect(runAgent.mock.calls[0][1]).toEqual({ path: '/repos/x/ronin-worktrees/exploration-1' });
+    expect(runAgent.mock.calls[0][1]).toEqual({ path: '/repos/x/ronin-worktrees/exploration-1', env: {} });
   });
 
   it('gives the user back when the call fails', async () => {

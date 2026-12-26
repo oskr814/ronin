@@ -447,6 +447,15 @@ export interface LiveRequestsTable {
 }
 
 // The last version each person was told about (0131, #1357).
+// The sites a repo's agents went out to outside its list (agents/egress/seen.ts).
+export interface EgressHostsTable {
+  repo: string;
+  host: string;
+  runs: Generated<number>;
+  last_label: string;
+  last_at: ColumnType<Date, never, unknown>;
+}
+
 export interface SeenVersionsTable {
   login: string;
   version: string;
@@ -1475,6 +1484,7 @@ export interface Database {
   chat_gaps: ChatGapsTable;
   spec_sessions: SpecSessionsTable;
   follows: FollowsTable;
+  egress_hosts: EgressHostsTable;
   seen_versions: SeenVersionsTable;
   spec_messages: SpecMessagesTable;
   staged_changes: StagedChangesTable;
