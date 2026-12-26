@@ -14,10 +14,12 @@ import {
   changeWorkspaceSlug,
   setWorkspaceAgent,
   WorkspaceError,
+  type WorkspaceView,
 } from '@domains/workspaces/workspaces.js';
 import { cloneIfMissing } from '@platform/git/clone.js';
 import { claudeAccountToken, normalizeClaudeToken, removeClaudeAccountToken, setClaudeAccountToken, validClaudeToken } from '@platform/claude/claude-tokens.js';
 import { claudeConnectionOf } from '@platform/integrations/registry/credentials.js';
+import { GATEWAY_KIND } from '@platform/integrations/claude/gateway.js';
 import { log } from '@platform/logger.js';
 import { accountName } from '@platform/claude/claude-usage.js';
 import { notifyChange } from '@platform/events/changes.js';
@@ -197,6 +199,14 @@ async function freeInstallationClaude(db: Querier): Promise<string | null> {
   return used ? null : account;
 }
 
+// The workspace's Claude account: not a gateway (#1302), which has its key
+// and its own way out (gateways.ts), even when it's the default one.
+function subscriptionOf(w: WorkspaceView) {
+  const accounts = w.agents.filter((a) => a.integration === 'claude' && a.kind !== GATEWAY_KIND);
+
+  return accounts.find((a) => a.default) ?? accounts[0];
+}
+
 // A workspace's Claude (#713): its account is its token. Pasted, it goes to
 // the account that runs its tasks; without one, to a new account of the
 // workspace's, which then runs them. One with its token refuses another:
@@ -207,9 +217,7 @@ export async function connectWorkspaceClaude(login: string, slug: string, body: 
   if (!validClaudeToken(token)) throw new SettingsError('Ese no es un token de Claude: pega el que empieza con sk-ant-oat, el que da claude setup-token.');
   const w = (await listWorkspaces(db)).find((x) => x.slug === slug);
   if (!w) throw new SettingsError(`no hay un workspace ${slug}`, { status: 404 });
-  // Its Claude accounts only: a Codex one (#921) isn't this page's.
-  const claude = w.agents.filter((a) => a.integration === 'claude');
-  const current = claude.find((a) => a.default) ?? claude[0];
+  const current = subscriptionOf(w);
   requireProgram('claude');
   if (current?.account && (await claudeAccountToken(current.account)))
     throw new SettingsError(`${w.name} ya tiene su cuenta de Claude (${current.account}) con su token: quítala antes de conectar otra`, { status: 409 });
@@ -252,8 +260,7 @@ export async function removeWorkspaceClaude(login: string, slug: string): Promis
   const all = await listWorkspaces(db);
   const w = all.find((x) => x.slug === slug);
   if (!w) throw new SettingsError(`no hay un workspace ${slug}`, { status: 404 });
-  const claude = w.agents.filter((a) => a.integration === 'claude');
-  const current = claude.find((a) => a.default) ?? claude[0];
+  const current = subscriptionOf(w);
   if (!current) throw new SettingsError(`${w.name} no tiene una cuenta de Claude`, { status: 404 });
   const shared = all.some((x) => x.slug !== slug && x.agents.some((a) => a.id === current.id));
   if (!shared && current.account) await removeClaudeAccountToken(current.account, login);
