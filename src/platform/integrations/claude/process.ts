@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { stopOnAbort } from '../stop-child.js';
 import { log } from '@platform/logger.js';
+import { noteUse } from '@platform/agents/program/uninstall.js';
 import {
   limitResetOf,
   rateLimitHint,
@@ -308,6 +309,7 @@ export function spawnClaude(run: ClaudeProcess): Promise<ClaudeOutcome> {
       ...(run.runAs ? { uid: run.runAs.uid, gid: run.runAs.gid } : {}),
     });
 
+    noteUse('claude', child);
     if (child.pid !== undefined) run.onSpawn?.(child.pid);
     // One that ends before reading it all (EPIPE) says why on its own.
     child.stdin.on('error', () => {});
@@ -450,6 +452,7 @@ export function spawnClaudeStream(opts: ClaudeStreamOptions): Promise<ClaudeStre
       stdio: ['pipe', 'pipe', 'pipe'],
       ...(opts.runAs ? { uid: opts.runAs.uid, gid: opts.runAs.gid } : {}),
     });
+    noteUse('claude', child);
     const closed = new Promise<void>((done) => child.once('close', () => done()));
     const read = makeLineBuffer((line) => {
       let event: any;

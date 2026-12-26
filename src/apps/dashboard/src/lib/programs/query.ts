@@ -34,5 +34,6 @@ export function usePrograms() {
     of: (kind: string) => query.data?.programs.find((p) => p.kind === kind),
     install: (kind: string) => put(ok(client.api.programs[':kind'].install.$post({ param: { kind } }))),
     cancel: (kind: string) => put(ok(client.api.programs[':kind'].cancel.$post({ param: { kind } }))),
+    uninstall: (kind: string) => put(ok(client.api.programs[':kind'].uninstall.$post({ param: { kind } }))),
   };
 }

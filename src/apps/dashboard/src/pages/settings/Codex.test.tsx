@@ -59,6 +59,8 @@ const program = (over: object) => ({
   retryAt: null,
   used: false,
   waiting: 0,
+  workspaces: [],
+  frees: null,
   ...over,
 });
 
@@ -165,6 +167,29 @@ describe('Ajustes → a workspace → Codex (#1019)', () => {
     expect([screen.queryByText('Iniciar sesión'), screen.queryByText('Agregar un gateway')]).toEqual([null, null]);
     fireEvent.click(screen.getByRole('button', { name: 'Instalar' }));
     await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['/api/programs/codex/install']));
+  });
+
+  it('is uninstalled once no workspace has it connected (#1488)', async () => {
+    programs = [program({ step: 'installed', frees: 412_000_000 })];
+    const asked = vi.fn(() => true);
+    vi.stubGlobal('confirm', asked);
+
+    show({ integration: 'codex' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Desinstalar' }));
+
+    await waitFor(() => expect(calls.map((c) => c.path)).toEqual(['/api/programs/codex/uninstall']));
+    expect(asked).toHaveBeenCalledWith(
+      '¿Desinstalar Codex? Se quita de toda la instalación, no solo de este workspace, y libera 412 MB. Se puede volver a instalar.',
+    );
+  });
+
+  it('says where it is connected instead of offering to uninstall it (#1488)', async () => {
+    programs = [program({ step: 'installed', used: true, workspaces: ['Contoso', 'Northwind'] })];
+
+    show({ integration: 'codex' });
+
+    await screen.findByText(/conectado en Contoso y Northwind/);
+    expect(screen.queryByRole('button', { name: 'Desinstalar' })).toBeNull();
   });
 
   it('keeps its account in sight while an update installs (#1381)', async () => {

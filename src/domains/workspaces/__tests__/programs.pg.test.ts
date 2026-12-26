@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -11,6 +12,8 @@ import type { DashboardEnv } from '@domains/access/types.js';
 useTestDb(['quotas', 'blocks', 'workspace_agents', 'workspaces', 'connections']);
 
 const { getDb } = await import('@platform/db/db.js');
+const { missingProgram } = await import('@platform/agents/program/programs.js');
+const { noteUse } = await import('@platform/agents/program/uninstall.js');
 const { placeOf } = await import('@platform/agents/program/pins.js');
 const { answersWhen, waitNotice, canLaunch, quotaWaitText, quotaWait } = await import('@platform/quotas/gate.js');
 const { withActiveRepo } = await import('@platform/agents/repo-context.js');
@@ -18,8 +21,8 @@ const { agentsInUse, programsRoutes, programsView, requireProgram } = await impo
 
 const NOW = new Date('2026-12-24T12:03:00Z');
 
-const connect = (credential: string | null) =>
-  getDb()
+const connect = async (credential: string | null, workspace: string | null = 'Northwind') => {
+  const { id } = await getDb()
     .insertInto('connections')
     .values({
       integration: 'claude',
@@ -30,7 +33,17 @@ const connect = (credential: string | null) =>
       credential_sealed: credential,
       config: '{}',
     })
-    .execute();
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  if (!workspace) return;
+
+  const { id: workspaceId } = await getDb()
+    .insertInto('workspaces')
+    .values({ slug: workspace.toLowerCase(), name: workspace, issues_scope: '{}' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await getDb().insertInto('workspace_agents').values({ workspace_id: workspaceId, connection_id: id }).execute();
+};
 
 const block = (id: string, resource: string) =>
   getDb()
@@ -116,6 +129,58 @@ describe('the programs, for the dashboard', () => {
     const asked = await app.request('/claude/install', { method: 'POST', headers: { 'content-type': 'application/json' } }, env);
 
     expect([seen.status, asked.status]).toEqual([200, 403]);
+  });
+});
+
+describe('uninstalling a program (#1488)', () => {
+  const app = programsRoutes({ installed: async () => {} });
+  const as = (admin: boolean) => ({ access: { admin }, session: { login: 'ana-dev' } }) as unknown as DashboardEnv['Bindings'];
+  const ask = (admin = true) => app.request('/claude/uninstall', { method: 'POST', headers: { 'content-type': 'application/json' } }, as(admin));
+
+  it('takes it out, and it does not come back on its own: a credential in no workspace runs nothing', async () => {
+    await connect('sellado', null);
+    put();
+
+    const answer = await ask();
+
+    expect(answer.status).toBe(200);
+    expect(((await answer.json()) as { programs: unknown[] }).programs[0]).toMatchObject({ step: 'missing', used: false, frees: null });
+    expect(await agentsInUse(getDb())).toEqual([]);
+  });
+
+  it('is refused while a workspace has it connected, and says which', async () => {
+    await connect('sellado');
+    put();
+
+    const answer = await ask();
+
+    expect(answer.status).toBe(409);
+    expect(await answer.text()).toContain('Claude Code está conectado en Northwind: primero se quita esa conexión.');
+    expect(missingProgram('claude')).toBeNull();
+  });
+
+  it('is refused to who is not an admin, who does not see the names of the workspaces either', async () => {
+    await connect('sellado');
+    put();
+
+    const seen = async (admin: boolean) => ((await (await app.request('/', {}, as(admin))).json()) as { programs: unknown[] }).programs[0];
+
+    expect((await ask(false)).status).toBe(403);
+    expect(await seen(false)).toMatchObject({ used: true, workspaces: [], frees: null });
+    expect(await seen(true)).toMatchObject({ used: true, workspaces: ['Northwind'], frees: null });
+  });
+
+  it('is refused while it runs, or when it is not there', async () => {
+    expect((await ask()).status).toBe(409);
+    put();
+    const child = new EventEmitter();
+    noteUse('claude', child);
+
+    const running = await ask();
+    child.emit('close', 0);
+
+    expect([running.status, await running.text()]).toEqual([409, expect.stringContaining('está en uso')]);
+    expect((await ask()).status).toBe(200);
   });
 });
 

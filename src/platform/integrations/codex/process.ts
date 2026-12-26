@@ -2,13 +2,19 @@ import { sizeOf, type ModelSize } from '@platform/config/model-size.js';
 import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 // The app-server of a conversation (live.ts) starts here too: only this file starts codex.
-export { spawn as spawnCodexProcess };
+export const spawnCodexProcess = ((...args: Parameters<typeof spawn>) => {
+  const child = spawn(...args);
+  noteUse('codex', child);
+
+  return child;
+}) as typeof spawn;
 export type CodexChild = ChildProcessWithoutNullStreams;
 // One without stdin, as the login runs (login.ts).
 export type CodexProcessHandle = ChildProcess;
 import { relative } from 'node:path';
 import { stopOnAbort } from '../stop-child.js';
 import { log } from '@platform/logger.js';
+import { noteUse } from '@platform/agents/program/uninstall.js';
 import { sealedAgentEnv } from '@platform/agents/sealed-env.js';
 import type { AgentRunUser, AgentStats, AgentStep } from '../contract/agent.js';
 import type { CodexTokens } from './quota.js';
@@ -183,7 +189,7 @@ export function spawnCodex(run: CodexProcess): Promise<CodexOutcome> {
   const { command, label } = run;
 
   return new Promise((resolve, reject) => {
-    const child = spawn(command, run.args, {
+    const child = spawnCodexProcess(command, run.args, {
       cwd: run.cwd,
       env: run.env,
       stdio: ['pipe', 'pipe', 'pipe'],
