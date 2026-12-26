@@ -13,6 +13,7 @@ import type {
   ChatSessionChosen,
   ChatView,
 } from '@apps/api/dashboard/chat/types.js';
+import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // The chat with ronin in the right column (#1078), as the dashboard reads
 // and writes it (#1079): the open item's conversation, or the workspace's
@@ -101,7 +102,7 @@ export const readChatPart = (item: string, part: string) => api<ChatPartRead>(`/
 // The routes that take multipart, by hand, with the API's explanation when it refuses.
 async function post<T>(path: string, body: string | FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...(typeof body === 'string' ? { 'Content-Type': 'application/json' } : {}) };
-  const response = await fetch(path, { method: 'POST', headers, body });
+  const response = await apiFetch(path, { method: 'POST', headers, body });
   const out = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!response.ok) throw new ApiError(out?.error ?? 'No se pudo. Vuelve a intentarlo.', response.status, out);
 

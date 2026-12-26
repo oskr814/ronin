@@ -2,6 +2,7 @@ import { changed } from '@apps/dashboard/src/shell/state.js';
 import { revealChat } from '@apps/dashboard/src/shell/state/chat.js';
 import type { ChatRef, CommentRef, ShownRef } from '@apps/api/dashboard/chat/types.js';
 import { refLabel, refTitle } from '@ui/components/conversation/ref-label.js';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What the person adds to the chat from the page (#1080): a comment with a
 // click, lines by selecting them. Per item, until the message goes; a chip
@@ -11,6 +12,7 @@ export type { ChatRef, CommentRef, ShownRef };
 
 const MAX = 20;
 const added = new Map<string, ChatRef[]>();
+holdReload(() => added.size > 0);
 let lit: string | null = null;
 
 export function refKey(r: ShownRef): string {

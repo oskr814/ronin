@@ -19,6 +19,7 @@ import { loadDetail, loadRuns, refresh } from './reading.js';
 import { itemById } from './items.js';
 import { liveTextArrived } from '@apps/dashboard/src/lib/spec-live.js';
 import { chatChanged, chatTextArrived } from '@apps/dashboard/src/lib/chat/events.js';
+import { restoreOpen } from './kept.js';
 
 // ---------- routes
 // /pedidos, /pedidos/<n> (#132), /proyectos/<n> (#954), /portal (the accounts, admins only),
@@ -133,6 +134,7 @@ export async function boot() {
   S.login = null;
   // Open from the start: whatever is running right now.
   S.open = S.snap.items.filter((item) => item.status === 'running').map((item) => item.id);
+  restoreOpen();
   const from = itemFromPath();
   const fromPath = from?.id ?? null;
   // An old /i/… link, or a tracker work's with a slug its workspace had

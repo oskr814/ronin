@@ -11,7 +11,7 @@ import { handleAsker } from '../asker.js';
 import { handleDashboard } from './dashboard.js';
 import { handleGithubWebhook } from '../webhooks/github.js';
 import { GITHUB_WEBHOOK_PATHS } from './public.js';
-import { serveStatic, staticAsk, WEB_ROOT } from './static.js';
+import { filesVersion, serveStatic, staticAsk, WEB_ROOT } from './static.js';
 import { connectedGithubToken } from '@domains/access/my-accounts.js';
 import { handleLocalAuth, localHostAllowed, localOriginAllowed, type PersonalAuth } from './local-login.js';
 import { handleRunner, RUNNER_PREFIX } from './runner-api.js';
@@ -70,6 +70,7 @@ export function createTailnetHandler(auth: AuthConfig, options: TailnetOptions =
   // seconds: a page makes several requests at once.
   const sessions = cachedSessions(options.sessions ?? sessionStore);
   const personal = options.personal;
+  const version = filesVersion(root, ['index.html', 'app.css', 'theme.js']);
   // The team in Ajustes (#174, access/team.ts) on top of GitHub's answer: its admins, hidden repos and permissions.
   const accessOf: AccessOf = options.access ?? (async (session) => teamAccess(session, await loadRepos()));
   const connected = options.connected ?? connectedGithubToken;
@@ -121,6 +122,7 @@ export function createTailnetHandler(auth: AuthConfig, options: TailnetOptions =
     }
 
     if (path.startsWith('/api/')) {
+      res.setHeader('X-Dashboard-Version', version);
       const authed = personal
         ? await handleLocalAuth(req, res, path, auth, personal, sessions)
         : await handleAuth(req, res, path, auth, sessions, options.auth);

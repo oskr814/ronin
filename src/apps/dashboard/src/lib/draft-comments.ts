@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What the team writes on a spec's draft before sending it to ronin (#772):
 // comments on a piece of a file, pending until they all go together as one
@@ -34,6 +35,7 @@ export interface DraftComment {
 }
 
 const byItem = new Map<string, DraftComment[]>();
+holdReload(() => byItem.size > 0);
 const listeners = new Set<() => void>();
 const EMPTY: DraftComment[] = [];
 let next = 1;

@@ -35,6 +35,8 @@ import {
   XPL_PAGE_EVERY_MS,
   xplRows,
 } from './state.js';
+import { watchFresh } from '@apps/dashboard/src/lib/fresh.js';
+import { keepOpen } from './state/kept.js';
 
 // The dashboard (#65): the login, or the shell (the sidebar, the page, the
 // right column and the status bar) with what opens on top of it. All of
@@ -159,6 +161,7 @@ export function Shell() {
     document.addEventListener('keydown', onKey);
     addEventListener('popstate', followPath);
     const unwatch = watchFocus();
+    const unwatchFresh = watchFresh(keepOpen);
     // The chat goes over the page in a narrow window, and beside it in a wide one.
     const narrow = typeof matchMedia === 'function' ? matchMedia('(max-width: 1180px)') : null;
     narrow?.addEventListener?.('change', changed);
@@ -175,6 +178,7 @@ export function Shell() {
       document.removeEventListener('keydown', onKey);
       removeEventListener('popstate', followPath);
       unwatch();
+      unwatchFresh();
       narrow?.removeEventListener?.('change', changed);
       clearInterval(clocks);
       stop();

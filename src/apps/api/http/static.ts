@@ -57,6 +57,24 @@ export function withVersions(html: string, root: string): string {
   });
 }
 
+// A fingerprint of a page's files, sent with every answer of its API: a page
+// opened before a deploy sees it change and loads again, instead of running
+// its old code against what the new server answers (the portal's
+// src/apps/portal/src/api.ts; the dashboard's lib/fresh.ts, #1499). The
+// index.html names the built JS by its hash, so it changes with it.
+export function filesVersion(root: string, files: string[]): string {
+  const hash = createHash('sha256');
+  for (const file of files) {
+    try {
+      hash.update(readFileSync(join(root, file)));
+    } catch {
+      // Missing in a test's web root: it just doesn't count.
+    }
+  }
+
+  return hash.digest('hex').slice(0, 12);
+}
+
 // A file under root, or the app's index.html for an app route (a path with
 // no extension: /<owner>/<repo>/issues/<n>, /contrasena); anything else is a 404, and nothing
 // outside root is ever served. A release's tag in the path isn't an extension:

@@ -15,6 +15,7 @@ import { ChatMeta } from './ChatMeta.js';
 import { ChatUnsent } from './ChatUnsent.js';
 import { RefChips } from './RefChips.js';
 import { slashItems, slashKey, slashMatches, slashOf, SlashMenu, type SessionAsk, type SlashItem } from './Slash.js';
+import { useHoldReload } from '@apps/dashboard/src/lib/fresh.js';
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
@@ -39,6 +40,7 @@ export function ChatBox({ item, view }: { item: string | null; view: ChatView })
   const [slashAt, setSlashAt] = useState(0);
   const failed = useRef<{ id: string; text: string } | null>(null);
   const fills = draftFills();
+  useHoldReload(files.length > 0);
   useEffect(() => {
     setFiles([]);
     setError(null);

@@ -198,6 +198,8 @@ Descarga la imagen, comprueba que entienda la base, deja la versión en `.env` y
 
 **Si clonaste el repositorio,** los scripts y el compose son los de tu copia: corre `git pull` antes.
 
+**Las pestañas abiertas** del tablero pasan solas a la versión nueva cuando nadie las está usando o al cambiar de página. Si hay algo escrito sin enviar, esperan.
+
 **Una instalación sin `RONIN_VERSION`** construye la imagen desde su copia del repositorio, como antes de las versiones publicadas: para actualizarla, `git pull && scripts/deploy.sh`. Con `--version latest` pasa a descargarla, y con `--build` vuelve a construirla.
 
 El despliegue recrea primero `ronin`, que vuelve en segundos, y después `runner`. El runner se toma su tiempo: deja de tomar trabajos y espera a que terminen los que están corriendo, con sus agentes, antes de irse. No espera a las previews: las que estén arriba se bajan con el runner viejo, y se vuelven a pedir desde el tablero. Tampoco espera a lo que un agente dejó corriendo al terminar su corrida, como un servidor de desarrollo: ronin lo cierra cuando la corrida termina. Mientras tanto, los webhooks y el tablero siguen andando y lo que llega queda en la cola para el runner nuevo. `docker compose logs -f runner` dice a cuántos procesos espera.

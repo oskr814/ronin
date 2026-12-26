@@ -4,6 +4,7 @@ import { QuestionSteps, type Picked } from '@ui/components/conversation/Question
 import { asSteps, payload } from '../answers.js';
 import { client, params, type AskMessage, type Detail } from '../api.js';
 import { useAct } from '../useAct.js';
+import { useHoldReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What was picked, by message, while the person goes elsewhere in the page;
 // the box sends it too, with what they write (Chat.tsx).
@@ -17,6 +18,7 @@ export function Questions({ d, m, open }: { d: Detail; m: AskMessage; open: bool
   const key = `${d.number}:${m.id}`;
   const [picked, setPicked] = useState<Picked>(() => kept.get(key) ?? {});
   const { act, sending, error } = useAct();
+  useHoldReload(open && Object.keys(picked).length > 0);
   useEffect(() => {
     kept.set(key, picked);
   }, [key, picked]);

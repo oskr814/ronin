@@ -4,10 +4,12 @@ import { reread, type SnapshotItem, useSession, useShell, useWords } from '@apps
 import { addPending, dropPending, sentPending } from '@apps/dashboard/src/shell/pending.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
 import { itemParam } from '@apps/dashboard/src/pages/item/model.js';
+import { holdReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // What's being written under each conversation, per item and tab: kept
 // while the person is elsewhere, as GitHub keeps it.
 const drafts = new Map<string, string>();
+holdReload(() => [...drafts.values()].some((text) => text.trim()));
 
 // The box under the conversation (c goes to it), as GitHub has it at the
 // end of an issue or a PR: the comment goes out as the person, the same one

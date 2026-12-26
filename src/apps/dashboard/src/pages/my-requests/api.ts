@@ -1,7 +1,8 @@
 import { hc, type InferResponseType } from 'hono/client';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ApiError, jsonFetch, ok } from '@ui/api-client.js';
+import { jsonApiFetch } from '@apps/dashboard/src/lib/fresh.js';
+import { ApiError, ok } from '@ui/api-client.js';
 import type { AskerApi } from '@apps/api/asker.js';
 import { isClosed } from './model.js';
 import { showLogin } from '@apps/dashboard/src/shell/state/api.js';
@@ -9,7 +10,7 @@ import { showLogin } from '@apps/dashboard/src/shell/state/api.js';
 // The API of whoever has the role Pedidos (#1467), typed from its routes
 // (apps/api/asker.ts): only their requests and Novedades.
 
-const api = hc<AskerApi>('/', { fetch: jsonFetch }).api.portal;
+const api = hc<AskerApi>('/', { fetch: jsonApiFetch }).api.portal;
 export const client = api;
 
 export type Me = InferResponseType<typeof api.me.$get, 200>;

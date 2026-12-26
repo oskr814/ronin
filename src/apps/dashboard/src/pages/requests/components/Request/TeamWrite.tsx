@@ -4,6 +4,7 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { firstName, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { Composer } from '@ui/components/conversation/Composer.js';
+import { useHoldReload } from '@apps/dashboard/src/lib/fresh.js';
 
 // Escribirle a la persona (#353): while the team has the request and until
 // it closes, someone with the repo's actions writes to whoever asked, with
@@ -31,6 +32,7 @@ export function TeamWrite({ d }: { d: Detail }) {
   const [images, setImages] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useHoldReload(images.length > 0);
   if (!TEAM_HELD.includes(d.status) || !session.can(d.repo, 'acciones')) return null;
   const who = firstName(d.person);
 
