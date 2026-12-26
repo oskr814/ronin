@@ -95,7 +95,7 @@ Las rutas de datos las fija `compose.yml` en esos volúmenes: lo que diga `.env`
    docker compose exec ronin claude setup-token
    ```
 
-   La primera vez pregunta si instalar Claude Code, que se descarga de npm (130 MB). También se instala desde el tablero, con *Instalar* en la página de **Claude** del workspace. Ver [El programa del agente](#el-programa-del-agente).
+   La primera vez pregunta si instalar Claude Code, que se descarga de npm (162 MB). También se instala desde el tablero, con *Instalar* en la página de **Claude** del workspace. Ver [El programa del agente](#el-programa-del-agente).
 
    Abre el enlace que muestra, entra con la cuenta de Claude que corresponde y copia el token que imprime (empieza con `sk-ant-oat`, dura un año). Pégalo en el tablero, en [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), en el workspace → **Claude**, en la cuenta de esos repositorios. Sin token, las corridas de la cuenta no arrancan: el issue se bloquea y dice qué falta. ronin lo guarda cifrado y el tablero no lo vuelve a mostrar.
 
@@ -111,7 +111,7 @@ Las rutas de datos las fija `compose.yml` en esos volúmenes: lo que diga `.env`
    docker compose exec -e CLAUDE_CONFIG_DIR=/claude/<cuenta> ronin claude
    ```
 
-   **Con Codex en vez de Claude**, el agente es una cuenta de Codex y su sesión vive en el volumen `/codex`, una carpeta por cuenta. Se conecta en el tablero, en **Ajustes → Workspaces**, en el workspace → **Codex**: *Instalar* descarga Codex de npm (154 MB), y después *Iniciar sesión* da un código para ingresarlo en el navegador. Desde la terminal también se puede: pregunta si instalar Codex cuando falta, inicia sesión con un código en el navegador y elige la cuenta como el agente del workspace:
+   **Con Codex en vez de Claude**, el agente es una cuenta de Codex y su sesión vive en el volumen `/codex`, una carpeta por cuenta. Se conecta en el tablero, en **Ajustes → Workspaces**, en el workspace → **Codex**: *Instalar* descarga Codex de npm (163 MB), y después *Iniciar sesión* da un código para ingresarlo en el navegador. Desde la terminal también se puede: pregunta si instalar Codex cuando falta, inicia sesión con un código en el navegador y elige la cuenta como el agente del workspace:
 
    ```bash
    docker compose exec -e CODEX_HOME=/codex/<cuenta> ronin sh -c 'mkdir -p "$CODEX_HOME" && echo "cli_auth_credentials_store = \"file\"" > "$CODEX_HOME/config.toml" && codex login --device-auth'
