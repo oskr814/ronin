@@ -3,7 +3,7 @@ import { distrustDetails, expireDetails, expireWorkDetails } from './detail.js';
 import { expireFiles, expireReviewsOf } from './files.js';
 import { expireCommits } from './commits.js';
 import { distrustGithub, expireGithub, forgetGithub, mergedOnGithub } from './github.js';
-import { forgetOpen } from './tracker.js';
+import { expireOpen } from './tracker.js';
 import { forgetReadiness } from './service/snapshot.js';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { onChange } from '@platform/events/changes.js';
@@ -123,7 +123,7 @@ export function applyLiveEvent(event: LiveEvent): void {
   // the ones nobody delegated yet.
   if (event.type === 'tracker') {
     for (const item of Array.isArray(event.items) ? event.items : []) if (typeof item === 'string') expireWorkDetails(item);
-    forgetOpen();
+    expireOpen();
     return;
   }
   const ended = event.type === 'command' && (event.status === 'done' || event.status === 'failed');

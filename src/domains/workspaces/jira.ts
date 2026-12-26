@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { config } from '@platform/config/config.js';
+import { Remembered } from '@platform/cache/remembered.js';
 import { getDb } from '@platform/db/db.js';
 import { checkJira, openedJira, sealedJira, validSite, type JiraCheck } from '@platform/integrations/jira/credential.js';
 import { openCredential, setConnectionCredential, workspaceBySlug, type Querier } from '@platform/integrations/registry/credentials.js';
@@ -30,19 +31,18 @@ export interface JiraConnectionView {
   check: JiraCheck | null;
 }
 
-// A credential is checked against JIRA once a minute at most: each view of
-// the workspace's page reads its connection.
-const checks = new Map<string, { at: number; value: JiraCheck }>();
-async function checked(id: string, opened: string): Promise<JiraCheck> {
-  const memo = checks.get(id);
-  if (memo && Date.now() - memo.at < 60_000) return memo.value;
+// A credential is checked against JIRA once a minute at most.
+const checks = new Remembered<JiraCheck>(60_000);
+const checked = (id: string, opened: string, fresh = false): Promise<JiraCheck> =>
+  checks.get(
+    id,
+    async () => {
+      const credential = openedJira(opened);
 
-  const credential = openedJira(opened);
-  const value = credential ? await checkJira(credential) : { ok: false, error: 'La credencial guardada no es de JIRA: hay que conectarla de nuevo' };
-  checks.set(id, { at: Date.now(), value });
-
-  return value;
-}
+      return credential ? checkJira(credential) : { ok: false, error: 'La credencial guardada no es de JIRA: hay que conectarla de nuevo' };
+    },
+    { fresh },
+  );
 
 const needDb = (): Querier => getDb();
 
@@ -72,7 +72,7 @@ const where = (workspace: { slug: string; name: string }) =>
   workspace.slug === 'default' ? 'Integraciones · JIRA' : `Integraciones · ${workspace.name} · JIRA`;
 
 // What the workspace's JIRA page shows: its connection, if it has one,
-// with whether it answers, and its project.
+// with what it last answered, and its project. Doesn't ask JIRA.
 export async function jiraView(db: Querier, slug?: string | null) {
   const workspace = await workspaceBySlug(db, slug);
   const row = await workspaceConnection(db, workspace?.issues_scope);
@@ -84,12 +84,19 @@ export async function jiraView(db: Querier, slug?: string | null) {
           name: row.name,
           site: typeof row.config.site === 'string' ? row.config.site : null,
           credential: Boolean(opened),
-          check: opened ? await checked(row.id, opened) : null,
+          check: opened ? (checks.last(row.id)?.value ?? null) : null,
         },
       ]
     : [];
 
   return { connections, scope: jiraScopeOf(workspace?.issues_scope) };
+}
+
+// Asks JIRA whether the workspace's connection answers, and the projects it sees.
+export async function checkJiraOf(db: Querier, workspace: { issues_scope: unknown }, fresh = false): Promise<void> {
+  const row = await workspaceConnection(db, workspace.issues_scope);
+  const opened = row ? openCredential(row.credential_sealed, config.connectionsKey) : null;
+  if (row && opened) await checked(row.id, opened, fresh);
 }
 
 // A site, an e-mail and an API token: JIRA has to take them before they're
@@ -156,7 +163,7 @@ export async function setJiraCredential(login: string, body: Record<string, unkn
   if (!shared) {
     const value = sealedJira({ site, email, token });
     await setConnectionCredential(db, id, value, config.connectionsKey, login);
-    checks.set(id, { at: Date.now(), value: check });
+    checks.set(id, check);
   }
   await record({
     login,

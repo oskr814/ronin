@@ -25,6 +25,7 @@ vi.mock('@platform/integrations/github/rest.js', () => ({
 
 const { appCreated, appInstalled, appManifest, readState, signState, APP_EVENTS, APP_PERMISSIONS } = await import('../github-app.js');
 const { integrationsView } = await import('../integrations.js');
+const { checkIntegrations } = await import('../integration-checks.js');
 
 const KEY = 'clave-de-las-conexiones';
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -166,6 +167,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the GitHub App from Ajustes', () => {
       'GET https://api.github.com/users/ronin-tienda%5Bbot%5D',
     ]);
     expect(at.log.map((l) => l.to)).toEqual(['creada: ronin-tienda, falta instalarla', 'App ronin-tienda, instalación 777']);
+    await checkIntegrations(null);
     expect((await integrationsView()) as object).toMatchObject({
       code: { app: { slug: 'ronin-tienda', installationId: '777' }, pendingApp: null, github: { ok: true, login: 'ronin-tienda[bot]' } },
     });

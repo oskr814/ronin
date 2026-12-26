@@ -12,6 +12,7 @@ const WORKSPACE_SLUG = 'default';
 const at = vi.hoisted(() => ({
   db: null as unknown,
   log: [] as Array<{ what: string; from: string; to: string }>,
+  asked: 0,
   github: { status: 200, login: 'ronin-bot' } as { status: number; login: string; scopes?: string },
   team: {} as Record<string, object>,
 }));
@@ -31,8 +32,10 @@ vi.mock('../settings.js', async (original) => ({
   record: async (entry: { what: string; from: string; to: string }) => void at.log.push({ what: entry.what, from: entry.from, to: entry.to }),
 }));
 vi.mock('@platform/integrations/github/rest.js', () => ({
-  githubFetch: async () =>
-    new Response(JSON.stringify({ login: at.github.login }), {
+  githubFetch: async () => {
+    at.asked += 1;
+
+    return new Response(JSON.stringify({ login: at.github.login }), {
       status: at.github.status,
       headers: {
         ...(at.github.scopes === undefined ? {} : { 'x-oauth-scopes': at.github.scopes }),
@@ -40,12 +43,14 @@ vi.mock('@platform/integrations/github/rest.js', () => ({
         'x-ratelimit-limit': '5000',
         'x-ratelimit-reset': '4102444800',
       },
-    }),
+    });
+  },
 }));
 
 const { accountName } = await import('@platform/claude/claude-usage.js');
 const { prepareInstallation } = await import('@domains/model/installation.js');
 const { chooseGithubIssues, integrationsView, removeCodeCredential, removeIssues, roninIsPerson, setCodeToken } = await import('../integrations.js');
+const { checkIntegrations } = await import('../integration-checks.js');
 const { addRepoTo, addWorkspace, connectWorkspaceClaude, removeRepoFrom, removeWorkspace, removeWorkspaceClaude, workspaceAgent, workspacesView } =
   await import('../manage.js');
 
@@ -97,6 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Ajustes → Workspaces', () => {
   });
 
   it('says what each role has and what is missing, with the token answering and its quota', async () => {
+    await checkIntegrations(null);
     const view = (await integrationsView()) as Record<string, unknown>;
 
     expect(view).toMatchObject({
@@ -108,6 +114,26 @@ describe.skipIf(!TEST_DATABASE_URL)('Ajustes → Workspaces', () => {
       options: { github: true },
     });
     expect(JSON.stringify(view)).not.toContain('ghp_viejo');
+  });
+
+  it('shows GitHub connected without asking it, and what it answered once it was asked', async () => {
+    // Arrange
+    at.asked = 0;
+    at.github = { status: 401, login: '' };
+
+    // Act
+    const before = (await integrationsView()) as { code: { credential: boolean; github: unknown } };
+    const askedByThePage = at.asked;
+    await checkIntegrations(null, { only: 'github' });
+    await checkIntegrations(null, { only: 'github' });
+    const askedInAMinute = at.asked;
+    const after = (await integrationsView()) as { code: { github: unknown } };
+    await checkIntegrations(null, { only: 'github', fresh: true });
+
+    // Assert
+    expect(before.code).toMatchObject({ credential: true, github: null });
+    expect([askedByThePage, askedInAMinute, at.asked]).toEqual([0, 1, 2]);
+    expect(after.code.github).toEqual({ ok: false, error: 'GitHub no reconoce el token' });
   });
 
   // #1438: a classic token needs its scope; a fine-grained one has none, and can't read the checks.

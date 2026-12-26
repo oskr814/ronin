@@ -1,4 +1,5 @@
 import { config } from '@platform/config/config.js';
+import { Remembered } from '@platform/cache/remembered.js';
 import { getDb } from '@platform/db/db.js';
 import { fetchTransport, JiraClient } from '@platform/integrations/jira/client.js';
 import { openedJira } from '@platform/integrations/jira/credential.js';
@@ -16,8 +17,8 @@ import { jiraScopeOf } from './jira.js';
 // one project.
 //   POST /api/settings/integrations/jira/type?workspace=  { connection, type }
 
-// The project's types, read once a minute at most: each view of the page reads them.
-const reads = new Map<string, { at: number; value: Promise<WorkType[]> }>();
+// The project's types, read once a minute at most.
+const reads = new Remembered<WorkType[]>(60_000);
 
 const where = (workspace: { slug: string; name: string }) =>
   workspace.slug === 'default' ? 'Integraciones · JIRA · tipo de incidencia' : `Integraciones · ${workspace.name} · JIRA · tipo de incidencia`;
@@ -34,31 +35,27 @@ async function connectionRow(db: Querier, id: string) {
 
 // The types of the project, each with whether it's the one ronin creates
 // with. Null without a credential or a project, or when JIRA doesn't answer.
-export async function jiraTypes(db: Querier, connectionId: string, project: string): Promise<WorkType[] | null> {
+// `known`: the ones last read, without asking JIRA.
+export async function jiraTypes(db: Querier, connectionId: string, project: string, { known = false }: { known?: boolean } = {}): Promise<WorkType[] | null> {
   const row = await connectionRow(db, connectionId);
   const credential = row ? openedJira(openCredential(row.credential_sealed, config.connectionsKey)) : null;
   if (!row || !credential) return null;
 
   const key = `${connectionId}:${project}`;
-  const had = reads.get(key);
-  const types =
-    had && Date.now() - had.at < 60_000
-      ? had.value
-      : new JiraIssues({
-          connectionId,
-          client: new JiraClient(fetchTransport(credential)),
-          site: credential.site,
-          project,
-          profile: 'personal',
-          identity: null,
-          settings: async () => settingsOf((await connectionRow(db, connectionId))?.config.issues),
-        }).workTypes();
-  if (types !== had?.value) reads.set(key, { at: Date.now(), value: types });
+  if (known) return reads.last(key)?.value ?? null;
 
-  return types.catch(() => {
-    if (reads.get(key)?.value === types) reads.delete(key);
-    return null;
-  });
+  const read = () =>
+    new JiraIssues({
+      connectionId,
+      client: new JiraClient(fetchTransport(credential)),
+      site: credential.site,
+      project,
+      profile: 'personal',
+      identity: null,
+      settings: async () => settingsOf((await connectionRow(db, connectionId))?.config.issues),
+    }).workTypes();
+
+  return reads.get(key, read).catch(() => null);
 }
 
 // The type ronin creates the project's issues as: one of the project's.

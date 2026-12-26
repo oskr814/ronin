@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { type SettingsView, useSession, useSettingsView, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
@@ -12,6 +12,7 @@ import { Exploration, General, Previews } from './Values.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { ChangeContext, makeChange } from './parts.js';
 import { TourProvider } from './components/Tour/TourProvider.js';
+import { checkedOnPage, checkKeyOf, keyOf, queryOf } from './components/Integrations/query.js';
 import { setupOf, stepsOfPage } from './components/Tour/setup.js';
 import { accessKey } from './WorkspaceAccess.js';
 import type {
@@ -60,6 +61,7 @@ export interface Data {
 
 export function Settings() {
   const shell = useShell();
+  const queryClient = useQueryClient();
   const session = useSession();
   const snap = useSnapshot();
   const settingsView = useSettingsView();
@@ -128,9 +130,23 @@ export function Settings() {
   });
   const workspace = view.workspace || null;
   const integrations = useQuery({
-    queryKey: ['settings', 'integrations', workspace ?? ''],
+    queryKey: keyOf(workspace),
     enabled: ready && inWorkspace,
     queryFn: () => ok(client.api.settings.integrations.$get({ query: workspace ? { workspace } : {} })) as Promise<unknown> as Promise<IntegrationsData>,
+  });
+  // The page shows the integrations as the database has them; whether they
+  // answer is asked behind it, and what they say comes with another read.
+  // One that can't be asked changes nothing on the page.
+  const checked = checkedOnPage(view.integration);
+  useQuery({
+    queryKey: checkKeyOf(workspace, checked),
+    enabled: Boolean(integrations.data?.db && inWorkspace && checked),
+    queryFn: async () => {
+      await ok(client.api.settings.integrations.check.$get({ query: { ...queryOf(workspace).query, only: checked! } }));
+      await queryClient.invalidateQueries({ queryKey: keyOf(workspace) });
+
+      return null;
+    },
   });
   const workspaces = useQuery({
     queryKey: ['settings', 'workspaces'],

@@ -321,6 +321,24 @@ describe('JiraIssues', () => {
 });
 
 describe("reading an issue's comments", () => {
+  it('reads the issue once when its page asks for both, in whatever order', async () => {
+    // Arrange
+    const { sim, issues, ref } = await setup();
+    const made = sim.createIssue(PROJECT, { summary: 'Con comentarios' });
+    sim.addComment(made.id, sim.addUser('Beto').id, 'Hola');
+    const readsOfIt = () => sim.requests.filter((r) => r.startsWith(`GET /rest/api/3/issue/${made.id}?`)).length;
+
+    // Act
+    const [work, comments] = await Promise.all([issues.get(ref(made.id)), issues.comments(ref(made.id))]);
+    const once = readsOfIt();
+    await Promise.all([issues.comments(ref(made.id)), issues.get(ref(made.id))]);
+
+    // Assert
+    expect(work.key).toBe(made.key);
+    expect(comments[0].ref.url).toContain(`/browse/${made.key}?focusedCommentId=`);
+    expect([once, readsOfIt()]).toEqual([1, 2]);
+  });
+
   it('asks for the issue and its comments at once, by its id or its key', async () => {
     // Arrange
     const { sim, issues, ref } = await setup();

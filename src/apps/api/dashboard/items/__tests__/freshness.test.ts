@@ -15,7 +15,7 @@ vi.mock('../detail.js', () => ({
   expireWorkDetails: (id: string) => expired.push(`page ${id}`),
   distrustDetails: () => expired.push('every page'),
 }));
-vi.mock('../tracker.js', () => ({ forgetOpen: () => expired.push('queues') }));
+vi.mock('../tracker.js', () => ({ expireOpen: () => expired.push('queues') }));
 vi.mock('../files.js', () => ({
   expireFiles: (repo: string, n: number, opts?: { wait?: boolean }) => expired.push(`files ${repo}#${n}${waits(opts)}`),
   expireReviewsOf: (repo: string, n: number) => expired.push(`mine ${repo}#${n}`),

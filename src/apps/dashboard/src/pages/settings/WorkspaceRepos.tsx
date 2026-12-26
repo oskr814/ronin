@@ -73,10 +73,12 @@ export function WorkspaceRepos({ data, slug }: { data: Data; slug: string }) {
     queryKey: [...BRANCHES_KEY, slug],
     queryFn: () => ok(client.api.settings.workspaces[':slug'].repos.branches.$get({ param: { slug } })),
   });
-  // The ones the credential reaches (#1438), each with its main branch.
+  // The ones the credential reaches (#1438), each with its main branch: read once the field is used.
+  const [choosing, setChoosing] = useState(false);
   const reachable = useQuery({
     queryKey: ['settings', 'reachable-repos', slug],
-    enabled: Boolean(data.integrations?.code?.credential),
+    enabled: choosing && Boolean(data.integrations?.code?.credential),
+    staleTime: 5 * 60_000,
     queryFn: () => ok(client.api.settings.workspaces[':slug'].repos.reachable.$get({ param: { slug } })),
   });
   const offered = reachable.data?.repos ?? [];
@@ -179,7 +181,11 @@ export function WorkspaceRepos({ data, slug }: { data: Data; slug: string }) {
                 spellCheck={false}
                 placeholder="acme/tienda"
                 value={newRepo}
-                onChange={(e) => typeRepo(e.target.value)}
+                onFocus={() => setChoosing(true)}
+                onChange={(e) => {
+                  setChoosing(true);
+                  typeRepo(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && newRepo.trim()) void addRepo();
                 }}

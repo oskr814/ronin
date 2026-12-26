@@ -1,12 +1,10 @@
 import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { hasWorked } from './first-steps.js';
-import { githubFetch } from '@platform/integrations/github/rest.js';
 import { applyGithubToken, forgetGithubApp, forgetGithubCredential, useTokenLogin } from '@platform/integrations/registry/boot.js';
 import {
   githubConnection,
   clearGithubCredential,
-  codeCredential,
   connectionRow,
   openCredential,
   readinessBySlug,
@@ -21,6 +19,7 @@ import { connectionRegistry } from '@platform/integrations/registry/registry.js'
 import { notifyChange } from '@platform/events/changes.js';
 import { linearView, removeLinear, setLinearKey, setLinearTeam } from './linear.js';
 import { jiraView, removeJira, setJiraCredential, setJiraProject } from './jira.js';
+import { checkGithub, checkIntegrations, lastGithubCheck, type CheckedIntegration } from './integration-checks.js';
 import { jiraTypes, setJiraType } from './jira-settings.js';
 import { rereadTrackerStates, setTrackerStates, trackerStates, type Tracker } from './tracker-states.js';
 import { record, SettingsError } from './settings.js';
@@ -37,6 +36,7 @@ import { githubWeb } from '@platform/integrations/github/web.js';
 //   GET  /api/settings/integrations                 what each role has, and what's missing
 //   POST /api/settings/integrations/issues/github   the issues on GitHub Issues, by hand
 //   POST /api/settings/integrations/issues/remove   no issues connection: ronin stops
+//   GET  /api/settings/integrations/check           ?only=&fresh=: asks them whether they answer, behind the page
 //   POST /api/settings/integrations/code/token      { token }: another token for the code connection
 // The agents are the Claude accounts (claude-accounts.ts); the notices, the
 // mail of .env. Never a credential's value: whether there's one and whether
@@ -46,66 +46,6 @@ const WHAT = 'Integraciones';
 
 // tone: keep (repo is the scope's name in GitHub)
 const MISSING_SCOPE = 'al token le falta el scope repo: márcalo en tus tokens de GitHub, guarda y vuelve a conectarlo. Sirve el mismo.';
-
-export interface GithubCheck {
-  ok: boolean;
-  login?: string;
-  expires?: string;
-  error?: string;
-  // A fine-grained token (#1438): GitHub's API of checks doesn't take it.
-  fineGrained?: boolean;
-  // A classic token without the `repo` scope, which it needs.
-  missingScope?: boolean;
-  // The REST quota of the token, from the same answer.
-  rate?: { remaining: number; limit: number; resetAt: string };
-}
-
-// The token against GitHub: who it is, when it expires and how much quota it
-// has left, in one call.
-export async function checkGithub(token: string): Promise<GithubCheck> {
-  try {
-    const response = await githubFetch('/user', { token });
-    if (!response.ok) return { ok: false, error: response.status === 401 ? 'GitHub no reconoce el token' : `GitHub respondió ${response.status}` };
-    const header = (name: string) => response.headers.get(name);
-    const expires = header('github-authentication-token-expiration');
-    // Only a token with scopes says them: a fine-grained one has no such header.
-    const scopes = header('x-oauth-scopes');
-    const missingScope = scopes !== null && !scopes.split(',').some((s) => s.trim() === 'repo');
-    const [remaining, limit, reset] = [header('x-ratelimit-remaining'), header('x-ratelimit-limit'), header('x-ratelimit-reset')].map(Number);
-    return {
-      ok: true,
-      login: ((await response.json()) as { login?: string }).login,
-      ...(expires ? { expires } : {}),
-      ...(token.startsWith('github_pat_') ? { fineGrained: true } : {}),
-      ...(missingScope ? { missingScope } : {}),
-      ...(Number.isFinite(remaining) && Number.isFinite(limit) && Number.isFinite(reset) && limit > 0
-        ? { rate: { remaining, limit, resetAt: new Date(reset * 1000).toISOString() } }
-        : {}),
-    };
-  } catch (error) {
-    return { ok: false, error: (error as Error).message };
-  }
-}
-
-// An installation's token (#610): it answers for the repos it covers; its
-// account is the App's bot.
-export async function checkGithubApp(token: string, login: string): Promise<GithubCheck> {
-  try {
-    const response = await githubFetch('/installation/repositories?per_page=1', { token });
-    if (!response.ok) return { ok: false, error: `GitHub respondió ${response.status}` };
-    const header = (name: string) => Number(response.headers.get(name));
-    const [remaining, limit, reset] = [header('x-ratelimit-remaining'), header('x-ratelimit-limit'), header('x-ratelimit-reset')];
-    return {
-      ok: true,
-      login,
-      ...(Number.isFinite(remaining) && Number.isFinite(limit) && Number.isFinite(reset) && limit > 0
-        ? { rate: { remaining, limit, resetAt: new Date(reset * 1000).toISOString() } }
-        : {}),
-    };
-  } catch (error) {
-    return { ok: false, error: (error as Error).message };
-  }
-}
 
 const needDb = (): Querier => getDb();
 
@@ -149,6 +89,9 @@ export async function identityOf(db: Db, app: { slug: string } | null, login: st
   return person || isOwner(login) ? { kind: 'person', login, ...(person ? { person } : {}) } : { kind: 'service', login };
 }
 
+// A workspace's integrations as the database has them, with what each one
+// last answered (integration-checks.ts): never waits for GitHub, Linear or
+// JIRA. One not checked yet is null, and the page takes it as working.
 export async function integrationsView(slug?: string | null): Promise<unknown> {
   const db = getDb();
   const key = config.connectionsKey;
@@ -172,9 +115,10 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
   const isApp = code?.credential_kind === 'app';
   const app = isApp ? appConfigOf(code.config) : null;
   const pending = code?.config.pendingApp as { slug?: string } | undefined;
-  // With ronin's GitHub App (#610), its installation's token; it has no GET /user.
-  const token = code ? (isApp ? await codeCredential(db, key).catch(() => null) : openCredential(code.credential_sealed, key)) : null;
-  const github = code?.integration === 'github' && token ? await (app ? checkGithubApp(token, botLogin(app.slug)) : checkGithub(token)) : null;
+  const credential = Boolean(code && (isApp ? code.credential_sealed : openCredential(code.credential_sealed, key)));
+  const github = code && credential ? lastGithubCheck(code) : null;
+  // Not checked yet since the server started: the account it was connected with.
+  const login = github?.login ?? (credential && typeof code?.config.login === 'string' ? code.config.login : null);
 
   return {
     db: true,
@@ -192,10 +136,10 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
     code: code && {
       name: code.name,
       integration: code.integration,
-      credential: Boolean(isApp ? code.credential_sealed : token),
+      credential,
       github,
       repos,
-      identity: code.integration === 'github' && (app || github?.login) ? await identityOf(db, app, github?.login ?? null) : null,
+      identity: code.integration === 'github' && (app || login) ? await identityOf(db, app, login) : null,
       // With more than one person, ronin's identity can't be a person's own account.
       people: install().people,
       // A GitHub another workspace goes with too (#688): configuring it here gives this one its own.
@@ -215,19 +159,26 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
     // and the mapping of ronin's states to its team's (#1022).
     linear: await linearView(db, slug).then(async (linear) => ({
       ...linear,
-      states: linear.scope ? await trackerStates(db, 'linear', linear.scope.connectionId, linear.scope.teamId) : null,
+      states: linear.scope ? await trackerStates(db, 'linear', linear.scope.connectionId, linear.scope.teamId, { known: true }) : null,
     })),
     // JIRA (#501): its connection and the workspace's project, with the
     // project's issue types and the mapping of ronin's states to its statuses (#1022).
     jira: await jiraView(db, slug).then(async (jira) => ({
       ...jira,
-      types: jira.scope ? await jiraTypes(db, jira.scope.connectionId, jira.scope.projectKey) : null,
-      states: jira.scope ? await trackerStates(db, 'jira', jira.scope.connectionId, jira.scope.projectKey) : null,
+      types: jira.scope ? await jiraTypes(db, jira.scope.connectionId, jira.scope.projectKey, { known: true }) : null,
+      states: jira.scope ? await trackerStates(db, 'jira', jira.scope.connectionId, jira.scope.projectKey, { known: true }) : null,
     })),
     // Where a GitHub App's webhooks reach ronin, by default (#610).
     publicUrl: config.portal.url,
     mail,
   };
+}
+
+// The same after a change to one of them, once it has answered.
+async function checkedView(only: CheckedIntegration, slug?: string | null): Promise<unknown> {
+  await checkIntegrations(slug, { only });
+
+  return integrationsView(slug);
 }
 
 // What the Registro says the change was about: the workspace too, when there are more.
@@ -236,49 +187,49 @@ const about = async (db: Querier, workspace: { slug: string; name: string } | un
 
 export async function linearKey(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setLinearKey(login, body, slug);
-  return integrationsView(slug);
+  return checkedView('linear', slug);
 }
 
 export async function linearRemove(login: string, slug?: string | null): Promise<unknown> {
   await removeLinear(login, slug);
   notifyChange({ type: 'workspaces' });
-  return integrationsView(slug);
+  return checkedView('linear', slug);
 }
 
 export async function linearTeam(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setLinearTeam(login, body, slug);
-  return integrationsView(slug);
+  return checkedView('linear', slug);
 }
 
 export async function jiraKey(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setJiraCredential(login, body, slug);
-  return integrationsView(slug);
+  return checkedView('jira', slug);
 }
 
 export async function jiraRemove(login: string, slug?: string | null): Promise<unknown> {
   await removeJira(login, slug);
   notifyChange({ type: 'workspaces' });
-  return integrationsView(slug);
+  return checkedView('jira', slug);
 }
 
 export async function jiraProject(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setJiraProject(login, body, slug);
-  return integrationsView(slug);
+  return checkedView('jira', slug);
 }
 
 export async function jiraType(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setJiraType(login, body, slug);
-  return integrationsView(slug);
+  return checkedView('jira', slug);
 }
 
 export async function trackerStatesSave(login: string, tracker: Tracker, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setTrackerStates(login, tracker, body, slug);
-  return integrationsView(slug);
+  return checkedView(tracker, slug);
 }
 
 export async function trackerStatesRead(tracker: Tracker, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await rereadTrackerStates(tracker, body, slug);
-  return integrationsView(slug);
+  return checkedView(tracker, slug);
 }
 
 // "Usar JIRA" (#501): the workspace's issues on its JIRA project.
@@ -366,7 +317,7 @@ export async function removeCodeCredential(login: string, slug?: string | null):
     await loadIdentities(db, config.connectionsKey);
     notifyChange({ type: 'workspaces' });
     await record({ login, what: `${WHAT} · código`, from: 'el GitHub del workspace principal', to: 'el suyo, sin credencial' });
-    return integrationsView(slug);
+    return checkedView('github', slug);
   }
   const code = await connectionRow(db, own);
   if (!code || code.integration !== 'github') throw new SettingsError('el workspace no tiene su conexión de GitHub', { status: 409 });
@@ -378,7 +329,7 @@ export async function removeCodeCredential(login: string, slug?: string | null):
   await loadIdentities(db, config.connectionsKey);
   notifyChange({ type: 'workspaces' });
   await record({ login, what: `${WHAT} · código`, from: was, to: 'sin credencial' });
-  return integrationsView(slug);
+  return checkedView('github', slug);
 }
 
 export async function setCodeToken(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
@@ -413,5 +364,5 @@ export async function setCodeToken(login: string, body: Record<string, unknown>,
   await loadIdentities(db, config.connectionsKey);
   notifyChange({ type: 'workspaces' });
   await record({ login, what: `${WHAT} · código · token`, from: before ? 'guardado' : 'sin token', to: `otro, de ${check.login ?? 'GitHub'}` });
-  return integrationsView(slug);
+  return checkedView('github', slug);
 }

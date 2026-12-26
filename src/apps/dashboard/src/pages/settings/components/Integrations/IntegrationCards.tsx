@@ -6,6 +6,7 @@ import type { Data } from '@apps/dashboard/src/pages/settings/Settings.js';
 import { usePrograms, type Program } from '@apps/dashboard/src/lib/programs/query.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
 import { Chip, type Tone } from './Chip.js';
+import { works } from './query.js';
 
 type RoleKey = 'issues' | 'code' | 'agent';
 interface Card {
@@ -117,7 +118,7 @@ export function IntegrationCards({ x, data, slug }: { x: IntegrationsData; data:
       return x.issues?.integration === 'github' ? [true, '● En uso'] : x.options.github ? [null, 'Disponible'] : [null, 'Hace falta GitHub en Código'];
     if (r === 'code' && id === 'github') {
       if (!x.code?.credential) return [null, 'Falta conectar'];
-      return github?.ok ? [true, '● Conectado'] : [false, `○ ${github?.error ?? 'No responde'}`];
+      return github?.ok === false ? [false, `○ ${github.error ?? 'No responde'}`] : [true, '● Conectado'];
     }
     if (r === 'agent' && id === 'claude') {
       if (claude && claude.step !== 'installed') return PROGRAM[claude.step];
@@ -134,13 +135,13 @@ export function IntegrationCards({ x, data, slug }: { x: IntegrationsData; data:
       const scope = x.linear?.scope;
       if (x.issues?.integration === 'linear') return [true, `● En uso · ${scope?.teamKey ?? ''}`];
       if (scope) return [true, `● Conectado · ${scope.teamKey}`];
-      return x.linear?.connections.some((c) => c.check?.ok) ? [null, 'Falta el equipo'] : [null, 'Disponible'];
+      return x.linear?.connections.some(works) ? [null, 'Falta el equipo'] : [null, 'Disponible'];
     }
     if (r === 'issues' && id === 'jira') {
       const scope = x.jira?.scope;
       if (x.issues?.integration === 'jira') return [true, `● En uso · ${scope?.projectKey ?? ''}`];
       if (scope) return [true, `● Conectado · ${scope.projectKey}`];
-      return x.jira?.connections.some((c) => c.check?.ok) ? [null, 'Falta el proyecto'] : [null, 'Disponible'];
+      return x.jira?.connections.some(works) ? [null, 'Falta el proyecto'] : [null, 'Disponible'];
     }
     return [null, 'Próximamente'];
   };
