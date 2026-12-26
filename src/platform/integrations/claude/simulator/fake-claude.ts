@@ -25,6 +25,8 @@ export interface FakeClaudeScenario {
 
 export interface FakeClaudeCall {
   argv: string[];
+  // What a run read on stdin; not in the ones that ask for the models.
+  stdin?: string;
   env: Record<string, string | null>;
   uid: number | null;
 }
@@ -68,7 +70,7 @@ if (argv[argv.indexOf('--input-format') + 1] === 'stream-json' && !fs.existsSync
   process.stdin.on('end', () => process.exit(0));
   return;
 }
-fs.appendFileSync(${JSON.stringify(CALLS)}, call);
+fs.appendFileSync(${JSON.stringify(CALLS)}, JSON.stringify({ ...JSON.parse(call), stdin: fs.readFileSync(0, 'utf8') }) + '\\n');
 const scenario = fs.existsSync(${JSON.stringify(SCENARIO)}) ? JSON.parse(fs.readFileSync(${JSON.stringify(SCENARIO)}, 'utf8')) : {};
 for (const line of scenario.stdout ?? []) process.stdout.write(line + '\\n');
 for (const line of scenario.stderr ?? []) process.stderr.write(line + '\\n');

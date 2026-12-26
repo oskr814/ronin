@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { text } from 'node:stream/consumers';
 
 class FakeChildProcess extends EventEmitter {
+  stdin = new PassThrough();
   stdout = new EventEmitter();
   stderr = new EventEmitter();
   kill = vi.fn();
@@ -33,7 +36,16 @@ const failedResult = (text: string) => JSON.stringify({ type: 'result', subtype:
 async function runEmitting(lines: string[], code = 1) {
   fakeChild = new FakeChildProcess();
   spawn.mockClear();
-  const run = spawnClaude({ command: 'claude', cwd: '/tmp/wt', args: claudeArgs('prompt'), env: {}, claudeConfigDir: '', label: 'label', timeoutMs: 30_000 });
+  const run = spawnClaude({
+    command: 'claude',
+    cwd: '/tmp/wt',
+    args: claudeArgs(),
+    prompt: 'prompt',
+    env: {},
+    claudeConfigDir: '',
+    label: 'label',
+    timeoutMs: 30_000,
+  });
   await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
   for (const line of lines) emitStdout(fakeChild, line);
   fakeChild.emit('close', code);
@@ -49,7 +61,8 @@ describe('a run a person cancelled (#1192)', () => {
     const run = spawnClaude({
       command: 'claude',
       cwd: '/tmp/wt',
-      args: claudeArgs('prompt'),
+      args: claudeArgs(),
+      prompt: 'prompt',
       env: {},
       claudeConfigDir: '',
       label: 'label',
@@ -64,6 +77,24 @@ describe('a run a person cancelled (#1192)', () => {
     // Assert
     expect(await run).toMatchObject({ kind: 'failed' });
     expect(fakeChild.kill).toHaveBeenCalledExactlyOnceWith('SIGTERM');
+  });
+});
+
+describe('the prompt of a run', () => {
+  it('goes on its stdin, never among its arguments, which any process of the machine can read', async () => {
+    const run = runEmitting([], 0);
+    const written = await text(fakeChild.stdin);
+    await run;
+
+    expect(written).toBe('prompt');
+    expect(spawn.mock.calls[0][1]).not.toContain('prompt');
+  });
+
+  it('breaking on a claude that ended before reading it is not an error of its own', async () => {
+    const run = runEmitting(['Invalid API key · Please run /login']);
+    fakeChild.stdin.emit('error', new Error('write EPIPE'));
+
+    expect(await run).toMatchObject({ kind: 'login' });
   });
 });
 
@@ -149,11 +180,11 @@ describe('reading the usage limit off a run', () => {
 
 describe('claudeArgs', () => {
   it('pins the model and effort it is given, and leaves them to the Claude config when empty', () => {
-    const pinned = claudeArgs('do it', { model: 'opus', effort: 'high' }).join(' ');
+    const pinned = claudeArgs({ model: 'opus', effort: 'high' }).join(' ');
 
-    const left = claudeArgs('do it', { model: '', effort: '' });
+    const left = claudeArgs({ model: '', effort: '' });
 
-    expect(pinned).toMatch(/^-p do it /);
+    expect(pinned).toMatch(/^-p --permission-mode /);
     expect(pinned).toContain('--model opus');
     expect(pinned).toContain('--effort high');
     expect(left).not.toContain('--model');
@@ -161,14 +192,14 @@ describe('claudeArgs', () => {
   });
 
   it("goes on with the agent's session it is given (#841)", () => {
-    const args = claudeArgs('lo nuevo', { resume: 's-1' });
+    const args = claudeArgs({ resume: 's-1' });
 
     expect(args.slice(-2)).toEqual(['--resume', 's-1']);
-    expect(claudeArgs('do it')).not.toContain('--resume');
+    expect(claudeArgs()).not.toContain('--resume');
   });
 
   it('leaves a plain call without any tool or MCP server', () => {
-    const args = claudeArgs('do it', { noTools: true });
+    const args = claudeArgs({ noTools: true });
     expect(args).toContain('--strict-mcp-config');
     expect(args[args.indexOf('--tools') + 1]).toBe('');
   });
@@ -176,7 +207,7 @@ describe('claudeArgs', () => {
   // A pending wakeup keeps `claude -p` alive after the agent is done
   // (contoso#517).
   it('never lets an agent schedule work for later', () => {
-    const args = claudeArgs('do it', { pluginDir: '/plugin' });
+    const args = claudeArgs({ pluginDir: '/plugin' });
     const at = args.indexOf('--disallowedTools');
     expect(args.slice(at + 1, at + 1 + HEADLESS_DISALLOWED_TOOLS.length)).toEqual(HEADLESS_DISALLOWED_TOOLS);
     expect(HEADLESS_DISALLOWED_TOOLS).toContain('ScheduleWakeup');
@@ -184,20 +215,20 @@ describe('claudeArgs', () => {
   });
 
   it('passes an MCP config, and only that one', () => {
-    const args = claudeArgs('do it', { mcpConfigFile: '/tmp/mcp.json' });
+    const args = claudeArgs({ mcpConfigFile: '/tmp/mcp.json' });
     expect(args.join(' ')).toContain('--mcp-config /tmp/mcp.json --strict-mcp-config');
-    expect(claudeArgs('do it')).not.toContain('--mcp-config');
+    expect(claudeArgs()).not.toContain('--mcp-config');
   });
 
   it("keeps out the account's own MCP servers on every run", () => {
-    expect(claudeArgs('do it')).toContain('--strict-mcp-config');
-    expect(claudeArgs('do it', { noTools: true }).filter((a) => a === '--strict-mcp-config')).toHaveLength(1);
+    expect(claudeArgs()).toContain('--strict-mcp-config');
+    expect(claudeArgs({ noTools: true }).filter((a) => a === '--strict-mcp-config')).toHaveLength(1);
   });
 
   it("loads ronin's skills without the product repo's settings", () => {
-    const args = claudeArgs('do it', { pluginDir: '/app/plugin' });
+    const args = claudeArgs({ pluginDir: '/app/plugin' });
     expect(args.join(' ')).toContain('--plugin-dir /app/plugin --setting-sources user');
-    expect(claudeArgs('do it')).not.toContain('--plugin-dir');
+    expect(claudeArgs()).not.toContain('--plugin-dir');
   });
 });
 

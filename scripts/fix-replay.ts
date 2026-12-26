@@ -136,15 +136,14 @@ await withActiveRepo(repo, async () => {
   if (claudeConfigDir) env.CLAUDE_CONFIG_DIR = claudeConfigDir;
 
   const result = await new Promise<string>((resolve, reject) => {
-    const child = spawn(
-      config.claudeCommand,
-      claudeArgs(replayPrompt, { model: agentModelFor('fix-comments-external'), effort: agentEffortFor('fix-comments-external') }),
-      {
-        cwd: clone,
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
+    const child = spawn(config.claudeCommand, claudeArgs({ model: agentModelFor('fix-comments-external'), effort: agentEffortFor('fix-comments-external') }), {
+      cwd: clone,
+      env,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    // It may end before reading it all: its exit says why.
+    child.stdin.on('error', () => {});
+    child.stdin.end(replayPrompt);
     let final = '';
     let buffer = '';
     const log: string[] = [];

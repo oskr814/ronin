@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 
 class FakeChildProcess extends EventEmitter {
+  stdin = new PassThrough();
   stdout = new EventEmitter();
   stderr = new EventEmitter();
 }
@@ -24,7 +26,16 @@ const { claudeArgs, spawnClaude } = await import('./process.js');
 describe('a run on the limit whose quota cannot be written', () => {
   it('still ends on the limit, with the reset its output gives', async () => {
     fakeChild = new FakeChildProcess();
-    const run = spawnClaude({ command: 'claude', cwd: '/tmp/wt', args: claudeArgs('prompt'), env: {}, claudeConfigDir: '', label: 'label', timeoutMs: 30_000 });
+    const run = spawnClaude({
+      command: 'claude',
+      cwd: '/tmp/wt',
+      args: claudeArgs(),
+      prompt: 'prompt',
+      env: {},
+      claudeConfigDir: '',
+      label: 'label',
+      timeoutMs: 30_000,
+    });
     await vi.waitFor(() => expect(spawn).toHaveBeenCalled());
 
     fakeChild.stdout.emit('data', Buffer.from("You've hit your weekly limit · resets Oct 27\n"));

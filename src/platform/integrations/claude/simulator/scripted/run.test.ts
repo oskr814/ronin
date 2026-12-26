@@ -84,11 +84,13 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// A run as ronin starts one: the prompt after -p, in the worktree, with ronin-act on the PATH.
+// A run as ronin starts one: the prompt on stdin, in the worktree, with ronin-act on the PATH.
 async function claude(prompt: string, main = MAIN): Promise<{ code: number; lines: Array<Record<string, unknown>> }> {
-  const argv = ['--import', TSX, main, '-p', prompt, '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose'];
+  const argv = ['--import', TSX, main, '-p', '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose'];
   const env = { PATH: `${join(ROOT, 'bin')}:${process.env.PATH}`, HOME: dir, RONIN_ACTIONS_URL: url, RONIN_ACTIONS_TOKEN: 'token', ...gitEnv };
-  const out = await run(process.execPath, argv, { cwd: dir, env }).then(
+  const started = run(process.execPath, argv, { cwd: dir, env });
+  started.child.stdin!.end(prompt);
+  const out = await started.then(
     (r) => ({ code: 0, stdout: r.stdout }),
     (e: { code: number; stdout: string }) => ({ code: e.code, stdout: e.stdout }),
   );

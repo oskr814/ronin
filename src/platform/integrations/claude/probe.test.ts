@@ -67,7 +67,8 @@ describe('probeClaudeAccount', () => {
     const usage = await accountUsage('northwind');
     expect(usage?.sevenDay?.utilization).toBe(0.33);
     expect(usage?.probe).toEqual(out);
-    expect(calls[0].argv.slice(0, 2)).toEqual(['-p', PROBE_PROMPT]);
+    expect(calls[0].stdin).toBe(PROBE_PROMPT);
+    expect(calls[0].argv).not.toContain(PROBE_PROMPT);
     expect(calls[0].argv).toEqual(expect.arrayContaining(['--model', 'haiku', '--tools', '']));
     expect(calls[0].env.CLAUDE_CONFIG_DIR).toBe('/x/.claude-northwind');
     expect(calls[0].env.ANTHROPIC_API_KEY).toBeNull();
