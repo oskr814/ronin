@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import type { Discarded, Proposals, ProposedComment, ProposedCycle, ProposedIssue, ProposedProject } from './types.js';
 
 // What ronin's agent proposes out of a meeting's notes (#62), checked
@@ -40,7 +41,7 @@ function cycleOf(value: unknown): ProposedCycle | undefined {
 }
 
 export function parseProposals(raw: string, ctx: ProposalContext): Parsed {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('el resultado no es un objeto JSON');
   const r = parsed as Record<string, unknown>;
   const dropped: string[] = [];

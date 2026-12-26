@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { join } from 'node:path';
 import { isQuotaWait } from '@platform/quotas/gate.js';
 import { waitForQuota } from './quota.js';
@@ -96,7 +97,7 @@ export interface PortalResult {
 // usable questions or past its rounds, goes to the team: never left
 // half-decided.
 export function parsePortalResult(raw: string, questionsAsked: number, proposalsShown = 0, reproductions = 0, interviewRounds = 0): PortalResult {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('el resultado no es un objeto JSON');
   const r = parsed as Record<string, unknown>;
   const mensaje = text(r.mensaje, MAX_MESSAGE);

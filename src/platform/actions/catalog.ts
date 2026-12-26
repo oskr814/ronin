@@ -4,7 +4,8 @@ import { closingRefs } from '@platform/integrations/contract/change-body.js';
 import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
-import { RUN_READ_ACTIONS } from './catalog/reads.js';
+import { isRunRead, RUN_READ_ACTIONS } from './catalog/reads.js';
+import { refusedCredentials, refusedImages, textsOf } from './public-text.js';
 
 // The actions an agent can ask the supervisor for (#257): everything that
 // changes something outside the agent's own checkout goes through one of
@@ -409,6 +410,15 @@ export interface CheckoutState {
   onStart: boolean;
 }
 
+// What stays here: what's read, what runs in a container, and a mark on the
+// code, whose snippet has to be the line as it is.
+const STAYS_HERE: ReadonlySet<string> = new Set(['services.run', 'app.exec', 'preview.exec', 'issue.search', 'finding.confirm', 'pr.mark']);
+const isPublished = (name: ActionName) => !STAYS_HERE.has(name) && !isRunRead(name) && !name.startsWith('read.');
+
+// A whole description, written again: its images are looked at against the
+// one it replaces, where that is read (executors.ts, edit-text.ts).
+const REWRITES: ReadonlySet<string> = new Set(['pr.update-body', 'issue.update-body', 'pr.edit', 'issue.edit']);
+
 export type ValidAction = { [A in ActionName]: { name: A; input: ActionInput<A> } }[ActionName];
 
 // Throws ActionRefused with the reason the agent gets back. Pure but for
@@ -419,6 +429,13 @@ export async function validateAction(scope: RunScope, name: string, raw: unknown
   const parsed = ACTIONS[name].input.safeParse(raw ?? {});
   if (!parsed.success) throw new ActionRefused(parsed.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   const action = { name, input: parsed.data } as ValidAction;
+
+  if (isPublished(name)) {
+    for (const text of textsOf(action.input)) {
+      const refused = refusedCredentials(text) ?? (REWRITES.has(name) ? null : refusedImages(text));
+      if (refused) throw new ActionRefused(refused);
+    }
+  }
 
   const isThread = (id: number) => scope.threads.some((t) => t.commentId === id);
   if (action.name === 'pr.reply') {

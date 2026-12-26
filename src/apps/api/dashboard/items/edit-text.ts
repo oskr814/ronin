@@ -1,3 +1,4 @@
+import { refusedImages } from '@platform/actions/public-text.js';
 import { bodyKeepsWhatItMust, HELP_FOOTER_MARKER, WORK_REF_MARKER } from '@platform/integrations/contract/change-body.js';
 
 // What a new title or description asked from the chat (#1198) can't do. The
@@ -21,7 +22,7 @@ export function refusedEdit(current: string, { body }: TextEdit): string | null 
   if (current.length > MAX_READ)
     return 'La descripción es más larga de lo que se lee en el chat: cambiarla desde aquí perdería el final. Se edita en su integración.';
 
-  const lost = isRonins(current) ? bodyKeepsWhatItMust(current, body) : null;
+  const lost = (isRonins(current) ? bodyKeepsWhatItMust(current, body) : null) ?? refusedImages(body, current);
 
   return lost && `No se cambió: ${lost}.`;
 }

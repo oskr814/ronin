@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { join } from 'node:path';
 import { isProcessed } from '@platform/state/processed-comments.js';
 import { config } from '@platform/config/config.js';
@@ -171,7 +172,7 @@ export async function applyFeedback(pr: ExplorationChange, batch: string, fileCo
       outputPath,
     }),
   );
-  const parsed = JSON.parse(await host().fs.readFile(outputPath, 'utf8')) as { acciones?: FeedbackAction[] };
+  const parsed = publicJson(await host().fs.readFile(outputPath, 'utf8')) as { acciones?: FeedbackAction[] };
 
   const replies: Array<{ commentId: number; kind: 'issue' | 'review' | 'command'; body: string }> = [];
   const redo: RedoItem[] = [];

@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { SEVERITIES, SIGNALS, VIEWPORTS, type Severity, type Signal, type ViewportName } from './memory.js';
 import type { TriedTask, Candidate, Evidence, FindingImage, FindingBodyParts } from './types.js';
 import { insideDir } from '@platform/fs/inside-dir.js';
@@ -114,7 +115,7 @@ export function parseCandidate(raw: unknown, functionId: string, outDir: string)
 }
 
 export function parseFunctionResult(raw: string, functionId: string, outDir: string): { result: FunctionResult; dropped: string[] } {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   if (!isObject(parsed)) throw new Error('result.json no contiene un objeto JSON');
   const dropped: string[] = [];
   const tasks: TriedTask[] = (Array.isArray(parsed.tareas) ? parsed.tareas : []).flatMap((t: unknown): TriedTask[] => {
@@ -157,7 +158,7 @@ export const VERDICTS_JSON_CONTRACT = `{
 // A candidate the evaluator left without a verdict is dropped: the
 // evaluator is the gate, and silence doesn't pass it.
 export function parseVerdicts(raw: string, count: number): Verdict[] {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   const list = isObject(parsed) && Array.isArray(parsed.veredictos) ? parsed.veredictos : [];
   const byIndex = new Map<number, Verdict>();
   for (const v of list) {
@@ -309,7 +310,7 @@ export function replaceProposal(body: string, propuesta: string): string {
 
 // What explore-redo-after writes: the new after, inside its output dir.
 export function parseRedoResult(raw: string, outDir: string): { imagen: string; nota?: string } {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   if (!isObject(parsed)) throw new Error('el resultado no es un objeto JSON');
   const imagen = insideDir(parsed.imagen, outDir);
   if (!imagen || !/\.(png|jpe?g|html?)$/i.test(imagen)) throw new Error('el resultado no trae la imagen del después');

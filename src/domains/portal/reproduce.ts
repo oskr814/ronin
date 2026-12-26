@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isQuotaWait, quotaWait } from '@platform/quotas/gate.js';
 import { waitForQuota } from './quota.js';
@@ -122,7 +123,7 @@ function parseTest(value: unknown): ReproductionTest | undefined {
 }
 
 export function parseReproduction(raw: string, outDir: string): ReproductionOutput | { error: string } {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) throw new Error('el resultado no es un objeto JSON');
   const r = parsed as Record<string, unknown>;
   if (typeof r.error === 'string' && r.error.trim()) return { error: r.error.trim().slice(0, 1_000) };

@@ -1,3 +1,4 @@
+import { publicJson } from '@platform/actions/public-text.js';
 import { join } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
@@ -103,7 +104,7 @@ export function evidenceOf(repo: string, requests: RequestRecord[], outcomes: Ou
 export const casesIn = (e: Evidence) => e.decisions.length + e.outcomes.length;
 
 export function parseProposals(raw: string): Array<Pick<Proposal, 'kind' | 'target' | 'change' | 'why' | 'cases'>> {
-  const parsed: unknown = JSON.parse(raw);
+  const parsed: unknown = publicJson(raw);
   const list = Array.isArray(parsed) ? parsed : (parsed as { proposals?: unknown })?.proposals;
   if (!Array.isArray(list)) throw new Error('el resultado no trae "proposals"');
   const text = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, MAX_TEXT) : '');
