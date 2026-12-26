@@ -22,7 +22,7 @@ import { codeOf } from '@platform/integrations/registry/code-of.js';
 import type { LiveAccess, LiveAgent } from '@platform/integrations/contract/agent.js';
 import { asAgent } from '@platform/agents/agent-user.js';
 import { PLUGIN_DIR } from '@platform/agents/agent-task.js';
-import { repoAgent } from '@platform/agents/repo-agent.js';
+import { liveAgent, repoAgent } from '@platform/agents/repo-agent.js';
 import { keepReading, openWorkshop, refreshWorkshop, touchWorkshop, type Reading } from '@platform/agents/workshop.js';
 import { tryLockResource, unlockResource } from '@platform/locks/locks.js';
 import { log } from '@platform/logger.js';
@@ -102,21 +102,24 @@ async function main(): Promise<void> {
         task: 'pr-question' | 'live-edit' = 'pr-question',
         acting: CompanionActions,
       ) => {
-        const made = repoAgentNow.live({
-          cwd: reading.dir,
-          user: reading.user,
-          model: agentModelFor(task) || undefined,
-          effort: agentEffortFor(task) || undefined,
-          pluginDir: PLUGIN_DIR,
-          label: `companion #${pr}`,
-          access,
-          configDir: reading.agentDir,
-          ...(resume ?? {}),
-          // ronin-act always (issue.create); to edit, `git rm` (a file the change deletes) and the repository's build tools.
-          commands: access === 'edit' ? [...BUILD_COMMANDS, 'git rm', 'ronin-act'] : ['ronin-act'],
-          env: acting.env,
-          onSpawn: acting.server.bind,
-        });
+        const made = liveAgent(
+          {
+            cwd: reading.dir,
+            user: reading.user,
+            model: agentModelFor(task) || undefined,
+            effort: agentEffortFor(task) || undefined,
+            pluginDir: PLUGIN_DIR,
+            label: `companion #${pr}`,
+            access,
+            configDir: reading.agentDir,
+            ...(resume ?? {}),
+            // ronin-act always (issue.create); to edit, `git rm` (a file the change deletes) and the repository's build tools.
+            commands: access === 'edit' ? [...BUILD_COMMANDS, 'git rm', 'ronin-act'] : ['ronin-act'],
+            env: acting.env,
+            onSpawn: acting.server.bind,
+          },
+          repoAgentNow,
+        );
         made.onExit((why) => {
           if (agent === made) gone = why;
         });

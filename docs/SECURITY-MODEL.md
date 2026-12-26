@@ -48,8 +48,8 @@ Cruzan: los issues, los comentarios y las reviews, los pedidos del portal (texto
 Cruza: el proceso `claude` de cada corrida y todo lo que lance.
 
 - Toda tarea con herramientas corre sellada o con acciones: un entorno armado desde cero, sin el `.env` de ronin.
-- Cada corrida del agente corre con un usuario propio, que no comparte con otra corrida y que se limpia al terminar (sus procesos, su HOME, sus archivos temporales). `/data`, los certificados de Docker y el socket de Tailscale le quedan cerrados. Los clones de los otros repos, también.
-- Con la GitHub App configurada, el agente lee con un token de instalación de solo lectura, de una hora y de un solo repo.
+- Cada corrida del agente corre con un usuario propio, que no comparte con otra corrida y que se limpia al terminar (sus procesos, su HOME, sus archivos temporales). `/data`, los certificados de Docker y el socket de Tailscale le quedan cerrados. Los clones de los otros repos, también. Sin esos usuarios (una instalación a mano que no los configuró), ningún agente arranca.
+- El agente no recibe ningún token de GitHub, trabaje ronin como una App, con una cuenta propia o con la del dev. Lo que lee se lo pide a ronin con acciones que solo leen, siempre del repo de su corrida. En un runner de otra máquina, el token con que git trae el código lo tiene el runner, no el agente.
 - Las escrituras en GitHub las pide el agente como acciones (`ronin-act`) a un servidor por corrida que escucha solo en local, con un bearer aleatorio, valida cada llamada y solo responde a procesos de esa corrida.
 - El agente no habla con Docker. Los servicios de una tarea usan el compose de la rama base.
 - Ninguna corrida recibe el token de una persona.

@@ -1,5 +1,6 @@
 import { checkoutState, executeAction, type RunCheckout, type RunTools } from '../actions/executors.js';
 import type { RunScope } from '../actions/catalog.js';
+import { isRunRead } from '../actions/catalog/reads.js';
 import { startActionsServer, type ActionsServer } from '../actions/server.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
 import { host } from '../host/host.js';
@@ -22,7 +23,9 @@ export async function startRunActions(
   trailer?: string,
 ): Promise<ActionsServer> {
   const { push, ...rest } = scope;
-  const runScope: RunScope = { ...rest, startSha: await checkout.git(['rev-parse', 'HEAD']), ...(trailer ? { trailer } : {}) };
+  // One that only reads may have no code: a release's update runs in its output directory.
+  const commit = scope.allowed.every(isRunRead) ? {} : { startSha: await checkout.git(['rev-parse', 'HEAD']) };
+  const runScope: RunScope = { ...rest, ...commit, ...(trailer ? { trailer } : {}) };
   if (push?.mode === 'branch') {
     // Its base as a commit, and what its branch had on origin, if anything (the only thing a push may replace).
     const base = push.baseRef.startsWith('origin/') ? push.baseRef : `origin/${push.baseRef}`;

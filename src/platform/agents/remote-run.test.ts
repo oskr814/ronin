@@ -16,8 +16,6 @@ const trees = vi.hoisted(() => ({ applyTree: vi.fn(), packTree: vi.fn() }));
 vi.mock('../runners/tree.js', () => trees);
 const sessions = vi.hoisted(() => ({ packSession: vi.fn(), unpackSession: vi.fn() }));
 vi.mock('../runners/session.js', () => sessions);
-const github = vi.hoisted(() => ({ agent: 'lee' as string | null }));
-vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGithubToken: async () => ({ git: 'g', agent: github.agent }) }));
 vi.mock('../host/host.js', async (original) => {
   const real = await original<typeof import('../host/host.js')>();
   const exec = async (_: string, args: string[]) => ({
@@ -104,7 +102,6 @@ describe('a run with actions', () => {
     actions: { push: { mode: 'branch', baseRef: 'origin/main' }, allowed: ['git.push'], threads: [], triggers: [] },
     conversation: { resume: null, dir: '/c', onSession: async () => {} },
     remote: true,
-    withoutGithub: async () => 'EL ISSUE',
     ...more,
   });
   const server = { actions: vi.fn(() => [{ name: 'git.push', summary: '', inputSchema: {} }]), call: vi.fn(async () => ({ status: 200, payload: {} })) };
@@ -114,7 +111,6 @@ describe('a run with actions', () => {
     vi.resetAllMocks();
     trees.packTree.mockResolvedValue(START);
     server.call.mockResolvedValue({ status: 200, payload: {} });
-    github.agent = 'lee';
   });
 
   it('has its actions done here, on the state it brings, and says no session that is not here', async () => {
@@ -153,15 +149,6 @@ describe('a run with actions', () => {
     expect(trees.applyTree).toHaveBeenLastCalledWith('/work/pr-7', START, null);
   });
 
-  it('takes the issue in its prompt when the agent gets no GitHub credential', async () => {
-    github.agent = null;
-    runOnRunner.mockResolvedValue({ outcome: { kind: 'succeeded', output: '' }, files: [] });
-
-    await (await remoteFor(writing(), work()))!({ ...launch, prompt: 'p' }, () => {});
-
-    expect(runOnRunner.mock.calls[0][0].prompt).toBe('p\n\nEL ISSUE');
-  });
-
   it('goes on there with the session, and brings back the one it ends with', async () => {
     sessions.packSession.mockResolvedValue('antes');
     sessions.unpackSession.mockResolvedValue(true);
@@ -186,14 +173,12 @@ describe('a run with actions', () => {
     expect(sessions.unpackSession).not.toHaveBeenCalled();
   });
 
-  it('stays here when its session cannot travel, or it needs a GitHub it would not have', async () => {
+  it('stays here when its session cannot travel', async () => {
     sessions.packSession.mockResolvedValue(null);
+
     const heavy = await (await remoteFor(writing(), work()))!({ ...launch, prompt: 'p', session: { resume: 's0', dir: '/c' } }, () => {});
-    github.agent = null;
 
-    const blind = await (await remoteFor(writing({ withoutGithub: undefined }), work()))!({ ...launch, prompt: 'p' }, () => {});
-
-    expect([heavy, blind]).toEqual([null, null]);
+    expect(heavy).toBeNull();
     expect(runOnRunner).not.toHaveBeenCalled();
   });
 });

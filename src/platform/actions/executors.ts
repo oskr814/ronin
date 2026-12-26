@@ -11,6 +11,7 @@ import { findIssues } from '@platform/integrations/registry/find-issues.js';
 import { activeRepo } from '../agents/repo-context.js';
 import type { TechnicalProposal } from '../agents/scope.js';
 import { ActionRefused, prNumberOf, type CheckoutState, type RunScope, type ValidAction } from './catalog.js';
+import { executeRead, isReading } from './run-reads.js';
 import type { RunStage } from './stage.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
 import { pushTarget } from './push-target.js';
@@ -278,6 +279,8 @@ export async function executeAction(
   action: ValidAction,
   { services, app, knowledge, tasks, propose, confirm, openChange, stage, comment, openIssue }: RunTools = {},
 ): Promise<ActionResult> {
+  if (isReading(action)) return executeRead(scope, action);
+
   // What it answers on a published pull request waits for its commit (#1256).
   if (stage?.hold && (action.name === 'pr.reply' || action.name === 'pr.comment' || action.name === 'pr.resolve-thread')) {
     await stage.hold({ action, prNumber: prNumberOf(scope), triggers: scope.triggers });

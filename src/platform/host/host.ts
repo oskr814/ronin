@@ -118,14 +118,16 @@ const localFs: HostFs = {
 // from the environment: the process's is the installation's. In a repo
 // whose workspace has its own GitHub (#688), its token, unless the caller
 // already set one. Who says which is the integrations' (registry/boot.ts):
-// the host knows nothing of workspaces.
+// the host knows nothing of workspaces. Never for a git that runs as another
+// user, an agent's: its checkout's config and hooks are the agent's, and what
+// it runs there is local.
 let gitToken: () => string | null | undefined = () => null;
 export function setGitToken(provider: () => string | null | undefined): void {
   gitToken = provider;
 }
 
-function gitOptions<O extends { env?: NodeJS.ProcessEnv }>(file: string, opts: O): O {
-  if (file !== 'git' || opts.env?.GH_TOKEN !== undefined) return opts;
+function gitOptions<O extends { env?: NodeJS.ProcessEnv; uid?: number }>(file: string, opts: O): O {
+  if (file !== 'git' || opts.uid !== undefined || opts.env?.GH_TOKEN !== undefined) return opts;
   const token = gitToken();
   return token ? { ...opts, env: { ...(opts.env ?? process.env), GH_TOKEN: token } } : opts;
 }

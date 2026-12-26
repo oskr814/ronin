@@ -1,5 +1,5 @@
 import type { LiveAgent, LiveAgentOptions, TurnHooks, TurnResult } from '@platform/integrations/contract/agent.js';
-import { repoAgent } from '../repo-agent.js';
+import { liveAgent } from '../repo-agent.js';
 
 // The agent of a conversation (#841): a process for each turn, which
 // resumes the agent's session where the last one left it (--resume), and
@@ -34,7 +34,7 @@ export class TurnAgent {
     private readonly opts: TurnAgentOptions,
     // The agent's session from an earlier turn: null to start a new one.
     resume: string | null,
-    private readonly make: (opts: LiveAgentOptions) => TurnProcess = (o) => repoAgent().live(o),
+    private readonly make: (opts: LiveAgentOptions) => TurnProcess = (o) => liveAgent(o),
     private readonly keep: { idleMs?: number } = {},
   ) {
     this.session = resume;

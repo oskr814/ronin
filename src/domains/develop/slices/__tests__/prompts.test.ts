@@ -1,3 +1,4 @@
+import { RUN_READS } from '@platform/actions/catalog/reads.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fakeRepo } from '@domains/model/__tests__/fake-repo.js';
 import { AGENT_NOTES_REMINDER, COMMIT_STYLE_RULE, PR_BODY_RULE, PR_BODY_SECTIONS } from '@platform/agents/prompts.js';
@@ -141,7 +142,7 @@ describe('sliceTask — implementing with the skill (#257)', () => {
       headRef: 'ronin/228/slice-1',
       push: { mode: 'branch', baseRef: 'origin/develop' },
       pr: { base: 'develop', draft: false },
-      allowed: ['git.push', 'pr.create', 'services.up', 'services.run', 'result.report'],
+      allowed: ['git.push', 'pr.create', 'services.up', 'services.run', 'result.report', ...RUN_READS],
     });
     expect(task.actions).not.toHaveProperty('issue');
     expect(task.prompt).toContain('ronin:implement');
@@ -306,10 +307,10 @@ describe('sliceTask — implementing with the skill (#257)', () => {
 
     expect(task.actions).toMatchObject({
       pr: { base: 'develop', draft: false },
-      allowed: ['work.propose', 'git.push', 'pr.create', 'services.up', 'services.run', 'result.report'],
+      allowed: ['work.propose', 'git.push', 'pr.create', 'services.up', 'services.run', 'result.report', ...RUN_READS],
     });
     expect(task.actions).not.toHaveProperty('issue');
-    expect(task.prompt).toContain('gh issue view 228 --comments');
+    expect(task.prompt).toContain('ronin-act issue.read --number 228');
     expect(task.prompt).toContain('la referencia que cierra el issue');
     expect(task.prompt).toContain('status "done"');
     expect(task.prompt).toContain('waitingFor "answer"');
@@ -444,7 +445,7 @@ describe('sliceTask — plan (#257)', () => {
 
     await tasks!(slices);
 
-    expect(actions).toEqual({ threads: [], triggers: [], allowed: ['work.propose', 'tasks.set', 'result.report'] });
+    expect(actions).toEqual({ threads: [], triggers: [], allowed: ['work.propose', 'tasks.set', 'result.report', ...RUN_READS] });
     expect(planTasks).toHaveBeenCalledWith(228, slices);
     expect(prompt).toContain('ronin:plan-slices');
     expect(prompt).toContain('- docs/ronin/specs/a.md\n- docs/ronin/specs/b.md');

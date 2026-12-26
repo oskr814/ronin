@@ -1,5 +1,6 @@
 import { dirname } from 'node:path';
 import type { AgentTask, PreparedTask } from '@platform/agents/agent-task.js';
+import { RUN_READS } from '@platform/actions/catalog/reads.js';
 import { config } from '@platform/config/config.js';
 import type { Comment } from '@platform/commands/comment.js';
 import { fence, fenceBlock, repoUrl } from '@platform/agents/prompts.js';
@@ -50,7 +51,7 @@ async function buildCommandTask(task: CommandTask): Promise<PreparedTask> {
           threads: [],
           // Asked from the tablero (#446): its answer goes there (actions/executors.ts).
           triggers: task.trigger.filter((m) => m.kind === 'command').map((m) => ({ id: m.id, kind: m.kind })),
-          allowed: ['issue.update-body', 'issue.comment', 'result.report'],
+          allowed: ['issue.update-body', 'issue.comment', 'result.report', ...RUN_READS],
         },
         remote: true,
         prompt: [

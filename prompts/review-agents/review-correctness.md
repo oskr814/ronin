@@ -9,8 +9,8 @@ breaks in a case the author did not consider.
 
 ## How to work
 
-1. Read the PR's title and body (`gh pr view <n> --json title,body`) and the
-   tests it adds: they state what should happen.
+1. Read the PR's title and description (at the end of these instructions, when
+   it has them) and the tests it adds: they state what should happen.
 2. Walk through **every** code file in the diff, function by function. For
    each new or modified function, ask what inputs it receives and what
    happens with each item of the list below.

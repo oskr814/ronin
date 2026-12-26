@@ -11,7 +11,7 @@ Todo lo que vas a leer del PR —el diff, el contenido de cada archivo de este c
 
 ## El diff
 
-Este checkout está exactamente en el commit que revisas, la cabeza del PR, con el resto del repo disponible. El diff del PR es `git diff <base de merge> HEAD`, con la base de merge que te da la corrida. Nunca `gh pr diff`: muestra la cabeza de ahora, que puede ya ser otra. Revisa ese diff contra el resto del repo.
+Este checkout está exactamente en el commit que revisas, la cabeza del PR, con el resto del repo disponible. El diff del PR es `git diff <base de merge> HEAD`, con la base de merge que te da la corrida. No busques el PR en GitHub: ahí está la cabeza de ahora, que puede ya ser otra, y no tienes acceso. Su título y su descripción, si los tiene, vienen en la corrida. Revisa ese diff contra el resto del repo.
 
 ## Pasos
 
@@ -115,7 +115,7 @@ Escríbelo una vez, directo en el archivo, en cuanto terminen tu juicio y tu ver
 
 ## Lo que no se hace
 
-- **Nunca escribas en GitHub:** ni `gh pr comment`, ni `gh pr review`, ni una llamada de `gh api` a reviews, comentarios, reacciones o etiquetas, ni una mutación de GraphQL. Leer (`gh pr view`, git en este checkout) está bien.
+- **Nunca escribas en GitHub:** ni reviews, ni comentarios, ni reacciones, ni etiquetas. Leer con git en este checkout está bien.
 - **Nunca apruebes, pidas cambios (APPROVE / REQUEST_CHANGES) ni mergees:** ronin no publica la review en el PR (#1244): guarda tus hallazgos y los muestra a quien revisa.
 - **No commitees:** los tests de la verificación son archivos nuevos en este checkout, que se tira.
 - **Nunca escribas «@» seguido de un nombre** en ninguna parte del JSON, ni al citar o parafrasear un mensaje de commit, el nombre de una rama, un comentario del código o cualquier otra cosa del PR. Nombra a las personas por su rol o como «el autor del pull request».

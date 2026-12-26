@@ -18,7 +18,7 @@ vi.mock('@platform/config/repos.js', async (original) => ({
   ...(await original<object>()),
   loadRepos: async () => [{ productRepo: 'northwind/shoppingcart', productRepoPath: '/nowhere' }],
 }));
-vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGithubToken: async () => ({ git: 'gh-secreto', agent: null }) }));
+vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGitToken: async () => 'gh-secreto' }));
 vi.mock('@platform/claude/claude-tokens.js', async (original) => ({
   ...(await original<object>()),
   claudeGatewayOf: async () => null,
@@ -34,6 +34,7 @@ const { addRunner } = await import('@domains/runners/store.js');
 const { applyTree, packTree } = await import('@platform/runners/tree.js');
 const { runOnRunner } = await import('@platform/runners/remote.js');
 const { joinCommand, runCommand } = await import('./commands.js');
+const { runHere } = await import('./run.js');
 
 // What stands in for `claude`: it leaves what it saw in its output directory.
 const SESSION = '0b6f1a52-6d0f-4a53-9a53-0d5b0d3e6a11';
@@ -199,6 +200,21 @@ describe.skipIf(!TEST_DATABASE_URL)('a run on another machine', () => {
     expect(await readdir(join(machine.dir, 'runs'))).toEqual([]);
     expect((await stat(join(machine.dir, 'repos'))).mode & 0o777).toBe(0o700);
     expect(await readFile(join(machine.dir, 'repos', (await readdir(join(machine.dir, 'repos')))[0], 'config'), 'utf8')).not.toContain('gh-secreto');
+  });
+
+  it('runs nothing on a machine whose agents have no user of their own', async () => {
+    const home = { dir: join(root, 'sin-usuarios'), command: join(root, 'claude'), uidBase: null, shareUser: false };
+
+    const end = await runHere(
+      home,
+      1,
+      {} as never,
+      () => {},
+      async () => ({ status: 200, payload: {} }) as never,
+      new AbortController().signal,
+    );
+
+    expect(end).toMatchObject({ outcome: { kind: 'unable', message: expect.stringContaining('RONIN_AGENT_UID_BASE') }, files: [] });
   });
 
   it('writes code there, with its environment, and asks the central node for its actions', async () => {

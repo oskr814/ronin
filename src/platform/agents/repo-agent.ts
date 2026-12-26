@@ -4,8 +4,9 @@ import { accountName } from '../claude/claude-usage.js';
 import { config } from '../config/config.js';
 import { ClaudeAgent } from '../integrations/claude/agent.js';
 import { CodexAgent } from '../integrations/codex/agent.js';
-import type { AgentIntegration } from '../integrations/contract/agent.js';
+import type { AgentIntegration, LiveAgent, LiveAgentOptions } from '../integrations/contract/agent.js';
 import { agentQuotaKey } from './agent-names.js';
+import { requireAgentUser } from './agent-user.js';
 import { activeRepo, type RepoEntry } from './repo-context.js';
 
 // The agent a repo's tasks run on (#501, S3; #921): its workspace's
@@ -68,6 +69,14 @@ export function repoAgent(entry: AccountOf = repoOrNone()): AgentIntegration {
     command: config.claudeCommand,
     timeoutMs: config.agentTaskTimeoutMs,
   });
+}
+
+// A conversation with the repo's agent, as the user of its checkout: a run's
+// is asked of agent-user.ts by agent-task.ts.
+export function liveAgent(opts: LiveAgentOptions, agent: AgentIntegration = repoAgent()): LiveAgent {
+  requireAgentUser(opts.user);
+
+  return agent.live(opts);
 }
 
 function repoOrNone(): RepoEntry | null {

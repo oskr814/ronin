@@ -26,14 +26,17 @@ export interface RunnerHome {
   // The machine's data, where the copies of the repos are.
   dir: string;
   command: string;
-  // The first uid of the agents' users; without it (not in the image) they run as this process's.
+  // The first uid of the agents' users; without it (not in the image) none runs.
   uidBase: number | null;
+  // Only for the tests and to work on ronin itself: they run as this process's.
+  shareUser: boolean;
 }
 
 export const runnerHome = (dir: string, env = process.env): RunnerHome => ({
   dir,
   command: env.CLAUDE_COMMAND || 'claude',
   uidBase: env.RONIN_AGENT_UID_BASE ? Number(env.RONIN_AGENT_UID_BASE) : null,
+  shareUser: env.RONIN_AGENTS_SHARE_USER === '1',
 });
 
 function userOf(home: RunnerHome, slot: number): AgentUser | null {
@@ -63,6 +66,8 @@ export async function runHere(
   signal: AbortSignal,
 ): Promise<RunEnd> {
   const user = userOf(home, slot);
+  if (!user && !home.shareUser) return unable(new Error('los agentes no tienen un usuario propio en esta máquina: falta RONIN_AGENT_UID_BASE'));
+
   const base = user?.home ?? join(home.dir, 'runs', String(slot));
   const clean = async () => {
     if (user) {
@@ -158,12 +163,11 @@ async function agent(
   tools: AgentTools | null,
   actions: Loopback | null,
 ): Promise<RunEnd['outcome']> {
-  const { claude, agentGithub } = run.credentials;
+  const { claude } = run.credentials;
   const base = claudeEnv(
     process.env,
     {
       ...(user ? { HOME: asAgent(user).env!.HOME! } : {}),
-      ...(agentGithub ? { GH_TOKEN: agentGithub } : {}),
       ...tools?.env,
       PATH: withToolsPath(tools, `${resolve('bin')}:${process.env.PATH ?? ''}`),
       ...(actions ? { RONIN_ACTIONS_URL: actions.url, RONIN_ACTIONS_TOKEN: actions.token } : {}),

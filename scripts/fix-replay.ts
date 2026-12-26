@@ -123,7 +123,7 @@ await withActiveRepo(repo, async () => {
   const replayPrompt = [
     prompt,
     '',
-    `REPLAY — this run is a rehearsal on a throwaway clone and overrides the instructions above where they conflict. GitHub is not reachable: gh has no credentials and the push URL is disabled. Do everything up to and including the amend and the self-review step, then stop: do not push, do not reply, do not resolve anything. The thread ids above are placeholders. Wherever the instructions say to read this PR's review comments with gh, read ${commentsFile} instead (every inline review comment on the PR before the /fix-comments command). Finish by printing, for each thread, what you would have replied, and what the self-review reported and what you did about it.`,
+    `REPLAY — this run is a rehearsal on a throwaway clone and overrides the instructions above where they conflict. GitHub is not reachable: gh has no credentials and the push URL is disabled. Do everything up to and including the amend and the self-review step, then stop: do not push, do not reply, do not resolve anything. The thread ids above are placeholders. Wherever the instructions say to read this PR's review comments with ronin-act (there are no actions here), read ${commentsFile} instead (every inline review comment on the PR before the /fix-comments command). Finish by printing, for each thread, what you would have replied, and what the self-review reported and what you did about it.`,
   ].join('\n');
   await writeFile(join(outDir, 'prompt.md'), replayPrompt);
 

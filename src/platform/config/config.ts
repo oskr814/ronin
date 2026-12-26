@@ -86,14 +86,17 @@ export const config = {
   // mode, the dev's until the code connection says whose its credential is.
   // With ronin's GitHub App (#610), its bot (`<slug>[bot]`), set at startup.
   githubLogin: personal?.login ?? process.env.RONIN_GITHUB_LOGIN ?? '',
-  // ronin's GitHub App, only for the agents' read-only token (#257,
-  // github/read-token.ts), in the workspaces that don't work as an App of
-  // their own: its id and the path of its private key. Both empty means no
-  // App, and agents read there with githubToken.
+  // ronin's GitHub App, only for the read-only token a runner on another
+  // machine brings the code with (github/read-token.ts), in the workspaces that
+  // don't work as an App of their own: its id and the path of its private key.
+  // Both empty means no App, and it goes with githubToken.
   // Where the users agents run as go (#257, agents/agent-user.ts): one per
   // run, or per checkout that outlives one, leased with a uid above this
-  // one. Set in the image; unset, agents run as ronin's own user.
+  // one. Set in the image; unset, no agent runs.
   agentUidBase: process.env.RONIN_AGENT_UID_BASE ? Number(process.env.RONIN_AGENT_UID_BASE) : null,
+  // Only to work on ronin itself and for its tests: agents run as ronin's own
+  // user, within reach of everything it has. Without it, and without users, none runs.
+  agentsShareUser: process.env.RONIN_AGENTS_SHARE_USER === '1',
   agentHomeBase: process.env.RONIN_AGENT_HOME_BASE || '/home',
   // Their leases: in ronin's data, which the API and the runner share and
   // agents can't read.

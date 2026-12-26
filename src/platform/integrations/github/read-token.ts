@@ -7,16 +7,13 @@ import { githubFetch, parseRepo } from './rest.js';
 
 export { appJwt };
 
-// The token an agent reads GitHub with (#257), for `gh` inside its run: a
-// credential of GitHub for the agent, not part of the code contract (#970).
-// Minted per run by a GitHub App, read-only and limited to the run's repo,
-// gone in an hour: the workspace's own, when ronin works as one there, or
-// else the one of .env, only for reading. The write token stays with the
-// supervisor, which writes through the actions (platform/actions). Without
-// any App there is none, and the agent keeps reading with the write token.
+// A token that only reads (#257): what a runner on another machine brings the
+// code with (runner-token.ts). Minted by a GitHub App, limited to one repo, gone
+// in an hour: the workspace's own, when ronin works as one there, or else the
+// one of .env, only for reading. An agent never gets it, nor any other: it reads
+// GitHub through ronin's actions (platform/actions/run-reads.ts). Not part of
+// the code contract (#970).
 
-// What the agent reads today: the PR, its diff and comments, the issue,
-// checks, CI logs and statuses.
 export const READ_PERMISSIONS = {
   contents: 'read',
   pull_requests: 'read',
@@ -38,8 +35,8 @@ async function json<T>(res: Response, what: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-// Null without an App. Throws when there is one but the token can't be had:
-// the run waits for the next try rather than read with the write token.
+// Null without an App. Throws when there is one but the token can't be had: the
+// run waits for the next try rather than go with the write token.
 export async function mintReadToken(repo: string): Promise<string | null> {
   return (await fromWorkspaceApp(repo)) ?? (await fromReadApp(repo));
 }

@@ -37,6 +37,7 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 
 4. **Comprueba el token:** `pnpm smoke-test` confirma que autentica como `RONIN_GITHUB_LOGIN` y que puede leer cada repositorio.
 
+5. **Un usuario para cada agente:** pon `RONIN_AGENT_UID_BASE=1500` en `.env`. Cada corrida usa un usuario del sistema propio, que no alcanza la configuración ni los datos de ronin. Para crearlos hace falta Linux y que ronin corra como root. Sin esto, ningún agente arranca. Donde no se pueda, usa la [instalación con Docker](/ronin/operar/docker/), que ya lo trae.
 
 6. **Compila:** `pnpm build`. El cron corre el `dist/` compilado y nunca recompila solo: hay que volver a correrlo después de cada cambio.
 
@@ -52,7 +53,7 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 
 - **Reaccionar al instante y el tablero:** el [servidor de ronin](/ronin/operar/servidor/), con [el tablero](/ronin/operar/tablero/) y el [portal](/ronin/operar/portal/).
 - **Previews, prototipos y exploración:** el [manifiesto de aplicaciones](/ronin/referencia/app-json/), que el agente de ronin escribe en la primera preview si el repositorio no trae un `ronin.app.json`, y `pnpm browsers:install` una vez. Las previews necesitan además Tailscale en el runner.
-- **Un token de lectura para los agentes:** una GitHub App de ronin, para que el agente lea GitHub con un token de solo lectura que dura una hora, mientras ronin se queda con el de escritura. Si ronin ya trabaja como una GitHub App, no hace falta otra. Sin ninguna, el agente lee con el token de ronin. Ver [abajo](#el-token-de-lectura-de-los-agentes).
+- **Un token de solo lectura para los runners de otra máquina:** una GitHub App de ronin, para no enviarles el token de la cuenta. Si ronin ya trabaja como una GitHub App, no hace falta otra. Ver [abajo](#el-token-de-los-runners-de-otra-máquina).
 - **Memoria entre corridas:** en el repositorio del producto, un `docs/agent-notes/INDEX.md` vacío y una sección en su `CLAUDE.md` que apunte a él. Ahí dejan los agentes lo que aprenden. Sin esto la convención queda inerte, sin error.
 
 ## ronin como una GitHub App
@@ -92,11 +93,13 @@ Volver a una cuenta de servicio es guardar su token: `… | pnpm connections set
 GitHub no deja asignarle un issue a una App. El trabajo se le da a ronin desde el tablero, con **Delegar**, como con cualquier cuenta. Lo que ronin abre para sí mismo (los pedidos aprobados del portal, los issues de las exploraciones, un issue que se le pide en un comentario) queda delegado solo. Sus pull requests de spec se aprueban como siempre: los tiene en su base desde que los abre. Un spec escrito por una persona, en cambio, no tiene cómo pasárselo todavía, con ninguna cuenta.
 </Aside>
 
-## El token de lectura de los agentes
+## Qué lee un agente de GitHub
 
-Cuando un agente trabaja con las acciones de ronin (por ahora, [un ajuste](/ronin/referencia/acciones/#un-ajuste-en-un-pull-request) en un pull request que no abrió ronin), lo que escribe en GitHub lo escribe ronin con su token. Para leer, ronin le crea en cada corrida un token de una GitHub App: solo lectura, solo para el repositorio de esa corrida y vence en una hora.
+Ningún agente recibe un token de GitHub. Lo que lee (un issue, un pull request, sus checks) y lo que escribe se lo pide a ronin, que lo hace con su propia credencial y solo en el repositorio de esa corrida. No hay nada que configurar, y funciona igual con una cuenta y su token que con una GitHub App.
 
-**Si en el workspace ronin ya trabaja [como una GitHub App](#ronin-como-una-github-app),** el token sale de esa App y no hay nada que configurar. Los pasos que siguen son para los workspaces donde trabaja con el token de una cuenta.
+## El token de los runners de otra máquina
+
+Un [runner en otra máquina](/ronin/operar/runners/) necesita una credencial para traer el código. Si en el workspace ronin trabaja [como una GitHub App](#ronin-como-una-github-app), recibe un token de solo lectura, limitado a ese repositorio, que vence en una hora. Si trabaja con el token de una cuenta, recibe ese mismo token, salvo que haya una GitHub App solo para leer:
 
 1. **Crea la App** desde la cuenta dueña de las organizaciones o desde una de ellas (*Settings → Developer settings → GitHub Apps → New GitHub App*):
    - un nombre cualquiera y como *Homepage URL* el repositorio de ronin;
@@ -107,7 +110,7 @@ Cuando un agente trabaja con las acciones de ronin (por ahora, [un ajuste](/roni
 3. **Instálala** en cada organización, solo para los repositorios que atiende ronin (*Install App*).
 4. **Completa en `.env`** `RONIN_GITHUB_APP_ID` (el *App ID* de la página de la App) y `RONIN_GITHUB_APP_KEY_PATH` (la ruta del `.pem`), y reinicia.
 
-Si la App no está instalada en un repositorio, o le falta un permiso, la corrida no arranca y queda en el log: se reintenta en el tick siguiente.
+Si la App no está instalada en un repositorio, o le falta un permiso, la corrida no va a ese runner y sigue en el nodo central. El motivo queda en el log.
 
 <Aside type="caution" title="Al desplegar una versión nueva">
 `git pull && pnpm install --frozen-lockfile && pnpm build`, y reiniciar el servidor si lo usas. Mientras `pnpm build` reconstruye `dist/`, un tick o un evento que arranque falla; lo retoma el tick siguiente.

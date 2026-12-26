@@ -92,7 +92,7 @@ export interface PreparedTask {
   // it (a GitHub App, #610): delegated in the model (issue.create).
   openIssue?: RunOpenIssue;
   // A run that only reads and leaves its result in files (#257): sealed,
-  // as the agent's user, with the read token, writing only in outputDir —
+  // as the agent's user, writing only in outputDir —
   // which it gets for the run, with whatever ronin put there for it to
   // read, and which ronin takes back before the task reads it (reclaimOutput).
   sealed?: { outputDir: string };
@@ -101,8 +101,6 @@ export interface PreparedTask {
   remote?: boolean;
   // How long it may take, when it's less than any other run (#1146): someone waits on it.
   maxDurationMs?: number;
-  // What the agent would read with `gh`, for a machine where it has none.
-  withoutGithub?: () => Promise<string>;
   // A conversation's run (#841): it resumes the agent's session `resume`
   // (null: a new one), kept in `dir`, and `onSession` is told the session it
   // ends with, for the next run to resume. Its checkout has to be the same

@@ -1,6 +1,7 @@
 import type { AgentTask, PreparedTask } from '@platform/agents/agent-task.js';
+import { RUN_READS } from '@platform/actions/catalog/reads.js';
 import { config } from '@platform/config/config.js';
-import { fence, fenceBlock, NO_GITHUB_RULE } from '@platform/agents/prompts.js';
+import { fence, fenceBlock } from '@platform/agents/prompts.js';
 import { remoteBranchOf } from '@platform/git/ronin-branch.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { remoteBranchExists } from '@platform/git/worktree.js';
@@ -52,8 +53,8 @@ async function startRefOf(issue: TaskIssue): Promise<string> {
 const onOtherBase = (base: string) =>
   `La rama base no es la principal: es "${base}", que trae un cambio que todavía no se mergea, y la persona que te lo delegó eligió partir de ella. Construye encima de lo que trae, sin rehacerlo ni cambiarlo: el PR muestra solo lo tuyo. Cuando "${base}" llegue a la principal, ronin pasa el PR a la principal y lo rebasa.`;
 
-// What the agent reads of a work of another tracker, which gh can't show
-// it: the issue and its last comments, as untrusted text.
+// What the agent reads of a work of another tracker, which issue.read can't
+// show it: the issue and its last comments, as untrusted text.
 async function conversationOf(issue: TaskIssue): Promise<string> {
   const { work, comments } = await modelWrites().conversation(issue.target);
   // What was agreed when it was delegated: in ronin, and as a comment that isn't given twice.
@@ -123,13 +124,11 @@ function implementTask(task: {
       pr: { base: stripOrigin(task.base), draft: false },
       threads: [],
       triggers: [],
-      allowed: [...(task.propose ? ['work.propose' as const] : []), 'git.push', 'pr.create', 'services.up', 'services.run', 'result.report'],
+      allowed: [...(task.propose ? ['work.propose' as const] : []), 'git.push', 'pr.create', 'services.up', 'services.run', 'result.report', ...RUN_READS],
     },
     ...(task.propose ? { propose: proposeFor(task.issue) } : {}),
     services: (checkoutDir, owner) => runServices({ checkoutDir, owner }),
     remote: true,
-    // tone: keep, part of the agent's prompt.
-    withoutGithub: async () => `${NO_GITHUB_RULE}\n\n${await conversationOf(task.issue)}`,
     // Its push and its PR stay in ronin until ronin publishes them (#1220,
     // apps/api/tick/steps/publish.ts), with the branch as the repository
     // calls it, if the agent renamed it (#991).
@@ -162,7 +161,7 @@ async function buildSliceTask(task: SliceTask): Promise<PreparedTask> {
         actions: {
           threads: [],
           triggers: [],
-          allowed: ['work.propose', 'tasks.set', 'result.report'],
+          allowed: ['work.propose', 'tasks.set', 'result.report', ...RUN_READS],
         },
         tasks: (slices) => modelWrites().planTasks(task.issue.target, slices),
         propose: proposeFor(task.issue),
