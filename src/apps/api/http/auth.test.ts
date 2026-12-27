@@ -5,7 +5,17 @@ import { config } from '@platform/config/config.js';
 import { createUser, issueLink, redeemLink, setLogin, updateUser } from '@domains/access/accounts.js';
 import { hashPassword } from '@domains/access/password.js';
 import { forgetAccount } from '@domains/access/account-cache.js';
-import { cookie, missingAuthConfig, readSession, sealSession, sessionLogin, SESSION_COOKIE, type AuthConfig, type AuthSession } from './auth.js';
+import {
+  LOCAL_SESSION_COOKIE,
+  missingAuthConfig,
+  readSession,
+  sealSession,
+  sessionCookie,
+  sessionLogin,
+  SESSION_COOKIE,
+  type AuthConfig,
+  type AuthSession,
+} from './auth.js';
 import { memorySessionStore } from './sessions.js';
 import { parseCookies } from '@platform/http/cookies.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
@@ -88,13 +98,36 @@ describe('sessions', () => {
   }
 
   it('names the cookie with __Host-, so only this host, over HTTPS and on every path, can set it', () => {
-    const header = cookie(SESSION_COOKIE, 'x', 60);
+    const header = sessionCookie({ url: 'https://ronin.example.com' }, 'x', 60);
 
-    expect(SESSION_COOKIE).toBe('__Host-ronin_session');
+    expect(header).toMatch(/^__Host-ronin_session=x;/);
     expect(header).toContain('; Path=/;');
     expect(header).toContain('; Secure;');
     expect(header).toContain('; HttpOnly;');
     expect(header).not.toMatch(/Domain=/i);
+  });
+
+  it.each(['http://ronin.localhost:3940', 'http://localhost:3970', 'http://127.0.0.1:3940', 'http://[::1]:3940'])(
+    'gives %s, on this machine, a cookie Safari keeps: no __Host- and no Secure',
+    (url) => {
+      const header = sessionCookie({ url }, 'x', 60);
+
+      expect(header).toBe('ronin_session=x; Path=/; Max-Age=60; HttpOnly; SameSite=Lax');
+    },
+  );
+
+  it.each(['http://ronin.example.com', 'http://localhost.example.com', 'https://localhost:3940', ''])('keeps __Host- and Secure for %j', (url) => {
+    const header = sessionCookie({ url }, 'x', 60);
+
+    expect(header).toMatch(/^__Host-ronin_session=x;.*; Secure;/);
+  });
+
+  it('reads the session only from the cookie its address uses', async () => {
+    const { sessions, value } = await open();
+    const local = { ...CONFIG, url: 'http://ronin.localhost:3940' };
+
+    expect(await sessionLogin(request(`${LOCAL_SESSION_COOKIE}=${value}`), local, sessions, now)).toBe('oskr814');
+    expect(await sessionLogin(request(`${LOCAL_SESSION_COOKIE}=${value}`), CONFIG, sessions, now)).toBeNull();
   });
 
   it('lets in a current session of someone on the allowlist, without a token: ronin finds it apart', async () => {

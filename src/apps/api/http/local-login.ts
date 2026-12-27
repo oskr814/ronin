@@ -5,7 +5,7 @@ import { withJson } from '@platform/fs/atomic-json.js';
 import { log } from '@platform/logger.js';
 import { parseCookies } from '@platform/http/cookies.js';
 import { authLog } from './auth-log.js';
-import { cookie, readSession, safeNext, sealSession, SESSION_COOKIE, type AuthConfig } from './auth.js';
+import { readSession, safeNext, sealSession, sessionCookie, sessionCookieName, type AuthConfig } from './auth.js';
 import { newSessionId, type SessionStore } from './sessions.js';
 
 // Entering the dashboard with one person (#503, #617): no accounts. ronin is the
@@ -143,7 +143,7 @@ export async function handleLocalAuth(
     }
 
     authLog(`${login} entró con el enlace del modo personal`);
-    const session = cookie(SESSION_COOKIE, sealSession({ login, sid }, auth.sessionSecret, auth.sessionDays), auth.sessionDays * 24 * 60 * 60);
+    const session = sessionCookie(auth, sealSession({ login, sid }, auth.sessionSecret, auth.sessionDays), auth.sessionDays * 24 * 60 * 60);
     res.writeHead(302, { Location: safeNext(query.get('next')), 'Set-Cookie': [session] }).end();
     return true;
   }
@@ -151,12 +151,12 @@ export async function handleLocalAuth(
   if (path === '/api/auth/logout' && req.method === 'POST') {
     const session = await readSession(req, auth, sessions);
     if (session) await sessions.remove(session.sid).catch((error) => log.error('tablero: no se pudo borrar la sesión al salir', error));
-    res.writeHead(204, { 'Set-Cookie': [cookie(SESSION_COOKIE, '', 0)] }).end();
+    res.writeHead(204, { 'Set-Cookie': [sessionCookie(auth, '', 0)] }).end();
     return true;
   }
 
   if (path === '/api/auth/me' && req.method === 'GET') {
-    const session = parseCookies(req.headers.cookie)[SESSION_COOKIE] ? await readSession(req, auth, sessions) : null;
+    const session = parseCookies(req.headers.cookie)[sessionCookieName(auth)] ? await readSession(req, auth, sessions) : null;
     res
       .writeHead(session ? 200 : 401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
       .end(JSON.stringify(session ? { login: session.login } : { error: 'sin sesión', entry: 'link' }));

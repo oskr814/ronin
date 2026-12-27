@@ -88,7 +88,7 @@ services:
       # Fixed and public: they only open what the demo itself seals.
       RONIN_CONNECTIONS_KEY: demo-connections-key-0123456789abcdef
       DASHBOARD_SESSION_SECRET: demo-session-secret-0123456789abcdef
-      # localhost: a browser keeps the __Host- cookie, Secure, over http there.
+      # localhost: over http on this machine, the session's cookie is one Safari keeps too.
       DASHBOARD_URL: http://localhost:${RONIN_DEMO_PORT:-3970}
       DASHBOARD_LISTEN_HOST: 0.0.0.0
       RONIN_PUBLISH_DASHBOARD: 'off'

@@ -8,7 +8,7 @@ import { runFlows } from './flows.js';
 // the order, the session's cookie sent back by hand, and the stop on an error.
 
 const REPO = 'northwind/shoppingcart';
-const COOKIE = '__Host-ronin_session=v4.sesion';
+const COOKIE = 'ronin_session=v4.sesion';
 
 interface Call {
   method: string;
@@ -49,7 +49,7 @@ async function dashboard(opts: { prAfter?: number; fail?: string } = {}): Promis
 
       if (opts.fail && path.startsWith(opts.fail)) return reply(500, { error: 'algo se rompió' });
       if (path === '/api/auth/forgot') return reply(200, { ok: true });
-      if (path === '/api/auth/login') return reply(200, { login: 'demo-admin' }, { 'set-cookie': `${COOKIE}; Path=/; HttpOnly; Secure; SameSite=Lax` });
+      if (path === '/api/auth/login') return reply(200, { login: 'demo-admin' }, { 'set-cookie': `${COOKIE}; Path=/; HttpOnly; SameSite=Lax` });
       if (req.headers.cookie !== COOKIE) return reply(401, { error: 'sin sesión' });
       if (path === '/api/snapshot') {
         snapshots += 1;
