@@ -68,6 +68,8 @@ Una vulnerabilidad se reporta [en privado](SECURITY.md), nunca en un issue.
 
 TypeScript, Postgres y React. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) cuenta la estructura, [`docs/DESIGN.md`](docs/DESIGN.md) las decisiones de cada parte y [`docs/BLOCKING.md`](docs/BLOCKING.md) cuándo se detiene y pregunta. Para cambiar algo, empieza por [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+ronin está escrito en gran parte con Claude Code. Lo dirige [Oscar Blandon](https://github.com/Oskr814), Software Engineer, que decide la arquitectura, qué se construye y qué se mergea. La mayoría de los commits lo indica en `Co-Authored-By`.
+
 ## Licencia
 
 [GPL-3.0](LICENSE): se puede usar, cambiar y redistribuir, y quien redistribuya ronin o una versión cambiada tiene que hacerlo con la misma licencia y su código.
