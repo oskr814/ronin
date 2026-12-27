@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useSession, useShell, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useSession, useShell, useShellVersion, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { deciding } from '@apps/dashboard/src/pages/item/Decide.js';
 import type { ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { reviewLabel } from '@apps/dashboard/src/pages/item/Review.js';
@@ -11,10 +11,11 @@ import type { HeadAction } from './next.js';
 // rest. What each one does is the page's (Item.tsx).
 
 // The actions the list doesn't have, since they aren't asked of the server:
-// finishing a review, or an exploration's (#93).
+// finishing a review, importing it, or an exploration's (#93).
 export function useOwnActions(v: ItemPage | null): HeadAction[] {
   const w = useWords()(v?.item.repo ?? '');
   const session = useSession();
+  const { install } = useSnapshot();
   if (!v) return [];
   const own: HeadAction[] = [];
   const pending = v.files.pending.length;
@@ -25,6 +26,12 @@ export function useOwnActions(v: ItemPage | null): HeadAction[] {
       label: pending ? `Terminar revisión (${pending})` : reviewLabel(v, w),
       help: pending ? 'Manda tus comentarios, con tu decisión.' : 'Con un resumen y, si quieres, tu decisión.',
     });
+
+  // Where it only takes what's delegated, Delegar brings the issue in by
+  // itself: importing it first is for one whose pull request is already open.
+  const data = v.detail?.data;
+  if (install?.takes === 'delegated' && data?.importable && !v.item.pr && data.actions?.some((a) => a.id === 'assign') && session.can(v.item.repo, 'acciones'))
+    own.push({ id: 'import', label: 'Importar', help: 'Lo trae al tablero sin empezar nada.' });
 
   if (v.detail?.data?.exploration) {
     own.push(
@@ -89,11 +96,12 @@ export function HeadButtons({
 }
 
 // Which page action an exploration's or a review's button asks for.
-export function usePageAction(open: { review: () => void; exploration: (action: 'general' | 'approve') => void }) {
+export function usePageAction(open: { review: () => void; bringIn: () => void; exploration: (action: 'general' | 'approve') => void }) {
   const shell = useShell();
 
   return (v: ItemPage, id: string): boolean => {
     if (id === 'review' || id === 'start-review') open.review();
+    else if (id === 'import') open.bringIn();
     else if (id === 'approve-exploration') open.exploration('approve');
     else if (id === 'general') open.exploration('general');
     else if (id === 'explore-now' && v.exploration) shell.exploreNow(v.item.repo, v.exploration.app);

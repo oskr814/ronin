@@ -10,7 +10,7 @@ import { changed, closeNewIssue, linearRepos, md, repoShort, S, sendNewIssue, tr
 // Linear), and then, if asked, delegated to ronin (B5c) or with a /spike or
 // /spec commented as them.
 // In personal mode (#503) ronin's account is yours and it reads no
-// comments: it's delegated, and a spike is asked later from Acciones.
+// comments: it's delegated, which comes first.
 // With the workspace's issues in another tracker (`tracker`, Linear), it's
 // created there and is ronin's work at once; a /spec is asked without a
 // comment, and there's no /spike.
@@ -18,7 +18,13 @@ function afterOptions(w: Words, personal: boolean, tracker: string | null): Arra
   const none: [string, string, string] = ['none', 'Solo crearlo', tracker ? `Queda en ${tracker} para quien lo tome.` : 'Queda en GitHub para quien lo tome.'];
   const takes = `Empieza enseguida: lo investiga, pregunta si le falta algo y abre ${w.change.a}.`;
   const spec: [string, string, string] = ['spec', 'Pedir un spec', `El spec se conversa en el issue mientras se escribe; abres ${w.change.a} cuando quieras.`];
-  if (personal) return [none, ['assign', 'Delegar', `${takes} Un spike se pide después, desde Acciones del issue.`]];
+  if (personal) {
+    const later = tracker ? none[2] : 'Queda en GitHub y en la barra lateral, para delegarlo cuando quieras.';
+    return [
+      ['assign', 'Delegar', takes],
+      ['none', 'Solo crearlo', later],
+    ];
+  }
   if (tracker) return [none, ['assign', 'Delegar', takes], spec];
   return [none, ['assign', 'Delegar', takes], ['spike', 'Pedir un /spike', 'Lo investiga en solo lectura y agrega una sección de contexto al issue.'], spec];
 }

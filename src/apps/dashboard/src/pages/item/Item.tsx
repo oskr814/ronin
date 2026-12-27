@@ -19,7 +19,7 @@ import { PreviewChip } from './components/Head/PreviewChip.js';
 import { Notices } from './components/Item/Notices.js';
 import { Tab } from './components/Item/Tab.js';
 import { shortKey } from '@apps/dashboard/src/lib/projects.js';
-import { ImportButton } from '@apps/dashboard/src/pages/imports/ImportButton.js';
+import { ImportAsked, ImportButton } from '@apps/dashboard/src/pages/imports/ImportButton.js';
 import { UnsureNotice } from '@apps/dashboard/src/pages/imports/UnsureNotice.js';
 import { HeadButtons, useOwnActions, usePageAction } from './components/Head/HeadButtons.js';
 import { headActionsOf, type HeadAction } from './components/Head/next.js';
@@ -52,6 +52,8 @@ export function Item({ id }: { id: string }) {
   const [menu, setMenu] = useState(false);
   const menuFocus = useRef(false);
   const [asked, setAsked] = useState<Asked | null>(null);
+  // The item Importar was asked for, from Acciones.
+  const [bringing, setBringing] = useState<string | null>(null);
   const dialogBusy = useRef(false);
   // An exploration PR's dialog (a finding's, or the whole PR's), and the
   // keys its Fichas tab takes.
@@ -85,6 +87,7 @@ export function Item({ id }: { id: string }) {
       decide.close();
       review.open('head');
     },
+    bringIn: () => setBringing(id),
     exploration: (action) => setFasked({ action }),
   });
   const pickHead = (action: HeadAction) => {
@@ -94,7 +97,7 @@ export function Item({ id }: { id: string }) {
   };
   // What its head offers: the next step, and the rest in Acciones.
   const own = useOwnActions(v);
-  const importing = Boolean(v?.detail?.data?.importable);
+  const importing = Boolean(v?.detail?.data?.importable) && !own.some((a) => a.id === 'import');
   const offered = v ? headActionsOf(v, { can: session.can(v.item.repo, 'acciones'), importing, own }) : NOTHING;
   const { next, rest } = offered;
   const toggleMenu = () => {
@@ -334,18 +337,16 @@ export function Item({ id }: { id: string }) {
       </>
     );
   // Its tracker has it and ronin doesn't (#1292).
-  const importIt =
-    can && importing && v.detail?.data ? (
-      <ImportButton
-        what={{
-          item: v.item.id,
-          name: v.item.key ? shortKey(v.item.key) : `#${v.item.number}`,
-          repo: v.item.repo,
-          tracker: v.detail.data.work?.tracker ?? 'GitHub',
-        }}
-        onDone={() => void reread(v.item.id)}
-      />
-    ) : null;
+  const toImport = {
+    what: {
+      item: v.item.id,
+      name: v.item.key ? shortKey(v.item.key) : `#${v.item.number}`,
+      repo: v.item.repo,
+      tracker: v.detail?.data?.work?.tracker ?? 'GitHub',
+    },
+    onDone: () => void reread(v.item.id),
+  };
+  const importIt = can && importing ? <ImportButton {...toImport} /> : null;
   const unsure = v.detail?.data?.unsurePrs ?? [];
   const headEl = <HeadButtons v={v} next={next} rest={rest} custom={importIt} menu={menu} setMenu={setMenu} pick={pickHead} />;
   const unblock = can && Boolean(v.detail?.data?.actions?.some((a) => a.id === 'unblock'));
@@ -371,6 +372,7 @@ export function Item({ id }: { id: string }) {
         <Tab v={v} files={files.q} review={review} keys={filesKeys} ask={setFasked} fichaKeys={fichaKeys} cancel={cancel} pick={pick} />
       )}
       {dialog}
+      {bringing === id && <ImportAsked {...toImport} onClose={() => setBringing(null)} />}
       {fasked && (
         <Suspense fallback={null}>
           <FichaDialog key={`${fasked.action}:${fasked.ficha?.key ?? ''}`} v={v} asked={fasked} busy={fichaBusy} close={() => setFasked(null)} />

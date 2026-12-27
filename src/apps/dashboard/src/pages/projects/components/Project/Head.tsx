@@ -1,3 +1,4 @@
+import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { useRepoColor, useSession, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { FollowButton } from '@apps/dashboard/src/lib/follows.js';
 import { projectKindText, shortKey } from '@apps/dashboard/src/lib/projects.js';
@@ -44,7 +45,7 @@ export function Head({ p, marking, onImported }: { p: ProjectPage; marking: bool
         ) : null}
       </div>
       <div className="state">
-        {p.state ? <span className="chip plain">{p.state}</span> : null}
+        {p.state ? <span className="chip plain">{stateWord(p.state)}</span> : null}
         {p.issues.length > 0 && p.issues.every((i) => !i.inRonin) ? <span className="chip idle">sin importar</span> : null}
         {p.specs.map((s) => (
           <button key={s.item} className="chip plain goped" title={s.title} onClick={() => openIssue(p, s)}>

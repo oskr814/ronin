@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { Term } from '@platform/integrations/registry/vocabulary.js';
 import { ProjectIcon, shortKey } from '@apps/dashboard/src/lib/projects.js';
+import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { api, changed, type Item, openProject, S, select } from '../state.js';
 
@@ -155,7 +156,7 @@ export function TrackerResults({
                     <span className="sub">
                       {capital(p.term.one)} · {p.key ? <span className="red">{shortKey(p.key)}</span> : null}
                       {p.key ? ', ' : ''}
-                      {p.state ? `${p.state}, ` : ''}
+                      {p.state ? `${stateWord(p.state)}, ` : ''}
                       {p.total} {p.total === 1 ? 'issue' : 'issues'}
                       {p.missing ? <span className="noimp">, {p.missing === p.total ? 'sin importar' : `${p.missing} sin importar`}</span> : null}
                     </span>
@@ -174,7 +175,7 @@ export function TrackerResults({
                     <span className="sub">
                       <span className="red">{h.key.replace(/^.*(#\d+)$/, '$1')}</span>, {/* Before the rest: a narrow sidebar cuts the end. */}
                       {h.inRonin ? null : <span className="noimp">sin importar, </span>}
-                      {h.state}, {h.assignee ? `asignado a ${h.assignee}` : 'sin asignar'}
+                      {stateWord(h.state)}, {h.assignee ? `asignado a ${h.assignee}` : 'sin asignar'}
                     </span>
                   </button>
                 ))}

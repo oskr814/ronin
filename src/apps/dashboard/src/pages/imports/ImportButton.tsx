@@ -15,13 +15,17 @@ export function ImportButton({ what, quiet = false, onDone }: { what: ImportWhat
       <button className={`btn-s${quiet ? '' : ' primary'}`} onClick={() => setOpen(true)}>
         Importar
       </button>
-      {open &&
-        createPortal(
-          <Suspense fallback={null}>
-            <ImportDialog what={what} onClose={() => setOpen(false)} onDone={onDone} />
-          </Suspense>,
-          document.body,
-        )}
+      {open && <ImportAsked what={what} onClose={() => setOpen(false)} onDone={onDone} />}
     </>
+  );
+}
+
+// Its dialog, over the page: what the button opens, or an item's Acciones.
+export function ImportAsked(props: { what: ImportWhat; onClose: () => void; onDone: () => void }) {
+  return createPortal(
+    <Suspense fallback={null}>
+      <ImportDialog {...props} />
+    </Suspense>,
+    document.body,
   );
 }

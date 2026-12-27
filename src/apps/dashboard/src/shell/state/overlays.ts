@@ -55,7 +55,8 @@ export function openNewIssue(repo: string, prefill: { title?: string; body?: str
     repo,
     title: prefill.title ?? '',
     body: prefill.body ?? comesFrom(repo),
-    after: 'none',
+    // Where it only takes what's delegated, that's what one is created for.
+    after: S.snap?.install?.takes === 'delegated' ? 'assign' : 'none',
     app: apps[0] ?? '',
     instruction: '',
     run: null,

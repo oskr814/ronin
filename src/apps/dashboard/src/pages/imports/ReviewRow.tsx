@@ -1,3 +1,4 @@
+import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { shortKey } from '@apps/dashboard/src/lib/projects.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
@@ -27,7 +28,7 @@ export function ReviewRow({
 }) {
   const shown = issue.prs.filter((p) => p.repo === pick.repo);
   const elsewhere = issue.prs.length - shown.length;
-  const notes = [shortKey(issue.key), issue.state, ...(issue.inRonin ? ['ya está en el tablero'] : [])];
+  const notes = [shortKey(issue.key), stateWord(issue.state), ...(issue.inRonin ? ['ya está en el tablero'] : [])];
 
   return (
     <tr className={unresolved.length ? 'odd' : ''}>

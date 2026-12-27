@@ -25,7 +25,8 @@ export function useFirstSteps(first: First | null | undefined) {
 
 export function FirstStepsCard({ first, onHide }: { first: First; onHide: () => void }) {
   const shell = useShell();
-  const admin = useSnapshot().access.admin;
+  const { access, install } = useSnapshot();
+  const admin = access.admin;
   const steps = stepsOf(first);
   const next = nextStep(steps);
   const done = steps.filter((s) => s.done).length;
@@ -48,7 +49,11 @@ export function FirstStepsCard({ first, onHide }: { first: First; onHide: () => 
     return (
       <div className="card fp-one" data-firststeps>
         <h2>{name} ya toma trabajo</h2>
-        <p className="note">Abre un issue desde la barra lateral, o crea uno, y elige Delegar.</p>
+        <p className="note">
+          {install?.takes === 'delegated'
+            ? 'Elige un issue de la barra lateral, o crea uno, y pulsa Delegar.'
+            : 'Busca un issue en la barra lateral, o crea uno, y elige Delegar.'}
+        </p>
         <div className="fp-acts">
           <button className="btn-s primary" onClick={() => shell.newIssue(first.repos[0]!)}>
             Nuevo issue
