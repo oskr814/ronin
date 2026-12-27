@@ -1,9 +1,12 @@
+import { ENV_FILE, useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { missingText } from '@apps/dashboard/src/lib/integrations.js';
 import type { Integrations as IntegrationsData } from '@apps/dashboard/src/pages/settings/model.js';
 
 // What ronin needs, and the key: on the workspace's pages. One still being
 // set up (#1438) isn't stopped: the tour or its bar say what's next.
 export function Missing({ x }: { x: IntegrationsData }) {
+  const onePerson = useOnePerson();
+
   return (
     <>
       {x.ready || x.worked === false ? null : (
@@ -13,8 +16,17 @@ export function Missing({ x }: { x: IntegrationsData }) {
       )}
       {x.key ? null : (
         <div className="int-missing" role="status">
-          Sin <code>RONIN_CONNECTIONS_KEY</code> en <code>.env</code> no se puede guardar ni abrir ninguna credencial. La genera{' '}
-          <code>scripts/docker.sh init</code> (o <code>scripts/local.sh</code> en modo personal); después hay que reiniciar la instalación.
+          Sin <code>RONIN_CONNECTIONS_KEY</code> en <code>{onePerson ? ENV_FILE.one : ENV_FILE.many}</code> no se puede guardar ni abrir ninguna credencial. La
+          genera{' '}
+          {onePerson ? (
+            <>
+              <code>scripts/local.sh</code>, que también reinicia la instalación.
+            </>
+          ) : (
+            <>
+              <code>scripts/docker.sh init</code>; después hay que reiniciar la instalación.
+            </>
+          )}
         </div>
       )}
     </>

@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
@@ -252,7 +253,7 @@ export function ManifestCard({ r }: { r: Repo }) {
               <span className="bad">{view.error}</span>
             ) : (
               <span>
-                <span className="kbd-hint">Ctrl+Enter lo guarda. </span>Las previews que ya están arriba siguen con el anterior.
+                <span className="kbd-hint">{MOD}+Enter lo guarda. </span>Las previews que ya están arriba siguen con el anterior.
               </span>
             )}
             <button className="btn-s primary" data-ajmanifest="save" disabled={view.saving} onClick={() => void save()}>

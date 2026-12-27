@@ -1,3 +1,4 @@
+import { useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
@@ -63,6 +64,7 @@ function addedBranch({ back, branch, main }: NonNullable<WorkspacesData['added']
 // out here and added there, with its works and requests.
 export function WorkspaceRepos({ data, slug }: { data: Data; slug: string }) {
   const { shell, change, put } = useWorkspaces();
+  const onePerson = useOnePerson();
   const repoColor = useRepoColor();
   const words = useWords();
   // A new repo's name and where to clone it (#662): before any early return, as every hook.
@@ -112,7 +114,7 @@ export function WorkspaceRepos({ data, slug }: { data: Data; slug: string }) {
       shell.toast(
         next.added?.back
           ? `Listo: ${repo} vuelve a ${w.name}, con sus trabajos y pedidos.${says}`
-          : `Listo: ${repo} está en ${w.name}. Se está clonando en ${next.added?.path ?? 'su carpeta'}; su configuración se abre desde su nombre.${says}`,
+          : `Listo: ${repo} está en ${w.name}. Se está clonando${onePerson ? '' : ` en ${next.added?.path ?? 'su carpeta'}`}; su configuración se abre desde su nombre.${says}`,
       );
     });
   const removeRepo = (repo: string) =>
@@ -159,15 +161,17 @@ export function WorkspaceRepos({ data, slug }: { data: Data; slug: string }) {
       ))}
       {data.integrations?.code?.credential ? (
         <TourTip step="code" title="Agrega el primer repositorio" closes>
-          Revisa la rama principal: de ella parte cada cambio, y a ella llegan los {words(newRepo).change.many}.
+          Escríbelo como owner/nombre. Cada cambio parte de su rama principal, y a ella llegan los {words(newRepo).change.many}.
         </TourTip>
       ) : null}
       <Row
         label="Repositorio nuevo"
         desc={
-          data.workspaces?.reposDir
-            ? `owner/nombre. Se clona en ${data.workspaces.reposDir}/owner/nombre/repo. ${BRANCH_HINT}`
-            : `owner/nombre, y dónde clonarlo en el servidor (una ruta absoluta). ${BRANCH_HINT}`
+          onePerson
+            ? `owner/nombre. Al escribir se ofrecen los que alcanza tu token. ${BRANCH_HINT}`
+            : data.workspaces?.reposDir
+              ? `owner/nombre. Se clona en ${data.workspaces.reposDir}/owner/nombre/repo. ${BRANCH_HINT}`
+              : `owner/nombre, y dónde clonarlo en el servidor (una ruta absoluta). ${BRANCH_HINT}`
         }
         wide={
           <>

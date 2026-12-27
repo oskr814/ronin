@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useCommonWords } from './hooks.js';
@@ -86,7 +87,7 @@ const keysHelp = (w: Words): Array<[string, Array<[string, string]>]> => [
     `En ${w.change.a} del agente`,
     [
       ['A', 'Aprobar: aprueba y mergea (↵ confirma)'],
-      ['X', `Cerrar ${w.change.the} (Ctrl ↵ confirma)`],
+      ['X', `Cerrar ${w.change.the} (${MOD} ↵ confirma)`],
       ['I', 'Fuera del texto del cierre: cerrar también el issue, o no'],
     ],
   ],
@@ -96,10 +97,10 @@ const keysHelp = (w: Words): Array<[string, Array<[string, string]>]> => [
       ['M', 'Abrir o cerrar el menú de acciones'],
       ['1 – 9', 'En el menú: pedir esa acción'],
       ['j / k', 'En el menú: la siguiente / anterior (también ↓ ↑, y ↵ la pide)'],
-      ['Ctrl ↵', 'En el diálogo de la acción: comentar'],
+      [`${MOD} ↵`, 'En el diálogo de la acción: comentar'],
     ],
   ],
-  [`En Issue o ${capital(w.change.one)}`, [['c', 'Escribir un comentario al pie de la conversación (Ctrl ↵ lo manda, Esc sale del cuadro)']]],
+  [`En Issue o ${capital(w.change.one)}`, [['c', `Escribir un comentario al pie de la conversación (${MOD} ↵ lo manda, Esc sale del cuadro)`]]],
   [
     'En Archivos',
     [

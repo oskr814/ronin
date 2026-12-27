@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useContext, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { queryClient } from '@apps/dashboard/src/shell/state.js';
@@ -252,7 +253,7 @@ export function CommentsBar({ item, session }: { item: string; session: string }
       </span>
       <span className="end">
         <span className="m kbd-hint">
-          <kbd>Ctrl</kbd> <kbd>Enter</kbd>
+          <kbd>{MOD}</kbd> <kbd>Enter</kbd>
         </span>
         <button type="button" className="btn-s primary" disabled={sending} onClick={() => void send()}>
           {sending ? 'Enviando…' : 'Enviar'}
@@ -325,7 +326,7 @@ export function PrCommentsBar({ item }: { item: string }) {
       </span>
       <span className="end">
         <span className="m kbd-hint">
-          <kbd>Ctrl</kbd> <kbd>Enter</kbd>
+          <kbd>{MOD}</kbd> <kbd>Enter</kbd>
         </span>
         <button type="button" className="btn-s primary" disabled={sending} onClick={() => void send()}>
           {sending ? 'Enviando…' : 'Enviar'}
