@@ -1,12 +1,10 @@
 import type { RequestDetail, RequestRow } from '@apps/dashboard/src/api.js';
 import { useWords } from '@apps/dashboard/src/shell/hooks.js';
-import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
+import type { Words } from '@apps/dashboard/src/lib/words.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
-import { Steps } from './components/Steps.js';
 import { githubWebUrl } from '@apps/dashboard/src/lib/github-web.js';
 
-// What the list and a request's page share: the states, the steps a request
-// goes through and who it waits on, written as the portal's people and the
+// What the list and a request's page share: the states and who it waits on, written as the portal's people and the
 // team read them.
 
 export type Detail = RequestDetail;
@@ -50,6 +48,10 @@ const safeRepo = (repo: string) => /^[\w.-]+\/[\w.-]+$/.test(repo);
 export const issueUrl = (repo: string, number: number) => (safeRepo(repo) ? githubWebUrl(`${repo}/issues/${number}`) : null);
 export const prUrl = (repo: string, number: number) => (safeRepo(repo) ? githubWebUrl(`${repo}/pull/${number}`) : null);
 
+// The title of what was agreed: a summary the person didn't confirm says so.
+export const agreedTitle = (d: Detail): string =>
+  `Lo acordado con ${firstName(d.person)}${d.messages.some((m) => m.understood) && !d.interview?.confirmed ? ' (sin confirmar)' : ''}`;
+
 // `mine`: the one looking at it can decide it (#406).
 export function waitsLabel(p: Row, w: Words, mine = false): string {
   const who = firstName(p.person);
@@ -89,143 +91,6 @@ export function waitsLabel(p: Row, w: Words, mine = false): string {
       return CLOSED.includes(p.status) ? 'Cerrado' : 'Nadie';
   }
 }
-
-// What the steps need of a request: a row has the verdict's kind and how
-// many prototypes; a request's page, the verdict and the prototypes.
-interface Staged {
-  repo: string;
-  status: string;
-  bug: unknown;
-  issue?: unknown;
-  pr?: number | null;
-  verdict?: string | { kind: string } | null;
-  prototypes: number | unknown[];
-  // Proposals in words only (#409), and whether the last one was.
-  proposals?: number;
-  worded?: boolean;
-}
-interface Stage {
-  cur: number;
-  tone: string;
-  skip: number[];
-  labels: string[];
-}
-
-// A reported error's six steps (#137): no prototype nor approval, its
-// reproduction instead.
-function bugStage(p: Staged, w: Words): Stage {
-  const big = p.status === 'big' || p.status === 'resolved';
-  const labels = ['Pedido', 'Error', 'Reproducción', big ? 'Issue del equipo' : 'Issue', capital(w.change.one), big ? 'Resuelto' : 'Listo'];
-  let cur;
-  let tone = 'run';
-  switch (p.status) {
-    case 'thinking':
-    case 'asking':
-    case 'answered':
-      cur = 1;
-      tone = p.status === 'asking' ? 'warn' : p.status === 'answered' ? 'idle' : 'run';
-      break;
-    case 'reproducing':
-      cur = 2;
-      break;
-    case 'awaiting-dev':
-      cur = 3;
-      tone = 'warn';
-      labels[3] = 'Decisión del equipo';
-      break;
-    case 'fixing':
-      cur = p.pr ? 4 : 3;
-      tone = p.pr ? 'warn' : 'run';
-      break;
-    case 'big':
-      cur = p.pr ? 4 : 3;
-      tone = p.issue ? 'warn' : 'run';
-      break;
-    case 'done':
-    case 'resolved':
-      cur = 6;
-      break;
-    case 'declined':
-      cur = 5;
-      tone = 'crit';
-      labels[5] = 'No se hará';
-      break;
-    default:
-      cur = p.issue ? 3 : 2;
-      tone = 'idle';
-      labels[cur] = 'Cancelado';
-  }
-  return { cur, tone, skip: [], labels };
-}
-
-// The seven steps, which one it's on and how.
-export function stage(p: Staged, w: Words): Stage {
-  if (p.bug) return bugStage(p, w);
-  const verdict = typeof p.verdict === 'string' ? p.verdict : p.verdict?.kind;
-  const prototypes = (Array.isArray(p.prototypes) ? p.prototypes.length : p.prototypes) + (p.proposals ?? 0);
-  const big = p.status === 'big' || p.status === 'resolved' || verdict === 'big';
-  const skip = big && !prototypes ? [2, 3] : [];
-  const labels = [
-    'Pedido',
-    'Conversación',
-    p.worded ? 'Propuesta' : 'Prototipo',
-    'Aprobación',
-    big ? 'Issue del equipo' : 'Issue',
-    capital(w.change.one),
-    big ? 'Resuelto' : 'Listo',
-  ];
-  let cur;
-  let tone = 'run';
-  switch (p.status) {
-    case 'thinking':
-    case 'asking':
-    case 'answered':
-      cur = 1;
-      tone = p.status === 'asking' ? 'warn' : p.status === 'answered' ? 'idle' : 'run';
-      break;
-    case 'interviewing':
-    case 'confirming':
-      cur = 1;
-      tone = 'warn';
-      break;
-    case 'minor':
-      cur = 2;
-      break;
-    case 'proposed':
-      cur = 3;
-      tone = 'warn';
-      break;
-    case 'awaiting-dev':
-      cur = 3;
-      tone = 'warn';
-      labels[3] = 'Decisión del equipo';
-      break;
-    case 'approved':
-      cur = p.pr ? 5 : 4;
-      tone = p.pr ? 'warn' : 'run';
-      break;
-    case 'big':
-      cur = p.pr ? 5 : 4;
-      tone = p.issue ? 'warn' : 'run';
-      break;
-    case 'done':
-    case 'resolved':
-      cur = 7;
-      break;
-    case 'declined':
-      cur = 6;
-      tone = 'crit';
-      labels[6] = 'No se hará';
-      break;
-    default:
-      cur = p.issue ? 4 : prototypes ? 3 : 1;
-      tone = 'idle';
-      labels[cur] = 'Cancelado';
-  }
-  return { cur, tone, skip, labels };
-}
-
-export const Stepper = ({ p }: { p: Staged }) => <Steps {...stage(p, useWords()(p.repo))} />;
 
 // The team wrote to the person last: a state of its own on a big one, the
 // team's; on the others, next to the one they're in.

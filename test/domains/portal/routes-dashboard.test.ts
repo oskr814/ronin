@@ -92,6 +92,29 @@ describe('the portal from the dashboard, in Hono', () => {
     expect(reader).toEqual([]);
   });
 
+  it('says how far each one is, in the list and in its page, as who asked sees it', async () => {
+    const created = await post('/api/portal-admin/users', { email: 'persona@gmail.com', name: 'Ana', grants: [] });
+    const { user } = (await created.json()) as { user: { id: string } };
+    const made = async (over: object) => {
+      const { number } = await createRequest({ userId: user.id, repo: 'acme/tienda', app: 'backoffice', text: 'Un cambio', images: [] });
+      await updateRequest(number, (r) => void Object.assign(r, over));
+
+      return number;
+    };
+    const asking = await made({ status: 'asking' });
+    const live = await made({ status: 'done', deployed: { tag: 'v1.2.0', at: '2026-12-20T15:00:00.000Z' } });
+
+    const { requests } = (await (await call('/api/requests')).json()) as { requests: Array<{ number: number; advance: { state: string } | null }> };
+    const page = async (n: number) => ((await (await call(`/api/requests/${n}`)).json()) as { advance: { state: string } | null }).advance;
+
+    expect(requests.map((r) => [r.number, r.advance?.state ?? null])).toEqual([
+      [live, 'live'],
+      [asking, null],
+    ]);
+    expect((await page(live))?.state).toBe('live');
+    expect(await page(asking)).toBeNull();
+  });
+
   it('shows only the requests of the repos the session sees', async () => {
     const created = await post('/api/portal-admin/users', { email: 'persona@gmail.com', name: 'Ana', grants: [] });
     const { user } = (await created.json()) as { user: { id: string } };

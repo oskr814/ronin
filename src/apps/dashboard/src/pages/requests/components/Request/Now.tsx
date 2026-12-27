@@ -3,7 +3,9 @@ import { useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { Dot, runTitle } from '@apps/dashboard/src/lib/runs.js';
 import { ago } from '@ui/time.js';
-import { firstName, ICON, REPRODUCTIONS, STATUS, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
+import { agreed } from '@apps/dashboard/src/pages/requests/agreed.js';
+import { AgreedIn } from '../page/Agreed.js';
+import { agreedTitle, firstName, ICON, REPRODUCTIONS, STATUS, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { useActions } from './actions.js';
 import { DevDecide } from './DevDecide.js';
 import { Expiry } from './Expiry.js';
@@ -25,6 +27,7 @@ export function Now({ d }: { d: Detail }) {
       <div className="k">{k}</div>
       <div className="t">{t}</div>
       {body}
+      {d.status !== 'confirming' && <AgreedIn rows={agreed(d)} title={agreedTitle(d)} />}
       <Expiry d={d} />
       {acts && <div className="acts">{acts}</div>}
       <TeamClose d={d} />

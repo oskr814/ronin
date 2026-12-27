@@ -11,3 +11,15 @@ export function Agreed({ rows }: { rows: Array<[string, string]> }) {
     </dl>
   );
 }
+
+// The same in the card of what comes next, with its title.
+export function AgreedIn({ rows, title = 'Lo acordado' }: { rows: Array<[string, string]>; title?: string }) {
+  if (!rows.length) return null;
+
+  return (
+    <div className="pd-agreed">
+      <h4>{title}</h4>
+      <Agreed rows={rows} />
+    </div>
+  );
+}

@@ -2,8 +2,9 @@ import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { FilterBar } from '@apps/dashboard/src/pages/requests/components/Requests/FilterBar.js';
 import { RequestsTable, turnFirst, type RequestLine } from '@apps/dashboard/src/pages/requests/components/Requests/RequestsTable.js';
 import { Search } from '@apps/dashboard/src/pages/requests/components/Requests/Search.js';
+import { phaseOf } from '@apps/dashboard/src/pages/requests/phases.js';
 import type { Row } from '../api.js';
-import { askedOf, FILTERS, inFilter, matches, stageOf, stateOf, type Filter } from '../model.js';
+import { askedOf, FILTERS, inFilter, matches, stateOf, type Filter } from '../model.js';
 
 const EMPTY: Record<Filter, string> = {
   pend: 'No hay pedidos pendientes.',
@@ -27,7 +28,7 @@ const line = (r: Row): RequestLine => ({
   asked: askedOf(r),
   sub: r.appName,
   state: <State r={r} />,
-  steps: { ...stageOf(r), ...(r.turn ? { tone: 'warn' } : {}) },
+  steps: phaseOf(r),
   at: r.updatedAt,
 });
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Decision } from './useDecision.js';
+import { useActions } from '../actions.js';
 import { MoreActions } from '@apps/dashboard/src/lib/MoreActions.js';
 
 // The decisions a dev can take: for a big one, seeing how big it is in the
@@ -12,6 +13,7 @@ export function Choices({
   opens,
   asks,
   dec,
+  who,
 }: {
   big: boolean;
   canDeploy: boolean;
@@ -19,8 +21,12 @@ export function Choices({
   opens?: ReactNode;
   asks: string[];
   dec: Decision;
+  who: string;
 }) {
   const { talking, setOpen, setReason, setApproach } = dec;
+
+  const actions = useActions();
+  const write = { id: 'write', label: `Escribirle a ${who}`, help: 'Le llega en su pedido y por correo.', onPick: () => actions.show('chat') };
 
   const decline = () => {
     setOpen('decline');
@@ -38,6 +44,7 @@ export function Choices({
           items={[
             { id: 'spec', label: 'Pedir un spec', help: 'Se conversa antes de hacerlo.', disabled: !item, onPick: () => setOpen('spec') },
             { id: 'direct', label: 'Hacerlo directo', help: 'Se trabaja ya en su issue, sin un spec.', disabled: !item, onPick: () => setOpen('direct') },
+            write,
             { id: 'decline', label: 'No hacerlo', help: 'Se cierra con el motivo que escribas.', danger: true, onPick: decline },
           ]}
         />
@@ -78,6 +85,7 @@ export function Choices({
               setApproach('');
             },
           },
+          write,
           { id: 'decline', label: 'No hacerlo', help: 'Se cierra con el motivo que escribas.', danger: true, onPick: decline },
         ]}
       />

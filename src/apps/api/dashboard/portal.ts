@@ -24,6 +24,7 @@ import { personFrom } from './chat/actions/check.js';
 import { seenByTeam, writeToPerson } from '@domains/portal/team-conversation.js';
 import { parseCloseReason, teamClose } from '@domains/portal/team-close.js';
 import { removePriority } from '@domains/portal/priority.js';
+import { advancesOf } from '@domains/portal/advance.js';
 import { byPriority, getRequest, listRequests, TEXT_MAX } from '@domains/portal/requests.js';
 import type { PortalRequest } from '@domains/portal/types.js';
 import { MAX_IMAGE_BYTES, MAX_IMAGES, parseImages } from '@domains/portal/images.js';
@@ -72,7 +73,10 @@ async function detailOf(access: Access, given: PortalRequest) {
   const db = getDb();
   const workItem = request.work ? await requestWorkItem(db, request.work) : null;
 
-  return { ...detail, workItem, turn: await teamTurn(access, request) };
+  // How far it is, as who asked sees it: the phases are the same on both sides.
+  const advance = (await advancesOf([request], db)).get(request.number) ?? null;
+
+  return { ...detail, workItem, advance, turn: await teamTurn(access, request) };
 }
 
 export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
@@ -86,13 +90,11 @@ export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
         const users = new Map(requests.length ? (await listUsers()).map((u) => [u.id, u]) : []);
         const [entries, runs] = await Promise.all([visibleRepos(access), visibleRuns(access, HISTORY_DAYS)]);
         const prIssue = await prLinks(entries);
+        const [rows, advances] = await Promise.all([teamRows(access, requests, { users, entries, runs, prIssue }), advancesOf(requests)]);
         // Newest first, the prioritarios still open above (#430).
-        return c.json(
-          {
-            requests: (await teamRows(access, requests, { users, entries, runs, prIssue })).sort((a, b) => b.number - a.number).sort(byPriority),
-          },
-          200,
-        );
+        const sorted = rows.sort((a, b) => b.number - a.number).sort(byPriority);
+
+        return c.json({ requests: sorted.map((r) => ({ ...r, advance: advances.get(r.number) ?? null })) }, 200);
       })
       .get('/:n', async (c) => {
         const request = await visibleRequest(c.env.access, c.req.param('n'));

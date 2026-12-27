@@ -102,7 +102,7 @@ export function EntryView({ d, e }: { d: Detail; e: Entry }) {
             {long && (
               <>
                 {' '}
-                <button className="more" onClick={() => actions.tab('chat')}>
+                <button className="more" onClick={() => actions.show('chat')}>
                   Ver completo
                 </button>
               </>
@@ -114,11 +114,11 @@ export function EntryView({ d, e }: { d: Detail; e: Entry }) {
         {e.prototype && d.prototypes.find((p) => p.round === e.prototype)?.html ? (
           <PrototypeLink n={d.number} round={e.prototype} />
         ) : e.prototype && d.prototypes.find((p) => p.round === e.prototype)?.patch ? (
-          <button className="more" onClick={() => actions.tab('team')}>
+          <button className="more" onClick={() => actions.show('tech')}>
             Ver el borrador para el equipo →
           </button>
         ) : tried ? (
-          <button className="more" onClick={() => actions.tab('repro')}>
+          <button className="more" onClick={() => actions.show('repro')}>
             Ver la reproducción →
           </button>
         ) : null}

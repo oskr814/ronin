@@ -1,28 +1,27 @@
 import { useLayoutEffect, useRef } from 'react';
 
-// The steps a request goes through, drawn from what each side says of them:
-// the team's page (requests/model.tsx) and the person's (my-requests, #1467).
+// The phases a request goes through (phases.ts): whole in its page, and as a
+// line in the list.
 
 export interface StepsAt {
   cur: number;
   tone: string;
-  skip?: number[];
   labels: string[];
   // It's being worked now: the step's ring goes round (#1467).
   busy?: boolean;
 }
 
-export function MiniSteps({ cur, tone, skip = [], labels }: StepsAt) {
+export function MiniSteps({ cur, tone, labels }: StepsAt) {
   return (
     <span className="pd-mini" aria-hidden="true">
       {labels.map((_, i) => (
-        <i key={i} className={skip.includes(i) ? '' : i < cur ? 'ok' : i === cur ? tone : ''} />
+        <i key={i} className={i < cur ? 'ok' : i === cur ? tone : ''} />
       ))}
     </span>
   );
 }
 
-export function Steps({ cur, tone, skip = [], labels, busy = false }: StepsAt) {
+export function Steps({ cur, tone, labels, busy = false }: StepsAt) {
   const bar = useRef<HTMLDivElement>(null);
   // Where they don't all fit, the one it's on is in view.
   useLayoutEffect(() => {
@@ -34,9 +33,9 @@ export function Steps({ cur, tone, skip = [], labels, busy = false }: StepsAt) {
   return (
     <div className="pd-steps" ref={bar}>
       {labels.map((label, i) => {
-        const cls = skip.includes(i) ? 'skip' : i < cur ? 'ok' : i === cur ? tone : '';
+        const cls = i < cur ? 'ok' : i === cur ? tone : '';
         return [
-          i ? <span key={`l${i}`} className={`ln ${i <= cur && !skip.includes(i) ? 'ok' : ''}`} /> : null,
+          i ? <span key={`l${i}`} className={`ln ${i <= cur ? 'ok' : ''}`} /> : null,
           <span key={i} className={`st ${cls}${busy && i === cur ? ' working' : ''}`}>
             <span className="b">{cls === 'ok' ? '✓' : i + 1}</span>
             {label}
