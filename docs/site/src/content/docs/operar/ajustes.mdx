@@ -59,7 +59,14 @@ Los agentes de un repositorio salen a Internet por un proxy de ronin, que sabe a
 - **Para permitir otro,** escribe su nombre en *Permitir un sitio*, sin `https://`: `docs.example.com`, o `*.example.com` para todos los que cuelgan de él.
 - **Los que visitaron sin estar en la lista** aparecen debajo, con cuántas corridas fueron y cuál fue la última. **Permitir** los agrega. Si nadie vuelve a uno en un mes, sale de ahí.
 
-Esta versión solo avisa: no bloquea ningún sitio. Sirve para completar la lista antes de la que bloquee los demás. Las corridas en un [runner](/ronin/operar/runners/) de otra máquina todavía no se anotan.
+***Bloquear los no permitidos*** decide qué pasa con los demás:
+
+- **Prendido,** el agente recibe un error al ir a uno, y sigue con su tarea. Así empiezan los repositorios nuevos.
+- **Apagado,** solo se anotan. Así siguen los que ya estaban en ronin: antes de prenderlo, permite de la lista los que hagan falta.
+
+Con el bloqueo prendido, un agente tampoco llega por el proxy a tu red interna. Para un servicio propio, como un registro de paquetes, permite su nombre completo: con `*.` no alcanza.
+
+El bloqueo vale para los programas que usan el proxy, que son casi todos; uno que lo ignore todavía puede salir. Las corridas en un [runner](/ronin/operar/runners/) de otra máquina no se anotan ni se bloquean.
 
 ## La versión
 

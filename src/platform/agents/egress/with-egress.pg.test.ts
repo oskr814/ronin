@@ -1,6 +1,7 @@
 import { request } from 'node:http';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useTestDb } from '@platform/db/use-test-db.js';
+import * as gate from './gate.js';
 import { seenHosts } from './seen.js';
 import { withEgress } from './with-egress.js';
 
@@ -9,6 +10,8 @@ const REPO = 'northwind/shoppingcart';
 describe('withEgress', () => {
   const db = useTestDb(['egress_hosts', 'connections']);
   const of = { repo: { productRepo: REPO, egressHosts: ['*.permitido.invalid'] }, kind: 'claude', account: 'default', label: 'implement #1' };
+  afterEach(() => vi.restoreAllMocks());
+
   // Goes to each site through the agent's proxy; none of them exists.
   const goTo = (sites: string[]) => async (env: Record<string, string>) => {
     const { hostname: host, port } = new URL(env.HTTPS_PROXY!);
@@ -32,6 +35,37 @@ describe('withEgress', () => {
       { host: 'otro.invalid', runs: 2, lastLabel: 'review-pr #2', lastAt: expect.any(String) },
       { host: 'tercero.invalid', runs: 1, lastLabel: 'review-pr #2', lastAt: expect.any(String) },
     ]);
+  });
+
+  it('turns them down in a repo that blocks, and writes them down too', async () => {
+    const status: Record<string, number> = {};
+    const blocking = { ...of, repo: { ...of.repo, egressBlock: true } };
+
+    await withEgress(blocking, async (env) => {
+      const { hostname: host, port } = new URL(env.HTTPS_PROXY!);
+      for (const site of ['otro.invalid', 'docs.permitido.invalid'])
+        await new Promise<void>((done, fail) => {
+          const req = request({ host, port, method: 'CONNECT', path: `${site}:443` });
+          req.on('connect', (res, socket) => ((status[site] = res.statusCode!), socket.destroy(), done()));
+          req.on('error', fail);
+          req.end();
+        });
+    });
+
+    expect(status).toEqual({ 'otro.invalid': 403, 'docs.permitido.invalid': 502 });
+    expect((await seenHosts(db())).get(REPO)!.map((s) => s.host)).toEqual(['otro.invalid']);
+  });
+
+  it('without its way out, starts the agent only where nothing is blocked', async () => {
+    vi.spyOn(gate, 'openGate').mockRejectedValue(new Error('sin puertos'));
+    const run = vi.fn(async () => 'listo');
+
+    const open = await withEgress(of, run);
+    const blocked = withEgress({ ...of, repo: { ...of.repo, egressBlock: true } }, run);
+
+    await expect(blocked).rejects.toThrow('no se pudo abrir la salida');
+    expect(open).toBe('listo');
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('forgets the ones of more than a month ago', async () => {

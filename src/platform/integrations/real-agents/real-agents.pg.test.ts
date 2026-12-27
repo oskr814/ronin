@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -147,6 +147,19 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
     // Assert
     expect(result).toMatchObject({ status: 'succeeded', output: 'Vi: dato-lejano' });
     expect(new Set(sites)).toEqual(new Set(['modelos.invalid']));
+  });
+
+  it("has what it runs turned down on a site that isn't allowed", async () => {
+    // Arrange
+    const gate = await openGate(() => {}, { allows: () => false, named: () => false });
+
+    // Act
+    const { result } = await run("Corre: curl -s -o /dev/null -w '%{http_code}' http://otro.invalid/ > codigo.txt", {}, gate.env);
+    await gate.close();
+
+    // Assert
+    expect(result.status).toBe('succeeded');
+    expect(readFileSync(join(worktree, 'codigo.txt'), 'utf8')).toBe('403');
   });
 
   it('goes on with a session, and on a copy of it', async () => {

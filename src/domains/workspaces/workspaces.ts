@@ -356,8 +356,8 @@ export async function setWorkspaceAgent(db: Querier, slug: string, connectionId:
 }
 
 // A repo added from Ajustes (#662): its project in the workspace, with the
-// least an entry has (the repo and where its clone goes; the rest is set
-// in its page). A repo is in one workspace only (#713): one still in
+// least an entry has (the repo, where its clone goes, and its agents held to
+// the sites it allows; the rest is set in its page). A repo is in one workspace only (#713): one still in
 // another has to be taken out there first. One taken out before comes back
 // as it was, in this workspace, with its works and requests. `base` is
 // the branch it works from (#1437), without it the installation's; one that
@@ -405,7 +405,7 @@ export async function addRepo(
       .values({
         workspace_id: target.id,
         repo,
-        config: JSON.stringify({ productRepo: repo, productRepoPath: path, ...(base ? { worktreeBaseRef: base.ref } : {}) }),
+        config: JSON.stringify({ productRepo: repo, productRepoPath: path, egressBlock: true, ...(base ? { worktreeBaseRef: base.ref } : {}) }),
       })
       .returning('id')
       .executeTakeFirstOrThrow();

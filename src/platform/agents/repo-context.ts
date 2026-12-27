@@ -64,6 +64,9 @@ export interface RepoEntry {
   // The sites its agents may go out to besides the ones that always go
   // (agents/egress/hosts.ts): a host, or `*.` and a host for all under it.
   egressHosts?: string[];
+  // true: the other sites are turned down. Absent: they're only written
+  // down, as in the repos from before it (a new one starts with it).
+  egressBlock?: boolean;
   // How many agent tasks of this repo run at once (platform/locks/locks.ts's slots):
   // each repo has its own queue, so one with a lot assigned never holds
   // another back. Absent: General's (Ajustes → General).

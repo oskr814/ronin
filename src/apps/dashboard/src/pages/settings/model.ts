@@ -340,7 +340,8 @@ export interface Repo {
   knowledgeCode: boolean;
   concurrency: number | null;
   // The sites its agents go out to: the ones added, and the ones that aren't on the list.
-  egress: { allowed: string[]; seen: Array<{ host: string; runs: number; lastLabel: string; lastAt: string }> };
+  // `blocks`: these are turned down, not only written down.
+  egress: { blocks: boolean; allowed: string[]; seen: Array<{ host: string; runs: number; lastLabel: string; lastAt: string }> };
   // Where its apps come from (#925): the one ronin keeps for it, which
   // wins, with its earlier versions, and the repo's own ronin.app.json.
   manifest: { own: string | null; stored: (ManifestVersion & { history?: ManifestVersion[] }) | null };

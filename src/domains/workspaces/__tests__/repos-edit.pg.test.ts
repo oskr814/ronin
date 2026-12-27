@@ -262,6 +262,18 @@ describe.runIf(TEST_DATABASE_URL)('the sites its agents may go out to', () => {
     expect((await file())[0]).not.toHaveProperty('egressHosts');
   });
 
+  it('are the only ones once the others are blocked, which only true turns on', async () => {
+    await edit({ egressBlock: true });
+    const on = (await file())[0].egressBlock;
+    const log = await readSettingsLog();
+    await edit({ egressBlock: false });
+
+    expect(on).toBe(true);
+    expect(JSON.stringify(log)).toContain('se bloquean');
+    expect((await file())[0]).not.toHaveProperty('egressBlock');
+    await expect(edit({ egressBlock: 'sí' })).rejects.toThrow('es sí o no');
+  });
+
   it('are shown with the ones they went to, until those are allowed', async () => {
     await db.deleteFrom('egress_hosts').execute();
     await db
@@ -273,7 +285,7 @@ describe.runIf(TEST_DATABASE_URL)('the sites its agents may go out to', () => {
     const view = (await reposView(await loadRepos())) as { repos: Array<{ egress: { allowed: string[]; seen: Array<{ host: string }> } }> };
 
     expect(view.repos[0].egress).toMatchObject({ allowed: ['*.example.org'], seen: [{ host: 'otro.example.net' }] });
-    expect(view.repos[1].egress).toEqual({ allowed: [], seen: [] });
+    expect(view.repos[1].egress).toEqual({ blocks: false, allowed: [], seen: [] });
   });
 });
 

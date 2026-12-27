@@ -84,6 +84,45 @@ describe('openGate', () => {
     expect(told).toEqual(['no-existe.invalid', 'otro.invalid']);
   });
 
+  describe('held to a list', () => {
+    const hold = async (allowed: string[], named: string[] = []) => {
+      await gate.close();
+      gate = await openGate((host) => told.push(host), { allows: (host) => allowed.includes(host), named: (host) => named.includes(host) });
+    };
+
+    it("turns down a site that isn't on it, and says so", async () => {
+      await hold(['permitido.invalid']);
+
+      const plain = await ask('http://otro.invalid/');
+      const secure = await tunnel('otro.invalid:443');
+      const allowed = await tunnel('permitido.invalid:443');
+
+      expect(plain).toMatchObject({ status: 403, body: expect.stringContaining('Salida a Internet') });
+      expect(secure.text).toMatch(/^HTTP\/1.1 403 /);
+      expect(allowed.text).toContain('502');
+      expect(told).toEqual(['otro.invalid', 'permitido.invalid']);
+    });
+
+    it("doesn't get inside through it, by address or by a name that points there", async () => {
+      const inside = ['127.0.0.1', 'localhost'];
+      await hold(inside);
+
+      const answers = await Promise.all(inside.flatMap((host) => [ask(`http://${host}:${port}/`), tunnel(`${host}:${port}`)]));
+
+      expect(answers.map((a) => ('status' in a ? String(a.status) : a.text.split(' ')[1]))).toEqual(['403', '403', '403', '403']);
+      expect(got).toBeNull();
+    });
+
+    it('gets to one inside that a person named, as the site it was checked for', async () => {
+      await hold(['localhost'], ['localhost']);
+
+      const answer = await ask(`http://localhost:${port}/a`);
+
+      expect(answer.status).toBe(201);
+      expect(got!.headers.host).toBe(`localhost:${port}`);
+    });
+  });
+
   it("turns down what isn't a site", async () => {
     expect((await ask('/solo-una-ruta')).status).toBe(400);
     expect((await tunnel('-:443')).text).toContain('400');
