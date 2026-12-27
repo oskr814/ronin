@@ -9,6 +9,7 @@ import { ProjectIcon } from '@apps/dashboard/src/lib/projects.js';
 import { ProgressRing } from '@ui/components/progress-ring/ProgressRing.js';
 import { type Item, openSliceOf, projectColor, S, select } from '../state.js';
 import { itemAge, itemLast, itemSub } from './itemText.js';
+import { SideRow } from './Rows.js';
 import { groupSlices, isSlicePage, SliceMark, workingSlice } from './SliceMark.js';
 
 const EXPLORE_ICON = (
@@ -77,52 +78,55 @@ export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
   // An issue with several slices is a group, like a tracker's project (#954): its
   // icon, how many are merged, and its slices in its box.
   const row = (
-    <button
-      className={`item ${item.pinned ? 'pinned' : ''}${flash ? ' flash' : ''}`}
-      data-id={item.id}
-      aria-current={current}
-      title={item.pinned ? `${capital(w.change.one)} de exploración: sus fichas se revisan aquí` : undefined}
-      onClick={() => void select(item.id)}
-    >
-      <ItemMark item={item} />
-      <span className="t">{item.title}</span>
-      {slices.length ? (
-        <span className="age ring-c" title={`${merged} de ${slices.length} partes mergeadas`}>
-          <ProgressRing done={merged} total={slices.length} />
-          {merged} / {slices.length}
-        </span>
-      ) : (
-        <Live className="age" since={item.status === 'running' && item.lastRun ? item.lastRun.startedAt : undefined} text={itemAge(item)} />
-      )}
-      <span className="sub">
-        <PreviewTag preview={item.preview} w={w} />
-        {item.spec && (
-          <span
-            className={`pvtag ${item.spec.working ? 'prep' : 'live'}`}
-            title={item.spec.working ? 'Spec: respondiendo…' : 'Spec: borrador, espera al equipo'}
-          >
-            spec
+    <SideRow
+      id={item.id}
+      className={`${item.pinned ? 'pinned' : ''}${flash ? ' flash' : ''}`}
+      mark={<ItemMark item={item} />}
+      title={item.title}
+      hint={item.pinned ? `${capital(w.change.one)} de exploración: sus fichas se revisan aquí` : undefined}
+      current={current}
+      age={
+        slices.length ? (
+          <span className="age ring-c" title={`${merged} de ${slices.length} partes mergeadas`}>
+            <ProgressRing done={merged} total={slices.length} />
+            {merged} / {slices.length}
           </span>
-        )}
-        {pedido ? (
-          <span className="pd-pn" title={`Del pedido P-${pedido.number} del portal`}>
-            P-{pedido.number}
-          </span>
-        ) : null}
-        <GhIcon kind={item.kind} state={item.github} repo={item.repo} />
-        {itemSub(item, w)}
-        {item.linear?.project && !S.project && (
-          <>
-            ,{' '}
-            <span className="ptag">
-              <i style={{ background: projectColor(item.linear.project.id) }} />
-              {item.linear.project.name}
+        ) : (
+          <Live className="age" since={item.status === 'running' && item.lastRun ? item.lastRun.startedAt : undefined} text={itemAge(item)} />
+        )
+      }
+      sub={
+        <>
+          <PreviewTag preview={item.preview} w={w} />
+          {item.spec && (
+            <span
+              className={`pvtag ${item.spec.working ? 'prep' : 'live'}`}
+              title={item.spec.working ? 'Spec: respondiendo…' : 'Spec: borrador, espera al equipo'}
+            >
+              spec
             </span>
-          </>
-        )}
-      </span>
-      {last ? <span className="last">{last}</span> : null}
-    </button>
+          )}
+          {pedido ? (
+            <span className="pd-pn" title={`Del pedido P-${pedido.number} del portal`}>
+              P-{pedido.number}
+            </span>
+          ) : null}
+          <GhIcon kind={item.kind} state={item.github} repo={item.repo} />
+          {itemSub(item, w)}
+          {item.linear?.project && !S.project && (
+            <>
+              ,{' '}
+              <span className="ptag">
+                <i style={{ background: projectColor(item.linear.project.id) }} />
+                {item.linear.project.name}
+              </span>
+            </>
+          )}
+        </>
+      }
+      last={last}
+      open={() => void select(item.id)}
+    />
   );
   if (!showSlices) return row;
 

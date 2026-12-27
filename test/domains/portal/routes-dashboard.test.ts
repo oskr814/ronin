@@ -21,7 +21,7 @@ useTestDb(['locks', 'lock_waits', 'runs', 'portal_requests', 'portal_users']);
 
 const { config } = await import('@platform/config/config.js');
 const { dashboardApp } = await import('@apps/api/routes.js');
-const { createRequest } = await import('@domains/portal/requests.js');
+const { createRequest, updateRequest } = await import('@domains/portal/requests.js');
 
 const ADMIN: Access = { admin: true, repos: [{ repo: 'acme/tienda', role: 'admin' }] };
 const MEMBER: Access = { admin: false, repos: [{ repo: 'otra/cosa', role: 'todo' }] };
@@ -58,6 +58,38 @@ describe('the portal from the dashboard, in Hono', () => {
     const edited = await post(`/api/portal-admin/users/${user.id}`, { name: 'Ana Pérez' });
     expect(await edited.json()).toMatchObject({ user: { name: 'Ana Pérez' } });
     expect(await (await call('/api/portal-admin')).json()).toMatchObject({ enabled: true, users: [{ name: 'Ana Pérez', today: { used: 0 } }] });
+  });
+
+  it('says what is for whoever looks to decide, and nothing to who only reads', async () => {
+    const created = await post('/api/portal-admin/users', { email: 'persona@gmail.com', name: 'Ana', grants: [] });
+    const { user } = (await created.json()) as { user: { id: string } };
+    const made = async (over: object) => {
+      const { number } = await createRequest({ userId: user.id, repo: 'acme/tienda', app: 'backoffice', text: 'Un cambio', images: [] });
+      await updateRequest(number, (r) => void Object.assign(r, over));
+
+      return number;
+    };
+    const issue = { number: 32, url: 'u' };
+    const waits = await made({ status: 'awaiting-dev' });
+    const big = await made({ status: 'big', issue });
+    const direct = await made({ status: 'big', issue, direct: { by: 'ana-dev', at: '2026-12-20T15:00:00.000Z' } });
+    const asking = await made({ status: 'asking' });
+    const answered = await made({ status: 'approved', personReplied: true });
+    const turns = async (access: Access) =>
+      ((await (await call('/api/requests', {}, access)).json()).requests as Array<{ number: number; turn: boolean }>)
+        .filter((r) => r.turn)
+        .map((r) => r.number);
+
+    const admin = await turns(ADMIN);
+    const reader = await turns({
+      admin: false,
+      repos: [{ repo: 'acme/tienda', role: 'lectura', perms: { notas: false, aprobar: false, acciones: false, desplegar: false } }],
+    });
+
+    expect(admin).toEqual([answered, big, waits]);
+    expect(admin).not.toContain(direct);
+    expect(admin).not.toContain(asking);
+    expect(reader).toEqual([]);
   });
 
   it('shows only the requests of the repos the session sees', async () => {

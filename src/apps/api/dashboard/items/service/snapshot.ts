@@ -20,7 +20,7 @@ import { firstSteps, workedSlugs, type FirstSteps } from '@domains/workspaces/fi
 import { readiness, workspacesReadiness, type Readiness, type WorkspaceReadiness } from '@platform/integrations/registry/credentials.js';
 import { hostLoad, readTickInfo } from '@platform/agents/runs.js';
 import { explorationRows, liveRuns, prsOf } from '@domains/explorations/board.js';
-import { isOpen, requestRow, withTeamPr } from '@domains/portal/board.js';
+import { isOpen } from '@domains/portal/board.js';
 import { can } from '@domains/access/team.js';
 import { visibleRepos, visibleRuns } from '@domains/access/visible.js';
 import { missingPortalConfig } from '@domains/portal/http.js';
@@ -29,6 +29,7 @@ import { repoGithub } from '../github.js';
 import type { RepoGithub } from '../types.js';
 import { githubVocabularies, repoVocabularies } from '@platform/integrations/registry/repo-vocabulary.js';
 import { codeCapabilities } from '@platform/integrations/registry/code-of.js';
+import { teamRows } from '@apps/api/dashboard/requests/rows.js';
 import { buildItems } from '../list.js';
 import { finishedIssues, listedProjects } from '@domains/model/projects/store.js';
 import { workItemId } from '@domains/model/keys.js';
@@ -273,10 +274,7 @@ async function portalSummary(access: Access, runs: RunSummary[], github: Array<R
   const entries = await visibleRepos(access);
   const prIssue = (repo: string) => github.find((gh) => gh?.repo === repo)?.prIssue;
   return {
-    pedidos: requests
-      .filter(isOpen)
-      .map((r) => requestRow(withTeamPr(r, prIssue(r.repo)), users.get(r.userId), entries, runs))
-      .sort((a, b) => b.lastAt.localeCompare(a.lastAt)),
+    pedidos: (await teamRows(access, requests.filter(isOpen), { users, entries, runs, prIssue })).sort((a, b) => b.lastAt.localeCompare(a.lastAt)),
     pedidosTotal: requests.length,
   };
 }

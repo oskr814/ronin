@@ -20,6 +20,7 @@ const row = (number: number, status: string, extra: Record<string, unknown> = {}
   status,
   waitsOn: status === 'asking' ? 'person' : status === 'thinking' ? 'ronin' : null,
   running: false,
+  turn: status === 'awaiting-dev',
   person: 'Ana Pérez',
   prototypes: 0,
   questions: 0,
@@ -297,6 +298,25 @@ describe('Pedidos, in React', () => {
     expect([...container.querySelectorAll('.pd-t tbody .pn')].map((e) => e.textContent)).toEqual(['P-12']);
   });
 
+  it('marks what is theirs to decide, above the rest, and it has its own filter', async () => {
+    rows = [...ROWS.slice(0, 2), row(9, 'awaiting-dev', { waitsOn: 'team' })];
+    const { container } = show(<Requests />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Pendientes/ }));
+    await waitFor(() => expect(container.querySelector('.pd-t')).not.toBeNull());
+    const listed = () => [...container.querySelectorAll('.pd-t tbody tr')].map((tr) => [tr.querySelector('.pn')?.textContent, tr.className]);
+    const all = listed();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Te toca a ti/ }));
+
+    expect(all).toEqual([
+      ['P-9', 'turn'],
+      ['P-40', ''],
+      ['P-39', ''],
+    ]);
+    expect(listed()).toEqual([['P-9', 'turn']]);
+    expect(container.querySelector('.pd-t .pd-asked')).toBeNull();
+  });
+
   it('a big one the team has says which issue it waits in, in GitHub or in Linear', async () => {
     rows = [
       row(14, 'big', { waitsOn: 'team', issue: 109 }),
@@ -331,7 +351,7 @@ describe('Pedidos, in React', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Pendientes/ }));
     await waitFor(() => expect(container.querySelector('.pd-t')).not.toBeNull());
     const states = [...container.querySelectorAll('.pd-t tbody tr')].map((tr) => tr.children[2].textContent);
-    expect(states).toEqual(['Respondido por el equipo', 'Decidir si se haceRespondido por el equipo']);
+    expect(states).toEqual(['Decidir si se haceRespondido por el equipo', 'Respondido por el equipo']);
   });
 
   it('shows a request on its tabs: activity, reproduction with its diff, issue and runs', async () => {

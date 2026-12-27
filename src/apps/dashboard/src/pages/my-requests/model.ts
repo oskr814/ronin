@@ -52,10 +52,13 @@ const OTHERS: Record<string, [string, string]> = {
   confirming: ['idle', 'Por confirmar'],
   proposed: ['idle', 'Por decidir'],
 };
-export const stateOf = (r: Pick<Row, 'status' | 'stopped' | 'asker' | 'replyToTeam' | 'advance'>): [string, string] => {
+// The team wrote to them last: once they answer, it's the team's again.
+export const teamAsks = (r: Pick<Row, 'replyToTeam' | 'turn'>): boolean => r.replyToTeam && r.turn;
+
+export const stateOf = (r: Pick<Row, 'status' | 'stopped' | 'asker' | 'replyToTeam' | 'turn' | 'advance'>): [string, string] => {
   if (r.asker) return OTHERS[r.status] ?? statusOf(r);
 
-  return r.replyToTeam ? ['warn', 'El equipo te escribió'] : statusOf(r);
+  return teamAsks(r) ? ['warn', 'El equipo te escribió'] : statusOf(r);
 };
 export const otherState = (r: Advanced): string => (OTHERS[r.status] ?? statusOf(r))[1];
 
@@ -67,10 +70,10 @@ export const isClosed = (r: Advanced): boolean => CLOSED.includes(r.status) && r
 // Being made: what goes round says it.
 export const isWorked = (r: Pick<Row, 'advance'>): boolean => r.advance?.state === 'working';
 
-export type Filter = 'pend' | 'mine' | 'cerrados' | 'todos';
+export type Filter = 'turn' | 'pend' | 'cerrados' | 'todos';
 export const FILTERS: Array<[Filter, string]> = [
+  ['turn', 'Te toca a ti'],
   ['pend', 'Pendientes'],
-  ['mine', 'Te toca a ti'],
   ['cerrados', 'Cerrados'],
   ['todos', 'Todos'],
 ];
@@ -86,11 +89,29 @@ export function matches(q: string, r: Pick<Row, 'number' | 'title' | 'appName'>)
     .every((word) => text.includes(word) || word === String(r.number));
 }
 
-export function inFilter(filter: Filter, r: Advanced): boolean {
+export function inFilter(filter: Filter, r: Advanced & Pick<Row, 'turn'>): boolean {
   if (filter === 'todos') return true;
-  if (filter === 'mine') return MINE.includes(r.status);
+  if (filter === 'turn') return r.turn;
 
   return isClosed(r) === (filter === 'cerrados');
+}
+
+// What's asked of them, under its title in the list.
+export function askedOf(r: Pick<Row, 'turn' | 'replyToTeam' | 'status' | 'asked' | 'questions' | 'stopped' | 'worded'>): string | null {
+  if (!r.turn || r.stopped) return null;
+  if (teamAsks(r)) return r.asked ? `«${r.asked}»` : null;
+  if (r.status === 'interviewing') return r.questions === 1 ? 'Una pregunta por responder' : `${r.questions} preguntas por responder`;
+  if (r.status === 'confirming') return 'Falta confirmar lo acordado';
+  if (r.status === 'proposed') return r.worded ? 'La propuesta espera tu decisión' : 'El prototipo espera tu decisión';
+
+  return r.asked;
+}
+
+// How many are theirs to do, in words. Null: none.
+export function turnsOf(rows: Array<Pick<Row, 'turn'>>): string | null {
+  const n = rows.filter((r) => r.turn).length;
+
+  return n ? (n === 1 ? '1 te toca a ti' : `${n} te tocan a ti`) : null;
 }
 
 // The six steps, which one it's on and how.

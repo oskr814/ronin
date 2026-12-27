@@ -90,7 +90,7 @@ export function withTeamPr(r: PortalRequest, prIssue: Record<number, number> | u
 const appName = (entries: RepoEntry[], r: PortalRequest) => entries.find((e) => e.productRepo === r.repo)?.portal?.apps[r.app]?.name ?? r.app;
 // The team's last word to the person, while the team has it: the last
 // message between them is the team's. Null once the person answers it.
-function teamWrote(r: PortalRequest): { by: string; at: string } | null {
+export function teamWrote(r: PortalRequest): { by: string; at: string } | null {
   if (!TEAM_HELD.includes(r.status)) return null;
   const last = r.messages.filter((m) => m.from === 'team' || m.to === 'team').at(-1);
   return last?.from === 'team' ? { by: last.by ?? '', at: last.at } : null;

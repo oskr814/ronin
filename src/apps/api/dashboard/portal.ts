@@ -5,7 +5,7 @@ import { adminsOnly, anyObject, jsonBody, onError, onlyJson } from '@platform/ht
 import type { DashboardEnv, Access } from '@domains/access/types.js';
 import { sees } from '@domains/access/access.js';
 import { HISTORY_DAYS } from '@platform/agents/runs.js';
-import { decisionScope, requestDetail, requestImage, requestPage, requestPatch, requestRow, withTeamPr } from '@domains/portal/board.js';
+import { decisionScope, requestDetail, requestImage, requestPage, requestPatch, withTeamPr } from '@domains/portal/board.js';
 import { repoGithub } from '@apps/api/dashboard/items/github.js';
 import { plainPage } from '../live-page.js';
 import type { Wake } from './items/types.js';
@@ -15,10 +15,11 @@ import type { PortalAdminContext } from '@domains/portal/types.js';
 import { refusal, visibleRepos, visibleRuns } from '@domains/access/visible.js';
 import { missingPortalConfig } from '@domains/portal/http.js';
 import { listUsers } from '@domains/access/accounts.js';
-import { requestWorkChanges, requestWorkItem } from '@domains/portal/tracker.js';
+import { requestWorkItem } from '@domains/portal/tracker.js';
 import { getDb } from '@platform/db/db.js';
 import { devDecide, parseDevDecision } from '@domains/portal/dev-decision.js';
 import { decideRequest } from './requests/decide.js';
+import { teamRows, teamTurn, withWorkPrs } from './requests/rows.js';
 import { personFrom } from './chat/actions/check.js';
 import { seenByTeam, writeToPerson } from '@domains/portal/team-conversation.js';
 import { parseCloseReason, teamClose } from '@domains/portal/team-close.js';
@@ -59,37 +60,19 @@ async function prLinks(entries: RepoEntry[]): Promise<(repo: string) => Record<n
   return (repo) => github.find((gh) => gh?.repo === repo)?.prIssue;
 }
 
-// With another tracker (#501), the PR ronin opened for a request's work,
-// as the model has it, when the request doesn't keep one (a big one's):
-// read on every visit, as withTeamPr.
-async function withWorkPrs(requests: PortalRequest[]): Promise<PortalRequest[]> {
-  const db = getDb();
-  const asked = requests.filter((r) => r.work && !r.pr).map((r) => ({ work: r.work!, repo: r.repo }));
-  if (!asked.length) return requests;
-
-  const prs = await requestWorkChanges(db, asked);
-
-  return requests.map((r) => (r.work && !r.pr && prs.has(r.work.id) ? { ...r, pr: prs.get(r.work.id)! } : r));
-}
-
 // A request as the dashboard shows it, with its big one's PR.
 async function detailOf(access: Access, given: PortalRequest) {
-  const [request] = await withWorkPrs([given]);
+  const [worked] = await withWorkPrs([given]);
   const users = new Map((await listUsers()).map((u) => [u.id, u]));
   const entries = await visibleRepos(access);
-  const prIssue = await prLinks(entries.filter((e) => e.productRepo === request.repo));
-  const detail = requestDetail(
-    withTeamPr(request, prIssue(request.repo)),
-    users.get(request.userId),
-    entries,
-    await visibleRuns(access, HISTORY_DAYS),
-    await decisionScope(request),
-  );
+  const prIssue = await prLinks(entries.filter((e) => e.productRepo === worked.repo));
+  const request = withTeamPr(worked, prIssue(worked.repo));
+  const detail = requestDetail(request, users.get(request.userId), entries, await visibleRuns(access, HISTORY_DAYS), await decisionScope(request));
   // Its issue in another tracker, as the tablero opens it (#501).
   const db = getDb();
   const workItem = request.work ? await requestWorkItem(db, request.work) : null;
 
-  return { ...detail, workItem };
+  return { ...detail, workItem, turn: await teamTurn(access, request) };
 }
 
 export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
@@ -99,17 +82,14 @@ export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
       .onError(onError)
       .get('/', async (c) => {
         const access = c.env.access;
-        const requests = await withWorkPrs((await listRequests()).filter((r) => sees(access, r.repo)));
+        const requests = (await listRequests()).filter((r) => sees(access, r.repo));
         const users = new Map(requests.length ? (await listUsers()).map((u) => [u.id, u]) : []);
         const [entries, runs] = await Promise.all([visibleRepos(access), visibleRuns(access, HISTORY_DAYS)]);
         const prIssue = await prLinks(entries);
         // Newest first, the prioritarios still open above (#430).
         return c.json(
           {
-            requests: requests
-              .map((r) => requestRow(withTeamPr(r, prIssue(r.repo)), users.get(r.userId), entries, runs))
-              .sort((a, b) => b.number - a.number)
-              .sort(byPriority),
+            requests: (await teamRows(access, requests, { users, entries, runs, prIssue })).sort((a, b) => b.number - a.number).sort(byPriority),
           },
           200,
         );

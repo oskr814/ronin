@@ -13,6 +13,7 @@ import {
   xplToDecide,
 } from '../state.js';
 import { AjNav } from './AjNav.js';
+import { QuickList, REQUESTS_ICON, type QuickEntry } from './QuickList.js';
 
 // The sidebar's "en curso", from what Despliegues last read.
 const depGoing = () =>
@@ -20,25 +21,13 @@ const depGoing = () =>
     (r.releases ?? []).some((x) => x.deploy?.state === 'running'),
   );
 
-// A page the sidebar goes to, or one of the two filters of its list: the
-// rail shows the pages too (Rail.tsx).
-interface QuickEntry {
-  name: string;
-  icon: ReactNode;
-  // How the button is found on the page.
-  data: Record<`data-${string}`, string>;
-  on: boolean;
-  go(): void;
-  count?: ReactNode;
-  filters?: true;
-}
-
 const icon = (body: ReactNode) => <svg viewBox="0 0 24 24">{body}</svg>;
 
 export function quickEntries(): QuickEntry[] {
   const snap = S.snap!;
   // On one of these pages, with nothing else chosen.
   const at = (...pages: string[]) => pages.includes(S.page ?? '') && !S.sel && !S.filter;
+  const turn = (snap.pedidos ?? []).filter((p) => p.turn).length;
   const entries: Array<QuickEntry | false> = [
     {
       name: 'Hoy',
@@ -71,12 +60,13 @@ export function quickEntries(): QuickEntry[] {
       filters: true,
     },
     Boolean(snap.portalAdmin || snap.pedidosTotal) && {
-      name: 'Pedidos del portal',
-      icon: icon(<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />),
+      name: 'Pedidos',
+      icon: REQUESTS_ICON,
       data: { 'data-portal': 'true' },
       on: at('pedidos', 'pedido'),
       go: () => openRequests(),
       count: snap.pedidos?.length || '',
+      turn: turn ? (turn === 1 ? '1 te toca a ti' : `${turn} te tocan a ti`) : null,
     },
     snap.repos.length > 0 && {
       name: 'Reuniones',
@@ -127,15 +117,5 @@ export function quickEntries(): QuickEntry[] {
 export function Quick() {
   if (S.page === 'ajustes') return <AjNav />;
 
-  return (
-    <div className="quick" id="quick">
-      {quickEntries().map((entry) => (
-        <button key={entry.name} {...entry.data} aria-pressed={entry.on} onClick={entry.go}>
-          {entry.icon}
-          {entry.name}
-          {entry.count !== undefined && <span className="c">{entry.count}</span>}
-        </button>
-      ))}
-    </div>
-  );
+  return <QuickList entries={quickEntries()} />;
 }

@@ -2,7 +2,7 @@ import { ago, useNow } from '@ui/time.js';
 import { MoreActions } from '@apps/dashboard/src/lib/MoreActions.js';
 import { Steps } from '@apps/dashboard/src/pages/requests/components/Steps.js';
 import type { Detail, Me } from '../api.js';
-import { agreed, hhmm, historyText, stageOf, stateOf } from '../model.js';
+import { agreed, hhmm, historyText, stageOf, stateOf, teamAsks } from '../model.js';
 import type { Deciding } from './Decide.js';
 import { Follow } from './Follow.js';
 import { Now } from './Now.js';
@@ -26,14 +26,14 @@ export function Request({
   const [cls, label] = stateOf(d);
   const rows = agreed(d);
   // From Desarrollo on, the steps say it already.
-  const said = d.advance !== null && !d.replyToTeam;
+  const said = d.advance !== null && !teamAsks(d);
 
   return (
     <>
       <div className="head pd-head">
         <div className="crumb">
           <button className="link" onClick={toList}>
-            Mis pedidos
+            Pedidos
           </button>{' '}
           / {d.appName}
         </div>

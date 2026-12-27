@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { ProjectIcon, projectItems } from '@apps/dashboard/src/lib/projects.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { AJ_SECTIONS, goHome, openProject, openSettings, repoShort, S, select, toggleRail } from '../state.js';
@@ -8,6 +7,8 @@ import { ajSections } from './AjNav.js';
 import { ItemMark } from './ItemRow.js';
 import { isListed, listedProjects } from './listed.js';
 import { quickEntries } from './Quick.js';
+import { QuickRail } from './QuickList.js';
+import { RailButton } from './RailButton.js';
 import { isSlicePage } from './SliceMark.js';
 
 // The sidebar folded (#1077): the workspace, the pages and the work of each
@@ -15,24 +16,6 @@ import { isSlicePage } from './SliceMark.js';
 // (Corriendo ahora, En cola, the search) is in the unfolded one.
 
 export const UNFOLD = 'Desplegar la barra lateral';
-
-export function RailButton({ name, on, go, children }: { name: string; on?: boolean; go(): void; children: ReactNode }) {
-  return (
-    <button type="button" title={name} aria-label={name} aria-current={on} onClick={go}>
-      {children}
-    </button>
-  );
-}
-
-function Pages() {
-  return quickEntries()
-    .filter((entry) => !entry.filters)
-    .map((entry) => (
-      <RailButton key={entry.name} name={entry.count ? `${entry.name} (${entry.count})` : entry.name} on={entry.on} go={entry.go}>
-        {entry.icon}
-      </RailButton>
-    ));
-}
 
 function Work({ repo }: { repo: string }) {
   const projects = listedProjects();
@@ -112,7 +95,7 @@ export function Rail() {
           <Settings />
         ) : (
           <>
-            <Pages />
+            <QuickRail entries={quickEntries()} />
             {S.snap!.repos.map((repo) => (
               <Work key={repo} repo={repo} />
             ))}

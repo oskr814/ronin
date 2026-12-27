@@ -1,75 +1,93 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { S } from '@apps/dashboard/src/shell/state/store.js';
 import { logout } from '@apps/dashboard/src/shell/state/routes.js';
 import { toggleTheme } from '@apps/dashboard/src/shell/WorkspaceMenu.js';
 import { FoldButton } from '@apps/dashboard/src/shell/sidebar/FoldButton.js';
-import { RailButton, UnfoldButton } from '@apps/dashboard/src/shell/sidebar/Rail.js';
+import { QuickList, QuickRail, REQUESTS_ICON, type QuickEntry } from '@apps/dashboard/src/shell/sidebar/QuickList.js';
+import { initials } from '@apps/dashboard/src/shell/workspace.js';
+import { UnfoldButton } from '@apps/dashboard/src/shell/sidebar/Rail.js';
+import { RailButton } from '@apps/dashboard/src/shell/sidebar/RailButton.js';
+import { GroupHead, SideRow } from '@apps/dashboard/src/shell/sidebar/Rows.js';
+import { turnFirst } from '@apps/dashboard/src/pages/requests/components/Requests/RequestsTable.js';
 import type { Me, Row } from '../api.js';
-import { isClosed, isWorked, statusOf } from '../model.js';
+import { appKey, isClosed, isWorked, stateOf, turnsOf } from '../model.js';
 import type { Place } from '../path.js';
 import { Mails } from './Mails.js';
 
-const LIST_ICON = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />
-  </svg>
-);
 const UPDATES_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 5h16v14H4zM8 9h8M8 13h5" />
   </svg>
 );
 
-const dotOf = (r: Row) => `dot ${isWorked(r) ? 'live' : statusOf(r)[0]}`;
+const dotOf = (r: Row) => `dot ${isWorked(r) ? 'live' : stateOf(r)[0]}`;
 
-// The sidebar of the role Pedidos (#1467): their requests and Novedades, the
-// ones still going, and their account. It folds to a rail of icons, as the team's.
+// The sidebar of the role Pedidos (#1467): the team's (shell/sidebar), with
+// what this API gives. Where theirs has each repo's issues, here each
+// application's requests still going; and at the foot, their account.
 export function Side({ me, rows, place, go }: { me: Me; rows: Row[]; place: Place; go: (path: string) => void }) {
   const [mails, setMails] = useState(false);
   const [dark, setDark] = useState(document.documentElement.dataset.theme !== 'light');
-  const open = rows.filter((r) => !isClosed(r));
+  const open = turnFirst(
+    rows.filter((r) => !isClosed(r)),
+    () => false,
+    (r) => r.updatedAt,
+  );
+  const orgs = [...new Set(me.apps.map((a) => a.org))];
+  const brand = orgs.length === 1 ? orgs[0]! : 'Pedidos';
+  const groups = me.apps
+    .map((a, i) => ({
+      key: appKey(a),
+      name: orgs.length > 1 ? `${a.org} · ${a.name}` : a.name,
+      color: `var(--repo-${i % 4})`,
+      rows: open.filter((r) => r.repo === a.repo && r.app === a.app),
+    }))
+    .filter((g) => g.rows.length);
+  // One whose application they no longer have is still theirs.
+  const rest = open.filter((r) => !groups.some((g) => g.rows.includes(r)));
+  if (rest.length) groups.push({ key: 'rest', name: 'Otras aplicaciones', color: 'var(--faint)', rows: rest });
+  const isOn = (r: Row) => place.page === 'request' && place.n === r.number;
+  const entries: QuickEntry[] = [
+    { name: 'Pedidos', icon: REQUESTS_ICON, on: place.page !== 'updates', go: () => go('/pedidos'), count: open.length || '', turn: turnsOf(open) },
+    { name: 'Novedades', icon: UPDATES_ICON, on: place.page === 'updates', go: () => go('/novedades'), count: me.updates || '' },
+  ];
 
   return (
-    <aside className="side" aria-label="Mis pedidos">
+    <aside className="side" aria-label="Pedidos">
       <div className="brand">
-        <b className="mr-brand">Pedidos</b>
+        <div className="mr-brand">
+          <span className="ws-av" style={{ background: 'var(--repo-0)' }} aria-hidden="true">
+            {initials(brand)}
+          </span>
+          <b>{brand}</b>
+        </div>
         <span className="seal" aria-hidden="true">
           浪人
         </span>
         <FoldButton />
       </div>
-      <div className="quick">
-        <button aria-pressed={place.page === 'list'} onClick={() => go('/pedidos')}>
-          {LIST_ICON}
-          Mis pedidos
-          <span className="c">{open.length || ''}</span>
-        </button>
-        <button aria-pressed={place.page === 'updates'} onClick={() => go('/novedades')}>
-          {UPDATES_ICON}
-          Novedades
-          <span className="c">{me.updates || ''}</span>
-        </button>
-      </div>
+      <QuickList entries={entries} />
       <div className="tree">
-        {open.length > 0 && (
-          <div className="grp">
-            <b>En curso</b>
-          </div>
-        )}
-        {open.map((r) => {
-          const [, label] = statusOf(r);
-
-          return (
-            <button key={r.number} className="item" aria-current={place.page === 'request' && place.n === r.number} onClick={() => go(`/pedidos/${r.number}`)}>
-              <span className={dotOf(r)} />
-              <span className="t">{r.title}</span>
-              <span className="sub">
-                <span className="pd-pn">P-{r.number}</span> · {r.appName}
-              </span>
-              <span className="last">{r.replyToTeam ? 'El equipo te escribió' : label}</span>
-            </button>
-          );
-        })}
+        {groups.map((g) => (
+          <Fragment key={g.key}>
+            <GroupHead color={g.color} name={g.name} count={g.rows.length} />
+            {g.rows.map((r) => (
+              <SideRow
+                key={r.number}
+                mark={<span className={dotOf(r)} />}
+                title={r.title}
+                current={isOn(r)}
+                sub={
+                  <>
+                    <span className="pd-pn">P-{r.number}</span>· {stateOf(r)[1]}
+                  </>
+                }
+                open={() => go(`/pedidos/${r.number}`)}
+              />
+            ))}
+          </Fragment>
+        ))}
+        {!open.length && <div className="grp-empty">Ningún pedido abierto.</div>}
       </div>
       <div className="mr-me">
         <div className="who">
@@ -96,26 +114,16 @@ export function Side({ me, rows, place, go }: { me: Me; rows: Row[]; place: Plac
       {S.rail && (
         <div className="rail-col">
           <div className="rail-list">
-            <RailButton name={open.length ? `Mis pedidos (${open.length})` : 'Mis pedidos'} on={place.page === 'list'} go={() => go('/pedidos')}>
-              {LIST_ICON}
-            </RailButton>
-            <RailButton name={me.updates ? `Novedades (${me.updates})` : 'Novedades'} on={place.page === 'updates'} go={() => go('/novedades')}>
-              {UPDATES_ICON}
-            </RailButton>
-            {open.length > 0 && (
-              <div className="rail-repo" role="group" aria-label="En curso">
-                {open.map((r) => (
-                  <RailButton
-                    key={r.number}
-                    name={`P-${r.number} · ${r.title}`}
-                    on={place.page === 'request' && place.n === r.number}
-                    go={() => go(`/pedidos/${r.number}`)}
-                  >
+            <QuickRail entries={entries} />
+            {groups.map((g) => (
+              <div key={g.key} className="rail-repo" role="group" aria-label={g.name}>
+                {g.rows.map((r) => (
+                  <RailButton key={r.number} name={`P-${r.number} · ${r.title}`} on={isOn(r)} go={() => go(`/pedidos/${r.number}`)}>
                     <span className={dotOf(r)} />
                   </RailButton>
                 ))}
               </div>
-            )}
+            ))}
           </div>
           <UnfoldButton />
         </div>

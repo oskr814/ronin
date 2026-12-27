@@ -980,6 +980,29 @@ a {
   font-size: 12px;
   color: var(--muted);
 }
+/* Something there is theirs to do (#1467): the number beside it always counts the open ones. */
+.turn-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.quick .turn-dot {
+  margin-left: auto;
+}
+.quick .turn-dot + .c {
+  margin-left: 0;
+}
+.rail-col button {
+  position: relative;
+}
+.rail-col .turn-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+}
 .tree {
   overflow: auto;
   flex: 1;
@@ -3977,19 +4000,6 @@ button.ghs:disabled {
 .chip.idle {
   background: var(--hover);
   color: var(--ink-2);
-}
-/* Yours to decide (#406): not the orange of waiting on someone. */
-.chip.decide {
-  background: var(--lin-bg);
-  color: var(--lin);
-  font-weight: 600;
-}
-.chip.decide::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 .kv {
   display: grid;
@@ -7728,7 +7738,7 @@ button.brow:hover {
   color: var(--ink-2);
 }
 .search.pd-search {
-  margin: 0 0 var(--s-3);
+  margin: var(--s-3) 0;
   max-width: 480px;
 }
 .pd-filters {
@@ -8118,7 +8128,33 @@ button.brow:hover {
 .pd-t .tt {
   font-weight: 500;
 }
-.pd-t .pd-gh {
+/* The state, who it waits for and when, level with each other in the row. */
+.pd-t tbody td {
+  vertical-align: middle;
+}
+.pd-t tr.turn td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.pd-t tr.turn .tt {
+  font-weight: 600;
+}
+.pd-asked {
+  display: block;
+  margin-top: 2px;
+  color: var(--warn);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pd-filters .turn .c {
+  min-width: 18px;
+  padding: 0 var(--s-1);
+  border-radius: 999px;
+  background: var(--warn);
+  color: var(--bg);
+  font-weight: 700;
+  text-align: center;
+}
+.pd-t td.pd-gh {
   font:
     12px 'JetBrains Mono',
     ui-monospace,
@@ -9448,6 +9484,10 @@ button.brow:hover {
   .shell:not(.chat-hidden, .chat-over) .pd-rq {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The team's list has two columns more, which didn't fit beside it. */
+  .shell:not(.mr, .chat-hidden, .chat-over) .pd-t .hide-n {
+    display: none;
+  }
 }
 @media (max-width: 760px) {
   .pd-cols {
@@ -9455,6 +9495,9 @@ button.brow:hover {
   }
   .pd-t .hide-m {
     display: none;
+  }
+  .pd-t tbody td {
+    vertical-align: baseline;
   }
   .pd-filters .sep {
     display: none;
@@ -17003,8 +17046,17 @@ table.fdiff tr.inctx.flash td {
   bottom: var(--s-4);
 }
 .mr-brand {
-  font-size: 15px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--s-2);
+}
+.mr-brand b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mr-me {
   display: flex;
