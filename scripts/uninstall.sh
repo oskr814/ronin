@@ -56,6 +56,7 @@ volumes="$(docker volume ls -q --filter "$OF_PROJECT")"
 echo "Se va a quitar la instalación de $PWD ($ENV_FILE):"
 echo "  - sus contenedores y las imágenes de ronin que nadie más usa"
 [ ! -f "$BOX/enabled" ] || echo "  - el servicio de las actualizaciones"
+[ ! -f "$BOX/backup-daily" ] || echo "  - el respaldo de cada día (los que hay se quedan)"
 if $DATA; then
   if [ "$MODE" = runner ]; then
     echo "  - sus datos: la credencial de esta máquina, las copias de los repositorios y sus entornos"
@@ -97,6 +98,9 @@ fi
 # Before what it would start again.
 if [ -f "$BOX/enabled" ]; then
   bash scripts/updates.sh disable "--$MODE" >/dev/null || fail "no se pudo quitar el servicio de las actualizaciones. Lo demás sigue como estaba."
+fi
+if [ -f "$BOX/backup-daily" ]; then
+  bash scripts/backup.sh disable >/dev/null || fail "no se pudo quitar el respaldo de cada día. Lo demás sigue como estaba."
 fi
 
 built="$(compose config --images | grep '^ronin:' | sort -u || true)"

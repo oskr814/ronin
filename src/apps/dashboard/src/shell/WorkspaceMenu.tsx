@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { changed, logout, openSettings, S } from './state.js';
 import { FoldButton } from './sidebar/FoldButton.js';
 import { openReport } from './report/flow.js';
+import { BackupItem, useBackupText } from './version/BackupItem.js';
 import { VersionBadge } from './version/VersionBadge.js';
 import { useVersionText, VersionItem } from './version/VersionItem.js';
 import { VersionPopover } from './version/VersionPopover.js';
@@ -39,7 +40,9 @@ export function WorkspaceMenu() {
   const box = useRef<HTMLDivElement>(null);
   const leaving = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notice = useVersionNotice(open);
-  const says = useVersionText();
+  const version = useVersionText();
+  const backup = useBackupText();
+  const says = [backup, version].flatMap((text) => (text ? [text.title] : [])).join('. ');
   const snap = S.snap;
   const list = workspaceList();
   // Before the first workspace (#662), the installation's name.
@@ -97,7 +100,7 @@ export function WorkspaceMenu() {
       <button
         className="ws-trigger"
         id="ws-trigger"
-        aria-label={says ? `${current.name}: ${says.title}` : undefined}
+        aria-label={says ? `${current.name}: ${says}` : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => (open ? close() : setOpen(true))}
@@ -126,6 +129,7 @@ export function WorkspaceMenu() {
               {admin ? <small>Administrador</small> : null}
             </div>
           </div>
+          <BackupItem go={act(() => openSettings('instalacion'))} />
           <VersionItem go={act(() => openSettings('instalacion'))} />
           <hr />
           <button role="menuitem" onClick={act(() => openSettings('perfil'))}>

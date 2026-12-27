@@ -12,6 +12,7 @@ const HOUR = 60 * 60_000;
 export type VersionData = Awaited<ReturnType<typeof load>>;
 export type Release = VersionData['pending'][number];
 export type Update = NonNullable<VersionData['update']>;
+export type Backup = NonNullable<VersionData['backup']>;
 
 // From this many on, the notice says it with another color.
 const MANY = 5;
@@ -37,6 +38,14 @@ export function useVersion() {
   const kind: 'new' | 'going' | 'failed' | null = update?.state === 'going' || update?.state === 'failed' ? update.state : next ? 'new' : null;
 
   return { data, pending, next, update, kind, many: kind === 'new' && pending.length >= MANY };
+}
+
+// The daily backup, when it needs someone: it failed, or it stopped.
+export function useBackupTrouble(): Backup | null {
+  const { data } = useQuery(options());
+  const backup = data?.backup;
+
+  return backup?.daily && (backup.state === 'failed' || backup.state === 'late') ? backup : null;
 }
 
 // Asked for again while an update goes, also while the server is down

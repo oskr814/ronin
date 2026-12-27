@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
 import { useCommonWords, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Row, Sec, SectionLink, Source, useChange } from './parts.js';
+import { Backup } from './components/Backup.js';
 import { Version } from './components/Version/Version.js';
 import { hhmm, what } from './model.js';
 import type { Data } from './Settings.js';
@@ -42,6 +43,7 @@ export function Installation({ data }: { data: Data }) {
         su <SectionLink to="workspaces">workspace</SectionLink>.
       </p>
       <Version />
+      <Backup />
       <Sec title="Credenciales">
         <Row
           label="Clave de las integraciones"

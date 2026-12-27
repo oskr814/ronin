@@ -66,15 +66,21 @@ Si se pierde, los respaldos no se pueden abrir. Guárdala en dos lugares, y nunc
 
    Por defecto va a `./backups`; `BACKUP_DIR` en `.env`, o una carpeta como argumento, lo cambia. Un segundo respaldo el mismo día reemplaza al primero.
 
-2. Uno por día, desde el cron de la máquina:
+2. Uno cada día:
 
    ```bash
-   15 3 * * * cd /ruta/a/ronin && scripts/backup.sh >> backups/backup.log 2>&1
+   scripts/backup.sh enable
    ```
+
+   Agrega un servicio de la máquina (systemd o launchd) que respalda a las 03:15, o a la hora que le digas (`scripts/backup.sh enable 04:30`). Hace el primero en el momento: si no sale bien, dice por qué y no queda habilitado. Con la máquina apagada a esa hora, lo hace al volver. `scripts/backup.sh status` dice cómo va y `disable` lo quita.
+
+   Si ya lo tenías en el cron, quita esa línea antes. Sin systemd ni launchd, el cron sigue sirviendo; el comando dice la línea.
 
 3. **Fuera de la máquina.** Si la máquina muere, un respaldo en su disco muere con ella. Copia la carpeta a otro lado con lo que ya uses (`rsync`, `rclone`, restic), o apunta `BACKUP_DIR` a un disco montado de otra máquina. Como va cifrado, el destino no necesita ser de confianza.
 
 </Steps>
+
+**Cómo saber si falla:** *Ajustes → Instalación → Respaldos* dice cuándo fue el último que salió bien. Si el diario falla, o pasa un día y medio sin uno, los administradores lo ven también en el menú del workspace. El detalle queda en `backup.log`, en la carpeta de la instalación.
 
 **Retención:** quedan los últimos 7 diarios y, antes de ellos, el más nuevo de cada una de 4 semanas. Lo demás se borra al terminar cada respaldo.
 

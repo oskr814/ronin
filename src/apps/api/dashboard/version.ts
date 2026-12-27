@@ -4,12 +4,13 @@ import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { adminsOnly, body, onError, onlyJson } from '@platform/http/middleware.js';
 import { isVersion } from '@platform/version/releases.js';
+import { readBackup } from '@platform/version/backups.js';
 import { askUpdate, cancelUpdate, readUpdates } from '@platform/version/updates.js';
 import { checkReleases, versionView } from '@platform/version/watch.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 
 // The version that runs and the newer ones (#1357), under /api/version:
-//   GET  /api/version          what's known, and whether the person was told
+//   GET  /api/version          what's known, whether the person was told, and how its backups go
 //   POST /api/version/check    asks GitHub now
 //   POST /api/version/seen     { version }: the person was told of it
 //   POST /api/version/update   { version }: goes to it, where it's turned on (scripts/updates.sh)
@@ -23,7 +24,18 @@ async function view(login: string) {
 
   const { oneClick, update } = readUpdates(config.updatesDir);
 
-  return { ...versionView(config.version), oneClick, update, seen: row?.version ?? null, command: COMMAND[config.mode], server: config.mode === 'team' };
+  const server = config.mode === 'team';
+
+  return {
+    ...versionView(config.version),
+    oneClick,
+    update,
+    seen: row?.version ?? null,
+    command: COMMAND[config.mode],
+    server,
+    // Only a server has them (scripts/backup.sh).
+    backup: server ? readBackup(config.updatesDir) : null,
+  };
 }
 
 const versionBody = z.object({ version: z.string({ error: 'Falta la versión.' }).refine(isVersion, 'Eso no es una versión.') });

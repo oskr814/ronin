@@ -75,6 +75,10 @@ En una instalación con Docker, una regla de red impide además que un programa 
 - **Las corridas en un [runner](/ronin/operar/runners/) de otra máquina** no se anotan ni se bloquean.
 - **En una instalación a mano,** sin Docker, no hay regla de red: solo el proxy.
 
+## Los respaldos
+
+En un servidor, *Ajustes → Instalación → Respaldos* dice si hay un respaldo cada día y cuándo fue el último que salió bien. Si el diario falla o deja de hacerse, aparece también en el menú del workspace, para los administradores. Se habilita en la máquina, con `scripts/backup.sh enable`: ver [Respaldar y recuperar](/ronin/operar/respaldos/#respaldar).
+
 ## La versión
 
 El servidor pregunta a GitHub cada hora si se publicó una [versión](https://github.com/Oskr814/ronin/releases) nueva, sin credenciales ni datos de la instalación. Cuando la hay, los administradores ven:
