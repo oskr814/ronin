@@ -35,8 +35,8 @@ vi.mock('@platform/agents/agent-task.js', () => ({
 const base = join(tmpdir(), `ronin-followup-${process.pid}`);
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: 'acme/tienda', productRepoPath: '/repo', worktreeBasePath: base }) }));
 vi.mock('@domains/access/accounts.js', () => ({ getUser: async () => ({ id: 'u1', email: 'persona@gmail.com', name: 'Ana Pérez' }) }));
-const sendPortalMails = vi.fn(async () => {});
-vi.mock('../notify.js', () => ({ handOverMail: vi.fn(async () => {}), sendPortalMails: (...a: unknown[]) => sendPortalMails(...(a as [])) }));
+const handOverMail = vi.fn(async () => {});
+vi.mock('../notify.js', () => ({ handOverMail: (...a: unknown[]) => handOverMail(...(a as [])), sendPortalMails: vi.fn(async () => {}) }));
 
 const { followUpRequest, isInterviewFollowUp } = await import('../classify.js');
 
@@ -100,7 +100,7 @@ describe('the interview’s answers, read without the code (#225)', () => {
     const r = (await getRequest(n))!;
     expect(r).toMatchObject({ status: 'big', verdict: { summary: 'PriceList por cliente' } });
     expect(r.interview?.understood?.decisions).toEqual([{ topic: 'Quién decide', decision: 'Gerencia' }]);
-    expect(sendPortalMails).toHaveBeenCalled();
+    expect(handOverMail).toHaveBeenCalled();
   });
 
   it('leaves it to the full read when the answers change the request, or this read fails', async () => {
