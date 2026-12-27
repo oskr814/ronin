@@ -14,16 +14,25 @@ import { notificationsOf } from './users.js';
 
 export type Profile = Pick<Member, 'name' | 'email' | 'linear' | 'jira'>;
 
-// A Linear team or a JIRA project the person can say who they are in
-// (workspaces/tracker-people.ts reads them): its key is a workspace's slug.
-export interface TrackerChoice {
+// A Linear team or a JIRA project the person can say who they are in: its
+// key is a workspace's slug.
+export interface TrackerPlace {
   key: string;
   name: string;
   repos: string[];
-  people: Array<{ id: string; name: string }>;
+}
+
+type Person = { id: string; name: string };
+
+// What saving the profile asks of the trackers (workspaces/tracker-people.ts):
+// where they can say it, and the one they chose, never everyone.
+export interface TrackerLookup {
+  places(tracker: Tracker): Promise<TrackerPlace[]>;
+  person(tracker: Tracker, key: string, id: string): Promise<Person | null>;
 }
 
 const NAME_MAX = 120;
+const ID_MAX = 128;
 
 const profile = (m: Member | undefined): Profile => ({
   ...(m?.name ? { name: m.name } : {}),
@@ -40,17 +49,30 @@ const TRACKER_NAMES = { linear: 'Linear', jira: 'JIRA' } as const;
 export type Tracker = keyof typeof TRACKER_NAMES;
 const TRACKERS = Object.keys(TRACKER_NAMES) as Tracker[];
 
-// Who they are in a workspace's tracker: the change to their profile, and what to record.
-function choosePerson(m: Member, tracker: Tracker, body: unknown, teams: TrackerChoice[]): { key: string; what: string; from: string; to: string } | null {
+interface Choice {
+  tracker: Tracker;
+  team: TrackerPlace;
+  // Null, nobody.
+  person: Person | null;
+}
+
+// Who they say they are in a workspace's tracker, checked there.
+async function choiceOf(tracker: Tracker, body: unknown, lookup: TrackerLookup): Promise<Choice> {
   const name = TRACKER_NAMES[tracker];
   // `repo` is what the page sent before #713.
   const { key, repo, id } = (body ?? {}) as { key?: unknown; repo?: unknown; id?: unknown };
-  const team = teams.find((t) => t.key === (key ?? repo));
+  const team = (await lookup.places(tracker)).find((t) => t.key === (key ?? repo));
   if (!team) throw new SettingsError(`Ese workspace no tiene ${name}, o no lo ves.`);
+  if (id === null || id === '') return { tracker, team, person: null };
 
-  const person = id === null || id === '' ? null : team.people.find((x) => x.id === id);
-  if (person === undefined) throw new SettingsError(`Esa persona no está en el ${tracker === 'linear' ? 'equipo' : 'proyecto'} de ${name}.`);
+  const person = typeof id === 'string' && id.length <= ID_MAX ? await lookup.person(tracker, team.key, id) : null;
+  if (!person) throw new SettingsError(`Esa persona no está en el ${tracker === 'linear' ? 'equipo' : 'proyecto'} de ${name}.`);
 
+  return { tracker, team, person };
+}
+
+// The change to their profile, and what to record.
+function choosePerson(m: Member, { tracker, team, person }: Choice): { key: string; what: string; from: string; to: string } | null {
   const chosen = { ...(m[tracker] ?? {}) };
   const was = (chosen[team.key] ?? team.repos.map((r) => chosen[r]).find(Boolean))?.name ?? '—';
   // A workspace's replaces what was chosen repo by repo in it.
@@ -60,7 +82,9 @@ function choosePerson(m: Member, tracker: Tracker, body: unknown, teams: Tracker
   if (Object.keys(chosen).length) m[tracker] = chosen;
   else delete m[tracker];
 
-  return was === (person?.name ?? '—') ? null : { key: team.key, what: `Perfil · ${name} de ${team.name}`, from: was, to: person?.name ?? '—' };
+  return was === (person?.name ?? '—')
+    ? null
+    : { key: team.key, what: `Perfil · ${TRACKER_NAMES[tracker]} de ${team.name}`, from: was, to: person?.name ?? '—' };
 }
 
 // POST /api/settings/profile: only the person's own. An empty name clears it.
@@ -68,7 +92,7 @@ function choosePerson(m: Member, tracker: Tracker, body: unknown, teams: Tracker
 export async function saveProfile(
   login: string,
   body: Record<string, unknown>,
-  choices: Partial<Record<Tracker, TrackerChoice[]>>,
+  trackers: TrackerLookup,
   chosen: (tracker: Tracker, workspace: string) => Promise<unknown> = async () => {},
 ): Promise<unknown> {
   // One email per person (#663): the one they enter with, which only an
@@ -76,6 +100,9 @@ export async function saveProfile(
   if (body.email !== undefined) throw new SettingsError('Tu correo lo cambia un administrador, en Ajustes → Usuarios.', { status: 403 });
   if (body.name !== undefined && (typeof body.name !== 'string' || body.name.trim().length > NAME_MAX))
     throw new SettingsError(`El nombre puede tener hasta ${NAME_MAX} caracteres.`);
+
+  // Asked of the trackers before the team's row is held: they can take seconds.
+  const choices = await Promise.all(TRACKERS.filter((t) => body[t] !== undefined).map((t) => choiceOf(t, body[t], trackers)));
 
   const changes: Array<{ what: string; from: string; to: string }> = [];
   const said: Array<{ tracker: Tracker; workspace: string }> = [];
@@ -89,12 +116,10 @@ export async function saveProfile(
         else delete m.name;
       }
 
-      for (const tracker of TRACKERS) {
-        if (body[tracker] === undefined) continue;
-
-        const change = choosePerson(m, tracker, body[tracker], choices[tracker] ?? []);
+      for (const choice of choices) {
+        const change = choosePerson(m, choice);
         if (change) changes.push({ what: change.what, from: change.from, to: change.to });
-        if (change && change.to !== '—') said.push({ tracker, workspace: change.key });
+        if (change && change.to !== '—') said.push({ tracker: choice.tracker, workspace: change.key });
       }
 
       return profile(m);

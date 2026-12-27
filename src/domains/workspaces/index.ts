@@ -15,5 +15,5 @@ export { workspaceRef, workspaceRefs } from './manage.js';
 export { agentsInUse, programsRoutes } from './programs.js';
 export { settingsRoutes } from './routes.js';
 export { record } from './settings.js';
-export { jiraProjects, linearTeams } from './tracker-people.js';
+export { trackerPeople, trackerPerson, trackerPlaces } from './tracker-people.js';
 export { addRepo, createWorkspace, listWorkspaces } from './workspaces.js';

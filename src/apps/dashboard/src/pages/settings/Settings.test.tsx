@@ -293,59 +293,108 @@ describe('Ajustes, in React', () => {
     expect(admin).toContain('Todos los repositorios');
   });
 
-  // #713: who they are in Linear, by workspace, with what they chose before in one of its repos.
-  it("shows who they are in each workspace's Linear team, and saves it by the workspace", async () => {
-    who = 'member';
-    const linear = [
-      {
-        key: 'contoso',
-        name: 'Contoso',
-        repos: ['acme/web'],
-        team: 'SAN',
-        workspace: 'contoso-org',
+  describe('who they are in the tracker of each workspace', () => {
+    const LINEAR = { key: 'contoso', name: 'Contoso', repos: ['acme/web'], team: 'SAN', workspace: 'contoso-org', listed: true };
+    const JIRA = { key: 'contoso', name: 'Contoso', repos: ['acme/web'], team: 'APP', workspace: 'contoso.atlassian.net', listed: false };
+    // What the people's own endpoint answers, by what's searched.
+    const answer = (people: (q: string | null) => unknown, status = () => 200) => {
+      const rest = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname !== '/api/settings/profile/people') return rest(input, init);
+
+        return new Response(JSON.stringify(await people(url.searchParams.get('q'))), { status: status(), headers: { 'Content-Type': 'application/json' } });
+      });
+    };
+    const reads = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes('/profile/people')).length;
+
+    beforeEach(() => {
+      who = 'member';
+    });
+    afterEach(() => {
+      Object.assign(PAGE.member, { linear: [], jira: [], perfil: {} });
+    });
+
+    // #713: with what they chose before in one of its repos.
+    it("lists the workspace's Linear team, and saves it by the workspace", async () => {
+      Object.assign(PAGE.member, { linear: [LINEAR], perfil: { linear: { 'acme/web': { id: 'u2', name: 'Beto' } } } });
+      answer(() => ({
         people: [
           { id: 'u1', name: 'Ana' },
           { id: 'u2', name: 'Beto' },
         ],
-      },
-    ];
-    Object.assign(PAGE.member, { linear, perfil: { linear: { 'acme/web': { id: 'u2', name: 'Beto' } } } });
-    try {
+      }));
       const shell = show({ section: 'perfil' });
 
-      const select = (await screen.findByLabelText('Tu usuario en SAN')) as HTMLSelectElement;
-      expect(select.value).toBe('u2');
-      expect(screen.getByText('contoso-org · equipo SAN')).toBeTruthy();
+      await screen.findByRole('option', { name: 'Ana' });
+      const select = screen.getByLabelText('Tu usuario en SAN') as HTMLSelectElement;
+      const before = select.value;
       fireEvent.change(select, { target: { value: 'u1' } });
 
       await waitFor(() => expect(shell.toast).toHaveBeenCalled());
+      expect(before).toBe('u2');
+      expect(screen.getByText('contoso-org · equipo SAN')).toBeTruthy();
       expect(calls).toEqual([{ path: '/api/settings/profile', body: { linear: { key: 'contoso', id: 'u1' } } }]);
-    } finally {
-      Object.assign(PAGE.member, { linear: [], perfil: {} });
-    }
-  });
+    });
 
-  // #1371: and in JIRA, what they delegate is assigned to that account.
-  it("shows who they are in each workspace's JIRA project, and saves it", async () => {
-    who = 'member';
-    const jira = [
-      { key: 'contoso', name: 'Contoso', repos: ['acme/web'], team: 'APP', workspace: 'contoso.atlassian.net', people: [{ id: 'a1', name: 'Ana' }] },
-    ];
-    Object.assign(PAGE.member, { jira });
-    try {
+    it('shows the rest of Perfil and who they chose while the people are read, and keeps them if they are no longer listed', async () => {
+      Object.assign(PAGE.member, { linear: [LINEAR], perfil: { linear: { contoso: { id: 'u9', name: 'Quien se fue' } } } });
+      let done = (_: unknown) => {};
+      answer(() => new Promise((resolve) => (done = resolve)));
+      show({ section: 'perfil' });
+
+      const reading = (await screen.findByLabelText('Tu usuario en SAN')) as HTMLSelectElement;
+      const meanwhile = { disabled: reading.disabled, chosen: reading.selectedOptions[0]!.textContent, theme: Boolean(screen.getByText('Tema')) };
+      await waitFor(() => expect(reads()).toBe(1));
+      done({ people: [{ id: 'u1', name: 'Ana' }] });
+      await screen.findByRole('option', { name: 'Ana' });
+
+      expect(meanwhile).toEqual({ disabled: true, chosen: 'Quien se fue', theme: true });
+      expect((screen.getByLabelText('Tu usuario en SAN') as HTMLSelectElement).value).toBe('u9');
+    });
+
+    it('says the tracker failed, and asks it again', async () => {
+      Object.assign(PAGE.member, { jira: [{ ...JIRA, listed: true, group: 'Pagos' }] });
+      let status = 502;
+      answer(
+        () => (status === 502 ? { error: 'JIRA no respondió: sin red' } : { people: [{ id: 'a1', name: 'Ana' }] }),
+        () => status,
+      );
+      show({ section: 'perfil' });
+
+      const alert = await screen.findByRole('alert');
+      const said = alert.textContent;
+      status = 200;
+      fireEvent.click(screen.getByText('Volver a intentar'));
+
+      expect(await screen.findByRole('option', { name: 'Ana' })).toBeTruthy();
+      expect(said).toContain('JIRA no respondió: sin red');
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('contoso.atlassian.net · proyecto APP · equipo Pagos')).toBeTruthy();
+    });
+
+    // #1371: a JIRA project without a team is never read whole.
+    it('searches a JIRA project by name, only what is written, and saves the one chosen', async () => {
+      Object.assign(PAGE.member, { jira: [JIRA] });
+      const asked: Array<string | null> = [];
+      answer((q) => {
+        asked.push(q);
+        return { people: [{ id: 'a1', name: 'Ana' }] };
+      });
       const shell = show({ section: 'perfil' });
 
-      const select = (await screen.findByLabelText('Tu usuario en APP')) as HTMLSelectElement;
-      const before = select.value;
-      fireEvent.change(select, { target: { value: 'a1' } });
+      const field = await screen.findByLabelText('Buscar tu usuario en APP');
+      const before = asked.length;
+      fireEvent.change(field, { target: { value: 'a' } });
+      fireEvent.change(field, { target: { value: 'an' } });
+      fireEvent.change(field, { target: { value: 'ana' } });
+      fireEvent.click(await screen.findByRole('button', { name: 'Elegir a Ana' }));
 
       await waitFor(() => expect(shell.toast).toHaveBeenCalled());
-      expect(before).toBe('');
-      expect(screen.getByText('contoso.atlassian.net · proyecto APP')).toBeTruthy();
+      expect(before).toBe(0);
+      expect(asked).toEqual(['ana']);
       expect(calls).toEqual([{ path: '/api/settings/profile', body: { jira: { key: 'contoso', id: 'a1' } } }]);
-    } finally {
-      Object.assign(PAGE.member, { jira: [] });
-    }
+    });
   });
 
   it('saves a value when its field is left, with the same body app.js sent', async () => {
@@ -1020,6 +1069,40 @@ describe('Ajustes, in React', () => {
         expect(calls).toEqual([{ path: '/api/settings/integrations/jira/project?workspace=contoso', body: { connection: '11', project: 'OPS' } }]),
       );
       await waitFor(() => expect(field.value).toBe('Operaciones (OPS)'));
+    });
+
+    it('chooses the Atlassian team of the JIRA project, takes it out, and says when the teams cannot be read', async () => {
+      who = 'admin';
+      const connection = { id: '11', name: 'JIRA · northwind', site: 'https://northwind.atlassian.net', credential: true, check: { ok: true, projects: [] } };
+      const scope = { connectionId: '11', projectKey: 'APP', projectName: 'Aplicación' };
+      const jira = { connections: [connection], scope: scope as typeof scope & { team?: unknown } };
+      let refused = true;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input), 'http://x');
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
+        if (url.pathname === '/api/programs') return json({ programs: [] });
+        if (init?.method === 'POST') calls.push({ path: url.pathname + url.search, body });
+        if (url.pathname.endsWith('/jira/teams')) return refused ? json({ error: 'JIRA: Forbidden' }, 403) : json({ teams: [{ id: 't1', name: 'Pagos' }] });
+        if (url.pathname.endsWith('/jira/team')) jira.scope = body.team ? { ...scope, team: { id: 't1', name: 'Pagos' } } : scope;
+        if (url.pathname.startsWith('/api/settings/integrations')) return json({ ...INTEGRATIONS, jira });
+        if (url.pathname === '/api/settings/workspaces') return json(WORKSPACES);
+        return json(url.pathname === '/api/settings/accounts' ? ACCOUNTS : PAGE.admin);
+      });
+      show({ section: 'workspaces', workspace: 'contoso', integration: 'jira' });
+
+      const said = await screen.findByText(/No se pudieron leer los equipos: JIRA: Forbidden/);
+      refused = false;
+      fireEvent.click(screen.getByText('Volver a intentar'));
+      fireEvent.change(await screen.findByLabelText('Equipo de Atlassian'), { target: { value: 'Pagos' } });
+      fireEvent.click(await screen.findByText('Quitar el equipo'));
+
+      await waitFor(() => expect(calls).toHaveLength(2));
+      expect(said).toBeTruthy();
+      expect(calls).toEqual([
+        { path: '/api/settings/integrations/jira/team?workspace=contoso', body: { connection: '11', team: 't1' } },
+        { path: '/api/settings/integrations/jira/team?workspace=contoso', body: { connection: '11', team: null } },
+      ]);
     });
 
     it("on another workspace's GitHub page, chooses that one's issues", async () => {

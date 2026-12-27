@@ -48,7 +48,13 @@ export interface Planning {
   projects: Array<{ id: string; name: string; status: string; statusType: string; description?: string; lead?: string }>;
   // The current one and the next, oldest first.
   cycles: Array<{ id: string; number: number; name?: string; startsAt: string; endsAt: string; current: boolean }>;
-  people: Array<{ id: string; name: string }>;
+  people: Person[];
+}
+
+// An account of someone in the tracker.
+export interface Person {
+  id: string;
+  name: string;
 }
 
 // A spec approved in ronin (#1141), for the tracker to group its work by:
@@ -273,9 +279,14 @@ export interface IssuesIntegration extends Connection<IssuesCapabilities> {
   // With child works, returns each one by its task. `assignee`: who a child
   // is assigned to when it's made (#1371); later it's whoever people put.
   reflectTasks?(ref: ExternalRef, tasks: TaskView[], opts?: { assignee?: IdentityRef }): Promise<SubWorkRef[] | void>;
-  // The people a work of the scope can be assigned to (#1371), where
-  // `planning` doesn't give them (JIRA's project).
-  assignable?(): Promise<Array<{ id: string; name: string }>>;
+  // Who a work of the scope can be assigned to (#1371), never the whole
+  // list where it can be a thousand people (JIRA's project): the ones whose
+  // name starts like `query`, and a team's. Where `planning` already gives
+  // them (Linear's team), neither.
+  findPeople?(query: string, first: number): Promise<Person[]>;
+  teamPeople?(team: string): Promise<Person[]>;
+  // That person, read alone; null if they can't be assigned a work of the scope.
+  personById?(id: string): Promise<Person | null>;
   // Iff capabilities.proposals.
   proposals?(cursor: Cursor | null): Promise<Page<Proposal>>;
   // The open works of the scope (a Linear team's) or of `project` (a GitHub

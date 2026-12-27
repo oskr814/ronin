@@ -1,7 +1,7 @@
 import type { LinearStateType } from './queries.js';
 
 // What the Linear simulator (simulator.ts) answers of cycles and of where
-// its issues are planned (cycles.ts, #1294), as a status and a body. null:
+// its issues are planned (cycles.ts, #1294), and of its people alone, as a status and a body. null:
 // an operation of another kind.
 
 interface SimPlanned {
@@ -65,6 +65,12 @@ export function cycleOp(sim: WithCycles, operation: string, vars: Record<string,
       const nodes = ofTeam().filter((i) => numbers.includes(Number(i.identifier.split('-').at(-1))));
 
       return [200, { data: { issues: { nodes: nodes.map((i) => plannedNode(sim, i)) } } }];
+    }
+    // One of the team's people (planning.ts).
+    case 'RoninMember': {
+      const member = sim.users.get(vars.id as string);
+
+      return [200, { data: { team: { members: { nodes: member ? [{ ...member, active: true }] : [] } } } }];
     }
     default:
       return null;

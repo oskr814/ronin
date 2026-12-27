@@ -64,7 +64,7 @@ export function Profile({ d }: { d: Page }) {
         title="Linear"
         lead={`Quién eres en el equipo de Linear de cada workspace: lo que delegas se te asigna ahí, y se te sugiere como líder de un proyecto.${unchosen}`}
         scope="equipo"
-        attr="linear"
+        tracker="linear"
         list={d.linear}
         mine={p.linear}
         onChoose={(key, id) => void save({ linear: { key, id } })}
@@ -73,7 +73,7 @@ export function Profile({ d }: { d: Page }) {
         title="JIRA"
         lead={`Quién eres en el proyecto de JIRA de cada workspace: lo que delegas se te asigna ahí.${unchosen}`}
         scope="proyecto"
-        attr="jira"
+        tracker="jira"
         list={d.jira}
         mine={p.jira}
         onChoose={(key, id) => void save({ jira: { key, id } })}

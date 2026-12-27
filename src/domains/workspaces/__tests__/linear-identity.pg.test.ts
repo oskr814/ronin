@@ -4,7 +4,7 @@ import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import { readTeam } from '@domains/access/team.js';
 import { seedTeam } from '@domains/access/testing.js';
 import { saveProfile } from '@domains/access/profile.js';
-import { jiraProjects, linearTeams } from '../tracker-people.js';
+import { trackerPeople, trackerPerson, trackerPlaces, type Tracker } from '../tracker-people.js';
 
 const jira = vi.hoisted(() => ({ connection: '' }));
 
@@ -13,8 +13,8 @@ vi.mock('@platform/integrations/registry/registry.js', async (original) => ({
   connectionRegistry: () => ({
     resolve: async (id: string) =>
       id === jira.connection
-        ? { assignable: async () => [{ id: 'a1', name: 'Ana' }] }
-        : { planning: async () => ({ projects: [], cycles: [], people: [{ id: 'u1', name: 'Ana' }] }) },
+        ? { teamPeople: async () => [{ id: 'a1', name: 'Ana' }], personById: async (person: string) => (person === 'a1' ? { id: 'a1', name: 'Ana' } : null) }
+        : { planning: async () => ({ projects: [], cycles: [], people: [{ id: 'u1', name: 'Ana' }] }), personById: async () => ({ id: 'u1', name: 'Ana' }) },
   }),
 }));
 
@@ -24,6 +24,11 @@ describe.skipIf(!TEST_DATABASE_URL)('who someone is in Linear, by workspace', ()
   let db: Db;
   let drop: () => Promise<void>;
   const ENTRIES = [{ productRepo: 'contoso/web', productRepoPath: '/x' }];
+
+  const LOOKUP = {
+    places: (tracker: Tracker) => trackerPlaces(tracker, ENTRIES),
+    person: (tracker: Tracker, key: string, id: string) => trackerPerson(tracker, ENTRIES, key, id),
+  };
 
   beforeAll(async () => ({ db, drop } = await testDb()));
   afterAll(async () => {
@@ -50,16 +55,16 @@ describe.skipIf(!TEST_DATABASE_URL)('who someone is in Linear, by workspace', ()
   it("lists the workspace's team, and a choice there replaces the one made repo by repo", async () => {
     await seedTeam({ people: { 'ana-dev': { linear: { 'contoso/web': { id: 'u1', name: 'Ana' } } } } });
 
-    const teams = await linearTeams(ENTRIES, Date.now() + 1);
-    await saveProfile('ana-dev', { linear: { key: 'contoso', id: 'u1' } }, { linear: teams });
+    const teams = await trackerPlaces('linear', ENTRIES);
+    const people = await trackerPeople('linear', ENTRIES, 'contoso');
+    await saveProfile('ana-dev', { linear: { key: 'contoso', id: 'u1' } }, LOOKUP);
 
-    expect(teams).toEqual([
-      { key: 'contoso', name: 'Contoso', repos: ['contoso/web'], team: 'SAN', workspace: 'contoso-org', people: [{ id: 'u1', name: 'Ana' }] },
-    ]);
+    expect(teams).toEqual([{ key: 'contoso', name: 'Contoso', repos: ['contoso/web'], team: 'SAN', workspace: 'contoso-org', listed: true }]);
+    expect(people).toEqual([{ id: 'u1', name: 'Ana' }]);
     expect((await readTeam()).people['ana-dev']!.linear).toEqual({ contoso: { id: 'u1', name: 'Ana' } });
   });
 
-  it('lists who the JIRA project can assign, and tells what waited for that choice (#1371)', async () => {
+  it('lists the people of the JIRA team chosen, and tells what waited for that choice (#1371)', async () => {
     const { id: connection } = await db
       .insertInto('connections')
       .values({ integration: 'jira', name: 'JIRA', roles: ['issues'], credential_kind: 'api_key', config: '{"site":"https://contoso.atlassian.net"}' })
@@ -68,20 +73,24 @@ describe.skipIf(!TEST_DATABASE_URL)('who someone is in Linear, by workspace', ()
     jira.connection = connection;
     await db
       .updateTable('workspaces')
-      .set({ issues_scope: JSON.stringify({ jira: { connectionId: connection, projectKey: 'APP', projectName: 'Aplicación' } }) })
+      .set({
+        issues_scope: JSON.stringify({ jira: { connectionId: connection, projectKey: 'APP', projectName: 'Aplicación', team: { id: 't1', name: 'Pagos' } } }),
+      })
       .execute();
     const told: string[] = [];
 
-    const projects = await jiraProjects(ENTRIES);
+    const projects = await trackerPlaces('jira', ENTRIES);
+    const people = await trackerPeople('jira', ENTRIES, 'contoso');
     const choose = (id: string | null) =>
-      saveProfile('ana-dev', { jira: { key: 'contoso', id } }, { jira: projects }, async (tracker, workspace) => told.push(`${tracker}:${workspace}`));
+      saveProfile('ana-dev', { jira: { key: 'contoso', id } }, LOOKUP, async (tracker, workspace) => told.push(`${tracker}:${workspace}`));
     await choose('a1');
     const chosen = (await readTeam()).people['ana-dev']!.jira;
     await choose(null);
 
     expect(projects).toEqual([
-      { key: 'contoso', name: 'Contoso', repos: ['contoso/web'], team: 'APP', workspace: 'contoso.atlassian.net', people: [{ id: 'a1', name: 'Ana' }] },
+      { key: 'contoso', name: 'Contoso', repos: ['contoso/web'], team: 'APP', workspace: 'contoso.atlassian.net', group: 'Pagos', listed: true },
     ]);
+    expect(people).toEqual([{ id: 'a1', name: 'Ana' }]);
     expect(chosen).toEqual({ contoso: { id: 'a1', name: 'Ana' } });
     expect(told).toEqual(['jira:contoso']);
     expect((await readTeam()).people['ana-dev']!.jira).toBeUndefined();
