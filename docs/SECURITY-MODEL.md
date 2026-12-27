@@ -107,6 +107,9 @@ Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previ
 ### Cadena de suministro
 
 - Las dependencias van con lockfile e integridad, y se instalan con `--frozen-lockfile`.
+- Las imágenes base van por digest y las acciones de GitHub por commit. `test/ci/pinned.test.ts` hace fallar el CI si una queda por tag.
+- Dependabot propone cada semana las versiones nuevas, que esperan 7 días desde que salen. Las aprueba una persona.
+- El CI revisa las dependencias de producción cuando cambian, y cada lunes: falla con una vulnerabilidad conocida alta o crítica (`audit.yml`).
 - Claude Code va en una versión exacta, con el autoupdater apagado.
 - La imagen y el instalador de cada versión salen firmados de `publish.yml`. Los scripts comprueban la firma de la imagen al descargarla, si hay un `gh` que pueda; si no, lo dicen. Una guía falsa con otro script queda fuera de lo que se puede impedir: `SECURITY.md` dice cómo reconocerla.
 - CI no usa `pull_request_target` ni tiene secretos propios.

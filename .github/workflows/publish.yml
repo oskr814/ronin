@@ -40,7 +40,7 @@ jobs:
     outputs:
       image: ${{ steps.image.outputs.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - id: image
@@ -77,7 +77,7 @@ jobs:
       IMAGE: ${{ needs.version.outputs.image }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: The runner is of its architecture
         run: test "$(uname -m)" = ${{ matrix.machine }}
       - name: What it's built with
@@ -140,8 +140,7 @@ jobs:
           [[ "$digest" == sha256:* ]]
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "\`$IMAGE:$GITHUB_REF_NAME\` · \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
-      # By its commit (v4.2.2): it's the one that signs.
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.tag.outputs.digest }}
@@ -163,9 +162,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      # By its commit (v4.2.2), as above.
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: scripts/install.sh
       - name: The draft, with the pull requests since the last one

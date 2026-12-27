@@ -87,7 +87,7 @@
   "pnpm": {
     "overrides": {
       "@playwright/mcp>playwright": "$playwright",
-      "@playwright/mcp>playwright-core": "1.64.0"
+      "@playwright/mcp>playwright-core": "$playwright"
     }
   }
 }

@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 10
     environment: releases
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -51,8 +51,7 @@ jobs:
           echo "tag=$(git tag | bash scripts/next-version.sh "$(date -u +%Y.%m.%d)")" >> "$GITHUB_OUTPUT"
       - id: app
         if: steps.version.outputs.tag
-        # By its commit (v3.5.0): it gets the key.
-        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: Iv23lixLkTIn3Rscc8vD
           private-key: ${{ secrets.RELEASES_APP_KEY }}

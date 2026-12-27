@@ -18,28 +18,45 @@ function scope(...files: string[]) {
 
 describe('scripts/ci-scope.sh', () => {
   it.each([
-    ['the documentation', ['CONTRIBUTING.md', 'docs/DESIGN.md'], { format: 'false', code: 'false', backend: 'none', frontend: 'none', agents: 'false' }],
+    [
+      'the documentation',
+      ['CONTRIBUTING.md', 'docs/DESIGN.md'],
+      { format: 'false', code: 'false', backend: 'none', frontend: 'none', agents: 'false', dependencies: 'false' },
+    ],
     [
       'its site and another workflow',
       ['docs/site/astro.config.mjs', '.github/workflows/publish.yml'],
-      { format: 'true', code: 'false', backend: 'none', frontend: 'none', agents: 'false' },
+      { format: 'true', code: 'false', backend: 'none', frontend: 'none', agents: 'false', dependencies: 'false' },
     ],
     [
       'the dashboard',
       ['src/apps/dashboard/src/main.tsx', 'docs/DESIGN.md'],
-      { format: 'true', code: 'true', backend: 'related', frontend: 'all', agents: 'false' },
+      { format: 'true', code: 'true', backend: 'related', frontend: 'all', agents: 'false', dependencies: 'false' },
     ],
-    ['the components', ['src/ui/time.ts'], { format: 'true', code: 'true', backend: 'related', frontend: 'all', agents: 'false' }],
-    ['the server', ['src/domains/work/index.ts'], { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'false' }],
-    ["the agents' prompts", ['prompts/review-agents/bugs.md'], { format: 'false', code: 'true', backend: 'all', frontend: 'related', agents: 'false' }],
-    ['a dependency', ['pnpm-lock.yaml'], { format: 'true', code: 'true', backend: 'all', frontend: 'all', agents: 'false' }],
-    ["the agents' versions", ['agents.json'], { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'true' }],
+    ['the components', ['src/ui/time.ts'], { format: 'true', code: 'true', backend: 'related', frontend: 'all', agents: 'false', dependencies: 'false' }],
+    [
+      'the server',
+      ['src/domains/work/index.ts'],
+      { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'false', dependencies: 'false' },
+    ],
+    [
+      "the agents' prompts",
+      ['prompts/review-agents/bugs.md'],
+      { format: 'false', code: 'true', backend: 'all', frontend: 'related', agents: 'false', dependencies: 'false' },
+    ],
+    ['a dependency', ['pnpm-lock.yaml'], { format: 'true', code: 'true', backend: 'all', frontend: 'all', agents: 'false', dependencies: 'true' }],
+    ["the agents' versions", ['agents.json'], { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'true', dependencies: 'false' }],
     [
       'how ronin runs an agent',
       ['src/platform/integrations/codex/process.ts'],
-      { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'true' },
+      { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'true', dependencies: 'false' },
     ],
-    ['a file it does not know', ['algo-nuevo.toml'], { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'false' }],
+    ['the audit', ['.github/workflows/audit.yml'], { format: 'true', code: 'false', backend: 'none', frontend: 'none', agents: 'false', dependencies: 'true' }],
+    [
+      'a file it does not know',
+      ['algo-nuevo.toml'],
+      { format: 'true', code: 'true', backend: 'all', frontend: 'related', agents: 'false', dependencies: 'false' },
+    ],
   ])('%s', (_what, files, expected) => {
     expect(scope(...files)).toEqual(expected);
   });

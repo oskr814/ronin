@@ -66,7 +66,7 @@ services:
   # fails, so it doesn't restart and nobody loses its network. The hostname
   # is the one ronin always had (the runs and the locks keep it).
   net:
-    image: busybox:1.37.0
+    image: busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
     hostname: ${TS_HOSTNAME:-ronin}
     restart: unless-stopped
     init: true
@@ -77,7 +77,7 @@ services:
       - '${RONIN_PUBLIC_BIND:-127.0.0.1}:${SERVER_PORT:-3939}:${SERVER_PORT:-3939}'
 
   tailscale:
-    image: tailscale/tailscale:v1.94.1
+    image: tailscale/tailscale:v1.94.1@sha256:21df0b5a84efa35c0a507f4dd2340e1b1295683634a28968707354d5bd991d9c
     restart: unless-stopped
     network_mode: service:net
     environment:
@@ -105,7 +105,7 @@ services:
   # 127.0.0.1. Two tailscaled in one network can't share a UDP port: --port=0
   # has this one pick a free one, whatever the image's default becomes.
   tailscale-previews:
-    image: tailscale/tailscale:v1.94.1
+    image: tailscale/tailscale:v1.94.1@sha256:21df0b5a84efa35c0a507f4dd2340e1b1295683634a28968707354d5bd991d9c
     restart: unless-stopped
     network_mode: service:net
     environment:
@@ -131,7 +131,7 @@ services:
   # own once they share it). Never redeployed with ronin: it holds no code
   # of its own.
   procs:
-    image: busybox:1.37.0
+    image: busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
     restart: unless-stopped
     init: true
     command: ['tail', '-f', '/dev/null']
@@ -213,7 +213,7 @@ services:
     stop_grace_period: 45m
 
   docker:
-    image: docker:29-dind
+    image: docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
     privileged: true
     restart: unless-stopped
     network_mode: service:net
@@ -230,7 +230,7 @@ services:
       - net
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     environment:
       POSTGRES_USER: ronin
