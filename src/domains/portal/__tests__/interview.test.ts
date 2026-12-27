@@ -29,6 +29,7 @@ const {
   answerInterview,
   confirmUnderstood,
   CONFIRMED_REPLY,
+  interviewRecord,
   interviewText,
   leftToTeam,
   MAX_CORRECTIONS,
@@ -241,6 +242,25 @@ describe('what ronin understood', () => {
   it('refuses a confirmation when the request does not wait for one', async () => {
     const n = await interviewing();
     await expect(confirmUnderstood(n, true, '', [], launch)).rejects.toThrow(/no espera tu confirmación/);
+  });
+});
+
+describe('what the interview leaves for the team', () => {
+  const understood = { decisions: [{ topic: 'Quién', decision: 'Ventas' }], out: [], team: [] };
+  const answers = [{ id: 'quien', question: '¿Quién?', answer: 'Ventas' }];
+  const answered = { id: 3, from: 'person' as const, text: '', images: [], answers, at: '' };
+  const shown = { id: 4, from: 'ronin' as const, text: 'Así lo entendí.', images: [], understood, at: '' };
+
+  it('has what the answers left agreed, that nobody was asked to confirm', () => {
+    const record = interviewRecord({ interview: { rounds: 1, corrections: 0, understood }, messages: [answered] });
+
+    expect(record).toEqual({ ended: 'answered', rounds: [answers], understood });
+  });
+
+  it('says so when the summary was shown and they sent it on without confirming it', () => {
+    const record = interviewRecord({ interview: { rounds: 1, corrections: 0 }, messages: [answered, shown] });
+
+    expect(record).toMatchObject({ understood, unconfirmed: true });
   });
 });
 

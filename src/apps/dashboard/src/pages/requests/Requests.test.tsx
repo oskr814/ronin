@@ -638,6 +638,16 @@ describe('Pedidos, in React', () => {
     expect([...container.querySelectorAll('.mr-said > div')].map((x) => x.textContent)).toEqual(['ColumnasLas de la lista', 'Queda fueraEl PDF']);
   });
 
+  it('says what the answers left agreed, that nobody was asked to confirm', async () => {
+    const understood = { decisions: [{ topic: 'Columnas', decision: 'Las de la lista' }], out: [], team: [] };
+    detail9 = { ...TEAMS, interview: { rounds: 1, corrections: 0, understood } };
+
+    const { container } = show(<Request n={9} />);
+    await screen.findByText('Lo acordado con Ana');
+
+    expect([...container.querySelectorAll('.mr-said > div')].map((x) => x.textContent)).toEqual(['ColumnasLas de la lista']);
+  });
+
   it('opens its prototype, when it is a page, from the request', async () => {
     detail9 = { ...WAITING, prototypes: [{ round: 2, version: 3, html: 'p2.html', summary: 'La página.', messageId: 3, at: at(100) }] };
 

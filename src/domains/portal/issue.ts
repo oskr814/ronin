@@ -24,6 +24,7 @@ import {
   type PortalRequest,
   type RequestWork,
 } from './requests.js';
+import { copyMissed } from './team-conversation.js';
 import { closeRequestWork, createRequestWork } from './tracker.js';
 
 // The issue a portal request (#114) becomes in its product repo (the model
@@ -107,7 +108,7 @@ const cell = (text: string) =>
 const bullet = (text: string) => text.replace(/@/g, '@​').replace(/\s*\n\s*/g, ' ');
 
 // The interview of a big request (#225): what the person decided, as the
-// summary they confirmed (or the last one ronin showed them), what stays
+// summary their answers left (or, before, the one ronin showed them), what stays
 // out, what the team decides, and the questions and answers as they were.
 export function interviewSection(request: PortalRequest, m: IssueMarkup = GITHUB_MARKUP): string {
   const record = interviewRecord(request);
@@ -118,9 +119,9 @@ export function interviewSection(request: PortalRequest, m: IssueMarkup = GITHUB
   const intro =
     record.ended === 'confirmed'
       ? `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas y la persona confirmó este resumen antes de enviarlo.`
-      : record.understood
+      : record.unconfirmed
         ? `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas. La persona **no confirmó** este resumen: lo envió sin confirmarlo.`
-        : `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas; estas son sus respuestas.`;
+        : `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas; ${record.understood ? 'este es el resumen de lo que respondió' : 'estas son sus respuestas'}.`;
   const u = record.understood;
   const table = u
     ? ['| Tema | Decisión |', '|---|---|', ...u.decisions.map((d) => `| ${cell(d.topic)} | ${cell(d.decision)} |`)].join('\n')
@@ -456,6 +457,8 @@ export async function openPortalIssue(n: number): Promise<void> {
     await closeRequestWork(work, 'discarded', cancelComment(n), null);
     return;
   }
+  // Written while it opened: not in its body, and there was no issue to copy it to yet.
+  if (!existing) await copyMissed(updated, new Set(request.messages.map((m) => m.id)));
   log.info(`portal: el pedido P-${n} ${approved ? (request.status === 'fixing' ? 'con su arreglo' : 'aprobado') : 'para el equipo'} es ${work.key}`);
   if (!approved && !existing) await sendPortalMails(updated, [await teamMail(updated, await getUser(updated.userId))]);
 }

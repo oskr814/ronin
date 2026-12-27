@@ -65,7 +65,7 @@ export function EntryView({ d, e }: { d: Detail; e: Entry }) {
       m.from === 'team'
         ? `${m.by ?? 'El equipo'} le escribió a ${firstName(d.person)}`
         : m.to === 'team'
-          ? `${d.person} le respondió al equipo`
+          ? `${d.person} le ${d.messages.some((x) => x.from === 'team') ? 'respondió' : 'escribió'} al equipo`
           : m.answers
             ? `${d.person} respondió las preguntas`
             : m.confirmed

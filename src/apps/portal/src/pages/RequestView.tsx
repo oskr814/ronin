@@ -318,8 +318,13 @@ export function RequestView({
       />
     );
   } else if (d.replyToTeam) {
-    // The team wrote (#353): the answer is theirs, ronin doesn't read it.
-    foot = composer({ placeholder: 'Respóndele al equipo de desarrollo…', label: 'Enviar al equipo', note: 'Lo lee el equipo de desarrollo' });
+    // The team wrote (#353), or has their answers to the interview: it's theirs, ronin doesn't read it.
+    const asked = d.messages.some((m) => m.from === 'team');
+    foot = composer({
+      placeholder: asked ? 'Respóndele al equipo de desarrollo…' : '¿Falta o cambia algo? Escríbele al equipo…',
+      label: 'Enviar al equipo',
+      note: 'Lo lee el equipo de desarrollo',
+    });
   } else if (d.status === 'asking' || d.status === 'answered') {
     foot = composer({ placeholder: d.status === 'asking' ? 'Responde a ronin…' : 'Escríbele a ronin si necesitas algo más…', label: 'Enviar' });
   } else {

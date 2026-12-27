@@ -14,7 +14,8 @@ export type RequestStatus =
   // A big request (#225): ronin left questions in a form, for the team to
   // get it with its decisions taken; it waits for the person's answers.
   | 'interviewing'
-  // After the interview, ronin's summary of what it understood: the person
+  // Only the requests from before the answers went straight to the team:
+  // ronin's summary of what it understood after the interview. The person
   // confirms it (to the team, 'big') or corrects it (back to 'thinking').
   | 'confirming'
   // ronin answered without a change to make (a question about the app): the

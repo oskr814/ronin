@@ -35,8 +35,8 @@ vi.mock('@platform/agents/agent-task.js', () => ({
 const base = join(tmpdir(), `ronin-followup-${process.pid}`);
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: 'acme/tienda', productRepoPath: '/repo', worktreeBasePath: base }) }));
 vi.mock('@domains/access/accounts.js', () => ({ getUser: async () => ({ id: 'u1', email: 'persona@gmail.com', name: 'Ana Pérez' }) }));
-const sendPortalMails = vi.fn(async () => {});
-vi.mock('../notify.js', () => ({ handOverMail: vi.fn(async () => {}), sendPortalMails: (...a: unknown[]) => sendPortalMails(...(a as [])) }));
+const handOverMail = vi.fn(async () => {});
+vi.mock('../notify.js', () => ({ handOverMail: (...a: unknown[]) => handOverMail(...(a as [])), sendPortalMails: vi.fn(async () => {}) }));
 
 const { followUpRequest, isInterviewFollowUp } = await import('../classify.js');
 
@@ -86,11 +86,11 @@ describe('the interview’s answers, read without the code (#225)', () => {
     expect(isInterviewFollowUp({ ...r, interview: { rounds: 1, corrections: 0, skipped: true } })).toBe(false);
   });
 
-  it('shows the summary from the analysis already made, on its own task, without a checkout', async () => {
+  it('hands it to the team from the analysis already made, on its own task, without a checkout', async () => {
     const n = await answered();
     output = json({
       accion: 'grande',
-      mensaje: 'Así lo entendí.',
+      mensaje: 'Gracias.',
       resumen: 'PriceList por cliente',
       entendido: { decisiones: [{ tema: 'Quién decide', decision: 'Gerencia' }], fuera: [], equipo: [] },
     });
@@ -98,9 +98,9 @@ describe('the interview’s answers, read without the code (#225)', () => {
     expect(tasks[0]).toMatchObject({ type: 'portal-interview', analysis: 'PriceList es única por empresa', reason: 'Regla nueva', roundsLeft: 1 });
     expect(String(tasks[0].dir)).toContain(base);
     const r = (await getRequest(n))!;
-    expect(r).toMatchObject({ status: 'confirming', verdict: { summary: 'PriceList por cliente' } });
-    expect(r.messages.at(-1)?.understood?.decisions).toEqual([{ topic: 'Quién decide', decision: 'Gerencia' }]);
-    expect(sendPortalMails).toHaveBeenCalled();
+    expect(r).toMatchObject({ status: 'big', verdict: { summary: 'PriceList por cliente' } });
+    expect(r.interview?.understood?.decisions).toEqual([{ topic: 'Quién decide', decision: 'Gerencia' }]);
+    expect(handOverMail).toHaveBeenCalled();
   });
 
   it('leaves it to the full read when the answers change the request, or this read fails', async () => {

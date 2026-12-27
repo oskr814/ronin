@@ -120,26 +120,6 @@ export function interviewMail(request: PortalRequest, user: PortalUser, portalUr
   };
 }
 
-// To the person, when ronin wrote what it understood after the interview
-// (#225): they confirm it, or correct it, in the portal.
-export function understoodMail(request: PortalRequest, user: PortalUser, portalUrl: string): PersonMail {
-  const first = user.name.split(/\s+/)[0] || user.name;
-  const decisions = request.messages.filter((m) => m.from === 'ronin').at(-1)?.understood?.decisions ?? [];
-  const lines = [
-    `Hola ${first},`,
-    `Con tus respuestas, ronin escribió lo que entendió de tu pedido P-${request.number} ("${request.title}"). Revísalo: si está bien, se lo pasa al equipo de desarrollo; si no, dile qué corregir.`,
-  ];
-  const list = decisions.map((d) => `${d.topic}: ${d.decision}`);
-  const url = requestUrl(portalUrl, request);
-  return {
-    topic: 'answer',
-    to: user.email,
-    subject: `Revisa lo que entendí: ${request.title}`,
-    text: `${lines.join('\n\n')}\n\n${list.map((l) => `- ${l}`).join('\n')}\n\nRevísalo en el ${place(request)}: ${url}`,
-    html: html([...lines.map(esc), list.map(esc).join('<br>')], { label: 'Revisar el resumen', url }, homeUrl(portalUrl, request)),
-  };
-}
-
 // To the person, when the prototype is ready: they approve it, ask for an
 // adjustment or turn it down in the portal (the images are only there,
 // behind their login).
@@ -170,7 +150,7 @@ export function bigRequestMail(request: PortalRequest, user: PortalUser, portalU
       ? `Le enviamos tu pedido P-${request.number} ("${request.title}") al equipo de desarrollo, con tu descripción y lo que conversamos sobre ${request.verdict?.prototype === false ? 'la propuesta' : 'el prototipo'}.`
       : request.bug
         ? `Le enviamos el error que reportaste en P-${request.number} ("${request.title}") al equipo de desarrollo, con tu descripción, tus imágenes y lo que encontró ronin al intentar reproducirlo.`
-        : `Tu pedido P-${request.number} ("${request.title}") necesita más trabajo que un ajuste chico, así que se lo enviamos al equipo de desarrollo con tu descripción y tus imágenes.`,
+        : `Tu pedido P-${request.number} ("${request.title}") necesita más trabajo que un ajuste chico, así que se lo enviamos al equipo de desarrollo con tu descripción${request.interview?.rounds && !request.interview.skipped ? ', tus respuestas' : ''} y tus imágenes.`,
     'Te escribimos cuando esté resuelto.',
   ];
   const url = requestUrl(portalUrl, request);
@@ -361,8 +341,10 @@ export function teamWroteMail(request: PortalRequest, user: PortalUser, portalUr
 // theirs, ronin doesn't read it.
 export function personRepliedMail(request: PortalRequest, user: PortalUser | undefined, to: string, text: string, images: number, dashboardUrl: string): Mail {
   const who = user ? `${user.name} <${user.email}>` : request.userId;
+  // After the interview they can write first.
+  const asked = request.messages.some((m) => m.from === 'team');
   const body = [
-    `${user?.name ?? 'La persona'} le respondió al equipo sobre el pedido P-${request.number} del portal: ${request.title}`,
+    `${user?.name ?? 'La persona'} le ${asked ? 'respondió' : 'escribió'} al equipo sobre el pedido P-${request.number} del portal: ${request.title}`,
     `De: ${who}`,
     text || '(sin texto)',
     images ? `[${images} imagen(es), en el pedido]` : null,
@@ -370,7 +352,12 @@ export function personRepliedMail(request: PortalRequest, user: PortalUser | und
   ]
     .filter(Boolean)
     .join('\n\n');
-  return { to, subject: `[ronin] ${user?.name ?? 'La persona'} respondió sobre el pedido P-${request.number}: ${request.title}`, text: body, team: true };
+  return {
+    to,
+    subject: `[ronin] ${user?.name ?? 'La persona'} ${asked ? 'respondió' : 'escribió'} sobre el pedido P-${request.number}: ${request.title}`,
+    text: body,
+    team: true,
+  };
 }
 
 // To the dev team (teamTo in platform/notify/notifications.ts), when a request waits for a dev to
@@ -435,7 +422,7 @@ function interviewLines(request: PortalRequest): string | null {
   const u = record.understood;
   const lines = u
     ? [
-        `Lo que definió la persona (${record.ended === 'confirmed' ? 'lo confirmó' : 'no lo confirmó'}):`,
+        `Lo que definió la persona${record.ended === 'confirmed' ? ' (lo confirmó)' : record.unconfirmed ? ' (no lo confirmó)' : ''}:`,
         ...u.decisions.map((d) => `- ${d.topic}: ${d.decision}`),
         ...(u.out.length ? [`Queda fuera: ${u.out.join('; ')}`] : []),
         ...(u.team.length ? [`Para decidir el equipo: ${u.team.join('; ')}`] : []),

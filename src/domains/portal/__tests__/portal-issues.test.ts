@@ -357,6 +357,10 @@ describe('portal issues', () => {
       expect(confirmed).toContain(part);
     expect(confirmed.indexOf('## Lo que definió la persona')).toBeLessThan(confirmed.indexOf('## Lo que se encontró'));
     expect(body({ interview: { rounds: 1, corrections: 0 } })).toContain('La persona **no confirmó** este resumen');
+    // What the answers left agreed, that nobody was asked to confirm.
+    const agreed = body({ interview: { rounds: 1, corrections: 0, understood: base.messages[3]!.understood }, messages: base.messages.slice(0, 3) });
+    expect(agreed).toContain('este es el resumen de lo que respondió');
+    expect(agreed).toContain('| Quién decide | Gerencia |');
     // Answered, no summary: the answers as a table.
     const answered = body({ interview: { rounds: 1, corrections: 0 }, messages: base.messages.slice(0, 3) });
     expect(answered).toContain('| ¿Quién \\| decide? | Gerencia |');

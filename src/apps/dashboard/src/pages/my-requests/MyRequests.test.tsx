@@ -394,6 +394,20 @@ describe('the requests of who has the role Pedidos', () => {
     expect(document.querySelector('.pd-head .chip')?.textContent).toBe('Lo define el equipo');
   });
 
+  it('after the interview does not say back what was answered, and what changes goes to the team', async () => {
+    const understood = { decisions: [{ topic: 'Estados', decision: 'Vencidos' }], out: [], team: [] };
+    const interview = { round: 1, rounds: 2, correctionsLeft: 2, understood };
+    const messages = [message(1, 'person', 'Un filtro'), message(2, 'ronin', 'Gracias. Ya lo tiene el equipo.')];
+    requests = [request(8, 'big', { replyToTeam: true, advance: null, interview, messages })];
+    open('/pedidos/8');
+
+    const box = await screen.findByRole('textbox', { name: 'Escribirle al equipo' });
+
+    expect(screen.queryByText('¿Se entendió bien?')).toBeNull();
+    expect(screen.getAllByText('Vencidos')).toHaveLength(1);
+    expect(box.getAttribute('placeholder')).toBe('Escribe si falta o cambia algo');
+  });
+
   it('has in its menu the open ones by application, and the number does not change with what is theirs to do', async () => {
     requests = [request(5, 'asking', { app: 'webapp' }), request(4, 'approved'), request(3, 'done')];
     open('/');

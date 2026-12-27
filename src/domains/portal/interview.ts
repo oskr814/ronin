@@ -19,9 +19,10 @@ import {
 
 // The interview (#225): before a big request goes to the team, ronin asks
 // the person what the team would otherwise have to ask them, in a form —
-// one round, maybe two — and then shows them what it understood, for them
-// to confirm or correct. The agent chooses the questions and how many; the
-// limits are here.
+// one round, maybe two — and with the answers it goes to the team. What was
+// agreed is kept with it (`interview.understood`), not said back to them:
+// they can still correct it from the conversation (team-conversation.ts).
+// The agent chooses the questions and how many; the limits are here.
 
 export const MAX_ROUNDS = 2;
 export const MAX_INTERVIEW_QUESTIONS = 5;
@@ -133,8 +134,8 @@ export async function skipInterview(n: number, launch = launchPortalWorker, now 
   return handOver(n, 'skipped', now, launch);
 }
 
-// The summary on screen: right ("ok"), it goes to the team; or what ronin
-// got wrong, and ronin writes it again.
+// The summary on screen, of a request that was already waiting on it: right
+// ("ok"), it goes to the team; or what ronin got wrong, and it goes with that.
 export async function confirmUnderstood(
   n: number,
   ok: boolean,
@@ -280,8 +281,8 @@ const MAX_DECISION = 500;
 
 // What ronin understood after the interview ("entendido", with "grande"):
 // each decision as topic → decision, what's left out and what the team
-// decides. Undefined without a single decision: then it goes to the team
-// without asking the person to confirm anything.
+// decides. Undefined without a single decision: then the team gets the
+// answers as they were.
 export function parseUnderstood(raw: unknown): Understood | undefined {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
@@ -311,17 +312,22 @@ export const leftToTeam = (r: Pick<PortalRequest, 'messages'>): string[] =>
   r.messages.flatMap((m) => m.answers ?? []).flatMap((a) => (a.unsure ? [a.question] : []));
 
 // What the interview left for the team: each round's answers, the last
-// summary, and how it ended. Undefined when ronin never interviewed them.
+// summary, and how it ended. `unconfirmed`: it was shown to be confirmed, and
+// wasn't. Undefined when ronin never interviewed them.
 export interface InterviewRecord {
   ended: 'confirmed' | 'skipped' | 'answered';
   rounds: InterviewAnswer[][];
   understood?: Understood;
+  unconfirmed?: true;
 }
 
 export function interviewRecord(r: Pick<PortalRequest, 'interview' | 'messages'>): InterviewRecord | undefined {
   if (!r.interview?.rounds) return undefined;
   const rounds = r.messages.filter((m) => m.answers?.length).map((m) => m.answers!);
-  const understood = r.messages.filter((m) => m.understood).at(-1)?.understood;
+  const shown = r.messages.filter((m) => m.understood).at(-1)?.understood;
+  const understood = r.interview.understood ?? shown;
   const ended = r.interview.confirmed ? 'confirmed' : r.interview.skipped || !rounds.length ? 'skipped' : 'answered';
-  return { ended, rounds, ...(understood && ended !== 'skipped' ? { understood } : {}) };
+  if (!understood || ended === 'skipped') return { ended, rounds };
+
+  return { ended, rounds, understood, ...(ended === 'answered' && !r.interview.understood ? { unconfirmed: true as const } : {}) };
 }

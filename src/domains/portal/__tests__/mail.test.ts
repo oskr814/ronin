@@ -1,17 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import { config } from '@platform/config/config.js';
-import {
-  bigRequestMail,
-  closedMail,
-  doneMail,
-  interviewMail,
-  linkMail,
-  understoodMail,
-  prototypeMail,
-  replyMail,
-  teamPrMail,
-  teamRequestMail,
-} from '../mail.js';
+import { bigRequestMail, closedMail, doneMail, interviewMail, linkMail, prototypeMail, replyMail, teamPrMail, teamRequestMail } from '../mail.js';
 import type { PortalUser } from '@domains/access/types.js';
 import type { PortalRequest } from '../requests.js';
 
@@ -78,27 +67,6 @@ describe('portal mails', () => {
     expect(mail.html).toContain('Responder las preguntas');
   });
 
-  it('the summary after the interview lists the decisions and links to confirm them (#225)', () => {
-    const shown = request({
-      status: 'confirming',
-      messages: [
-        { id: 1, from: 'person', text: 'Precios para mayoristas', images: [], at: '' },
-        {
-          id: 2,
-          from: 'ronin',
-          text: 'Así lo entendí.',
-          images: [],
-          understood: { decisions: [{ topic: 'Quién decide', decision: 'Ventas' }], out: [], team: [] },
-          at: '',
-        },
-      ],
-    });
-    const mail = understoodMail(shown, user, URL);
-    expect(mail.subject).toBe('Revisa lo que entendí: Abrir la ficha del cliente');
-    expect(mail.text).toContain('- Quién decide: Ventas');
-    expect(mail.html).toContain('Revisar el resumen');
-  });
-
   it('a big one tells the person the team has it', () => {
     const mail = bigRequestMail(request({ status: 'big' }), user, URL);
     expect(mail.subject).toBe('Recibimos tu pedido: Abrir la ficha del cliente');
@@ -138,6 +106,18 @@ describe('portal mails', () => {
     const mail = teamRequestMail(r, user, 'team@x.com', '/data');
     expect(mail.text).toContain('Lo que definió la persona (lo confirmó):\n- Quién decide: Gerencia\nPara decidir el equipo: Los avisos');
     expect(teamRequestMail(request(), user, 'team@x.com', '/data').text).not.toContain('Lo que definió');
+  });
+
+  it("the team's mail has what the answers left agreed, without asking whether it was confirmed", () => {
+    const r = request({
+      status: 'big',
+      interview: { rounds: 1, corrections: 0, understood: { decisions: [{ topic: 'Quién decide', decision: 'Gerencia' }], out: [], team: [] } },
+      messages: [{ id: 1, from: 'person', text: '', images: [], answers: [{ id: 'q', question: '¿Quién?', answer: 'Gerencia' }], at: '2026-10-17T10:05:00Z' }],
+    });
+
+    const mail = teamRequestMail(r, user, 'team@x.com', '/data');
+
+    expect(mail.text).toContain('Lo que definió la persona:\n- Quién decide: Gerencia');
   });
 
   it('the prototype mail sends the person to the portal, where the images are', () => {
