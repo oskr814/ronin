@@ -16,7 +16,9 @@ export const listsOpenIssues = () => S.snap?.install?.takes === 'delegated';
 export function openIssuesOf(repo: string): Item[] {
   if (!listsOpenIssues() || S.q.trim() || S.filter || S.project || S.scope === 'cycle' || trackerOfRepo(repo)) return [];
 
-  return S.snap!.items.filter((item) => item.repo === repo && item.kind === 'issue' && !item.listed).sort((a, b) => (b.number ?? 0) - (a.number ?? 0));
+  return S.snap!.items.filter((item) => item.repo === repo && item.kind === 'issue' && item.github === 'open' && !item.listed).sort(
+    (a, b) => (b.number ?? 0) - (a.number ?? 0),
+  );
 }
 
 export function OpenIssues({ items }: { items: Item[] }) {

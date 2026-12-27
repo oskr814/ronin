@@ -423,7 +423,8 @@ describe('the shell, in React', () => {
 
     it("lists GitHub's open issues under each repo's work, the newest first, and all of them when asked", async () => {
       // Arrange
-      snap = personal([...ITEMS, ...[11, 12, 13, 14, 15, 16, 17].map(issue)]);
+      const closed = { ...issue(18), github: 'completed', runs: 1 };
+      snap = personal([...ITEMS, closed, ...[11, 12, 13, 14, 15, 16, 17].map(issue)]);
 
       // Act
       await open('/');
