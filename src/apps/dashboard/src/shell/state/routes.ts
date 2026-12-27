@@ -5,6 +5,7 @@ import { itemPath } from './explorations.js';
 import {
   openExplorations,
   openExploration,
+  openLost,
   openRequests,
   openRequest,
   openProject,
@@ -15,7 +16,7 @@ import {
   openSettings,
   select,
 } from './navigation.js';
-import { loadDetail, loadRuns, refresh } from './reading.js';
+import { detailChanged, refresh, runsChanged } from './reading.js';
 import { itemById } from './items.js';
 import { liveTextArrived } from '@apps/dashboard/src/lib/spec-live.js';
 import { chatChanged, chatTextArrived } from '@apps/dashboard/src/lib/chat/events.js';
@@ -99,11 +100,16 @@ export function followPath() {
   if (from && from.id === S.sel) changed();
   else if (from) void select(from.id, from.kind);
   else if (openPortalPath()) return;
-  else {
-    S.page = null;
-    S.sel = null;
-    changed();
-  }
+  else openOther();
+}
+
+// Hoy, at its own address; any other one that opens nothing says so.
+function openOther() {
+  if (location.pathname !== '/') return openLost();
+
+  S.page = null;
+  S.sel = null;
+  changed();
 }
 
 let booting = false;
@@ -151,7 +157,7 @@ export async function boot() {
     S.fichaOpen[fromPath] = true;
   }
   if (from) await select(from.id, from.kind);
-  else if (!openPortalPath()) changed();
+  else if (!openPortalPath()) openOther();
   listenLive();
 }
 
@@ -173,7 +179,7 @@ let retryMs = RETRY_FIRST_MS;
 const CLOSED = 2;
 // Its page and, if Archivos is open, its PR's files (pages/item/files/model.ts's key).
 function reloadItem(id: string) {
-  void loadDetail(id);
+  void detailChanged(id);
   void queryClient.invalidateQueries({ queryKey: ['item-files', id] });
 }
 
@@ -190,7 +196,7 @@ function listenLive() {
   const stream = new EventSource('/api/events');
   live = stream;
   const again = () => {
-    if (S.sel) void loadRuns(S.sel);
+    if (S.sel) void runsChanged(S.sel);
     if (S.sel) void queryClient.invalidateQueries({ queryKey: ['exploration', S.sel] });
     // An answer that ended while the stream was cut (#1184).
     void queryClient.invalidateQueries({ queryKey: ['chat'] });
@@ -198,7 +204,7 @@ function listenLive() {
   };
   stream.addEventListener('command', (event) => {
     const command = JSON.parse((event as MessageEvent<string>).data) as { repo?: string; status?: string };
-    if (openIn(command.repo)) void loadRuns(S.sel!);
+    if (openIn(command.repo)) void runsChanged(S.sel!);
     // On an exploration PR: what was asked on its findings, and their state.
     if (S.sel && S.sel === `${command.repo}#${(command as { number?: number }).number}`)
       void queryClient.invalidateQueries({ queryKey: ['exploration', S.sel] });
@@ -227,7 +233,7 @@ function listenLive() {
     const page = JSON.parse((event as MessageEvent<string>).data) as { repo?: string; list?: boolean };
     // Something just done from the dashboard, or taken back: the sidebar too.
     if (page.list) void refresh();
-    if (openIn(page.repo)) void loadDetail(S.sel!);
+    if (openIn(page.repo)) void detailChanged(S.sel!);
   });
   // What changed in Linear or JIRA (#1293): the issue open, if it's one of them.
   stream.addEventListener('tracker', (event) => {

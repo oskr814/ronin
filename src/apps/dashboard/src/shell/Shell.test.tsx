@@ -227,7 +227,7 @@ describe('the shell, in React', () => {
       ['/acme/web/pull/5', 'item', '/acme/web/pull/5'],
       // A link from before: it opens, and the address bar takes the path it has now.
       ['/i/acme%2Ftienda%231', 'item', '/acme/tienda/issues/1'],
-      ['/no-existe', 'today', '/no-existe'],
+      ['/no-existe', 'lost', '/no-existe'],
     ];
     for (const [path, name, to] of routes) {
       await open(path);
@@ -255,7 +255,7 @@ describe('the shell, in React', () => {
   it('keeps an admin page for admins', async () => {
     snap = { ...SNAP, access: { admin: false, repos: [{ repo: 'acme/tienda', role: 'todo' }] }, despliegues: false, metrics: false };
     await open('/metricas');
-    expect(page()).toBe('today');
+    expect(page()).toBe('lost');
   });
 
   it('has no Métricas until it is turned on, its address either', async () => {
@@ -266,7 +266,7 @@ describe('the shell, in React', () => {
     await open('/metricas/autonomia');
 
     // Assert
-    expect(page()).toBe('today');
+    expect(page()).toBe('lost');
     expect(document.querySelector('[data-mt-page]')).toBeNull();
   });
 
@@ -932,6 +932,79 @@ describe('the shell, in React', () => {
     expect(reads()).toBe(before);
     act(() => live.on.command({ data: JSON.stringify({ type: 'command', repo: 'acme/tienda', number: 1, status: 'running' }) }));
     await waitFor(() => expect(reads()).toBe(before + 1));
+  });
+
+  it('reads the open item’s commands once more when one ended while they were being read', async () => {
+    // Arrange: the reads of the item, held until they're let go.
+    const sources: Array<{ url: string; on: Record<string, (e: { data: string }) => void> }> = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        on: Record<string, (e: { data: string }) => void> = {};
+        onerror: (() => void) | null = null;
+        constructor(public url: string) {
+          sources.push(this);
+        }
+        addEventListener(type: string, fn: (e: { data: string }) => void) {
+          this.on[type] = fn;
+        }
+        close() {}
+      },
+    );
+    await open('/acme/tienda/issues/1');
+    const live = sources.find((s) => s.url === '/api/events')!;
+    const reads = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input) === '/api/items/acme%2Ftienda%231').length;
+    const { commandsKey, queryClient } = await import('./state.js');
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const before = reads();
+    const answer = vi.mocked(fetch).getMockImplementation()!;
+    const held: Array<() => void> = [];
+    let status = 'running';
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (String(input) !== '/api/items/acme%2Ftienda%231') return answer(input, init);
+      const body = JSON.stringify({ runs: [], commands: [{ id: '1', kind: 'auto-merge-on', status, args: {}, createdAt: iso(0) }] });
+      return new Promise((resolve) => held.push(() => resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } }))));
+    });
+    const changed = () => act(() => live.on.command({ data: JSON.stringify({ type: 'command', repo: 'acme/tienda', number: 1, status }) }));
+
+    // Act: it ends, and says so twice, with the first read still on its way.
+    changed();
+    await waitFor(() => expect(held).toHaveLength(1));
+    status = 'done';
+    changed();
+    changed();
+    held[0]();
+    await waitFor(() => expect(held).toHaveLength(2));
+    held[1]();
+
+    // Assert
+    await waitFor(() => expect(queryClient.getQueryData(commandsKey('acme/tienda#1'))).toMatchObject([{ status: 'done' }]));
+    expect(reads()).toBe(before + 2);
+  });
+
+  it('says that an address opens nothing, and goes to Hoy from there', async () => {
+    snap = { ...SNAP, metrics: false };
+
+    for (const path of ['/no-existe', '/metricas']) {
+      await open(path);
+      await waitFor(() => expect(page()).toBe('lost'));
+
+      expect([screen.getByRole('heading', { level: 1 }).textContent, location.pathname]).toEqual(['Página no encontrada', path]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Ir a Hoy' }));
+      await waitFor(() => expect([page(), location.pathname]).toEqual(['today', '/']));
+      cleanup();
+      vi.resetModules();
+    }
+  });
+
+  it('shows on a phone that an address opens nothing, not the list', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+
+    const view = await open('/no-existe');
+
+    await waitFor(() => expect(view.container.querySelector('#shell')?.getAttribute('data-m')).toBe('detail'));
+    expect(page()).toBe('lost');
   });
 
   it('reads another tracker’s open item again on the events of the repo it’s in', async () => {

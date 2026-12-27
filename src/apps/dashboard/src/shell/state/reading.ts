@@ -1,3 +1,4 @@
+import { hashKey } from '@tanstack/react-query';
 import type { ItemCommand, ItemDetail, ItemOrigin, ItemRun, ShownRun, Snapshot } from '@apps/dashboard/src/api.js';
 import {
   DETAIL_EVERY_MS,
@@ -131,6 +132,28 @@ export async function loadDetail(id: string) {
 export async function loadRuns(id: string) {
   await queryClient.fetchQuery({ ...runsQuery(id), staleTime: 0 }).catch(() => {});
 }
+
+// Read because something just changed: a read already on its way may have
+// left before the change, and joining it (what fetchQuery does) would keep
+// what it had for good. That one ends first, and then it's read again; once,
+// however many changes arrive meanwhile.
+const after = new Map<string, Promise<void>>();
+function readAfter(key: readonly unknown[], read: () => Promise<void>): Promise<void> {
+  const hash = hashKey(key);
+  const next = after.get(hash);
+  if (next) return next;
+  if (!queryClient.isFetching({ queryKey: key, exact: true })) return read();
+
+  const again = read().then(() => {
+    after.delete(hash);
+    return read();
+  });
+  after.set(hash, again);
+
+  return again;
+}
+export const detailChanged = (id: string) => readAfter(detailKey(id), () => loadDetail(id));
+export const runsChanged = (id: string) => readAfter(runsKey(id), () => loadRuns(id));
 
 // A release's entry has no tabs, and an exploration PR's Corridas are its
 // app's: their runs are a view apart.
