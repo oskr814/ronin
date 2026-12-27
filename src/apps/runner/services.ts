@@ -77,10 +77,15 @@ export async function forward(port: number, address: string): Promise<Server> {
   return server;
 }
 
+// Where compose.runner.yml puts the socket of the runner's own Docker.
+const OWN_DOCKER = 'unix:///run/ronin-docker/docker.sock';
+
 // When the runner starts: what a run cut halfway left up, and images nobody
-// used in a week. Its Docker has nothing else.
+// used in a week. Its Docker has nothing else, and any other Docker has
+// someone's containers and data: only that socket is tidied, never whatever
+// DOCKER_HOST says.
 export async function tidyDocker(): Promise<void> {
-  if (!process.env.DOCKER_HOST) return;
+  if (process.env.DOCKER_HOST !== OWN_DOCKER) return;
 
   const docker = (...args: string[]) => host().exec('docker', args);
   try {
