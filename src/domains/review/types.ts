@@ -222,3 +222,9 @@ export type ClosingState = 'lgtm' | 'confirmed' | { open: Array<{ url: string; t
 export type ChangedLines = Map<string, Set<number>>;
 
 export type ReviewMode = { mode: 'full' } | { mode: 'incremental'; changed: ChangedLines };
+
+// The PR's diff as files (scope.ts's writeDiffFiles): whole, and since the last round.
+export interface DiffFiles {
+  diff: string;
+  since?: string;
+}

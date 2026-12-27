@@ -59,8 +59,9 @@ export interface ClaudeAgentOptions {
 
 const DEFAULT_CAPS: AgentCapabilities = { sealed: true, actions: true, plugins: true, subagents: true };
 
-// What claude loads on its own from the folder it runs in.
-export const CLAUDE_PROJECT_FILES = ['.claude', 'CLAUDE.md'] as const;
+// What claude loads on its own from the folder it runs in, and from each
+// folder it reads a file of. AGENTS.md, when there's no CLAUDE.md.
+export const CLAUDE_PROJECT_FILES = ['.claude', 'CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md'] as const;
 const DEFAULT_TIMEOUT_MS = 30 * 60_000;
 
 export class ClaudeAgent implements AgentIntegration {
@@ -108,6 +109,7 @@ export class ClaudeAgent implements AgentIntegration {
       ...(task.mcpConfigFile ? { mcpConfigFile: task.mcpConfigFile } : {}),
       ...(task.pluginDir ? { pluginDir: task.pluginDir } : {}),
       noTools: task.tools === 'none',
+      ...(task.tools === 'read' ? { readOnly: true } : {}),
       ...(task.session?.resume ? { resume: task.session.resume, ...(task.session.fork ? { fork: true } : {}) } : {}),
     };
     const started = this.now().getTime();

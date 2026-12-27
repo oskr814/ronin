@@ -1,4 +1,4 @@
-import { posix } from 'node:path';
+import { join, posix } from 'node:path';
 import { host } from '../host/host.js';
 import { log } from '../logger.js';
 
@@ -75,9 +75,27 @@ export async function findGuidelines(dir: string, ref = 'HEAD'): Promise<string[
   }
 }
 
+// The ones a prompt lists, as files under `to`, for a run that can't read
+// them from git. The ones that couldn't be copied aren't named.
+export async function copyGuidelines(dir: string, ref: string, paths: string[], to: string): Promise<string[]> {
+  const copied: string[] = [];
+  for (const path of paths.slice(0, MAX_LISTED)) {
+    try {
+      const { stdout } = await host().exec('git', ['-c', 'safe.directory=*', '-C', dir, 'show', `${ref}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
+      await host().fs.mkdir(posix.dirname(join(to, path)), { recursive: true });
+      await host().fs.writeFile(join(to, path), stdout);
+      copied.push(path);
+    } catch (error) {
+      log.error(`lineamientos: no se pudo copiar ${path}`, error);
+    }
+  }
+
+  return copied;
+}
+
 // What the prompt says about them. `appPath`: the folder of the app the
 // run is about, when there is one, whose guidelines go before the rest.
-export function guidelinesRule(paths: string[], use: GuidelinesUse, opts: { appPath?: string; baseRef?: string } = {}): string {
+export function guidelinesRule(paths: string[], use: GuidelinesUse, opts: { appPath?: string; baseRef?: string; copies?: string } = {}): string {
   if (!paths.length) return '';
   const inApp = (p: string) => !!opts.appPath && p.startsWith(`${opts.appPath.replace(/\/$/, '')}/`);
   const ordered = [
@@ -87,7 +105,11 @@ export function guidelinesRule(paths: string[], use: GuidelinesUse, opts: { appP
   ];
   const listed = ordered.slice(0, MAX_LISTED);
   const more = ordered.length - listed.length;
-  const read = opts.baseRef ? `léelos de la rama base, con \`git show ${opts.baseRef}:<ruta>\`` : 'léelos';
+  const read = opts.copies
+    ? `léelos en \`${opts.copies}/<ruta>\`, que son los de la rama base`
+    : opts.baseRef
+      ? `léelos de la rama base, con \`git show ${opts.baseRef}:<ruta>\``
+      : 'léelos';
   const lines = listed.map((p) => `- \`${p}\``);
   if (more > 0) lines.push(`- y ${more} más con los mismos nombres`);
   const head =

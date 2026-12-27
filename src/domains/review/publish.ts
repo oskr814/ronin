@@ -18,6 +18,7 @@ import {
   formatChangedLines,
   isOnChangedCode,
   placeFindings,
+  writeDiffFiles,
 } from './scope.js';
 import { neutralizeMentions, renderClosing, renderFindingComment, renderReviewSummary, reviewMarker } from './render.js';
 import { ActionRefused } from '@platform/actions/catalog.js';
@@ -54,6 +55,22 @@ export function closingState(openThreads: ReviewThread[], resolvedIds: Set<strin
   const remaining = openThreads.filter((t) => !resolvedIds.has(t.id));
   if (remaining.length > 0) return { open: remaining.map((t) => ({ url: t.url ?? prUrl, title: threadTitle(t.body) })) };
   return resolvedIds.size > 0 ? 'confirmed' : 'lgtm';
+}
+
+async function written(path: string): Promise<string> {
+  try {
+    return await host().fs.readFile(path, 'utf8');
+  } catch {
+    throw new Error(`external-review no escribió ${path}`);
+  }
+}
+
+// The object in an answer, without what the agent may have put around it.
+export function jsonIn(answer: string): string {
+  const [from, to] = [answer.indexOf('{'), answer.lastIndexOf('}')];
+  if (from < 0 || to < from) throw new Error('external-review no respondió con sus hallazgos');
+
+  return answer.slice(from, to + 1);
 }
 
 // What the review found on one PR head, validated and within its scope:
@@ -123,8 +140,11 @@ export async function reviewPr(candidate: ReviewCandidate, show?: ShowConfirmed)
       return { shown: await show!(finding) };
     };
 
+    // A fork's agent only reads: what it would ask git for goes as files, and its findings are its answer.
+    const files = candidate.canExecute ? undefined : await writeDiffFiles(outputDir, diff.mergeBase, candidate.headSha, candidate.previousSha);
+
     const agentStart = Date.now();
-    await runAgentTask(
+    const answer = await runAgentTask(
       reviewTask({
         type: 'review-pr',
         decide: candidate.own ? 'agent' : 'person',
@@ -143,6 +163,7 @@ export async function reviewPr(candidate: ReviewCandidate, show?: ShowConfirmed)
         ...(candidate.previousSha && candidate.known?.length ? { known: candidate.known } : {}),
         criteria,
         diff,
+        ...(files ? { files } : {}),
         outputPath,
         agentsPath,
         scope:
@@ -154,12 +175,7 @@ export async function reviewPr(candidate: ReviewCandidate, show?: ShowConfirmed)
 
     const agentMs = Date.now() - agentStart;
 
-    let raw: string;
-    try {
-      raw = await host().fs.readFile(outputPath, 'utf8');
-    } catch {
-      throw new Error(`external-review no escribió ${outputPath}`);
-    }
+    const raw = files ? jsonIn(answer) : await written(outputPath);
     const { output, dropped } = parse(raw);
     for (const d of dropped)
       log.info(`external-review pull request #${candidate.prNumber}: descartado (${d.index >= 0 ? `hallazgo ${d.index}` : 'entrada'}): ${d.reason}`);

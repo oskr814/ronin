@@ -85,10 +85,11 @@ describe('a run that may go to a runner', () => {
     at.config.remoteRuns = true;
     const acts = await remoteFor({ ...prepared, actions: { allowed: ['git.push'] } as never }, ctx());
     const unmarked = await remoteFor({ ...prepared, remote: false }, ctx());
+    const readOnly = await remoteFor({ ...prepared, readOnly: true }, ctx());
     at.kind = 'codex';
     const codex = await remoteFor(prepared, ctx());
 
-    expect([off, acts, unmarked, codex]).toEqual([undefined, undefined, undefined, undefined]);
+    expect([off, acts, unmarked, readOnly, codex]).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });
 

@@ -1,5 +1,6 @@
 import { activeRepo } from '@platform/agents/repo-context.js';
-import type { BotThread, ReviewFinding, ChangedLines, ReviewMode } from './types.js';
+import { join } from 'node:path';
+import type { BotThread, DiffFiles, ReviewFinding, ChangedLines, ReviewMode } from './types.js';
 import { slug } from './render.js';
 import { host } from '@platform/host/host.js';
 import { fetchPrHead } from '@platform/git/worktree.js';
@@ -82,6 +83,23 @@ export async function diffContext(prNumber: number, headSha: string, baseRefName
       ? [...lines.slice(0, DIFF_STAT_MAX_LINES), `… (${lines.length - DIFF_STAT_MAX_LINES} líneas más: "git diff --stat ${mergeBase} HEAD")`].join('\n')
       : lines.join('\n');
   return { mergeBase, stat };
+}
+
+// The diff as files in `dir`, for a review without a terminal (a fork's),
+// with what changed since `previousSha` in an incremental one. After
+// diffContext, which fetches both ends.
+export async function writeDiffFiles(dir: string, mergeBase: string, headSha: string, previousSha?: string): Promise<DiffFiles> {
+  const write = async (name: string, from: string) => {
+    const path = join(dir, name);
+    await host().fs.writeFile(path, await git(['diff', from, headSha]));
+
+    return path;
+  };
+
+  return {
+    diff: await write('pr.diff', mergeBase),
+    ...(previousSha ? { since: await write('since-last-round.diff', previousSha) } : {}),
+  };
 }
 
 // A multi-line anchor is only valid when every line in the range is

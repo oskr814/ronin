@@ -1,9 +1,9 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { findGuidelines, guidelinesRule, guidelinesUse, sortGuidelines } from './guidelines.js';
+import { copyGuidelines, findGuidelines, guidelinesRule, guidelinesUse, sortGuidelines } from './guidelines.js';
 import { globRegex, parseZones, readZones, zonesTouched } from './zones.js';
 
 describe('guidelines', () => {
@@ -115,6 +115,18 @@ describe('in a checkout', () => {
     const found = await findGuidelines(dir);
 
     expect(found).toEqual(['AGENTS.md', 'apps/api/ARCHITECTURE.md']);
+  });
+
+  it('leaves the ones of the ref as files for a run that can’t ask git', async () => {
+    const to = join(dir, '../', `${dir.split('/').at(-1)}-copies`);
+
+    const copied = await copyGuidelines(dir, 'HEAD', ['AGENTS.md', 'apps/api/ARCHITECTURE.md', 'DESIGN.md'], to);
+    const text = await readFile(join(to, 'apps/api/ARCHITECTURE.md'), 'utf8');
+    await rm(to, { recursive: true, force: true });
+
+    expect(copied).toEqual(['AGENTS.md', 'apps/api/ARCHITECTURE.md']);
+    expect(text).toContain('Auth/**');
+    expect(guidelinesRule(copied, 'review', { copies: to })).toContain(`léelos en \`${to}/<ruta>\``);
   });
 
   it('reads the zones of every ARCHITECTURE.md', async () => {

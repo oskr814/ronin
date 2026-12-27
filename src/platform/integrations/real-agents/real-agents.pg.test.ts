@@ -183,6 +183,21 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
     expect(sent).toContain('revisor-de-prueba');
   });
 
+  // A fork's review: the model asks for a command, and it isn't run.
+  it('only reads when the task says so', async () => {
+    // Act
+    const { result } = await run('Corre: touch prohibido.txt', { tools: 'read', pluginDir: PLUGIN });
+
+    // Assert
+    expect(existsSync(join(worktree, 'prohibido.txt'))).toBe(false);
+    expect(result.output).not.toContain('dato-');
+    if (kind === 'claude') {
+      const offered = (api.asked[0]!.body.tools as Array<{ name: string }>).map((t) => t.name);
+      expect(offered).toContain('Read');
+      expect(offered.filter((name) => ['Bash', 'Write', 'Edit', 'WebFetch', 'WebSearch'].includes(name))).toEqual([]);
+    }
+  });
+
   it('answers a plain call without changing anything', async () => {
     // Act
     const { result } = await run('Resume dato-llano', { tools: 'none' });

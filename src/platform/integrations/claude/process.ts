@@ -185,6 +185,10 @@ function makeLineBuffer(onLine: (line: string) => void): (chunk: Buffer) => void
 // its run, its handler and the runner's drain (contoso#517).
 export const HEADLESS_DISALLOWED_TOOLS = ['ScheduleWakeup', 'CronCreate', 'CronDelete', 'CronList', 'RemoteTrigger'];
 
+// What a run that only reads has (AgentTask.tools 'read'): files, ronin's
+// skills and its subagents.
+export const READ_TOOLS = ['Read', 'Glob', 'Grep', 'Skill', 'Agent'];
+
 // What a run may set on top of the defaults: the model and effort, a file
 // with the subagents it may launch (`--agents`), and the MCP servers it gets
 // (`--mcp-config`) — only those: --strict-mcp-config, on every run, keeps
@@ -201,6 +205,8 @@ export interface ClaudeArgsOptions {
   agentsFile?: string;
   mcpConfigFile?: string;
   noTools?: boolean;
+  // Only READ_TOOLS, its subagents too: what isn't one of them is refused.
+  readOnly?: boolean;
   pluginDir?: string;
   // The agent's session to go on with (#841).
   resume?: string;
@@ -219,7 +225,7 @@ export function claudeArgs(opts: ClaudeArgsOptions = {}): string[] {
   return [
     '-p',
     '--permission-mode',
-    'bypassPermissions',
+    ...(opts.readOnly ? ['dontAsk', '--allowedTools', READ_TOOLS.join(','), '--tools', READ_TOOLS.join(',')] : ['bypassPermissions']),
     '--output-format',
     'stream-json',
     '--verbose',

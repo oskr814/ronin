@@ -2,7 +2,7 @@ import { relative } from 'node:path';
 import { log } from '@platform/logger.js';
 import { APP_PROCESS_ENV } from '@platform/workers/process.js';
 import { declinedStep, failedStep, ranStep, textStep } from '@platform/agents/live-steps.js';
-import type { LiveAgent, LiveAgentOptions, TurnHooks, TurnResult } from '../contract/agent.js';
+import type { AgentStats, LiveAgent, LiveAgentOptions, TurnHooks, TurnResult } from '../contract/agent.js';
 import { withCodexHome, CodexLoginMissingError } from './home.js';
 import { CODEX_LIMIT_PATTERN, CODEX_LOGIN_PATTERN, codexEnv, codexLimitReset, spawnCodexProcess, type CodexChild } from './process.js';
 import { codexRateLimitsOf, recordCodexLimit, recordCodexUsage } from './quota.js';
@@ -30,6 +30,12 @@ export interface LiveCodexOptions extends LiveAgentOptions {
   // Its model as codex names it, read when it starts (#1048): a size of
   // ronin's turns into one of the account's. Without it, `model` as it is.
   resolveModel?: () => Promise<string | undefined>;
+  // For a run instead of a conversation (read-run.ts): the environment it
+  // starts from, which isn't marked as an app's process; its totals so far;
+  // and a turn that found the account without quota, which its caller records.
+  run?: { baseEnv: NodeJS.ProcessEnv };
+  onUsage?: (stats: AgentStats) => void;
+  onLimit?: (resetAt?: string) => void;
 }
 
 const CLIENT = { name: 'ronin', title: 'ronin', version: '1' };
@@ -152,13 +158,25 @@ export class LiveCodex implements LiveAgent {
             home: opts.codexHome,
             ...(opts.user ? { runAs: opts.user } : {}),
             label: opts.label,
-            setup: { sandbox: 'danger-full-access', ...(opts.effort ? { effort: opts.effort } : {}), pluginDir: opts.pluginDir },
+            setup: {
+              sandbox: 'danger-full-access',
+              ...(opts.effort ? { effort: opts.effort } : {}),
+              pluginDir: opts.pluginDir,
+              ...(opts.web === false ? { web: false } : {}),
+            },
             ...(opts.configDir ? { keep: { dir: opts.configDir } } : {}),
           },
           async (codexHome, extra) => {
             const env = codexEnv(
-              process.env,
-              { ...more, ...(opts.env ?? {}), ...extra, [APP_PROCESS_ENV]: '1', ...(opts.user ? { HOME: opts.user.home } : {}), CODEX_HOME: codexHome },
+              opts.run?.baseEnv ?? process.env,
+              {
+                ...more,
+                ...(opts.env ?? {}),
+                ...extra,
+                ...(opts.run ? {} : { [APP_PROCESS_ENV]: '1' }),
+                ...(opts.user ? { HOME: opts.user.home } : {}),
+                CODEX_HOME: codexHome,
+              },
               true,
             );
             let exited!: () => void;
@@ -369,8 +387,11 @@ export class LiveCodex implements LiveAgent {
     if (method === 'turn/started' && params.turn?.id) turn.id ??= params.turn.id;
 
     // Its own thread's: a subagent's has another context.
-    if (method === 'thread/tokenUsage/updated' && params.threadId === this.thread) turn.context = codexContextOf(params.tokenUsage) ?? turn.context;
-    else if (method === 'item/agentMessage/delta') this.delta(turn, String(params.itemId ?? ''), String(params.delta ?? ''));
+    if (method === 'thread/tokenUsage/updated' && params.threadId === this.thread) {
+      turn.context = codexContextOf(params.tokenUsage) ?? turn.context;
+      const total = params.tokenUsage?.total;
+      if (total) this.opts.onUsage?.({ inputTokens: total.inputTokens, outputTokens: total.outputTokens, cacheReadTokens: total.cachedInputTokens });
+    } else if (method === 'item/agentMessage/delta') this.delta(turn, String(params.itemId ?? ''), String(params.delta ?? ''));
     else if (method === 'item/started' && item?.type === 'commandExecution') {
       const step = commandStep(item, this.opts.cwd);
       if (step) turn.onStep(step);
@@ -397,7 +418,9 @@ export class LiveCodex implements LiveAgent {
       const error = String(done.error?.message ?? turn.error ?? '');
       const ok = done.status === 'completed';
       if (!ok && (done.error?.codexErrorInfo === 'usageLimitExceeded' || CODEX_LIMIT_PATTERN.test(error))) {
-        void recordCodexLimit(this.opts.account, codexLimitReset(error));
+        const resetAt = codexLimitReset(error);
+        if (this.opts.onLimit) this.opts.onLimit(resetAt);
+        else void recordCodexLimit(this.opts.account, resetAt);
       } else if (!ok && (done.error?.codexErrorInfo === 'unauthorized' || CODEX_LOGIN_PATTERN.test(error))) this.opts.onLoginLost?.();
       this.finishTurn({ ok, reply: ok ? turn.reply.trim() : turn.interrupted ? '' : error || turn.reply.trim() });
     }

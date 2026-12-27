@@ -43,7 +43,10 @@ export interface AgentTask {
   model?: string;
   effort?: string;
   // 'none': a plain call to the model, without any tool (a commit subject).
-  tools?: 'all' | 'none';
+  // 'read': it reads files and launches its subagents, and nothing else: no
+  // terminal, no web, no file of its own, so its answer is its result. For
+  // code whose author isn't trusted (a fork's).
+  tools?: 'all' | 'read' | 'none';
   // A call aside from any run (a commit subject, #994): a login it finds
   // lost isn't recorded on the account, which other runs may still use. It
   // fails unauthorized, without a time to try again, and its caller goes on.

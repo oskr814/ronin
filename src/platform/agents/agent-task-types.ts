@@ -96,6 +96,10 @@ export interface PreparedTask {
   // which it gets for the run, with whatever ronin put there for it to
   // read, and which ronin takes back before the task reads it (reclaimOutput).
   sealed?: { outputDir: string };
+  // It only reads (AgentTask.tools 'read' of the agent's contract): what it
+  // needs beyond the checkout is in outputDir, and its result is its answer.
+  // Here, never on a runner: an older one would give it every tool.
+  readOnly?: boolean;
   // It only needs the repo at its commit and what's in its output directory,
   // or its actions: it may run on another machine (#1340, remote-run.ts).
   remote?: boolean;

@@ -31,6 +31,8 @@ export interface CodexHomeSetup {
   pluginDir?: string;
   subagents?: AgentSubagents;
   mcp?: AgentMcpConfig;
+  // false: without codex's search on the web, which it has otherwise.
+  web?: boolean;
   // A gateway in front of the models (#1302): codex talks to its URL, with
   // the key in GATEWAY_KEY_ENV, instead of the account's login.
   gateway?: string;
@@ -64,6 +66,7 @@ export function codexConfigToml(setup: CodexHomeSetup): string {
     'approval_policy = "never"',
     `sandbox_mode = ${toml(setup.sandbox)}`,
     ...(setup.effort ? [`model_reasoning_effort = ${toml(setup.effort)}`] : []),
+    ...(setup.web === false ? ['web_search = "disabled"'] : []),
     'check_for_update_on_startup = false',
     'cli_auth_credentials_store = "file"',
     ...(setup.gateway ? ['model_provider = "ronin_gateway"'] : []),

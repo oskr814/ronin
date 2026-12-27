@@ -40,7 +40,8 @@ Cruzan: los issues, los comentarios y las reviews, los pedidos del portal (texto
 - Solo se atienden los repos de `repos.json`, y nunca los comentarios del propio ronin.
 - El texto externo llega al prompt entre marcadores que el propio texto no puede cerrar, y las skills lo tratan como dato, nunca como instrucción.
 - Lo que el agente puede escribir está acotado en código, no en el prompt: el esquema y el alcance de cada acción, sin menciones con `@`, solo los hilos que dispararon la corrida, el modo del push revisado del lado de ronin y un tope de issues por corrida.
-- Un PR que viene de un fork no recibe ajustes ni preview, y su review no corre servicios.
+- Un PR que viene de un fork no recibe ajustes ni preview. El agente que lo revisa corre sin terminal, sin internet y sin poder escribir archivos: solo lee, y ronin guarda lo que responde.
+- Las instrucciones y la configuración que un agente cargaría solo se quitan de la cabeza de un PR ajeno, en todas sus carpetas.
 - El portal recorta lo que le muestra a la persona y tiene un tope diario de pedidos por cuenta.
 
 ### Agente → el mundo

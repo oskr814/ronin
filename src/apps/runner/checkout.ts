@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { asAgent, type AgentUser } from '@platform/agents/own-user.js';
+import { removeProjectFiles } from '@platform/agents/project-files.js';
 import { host } from '@platform/host/host.js';
 import { inside, type RemoteRun } from '@platform/runners/protocol.js';
 import { applyTree } from '@platform/runners/tree.js';
@@ -65,7 +66,7 @@ export async function checkout(dir: string, to: string, run: Repo, token: string
   if (run.work) await withIdentity(run.work, (args) => own('git', args));
   await own('git', ['checkout', '--quiet', '--detach', run.sha]);
   if (run.work) await applyTree(to, run.work.start, user);
-  if (run.strip.length) await own('rm', ['-rf', '--', ...run.strip]);
+  await removeProjectFiles(to, run.strip, user);
 }
 
 // What a run with actions needs besides: whose commits they are.

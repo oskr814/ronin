@@ -29,11 +29,13 @@ vi.mock('../criteria.js', () => ({ loadReviewCriteria }));
 const commentableLines = vi.fn();
 const changedLinesSince = vi.fn();
 const diffContext = vi.fn();
+const writeDiffFiles = vi.fn();
 vi.mock('../scope.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../scope.js')>()),
   commentableLines,
   changedLinesSince,
   diffContext,
+  writeDiffFiles,
 }));
 
 const pinReviewedSha = vi.fn();
@@ -45,7 +47,7 @@ const logMetric = vi.fn();
 vi.mock('@platform/logger.js', () => ({ log: { info: logInfo, error: logError, metric: logMetric } }));
 
 const { ActionRefused } = await import('@platform/actions/catalog.js');
-const { reviewPr, runExternalReview, threadTitle, closingState } = await import('../publish.js');
+const { jsonIn, reviewPr, runExternalReview, threadTitle, closingState } = await import('../publish.js');
 
 const OUTPUT_DIR = '/tmp/wt/external-review-out/305-abc123def';
 const OUTPUT_PATH = `${OUTPUT_DIR}/findings.json`;
@@ -268,6 +270,28 @@ describe('reviewPr — findings confirmed before it ends (#1470)', () => {
     await reviewPr(candidate);
 
     expect(runAgentTask.mock.calls[0]![0]).not.toHaveProperty('confirm');
+  });
+});
+
+describe('reviewPr — a fork', () => {
+  const fork = { ...candidate, canExecute: false, previousSha: 'prev999' };
+
+  it('leaves the diff in its folder and takes its findings from its answer', async () => {
+    const files = { diff: `${OUTPUT_DIR}/pr.diff`, since: `${OUTPUT_DIR}/since-last-round.diff` };
+    changedLinesSince.mockResolvedValue(new Map([['src/a.ts', new Set([11])]]));
+    writeDiffFiles.mockResolvedValue(files);
+    runAgentTask.mockResolvedValue(`Listo:\n\`\`\`json\n${JSON.stringify({ findings: [finding()] })}\n\`\`\``);
+
+    const run = await reviewPr(fork);
+
+    expect(writeDiffFiles).toHaveBeenCalledWith(OUTPUT_DIR, 'mb1', 'abc123def', 'prev999');
+    expect(runAgentTask.mock.calls[0]![0]).toMatchObject({ canExecute: false, files });
+    expect(readFile).not.toHaveBeenCalled();
+    expect(run.findings.map((f) => f.title)).toEqual(['Hallazgo']);
+  });
+
+  it('fails when the answer has no findings, instead of taking it for a clean review', () => {
+    expect(() => jsonIn('No pude revisarlo.')).toThrow('no respondió con sus hallazgos');
   });
 });
 

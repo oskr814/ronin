@@ -1,5 +1,5 @@
 import { fence, THREAD_REPLY_MAX } from '@platform/agents/prompts.js';
-import type { BotThread, KnownFinding } from './types.js';
+import type { BotThread, DiffFiles, KnownFinding } from './types.js';
 
 // What the external review needs from one of its own past threads: where it
 // sits now, its title and visible part (not the collapsed detail and agent
@@ -19,3 +19,7 @@ export const knownLine = (f: KnownFinding) => `- id ${f.id} · ${f.kind} · ${f.
 // How a review shows a finding before it ends (#1470): only where it has ronin's actions.
 export const confirmLine = (outputDir: string) =>
   `Muestra cada hallazgo en cuanto lo confirmes, sin esperar al final: escríbelo en un archivo de ${outputDir}, como {"finding": {…}} con la forma de uno de "findings", y corre "ronin-act finding.confirm --json-file <ruta>".`;
+
+// What a fork's review has instead of a terminal.
+export const forkLine = (files: DiffFiles) =>
+  `No tienes terminal, así que ningún comando de git funciona: el diff entero está en ${files.diff}${files.since ? ` y lo que cambió desde la ronda anterior, en ${files.since}` : ''}. Léelos con Read, por partes si son largos, y dales a tus revisores esas rutas en lugar del comando. No puedes escribir archivos.`;
