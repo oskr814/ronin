@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { ApiError, client, ok, type Snapshot, type Today as TodayData } from '@apps/dashboard/src/api.js';
 import { useCommonWords, useRepoColor, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { lazyNamed } from '@apps/dashboard/src/shell/lazy.js';
 import { hhmm, pct, repoShort, Sparkline } from '@apps/dashboard/src/lib/format.js';
 import { duration, RUN_STATE, runTitle } from '@apps/dashboard/src/lib/runs.js';
 import { hideTip, tip } from '@apps/dashboard/src/lib/tip.js';
 import { AttentionCard } from './Attention.js';
-import { Breakdown, CycleCard } from './Cycle.js';
 import { FirstStepsCard, useFirstSteps } from './FirstSteps.js';
 import { attention, EVERY_MS } from './model.js';
+
+// Only with a tracker that has cycles: whoever has none doesn't wait for it.
+const Cycles = lazyNamed(() => import('./Cycle.js'), 'Cycles');
 
 const MIN = 60e3;
 
@@ -79,12 +82,9 @@ export function Today() {
         <AttentionCard a={a} snap={snap} now={now} />
         {cycles.length > 0 && (
           <div className="rcol">
-            {cycles.map((c) => (
-              <Fragment key={`${c.repo}-${c.number}`}>
-                <CycleCard c={c} several={cycles.length > 1} now={now} />
-                <Breakdown c={c} />
-              </Fragment>
-            ))}
+            <Suspense fallback={null}>
+              <Cycles cycles={cycles} now={now} />
+            </Suspense>
           </div>
         )}
       </div>
