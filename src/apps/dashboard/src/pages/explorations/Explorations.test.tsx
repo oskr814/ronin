@@ -219,9 +219,16 @@ describe('Explorar ahora', () => {
     answer = () => new Response(JSON.stringify({ error: 'ya hay una corriendo' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
     const onClose = vi.fn();
     show(<ExploreNow repo="acme/tienda" app="web" onClose={onClose} />);
+    // Escape the moment the error is on screen, before React runs its pending effects.
+    const escape = new MutationObserver(() => {
+      if (!screen.queryByText('No se pudo: ya hay una corriendo')) return;
+      escape.disconnect();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    escape.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });
     fireEvent.click(screen.getByText('Explorar'));
     await screen.findByText('No se pudo: ya hay una corriendo');
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
+    escape.disconnect();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
