@@ -29,3 +29,6 @@ process.env.RONIN_DATA_DIR = join(scratch, 'data');
 // Nor the runner's database: a test that needs Postgres gets one of its own
 // from TEST_DATABASE_URL (src/db/testing.ts).
 delete process.env.DATABASE_URL;
+// Nor the Docker of whoever runs the tests: with DOCKER_HOST exported, one
+// that starts a runner reached it.
+delete process.env.DOCKER_HOST;
