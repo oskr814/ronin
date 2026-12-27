@@ -8,11 +8,11 @@ import { SeedError, type DemoSeed } from './world.js';
 // a new password (the demo's first email, in its mailbox) and waits until
 // the delegated one has its pull request open.
 //
-// The session's cookie is __Host- and Secure: a browser only keeps it over
-// https, but the server reads it from any request. Here it's taken from
-// Set-Cookie and sent back by hand, over the demo's http://localhost.
+// The session's cookie has no __Host- prefix, as the demo goes over
+// http://localhost (sessionCookieName, apps/api/http/auth.ts). Here it's
+// taken from Set-Cookie and sent back by hand.
 
-const SESSION = '__Host-ronin_session';
+const SESSION = 'ronin_session';
 const REQUEST_MS = 30_000;
 const WAIT_MS = 5 * 60_000;
 

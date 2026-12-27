@@ -386,7 +386,7 @@ describe('tailnet listener with one person', () => {
 
   it("acts with the dev's own token while they haven't connected an account", async () => {
     await mine.add('sid-ana', { login: 'ana', expiresAt: Date.now() + 86_400_000 });
-    const cookie = `__Host-ronin_session=${sealSession({ login: 'ana', sid: 'sid-ana' }, AUTH.sessionSecret, 7)}`;
+    const cookie = `ronin_session=${sealSession({ login: 'ana', sid: 'sid-ana' }, AUTH.sessionSecret, 7)}`;
 
     await fetch(`${url}/api/snapshot`, { headers: { cookie } });
 

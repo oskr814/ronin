@@ -60,7 +60,7 @@ describe('the dashboard in personal mode', () => {
   const sessionOf = (res: Response) =>
     res.headers
       .getSetCookie()
-      .find((c) => c.startsWith('__Host-ronin_session='))!
+      .find((c) => c.startsWith('ronin_session='))!
       .split(';')[0];
 
   it('opens a session with the dev login and token through the link ronin prints', async () => {

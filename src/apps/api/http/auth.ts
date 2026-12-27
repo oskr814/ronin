@@ -37,7 +37,9 @@ import { newSessionId, sessionStore, type SessionStore } from './sessions.js';
 //
 // The cookie's name starts with __Host-: the browser only takes it Secure,
 // with Path=/ and without Domain, so no other site on the same host (a
-// preview on another port, say) can set one in its place.
+// preview on another port, say) can set one in its place. On this same
+// machine the dashboard goes over http, where Safari drops that prefix:
+// there the cookie has a plain name (sessionCookieName).
 
 export interface AuthConfig {
   url: string;
@@ -48,6 +50,19 @@ export interface AuthConfig {
 }
 
 export const SESSION_COOKIE = '__Host-ronin_session';
+export const LOCAL_SESSION_COOKIE = 'ronin_session';
+
+// Whether the dashboard goes over http on this same machine: personal mode
+// and the demo. Any other http address keeps asking for a Secure cookie, so
+// a session never travels in the clear.
+function isLocalHttp(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+
+  return protocol === 'http:' && (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '127.0.0.1' || hostname === '[::1]');
+}
+
+export const sessionCookieName = (config: Pick<AuthConfig, 'url'>): string => (isLocalHttp(config.url) ? LOCAL_SESSION_COOKIE : SESSION_COOKIE);
 
 // A path of the dashboard's own to go back to, or '/': never another site
 // (`//host`, `/\\host`) nor the API.
@@ -120,7 +135,7 @@ const accountEnters = (user: PortalUser | undefined, login: string, version?: nu
 // the lists no longer let in, one the server no longer has (logged out), or
 // of an account that changed its password or no longer enters.
 export async function readSession(req: IncomingMessage, config: AuthConfig, sessions: SessionStore, now = Date.now()): Promise<AuthSession | null> {
-  const value = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  const value = parseCookies(req.headers.cookie)[sessionCookieName(config)];
   const opened = value ? openSession(value, config.sessionSecret) : null;
   if (!opened) return null;
   const { login, sid, uid, ver, exp } = opened;
@@ -160,9 +175,12 @@ export async function sessionLogin(req: IncomingMessage, config: AuthConfig, ses
   return (await readSession(req, config, sessions, now))?.login ?? null;
 }
 
-// Secure, and without Domain: what the __Host- prefix asks for.
-export function cookie(name: string, value: string, maxAgeS: number, path = '/'): string {
-  return `${name}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAgeS}; HttpOnly; Secure; SameSite=Lax`;
+// The session's Set-Cookie. Without Domain, and Secure unless it's this
+// machine's http: what the __Host- prefix asks for.
+export function sessionCookie(config: Pick<AuthConfig, 'url'>, value: string, maxAgeS: number): string {
+  const secure = isLocalHttp(config.url) ? '' : ' Secure;';
+
+  return `${sessionCookieName(config)}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAgeS}; HttpOnly;${secure} SameSite=Lax`;
 }
 
 function json(res: ServerResponse, status: number, body: unknown, cookies: string[] = []): void {
@@ -214,8 +232,8 @@ async function openFor(user: PortalUser, login: string, config: AuthConfig, sess
   const sid = newSessionId();
   await sessions.add(sid, { login, expiresAt: Date.now() + config.sessionDays * 24 * 60 * 60 * 1000 });
   await recordLogin(user.id).catch((error) => log.error(`tablero: no se pudo anotar la entrada de ${login}`, error));
-  return cookie(
-    SESSION_COOKIE,
+  return sessionCookie(
+    config,
     sealSession({ login, sid, account: { id: user.id, version: user.sessionVersion } }, config.sessionSecret, config.sessionDays),
     config.sessionDays * 24 * 60 * 60,
   );
@@ -378,7 +396,7 @@ async function authRoutes(
       await sessions.remove(session.sid).catch((error) => log.error('tablero: no se pudo borrar la sesión al salir', error));
       authLog(`${session.asker?.email ?? session.login} salió`);
     }
-    res.writeHead(204, { 'Set-Cookie': [cookie(SESSION_COOKIE, '', 0)] }).end();
+    res.writeHead(204, { 'Set-Cookie': [sessionCookie(config, '', 0)] }).end();
     return true;
   }
 

@@ -96,7 +96,7 @@ check() {
   say "el tablero contesta"
 
   cookie="$(curl -s -o /dev/null -D - -H 'content-type: application/json' \
-    -d '{"email":"persona@gmail.com","password":"demo-admin-1234"}' "$DASHBOARD/api/auth/login" | grep -i '^set-cookie: __Host-ronin_session=' || true)"
+    -d '{"email":"persona@gmail.com","password":"demo-admin-1234"}' "$DASHBOARD/api/auth/login" | grep -i '^set-cookie: ronin_session=' || true)"
   [ -n "$cookie" ] || fail "demo-admin no pudo entrar al tablero"
   say "demo-admin entra"
 
