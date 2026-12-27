@@ -10,7 +10,7 @@
     "test": "bash scripts/test.sh",
     "test:agents": "bash scripts/real-agents.sh",
     "typecheck": "tsc -p tsconfig.test.json && tsc --noEmit -p src/apps/portal && tsc --noEmit -p src/apps/dashboard && tsc --noEmit -p src/apps/live",
-    "lint": "eslint src test",
+    "lint": "NODE_OPTIONS=--max-old-space-size=8192 eslint src test",
     "format": "bash scripts/format.sh",
     "tone": "tsx scripts/tone.ts",
     "build": "rm -rf dist && tsc -p tsconfig.build.json && tsx scripts/dist-aliases.ts && vite build --config src/apps/dashboard/vite.config.ts --logLevel warn && vite build --config src/apps/portal/vite.config.ts --logLevel warn && vite build --config src/apps/live/vite.config.ts --logLevel warn",
