@@ -12,6 +12,7 @@ import {
   linearTeam,
   jiraKey,
   jiraProject,
+  jiraTeamSave,
   jiraType,
   trackerStatesRead,
   trackerStatesSave,
@@ -21,6 +22,7 @@ import {
   removeIssues,
   setCodeToken,
 } from './integrations.js';
+import { jiraTeamsView } from './jira-team.js';
 import { appCreated, appInstalled, appManifest, failedPath } from './github-app.js';
 import {
   addRepoTo,
@@ -92,6 +94,8 @@ const toCheck = zValidator(
 //   POST /integrations/jira/key        { site, email, token }: the workspace's JIRA, checked and sealed (workspaces/jira.ts)
 //   POST /integrations/jira/remove     the workspace's JIRA out
 //   POST /integrations/jira/project    { connection, project }: the workspace's JIRA project
+//   GET  /integrations/jira/teams      the site's teams, to choose one (jira-team.ts)
+//   POST /integrations/jira/team       { connection, team }: whose people Perfil offers; null, none
 //   POST /integrations/jira/type       { connection, type }: the issue type ronin creates with (jira-settings.ts)
 //   POST /integrations/{jira,linear}/states        { connection, states }: ronin's states mapped to the tracker's (tracker-states.ts)
 //   POST /integrations/{jira,linear}/states/read   { connection }: the tracker's statuses, read again
@@ -171,6 +175,10 @@ export function settingsRoutes() {
       )
       .post('/integrations/jira/project', integrations, onlyJson, inWorkspace, json(), anyObject(), async (c) =>
         c.json(await jiraProject(c.env.session.login, c.req.valid('json'), c.req.valid('query').workspace), 200),
+      )
+      .get('/integrations/jira/teams', integrations, inWorkspace, async (c) => c.json({ teams: await jiraTeamsView(c.req.valid('query').workspace) }, 200))
+      .post('/integrations/jira/team', integrations, onlyJson, inWorkspace, json(), anyObject(), async (c) =>
+        c.json(await jiraTeamSave(c.env.session.login, c.req.valid('json'), c.req.valid('query').workspace), 200),
       )
       .post('/integrations/jira/type', integrations, onlyJson, inWorkspace, json(), anyObject(), async (c) =>
         c.json(await jiraType(c.env.session.login, c.req.valid('json'), c.req.valid('query').workspace), 200),

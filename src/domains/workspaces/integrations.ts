@@ -20,6 +20,7 @@ import { notifyChange } from '@platform/events/changes.js';
 import { linearView, removeLinear, setLinearKey, setLinearTeam } from './linear.js';
 import { jiraView, removeJira, setJiraCredential, setJiraProject } from './jira.js';
 import { checkGithub, checkIntegrations, lastGithubCheck, type CheckedIntegration } from './integration-checks.js';
+import { setJiraTeam } from './jira-team.js';
 import { jiraTypes, setJiraType } from './jira-settings.js';
 import { rereadTrackerStates, setTrackerStates, trackerStates, type Tracker } from './tracker-states.js';
 import { record, SettingsError } from './settings.js';
@@ -215,6 +216,11 @@ export async function jiraRemove(login: string, slug?: string | null): Promise<u
 export async function jiraProject(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setJiraProject(login, body, slug);
   return checkedView('jira', slug);
+}
+
+export async function jiraTeamSave(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
+  await setJiraTeam(login, body, slug);
+  return integrationsView(slug);
 }
 
 export async function jiraType(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {

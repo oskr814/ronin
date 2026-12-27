@@ -14,6 +14,7 @@ import { record, SettingsError } from './settings.js';
 // out first.
 //   POST /api/settings/integrations/jira/key?workspace=      { site, email, token }
 //   POST /api/settings/integrations/jira/project?workspace=  { connection, project }
+//   GET|POST /api/settings/integrations/jira/team{s,}?workspace=  its team: jira-team.ts
 //   POST /api/settings/integrations/jira/remove?workspace=   takes the workspace's connection out
 
 // The workspace's JIRA project, in `workspaces.issues_scope`.
@@ -21,6 +22,9 @@ export interface JiraScope {
   connectionId: string;
   projectKey: string;
   projectName: string;
+  // The Atlassian team whose people Perfil offers (jira-team.ts); without
+  // one, they're found by name.
+  team?: { id: string; name: string };
 }
 
 export interface JiraConnectionView {
@@ -68,7 +72,7 @@ async function workspaceConnection(db: Querier, scope: unknown) {
   return own ? ((await jiraRows(db)).find((r) => r.id === own) ?? null) : null;
 }
 
-const where = (workspace: { slug: string; name: string }) =>
+export const where = (workspace: { slug: string; name: string }) =>
   workspace.slug === 'default' ? 'Integraciones · JIRA' : `Integraciones · ${workspace.name} · JIRA`;
 
 // What the workspace's JIRA page shows: its connection, if it has one,
@@ -242,7 +246,12 @@ async function saveProject(
 ): Promise<void> {
   const current = (await db.selectFrom('workspaces').select('issues_scope').where('id', '=', workspace.id).executeTakeFirstOrThrow()).issues_scope;
   const before = jiraScopeOf(current);
-  const jira: JiraScope = { connectionId, projectKey: project.key, projectName: project.name };
+  const jira: JiraScope = {
+    connectionId,
+    projectKey: project.key,
+    projectName: project.name,
+    ...(before?.team && before.connectionId === connectionId ? { team: before.team } : {}),
+  };
   await db.transaction().execute(async (trx) => {
     await trx
       .updateTable('workspaces')

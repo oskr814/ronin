@@ -1,4 +1,4 @@
-import type { TrackerPeople, WhoTheyAre } from './components/Profile/model.js';
+import type { TrackerPlace, WhoTheyAre } from './components/Profile/model.js';
 import type { TrackerStates } from './states-model.js';
 import { settings } from './value-words.js';
 import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
@@ -33,8 +33,8 @@ export interface Page {
   notificaciones: Notifications[];
   notifyTo?: string;
   // Who they can be in Linear (#713) and in JIRA (#1371): one per workspace that has it.
-  linear: TrackerPeople[];
-  jira: TrackerPeople[];
+  linear: TrackerPlace[];
+  jira: TrackerPlace[];
   valores: Setting[];
   fixed: { previewPortRange: string; runnerId: string; githubLogin: string };
   // The models and efforts a run can take, and a workspace's defaults for its deep level (#840).
@@ -169,9 +169,16 @@ export interface JiraCheck {
   account?: { id: string; name: string };
   projects?: Array<{ key: string; name: string }>;
 }
+// `team`: the Atlassian team whose people Perfil offers.
+export interface JiraScope {
+  connectionId: string;
+  projectKey: string;
+  projectName: string;
+  team?: { id: string; name: string };
+}
 export interface JiraIntegration {
   connections: Array<{ id: string; name: string; site: string | null; credential: boolean; check: JiraCheck | null }>;
-  scope: { connectionId: string; projectKey: string; projectName: string } | null;
+  scope: JiraScope | null;
   // The project's issue types (#1022); null when JIRA didn't answer.
   types?: Array<{ id: string; name: string; default: boolean }> | null;
   // The project's statuses and the mapping of ronin's states to them (#1022); null when JIRA didn't answer.

@@ -71,6 +71,8 @@ export class JiraSimulator {
   readonly comments = new Map<string, SimComment[]>();
   readonly remoteLinks = new Map<string, Map<string, string>>();
   readonly projects = new Set<string>();
+  // Atlassian's teams, by id, with their members' accounts; null, the token can't read them.
+  teams: Map<string, { name: string; members: string[] }> | null = new Map();
   // Statuses only some issue types' workflows have, by name: their type ids.
   readonly onlyFor = new Map<string, string[]>();
   // Transitions the workflow doesn't have, as "from status name → to status name".
@@ -195,6 +197,23 @@ export class JiraSimulator {
     };
   }
 
+  // Atlassian's own API, for the teams (teams.ts).
+  private gateway(path: string): { status: number; json: unknown } {
+    if (path === '/gateway/api/graphql') return { status: 200, json: { data: { tenantContexts: [{ cloudId: 'cloud-1', orgId: 'org-1' }] } } };
+    if (!this.teams) return { status: 403, json: { message: 'Forbidden' } };
+
+    const [id, members] = path.replace(/^\/gateway\/api\/public\/teams\/v1\/org\/org-1\/teams\/?/, '').split('/');
+    const nodeOf = (teamId: string, name: string) => ({ teamId, displayName: name, state: 'ACTIVE' });
+    if (!id) return { status: 200, json: { entities: [...this.teams].map(([teamId, t]) => nodeOf(teamId, t.name)), cursor: null } };
+    const team = this.teams.get(id);
+    if (!team) return { status: 404, json: { message: 'Not found' } };
+
+    return {
+      status: 200,
+      json: members ? { results: team.members.map((accountId) => ({ accountId })), pageInfo: { hasNextPage: false } } : nodeOf(id, team.name),
+    };
+  }
+
   readonly transport: JiraTransport = async (method, path, body) => {
     this.requests.push(`${method} ${path}`);
     const url = new URL(path, this.site);
@@ -218,8 +237,18 @@ export class JiraSimulator {
     if (method === 'GET' && p === '/rest/api/3/myself') return reply(200, { ...this.users.get(this.viewer), timeZone: 'UTC' });
     if (method === 'GET' && p === '/rest/api/3/user/assignable/search') {
       if (!this.projects.has(url.searchParams.get('project') ?? '')) return reply(404, { errorMessages: ['No project could be found'] });
-      const startAt = Number(url.searchParams.get('startAt') ?? 0);
-      return reply(200, [...this.users.values()].slice(startAt, startAt + Number(url.searchParams.get('maxResults') ?? 50)));
+      const { query, accountId, maxResults } = Object.fromEntries(url.searchParams);
+      if (query === undefined && accountId === undefined) return reply(400, { errorMessages: ['Falta query o accountId'] });
+      const found = [...this.users.values()].filter((u) =>
+        accountId === undefined ? u.displayName.toLowerCase().startsWith(query!.toLowerCase()) : u.accountId === accountId,
+      );
+      return reply(200, found.slice(0, Number(maxResults ?? 50)));
+    }
+    if (method === 'GET' && p === '/rest/api/3/user/bulk')
+      return reply(200, { values: url.searchParams.getAll('accountId').flatMap((id) => this.users.get(id) ?? []) });
+    if (p.startsWith('/gateway/')) {
+      const { status, json } = this.gateway(p);
+      return reply(status, json);
     }
     if (method === 'GET' && p === '/rest/api/3/project/search')
       return reply(200, { values: [...this.projects].sort().map((key) => ({ key, name: `Proyecto ${key}` })), isLast: true });

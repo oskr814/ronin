@@ -5,7 +5,8 @@ import { useCommonWords, useSettingsView, useShell } from '@apps/dashboard/src/s
 import { missingText } from '@apps/dashboard/src/lib/integrations.js';
 import type { Integrations as IntegrationsData } from '@apps/dashboard/src/pages/settings/model.js';
 import { Row, Sec, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
-import { JiraProject } from './JiraProject.js';
+import { JiraTeam } from './JiraTeam.js';
+import { PickByName } from './PickByName.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
 import { TrackerStates } from './TrackerStates.js';
 import { keyOf, queryOf, works } from './query.js';
@@ -51,6 +52,15 @@ export function Jira({ x }: { x: IntegrationsData }) {
       )) as unknown as IntegrationsData;
       put(next);
       shell.toast(`Guardado: el proyecto es ${next.jira?.scope?.projectName ?? ''}.`);
+    });
+  const setTeam = (team: string | null) =>
+    change(async () => {
+      if (!current) return;
+      const next = (await ok(
+        client.api.settings.integrations.jira.team.$post({ ...queryOf(workspace), json: { connection: current.id, team } }),
+      )) as unknown as IntegrationsData;
+      put(next);
+      shell.toast(next.jira?.scope?.team ? `Guardado: el equipo es ${next.jira.scope.team.name}.` : 'Guardado: sin equipo, se busca por nombre.');
     });
   const setType = (type: string) =>
     change(async () => {
@@ -202,10 +212,20 @@ export function Jira({ x }: { x: IntegrationsData }) {
           <Row
             label="Proyecto"
             desc={current.site ? `De ${current.site}.` : undefined}
-            ctl={<JiraProject projects={projects} value={jira.scope?.projectKey ?? null} onChoose={(key) => void setProject(key)} />}
+            ctl={
+              <PickByName
+                options={projects.map((p) => ({ id: p.key, label: `${p.name} (${p.key})`, code: p.key }))}
+                value={jira.scope?.projectKey ?? null}
+                label="Proyecto de JIRA"
+                placeholder="Nombre o clave"
+                mark="data-intjiraproject"
+                onChoose={(key) => void setProject(key)}
+              />
+            }
           />
         </Sec>
       ) : null}
+      {jira.scope && works(current) ? <JiraTeam workspace={workspace} scope={jira.scope} onChoose={(team) => void setTeam(team)} /> : null}
       {jira.scope && types.length ? (
         <Sec title="Tipo de incidencia" lead={`Los tipos que el proyecto deja crear: ${types.map((t) => t.name).join(', ')}. Sin épicas ni subtareas.`}>
           <Row

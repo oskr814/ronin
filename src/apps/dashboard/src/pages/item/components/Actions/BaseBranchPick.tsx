@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSettled } from '@apps/dashboard/src/lib/useSettled.js';
 import { client, ok } from '@apps/dashboard/src/api.js';
 import { Combobox, type ComboOption } from '@ui/components/Combobox.js';
 import { repoShort } from '@apps/dashboard/src/shell/state.js';
@@ -106,17 +107,4 @@ export function BaseBranchPick({ item, repo, onPick }: { item: string; repo: str
       </p>
     </>
   );
-}
-
-// The value once it stops changing for a while.
-function useSettled(value: string, ms: number): string {
-  const [settled, setSettled] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-
-  return settled;
 }

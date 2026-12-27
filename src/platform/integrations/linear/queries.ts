@@ -81,6 +81,8 @@ export const Q = {
     projects(first: 150) { nodes { id name description content url status { name type } lead { name } } }
     cycles(first: 4, filter: { isPast: { eq: false } }, orderBy: createdAt) { nodes { id number name startsAt endsAt isActive } }
     members(first: 100) { nodes { id name active } } } }`,
+  member: `query RoninMember($team: String!, $id: ID!) { team(id: $team) {
+    members(first: 1, filter: { id: { eq: $id } }) { nodes { id name active } } } }`,
   statuses: 'query RoninProjectStatuses { projectStatuses { nodes { id type position } } }',
   project: 'mutation RoninProjectCreate($input: ProjectCreateInput!) { projectCreate(input: $input) { success project { id url } } }',
   projectUpdate: 'mutation RoninProjectUpdate($id: String!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { success } }',

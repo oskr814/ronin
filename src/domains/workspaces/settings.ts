@@ -15,7 +15,7 @@ import { sendMail } from '@platform/notify/notifier.js';
 import { notificationsOf } from '../access/users.js';
 import { profileOf } from '../access/profile.js';
 import { readMember } from '../access/team-store.js';
-import { jiraProjects, linearTeams } from './tracker-people.js';
+import { trackerPlaces } from './tracker-people.js';
 
 // The dashboard's Ajustes (#174), stage 1:
 //   GET  /api/settings           the person's profile, and for an admin the settings of General
@@ -34,8 +34,10 @@ export const record = recordChange;
 
 const currentSettings = () => readSettings();
 
+// Only what the database has: every section waits for it, so it never asks
+// Linear or JIRA. Perfil reads their people on its own (tracker-people.ts).
 export async function settingsPageView(login: string, admin: boolean, entries: RepoEntry[]): Promise<unknown> {
-  const [member, linear, jira] = await Promise.all([readMember(login), linearTeams(entries), jiraProjects(entries)]);
+  const [member, linear, jira] = await Promise.all([readMember(login), trackerPlaces('linear', entries), trackerPlaces('jira', entries)]);
 
   return {
     me: { login, admin },

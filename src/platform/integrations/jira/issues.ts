@@ -11,6 +11,7 @@ import {
   type NewWork,
   type WorkComment,
   type WorkReflection,
+  type Person,
   type PlacedSpec,
   type TaskView,
   type WorkType,
@@ -20,7 +21,8 @@ import type { SubWorkRef } from '../contract/sub-works.js';
 import type { TrackerStatuses } from '../contract/states.js';
 import type { ProjectsRead } from '../contract/projects.js';
 import { adfToMarkdown, markdownToAdf } from './adf.js';
-import { assignablePeople } from './people.js';
+import { assignablePerson, findAssignable } from './people.js';
+import { teamPeople } from './teams.js';
 import { JiraProjects } from './projects.js';
 import { siteOf, type JiraClient } from './client.js';
 import { decodeCursor, encodeCursor, jqlMinute, nextPage, quoted, searchIssues, searchWords } from './search.js';
@@ -260,8 +262,16 @@ export class JiraIssues implements IssuesIntegration {
     return reflectJiraSubWorks(this.subWorksCore(), ref, tasks, opts?.assignee);
   }
 
-  assignable(): Promise<Array<{ id: string; name: string }>> {
-    return assignablePeople(this.client, this.project);
+  findPeople(query: string, first: number): Promise<Person[]> {
+    return findAssignable(this.client, this.project, query, first);
+  }
+
+  teamPeople(team: string): Promise<Person[]> {
+    return teamPeople(this.client, this.site, team);
+  }
+
+  personById(id: string): Promise<Person | null> {
+    return assignablePerson(this.client, this.project, id);
   }
 
   // The spec in the epic of its parts (sub-works.ts, #1141).
