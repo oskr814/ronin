@@ -54,6 +54,7 @@ export async function readRequests(person: Person, ref?: string): Promise<Read> 
       ...(r.verdict
         ? { verdict: { kind: r.verdict.kind, summary: r.verdict.summary, reason: r.verdict.reason ?? null, proposal: r.verdict.proposal ?? null } }
         : {}),
+      agreed: r.interview?.understood ?? null,
       issue: issueName(r),
       pr: r.pr ?? null,
       conversation: conversationOf(r),

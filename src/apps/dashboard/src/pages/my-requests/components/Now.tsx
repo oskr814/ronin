@@ -72,7 +72,12 @@ export function Now({ d, mails, chatShown, onDecide }: { d: Detail; mails: Me['m
     case 'awaiting-dev':
       return card('running', team, 'El equipo revisa tu pedido', `Decide si se hace y cómo.${mails.updates ? ' Cuando lo decida, llega un correo.' : ''}`);
     case 'big':
-      return card('running', team, 'El equipo define cómo hacerlo', 'Es más que un ajuste chico. Aquí se ve cuando empiece.');
+      return card(
+        'running',
+        team,
+        'El equipo define cómo hacerlo',
+        `Es más que un ajuste chico. Aquí se ve cuando empiece.${d.replyToTeam ? ' Si falta o cambia algo, se puede escribir en el chat.' : ''}`,
+      );
     case 'declined':
       return card('closed', 'Cerrado', 'No se hará por ahora', 'El motivo está en el chat.', toChat);
     default:

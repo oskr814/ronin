@@ -68,7 +68,7 @@ export function personView(r: PortalRequest, app: PortalApp | undefined, { doing
     cancellable: CANCELLABLE.includes(r.status),
     // Cancelled on its own (#404): nobody answered, or nothing was left to do.
     expired: expiredHow(r),
-    // Whether they can answer the team now (#353): the team has it and wrote to them.
+    // Whether they can write to the team now (#353, canReplyToTeam).
     replyToTeam: canReplyToTeam(r),
     // It's theirs to answer or decide: what their list and their menu mark.
     turn: waitsOn(r) === 'person' || teamWrote(r) !== null,
@@ -87,9 +87,14 @@ export function personView(r: PortalRequest, app: PortalApp | undefined, { doing
     adjustmentsLeft: Math.max(0, MAX_PROTOTYPES - roundsSinceRedirect(r)),
     // The proposal on screen is in words only, without a prototype (#409).
     worded: r.verdict?.kind === 'minor' && r.verdict.prototype === false,
-    // The interview (#225): the round on screen, of how many, and the
-    // corrections to the summary still allowed.
-    interview: { round: r.interview?.rounds ?? 0, rounds: MAX_ROUNDS, correctionsLeft: Math.max(0, MAX_CORRECTIONS - (r.interview?.corrections ?? 0)) },
+    // The interview (#225): the round on screen, of how many, the
+    // corrections still allowed to a summary on screen, and what was agreed.
+    interview: {
+      round: r.interview?.rounds ?? 0,
+      rounds: MAX_ROUNDS,
+      correctionsLeft: Math.max(0, MAX_CORRECTIONS - (r.interview?.corrections ?? 0)),
+      understood: r.interview?.understood ?? null,
+    },
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
     // The page of the prototype on screen (#1467), and whether it's changing.

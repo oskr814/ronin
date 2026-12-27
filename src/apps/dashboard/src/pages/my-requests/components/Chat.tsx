@@ -20,7 +20,10 @@ import { pickedFor } from './Questions.js';
 // What the box says while it can be written to; null, it can't now.
 function boxFor(d: Detail): { placeholder: string; label: string } | null {
   if (d.asker) return null;
-  if (d.replyToTeam) return { placeholder: 'Responde al equipo', label: 'Responder al equipo' };
+  if (d.replyToTeam)
+    return d.messages.some((m) => m.from === 'team')
+      ? { placeholder: 'Responde al equipo', label: 'Responder al equipo' }
+      : { placeholder: 'Escribe si falta o cambia algo', label: 'Escribirle al equipo' };
   if (d.status === 'interviewing') return { placeholder: 'O responde con tus palabras', label: 'Responder' };
   if (d.status === 'confirming') return d.interview.correctionsLeft > 0 ? { placeholder: 'Escribe qué corregir o qué falta', label: 'Corregir' } : null;
   if (d.status === 'proposed') return d.adjustmentsLeft > 0 ? { placeholder: 'Escribe qué cambiarías', label: 'Pedir un cambio' } : null;

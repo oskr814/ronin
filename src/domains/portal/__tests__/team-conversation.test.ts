@@ -70,6 +70,25 @@ beforeEach(async () => {
 });
 
 describe('the team and the person write to each other (#353)', () => {
+  it('the person corrects what they answered in the interview, before the team writes', async () => {
+    const n = await teams({ interview: { rounds: 1, corrections: 0 } });
+    const before = canReplyToTeam((await getRequest(n))!);
+
+    const r = await replyToTeam(n, 'También lo decide administración.', []);
+
+    expect(before).toBe(true);
+    expect(r).toMatchObject({ status: 'big', personReplied: expect.any(String) });
+    expect(sendMail.mock.calls[0]![0]).toMatchObject({ subject: expect.stringContaining(`Ana Pérez escribió sobre el pedido P-${n}`) });
+  });
+
+  it('only while the request is a big one of the team', async () => {
+    const interview = { rounds: 1, corrections: 0 };
+
+    expect(canReplyToTeam({ status: 'thinking', messages: [], interview })).toBe(false);
+    expect(canReplyToTeam({ status: 'approved', messages: [], interview })).toBe(false);
+    expect(canReplyToTeam({ status: 'resolved', messages: [], interview })).toBe(false);
+  });
+
   it('the team writes: the person gets it by mail, signed as the team, and the request stays as it is', async () => {
     const n = await teams();
     expect(canReplyToTeam((await getRequest(n))!)).toBe(false);

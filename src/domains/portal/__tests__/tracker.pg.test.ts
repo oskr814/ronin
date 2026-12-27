@@ -9,6 +9,7 @@ import type { RepoEntry } from '@platform/agents/repo-context.js';
 import type { IssuesIntegration } from '@platform/integrations/contract/issues.js';
 import { FakeIssues } from '@platform/integrations/fakes/issues.js';
 import { FakeCode } from '@platform/integrations/fakes/code.js';
+import type { PortalRequest } from '../requests.js';
 
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock('@platform/notify/notifier.js', () => ({ sendMail: vi.fn(async () => {}) }));
@@ -47,7 +48,7 @@ const { syncRequestProgress } = await import('../progress.js');
 const { ingestTracker } = await import('@domains/model/ingest.js');
 const { cancelRequest, TAKEN } = await import('../cancel.js');
 const { teamClose } = await import('../team-close.js');
-const { writeToPerson } = await import('../team-conversation.js');
+const { copyMissed, writeToPerson } = await import('../team-conversation.js');
 const { requestWorkChanges, requestWorkItem } = await import('../tracker.js');
 const { devDecide } = await import('../dev-decision.js');
 
@@ -217,6 +218,25 @@ describe.skipIf(!TEST_DATABASE_URL)('a portal request with its issues in Linear'
     expect((await workOf(n)).id).toBe(first.id);
     expect(await db.selectFrom('works').select(['id', 'state']).execute()).toEqual([{ id: first.id, state: 'in_progress' }]);
     expect(fake.images.size).toBe(uploaded);
+  });
+
+  it('copies to the issue what the person wrote while it was being opened', async () => {
+    const n = await request('big');
+    await openPortalIssue(n);
+    const before = (await getRequest(n))!;
+    const known = new Set(before.messages.map((m) => m.id));
+    const messages: PortalRequest['messages'] = [
+      ...before.messages,
+      { id: 3, from: 'person', to: 'team', text: 'También lo decide administración.', images: [], at: '' },
+      { id: 4, from: 'ronin', text: 'Otra cosa', images: [], at: '' },
+    ];
+
+    await copyMissed({ ...before, messages }, known);
+    await flush();
+
+    const said = fake.world.comments(before.work!.ref).map((c) => c.body);
+    expect(said).toEqual([expect.stringContaining('> También lo decide administración.')]);
+    expect(said[0]).toContain('Persona → equipo (María Fernández, desde el portal)');
   });
 
   it("follows the PR ronin opened for its work, from the model's change", async () => {

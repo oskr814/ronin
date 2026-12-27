@@ -14,7 +14,8 @@ import { addMessage, findConversation } from '@domains/chat/store.js';
 
 // The team writes to the person (#353): while the team has a request
 // (TEAM_HELD) and until it closes, someone of the team writes from its page
-// on the tablero, and the person answers from the portal. ronin doesn't
+// on the tablero, and the person answers from the portal; after an
+// interview, they can also write first (canReplyToTeam). ronin doesn't
 // read any of it: the request stays as it is. Each message reaches the
 // other side by mail, and, once the request has an issue, is copied there
 // as a comment so whoever works on it (ronin too) has the context. Before
@@ -76,12 +77,35 @@ export async function writeToPerson(n: number, input: { text: string; images: Im
   log.info(`portal: ${input.by} le escribió a la persona del pedido P-${n}`);
   const user = await getUser(written.userId);
   if (user) await sendPortalMails(written, [teamWroteMail(written, user, config.portal.url, input.text.trim(), input.images.length)]);
-  await copyToIssue(written, issueComment(`Equipo → persona (${input.by}, desde el tablero)`, input.text, input.images.length, n));
+  await copyToIssue(written, fromTeam(input.by, input.text, input.images.length, n));
   return written;
 }
 
-// Whether the person can answer the team now: the team has it and wrote to them.
-export const canReplyToTeam = (r: Pick<PortalRequest, 'status' | 'messages'>) => TEAM_HELD.includes(r.status) && r.messages.some((m) => m.from === 'team');
+// What the team and the person wrote to each other, as the issue's comments have it.
+const fromTeam = (by: string | undefined, text: string, images: number, n: number) =>
+  issueComment(`Equipo → persona (${by ?? 'el equipo'}, desde el tablero)`, text, images, n);
+const toTeam = (name: string | undefined, text: string, images: number, n: number) =>
+  issueComment(`Persona → equipo (${name ?? 'la persona'}, desde el portal)`, text, images, n);
+
+// What they wrote while its issue was being opened: `known`, the messages its body has.
+export async function copyMissed(request: PortalRequest, known: Set<number>): Promise<void> {
+  const missed = request.messages.filter((m) => !known.has(m.id) && (m.from === 'team' || m.to === 'team'));
+  if (!missed.length || !request.work) return;
+
+  const user = await getUser(request.userId);
+  for (const m of missed) {
+    const body = m.from === 'team' ? fromTeam(m.by, m.text, m.images.length, request.number) : toTeam(user?.name, m.text, m.images.length, request.number);
+    await commentOnRequestWork(request.work, body).catch((error: unknown) =>
+      log.error(`portal: no se pudo copiar al issue ${issueName(request)} un mensaje del pedido P-${request.number}`, error),
+    );
+  }
+}
+
+// Whether the person can write to the team now: the team has it, and wrote to
+// them or got it with their answers to the interview (#225), which they can
+// still correct.
+export const canReplyToTeam = (r: Pick<PortalRequest, 'status' | 'messages' | 'interview'>): boolean =>
+  TEAM_HELD.includes(r.status) && (r.messages.some((m) => m.from === 'team') || (r.status === 'big' && Boolean(r.interview?.rounds)));
 
 // Their answer, in the team's chat about the request (#1467), if there's one.
 async function noteInChat(request: PortalRequest, who: string, text: string, images: number): Promise<void> {
@@ -92,13 +116,15 @@ async function noteInChat(request: PortalRequest, who: string, text: string, ima
   const attached = images ? `Adjuntó ${images === 1 ? 'una imagen: está' : `${images} imágenes: están`} en su pedido.` : '';
   await addMessage(db, conversation, {
     kind: 'ronin',
-    text: [`**${who} respondió:**`, text ? quote(text) : '', attached].filter(Boolean).join('\n\n'),
+    text: [`**${who} ${request.messages.some((m) => m.from === 'team') ? 'respondió' : 'escribió'}:**`, text ? quote(text) : '', attached]
+      .filter(Boolean)
+      .join('\n\n'),
     status: 'done',
     clientId: `request-reply:P-${request.number}:${request.messages.at(-1)!.id}`,
   });
 }
 
-// The person answers the team: it goes to them, not to ronin.
+// The person answers the team, or corrects what they answered: it goes to them, not to ronin.
 export async function replyToTeam(n: number, text: string, images: ImageUpload[], now = new Date()): Promise<PortalRequest> {
   const replied = await updateRequest(n, async (r) => {
     if (!canReplyToTeam(r)) throw new RequestError('Este pedido no espera una respuesta ahora.');
@@ -116,7 +142,7 @@ export async function replyToTeam(n: number, text: string, images: ImageUpload[]
   await noteInChat(replied, user?.name.split(' ')[0] || 'La persona', text, images.length).catch((error: unknown) =>
     log.error(`portal: no se pudo dejar en el chat la respuesta del pedido P-${n}`, error),
   );
-  await copyToIssue(replied, issueComment(`Persona → equipo (${user?.name ?? 'la persona'}, desde el portal)`, text, images.length, n));
+  await copyToIssue(replied, toTeam(user?.name, text, images.length, n));
   return replied;
 }
 

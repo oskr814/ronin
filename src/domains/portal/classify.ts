@@ -11,7 +11,7 @@ import { removeWorktreeDir } from '@platform/git/worktree.js';
 import { getUser } from '@domains/access/accounts.js';
 import type { PortalUser } from '@domains/access/types.js';
 import { MAX_ROUNDS, parseQuestions, parseUnderstood } from './interview.js';
-import { interviewMail, proposalMail, replyMail, understoodMail } from './mail.js';
+import { interviewMail, proposalMail, replyMail } from './mail.js';
 import { handOverMail, sendPortalMails } from './notify.js';
 import {
   addEvent,
@@ -76,8 +76,7 @@ export interface PortalResult {
   hallazgos?: Findings;
   // entrevistar: the form's questions (#225).
   preguntas?: InterviewQuestion[];
-  // grande, after an interview: what ronin understood, for the person to
-  // confirm (#225).
+  // grande, after an interview: what was agreed, for the team (#225).
   entendido?: Understood;
   // existe, or responder about other requests: which ones (#1467).
   parecidos?: number[];
@@ -175,7 +174,8 @@ export const NEXT_STEP: Record<'menor' | 'otra' | 'error' | 'grande' | 'entrevis
   otra: 'Voy a armar otro prototipo con tus ajustes. Te aviso aquí y por correo cuando esté listo.',
   error: 'Voy a intentar reproducirlo en una copia de la aplicación para ver qué pasa. Te aviso aquí y por correo.',
   grande: 'Se lo envié al equipo de desarrollo con tu descripción y tus imágenes. Te aviso por correo cuando esté resuelto.',
-  entrevistado: 'Se lo envié al equipo de desarrollo con tu pedido, tus respuestas y tus imágenes. Te aviso por correo cuando esté resuelto.',
+  entrevistado:
+    'Se lo envié al equipo de desarrollo con tu pedido, tus respuestas y tus imágenes. Si falta o cambia algo, escríbelo aquí. Te aviso por correo cuando esté resuelto.',
 };
 
 // After a proposal (a prototype, or in words only, #409): what the person
@@ -240,29 +240,22 @@ export function applyResult(request: PortalRequest, result: PortalResult, now = 
     addRoninMessage(request, `${result.mensaje}\n\n${NEXT_STEP.error}`, now);
     return;
   }
-  if (result.accion === 'grande' && result.entendido && request.interview?.rounds && !request.interview.skipped) {
-    // After the interview: what ronin understood, for the person to confirm
-    // before it goes to the team (interview.ts).
-    request.verdict = {
-      kind: 'big',
-      summary: result.resumen ?? request.verdict?.summary ?? '',
-      at: now.toISOString(),
-      ...((result.motivo ?? request.verdict?.reason) ? { reason: result.motivo ?? request.verdict?.reason } : {}),
-    };
-    request.status = 'confirming';
-    const id = addRoninMessage(request, result.mensaje, now);
-    request.messages.find((m) => m.id === id)!.understood = result.entendido;
-    addEvent(request, { kind: 'interview', step: 'summary', round: request.interview.rounds }, now);
-    return;
-  }
   const kind = result.accion === 'menor' ? 'minor' : 'big';
   const verdict: Verdict = { kind, summary: result.resumen ?? '', at: now.toISOString() };
+  const interviewed = Boolean(request.interview?.rounds && !request.interview.skipped);
   if (kind === 'minor') {
     verdict.proposal = result.propuesta;
     if (result.instruccion) verdict.instruction = result.instruccion;
     if (result.prototipo === false) verdict.prototype = false;
     if (result.hallazgos) verdict.findings = result.hallazgos;
-  } else if (result.motivo) verdict.reason = result.motivo;
+  } else {
+    // Read from the answers alone, it may not say again why it's the team's.
+    const before = interviewed ? request.verdict : undefined;
+    const reason = result.motivo ?? before?.reason;
+    if (reason) verdict.reason = reason;
+    if (!verdict.summary && before) verdict.summary = before.summary;
+    if (interviewed && result.entendido) request.interview!.understood = result.entendido;
+  }
   const shown = roundsSinceRedirect(request);
   request.verdict = verdict;
   addEvent(request, { kind: 'classified', verdict: kind }, now);
@@ -276,7 +269,10 @@ export function applyResult(request: PortalRequest, result: PortalResult, now = 
   }
   request.status = kind;
   const next = kind === 'big' ? (request.interview?.rounds ? NEXT_STEP.entrevistado : NEXT_STEP.grande) : shown ? NEXT_STEP.otra : NEXT_STEP.menor;
-  addRoninMessage(request, `${result.mensaje}${proposal}\n\n${next}`, now);
+  // Of what was agreed, only what they may not expect: what stays out.
+  const out = kind === 'big' && interviewed ? (result.entendido?.out ?? []) : [];
+  const left = out.length ? `\n\nPor ahora queda fuera: ${out.map((x) => x.replace(/\.$/, '')).join('; ')}.` : '';
+  addRoninMessage(request, `${result.mensaje}${proposal}${left}\n\n${next}`, now);
 }
 
 export const FAILED_REPLY = 'Tuve un problema al revisar tu pedido. Escríbeme de nuevo en unos minutos para que lo intente otra vez.';
@@ -304,8 +300,8 @@ async function notify(request: PortalRequest, user: PortalUser | undefined, prop
   if (request.status === 'big') await handOverMail(request, user);
   else if (proposed) {
     if (user) await sendPortalMails(request, [proposalMail(request, user, config.portal.url)]);
-  } else if (request.status === 'interviewing' || request.status === 'confirming') {
-    if (user) await sendPortalMails(request, [(request.status === 'interviewing' ? interviewMail : understoodMail)(request, user, config.portal.url)]);
+  } else if (request.status === 'interviewing') {
+    if (user) await sendPortalMails(request, [interviewMail(request, user, config.portal.url)]);
   } else if (request.status !== 'minor' && request.status !== 'reproducing' && user)
     await sendPortalMails(request, [replyMail(request, user, config.portal.url)]);
 }

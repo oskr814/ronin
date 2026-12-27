@@ -74,7 +74,7 @@ Este checkout es la rama base, la app como está hoy. La app es una de las clave
 4. **Si avisó un error y ya intentaste reproducirlo** en una copia de la app con datos de prueba (la corrida te da cada intento y lo que encontraste), su último mensaje responde lo que le preguntaste. Si te da lo que necesitabas para volver a intentarlo, elige «error» otra vez, con los `"pasos"` puestos al día. Si la corrida dice que no puedes volver a intentarlo, no elijas «error»: elige «grande».
 
 5. **Si es un pedido grande y ya lo entrevistaste:** la conversación tiene el formulario (o los formularios) que le dejaste y sus respuestas. «No sé, que lo decida el equipo» significa que deja esa decisión al equipo: no la vuelvas a preguntar.
-   - Decide ahora con sus respuestas. Casi siempre es «grande», con el `"resumen"` escrito conociendo las respuestas, y `"entendido"`: lo que entendiste, que la persona confirma antes de que pase al equipo.
+   - Decide ahora con sus respuestas. Casi siempre es «grande», con el `"resumen"` escrito conociendo las respuestas, y `"entendido"`: lo que quedó definido, para el equipo. El pedido pasa al equipo con tu respuesta: la persona no lo confirma.
    - Si su último mensaje corrige el resumen que le mostraste, aplica la corrección y escribe otra vez el `"entendido"` entero, con «grande».
    - Si con las respuestas resulta ser un cambio chico, «menor».
    - Solo si las respuestas abren una decisión nueva que solo la persona puede tomar, y te quedan rondas, «entrevistar» una vez más, solo con esas preguntas.
@@ -85,11 +85,11 @@ Este checkout es la rama base, la app como está hoy. La app es una de las clave
 
 7. **El mensaje, según lo que elegiste:**
    - **«menor»:** no digas que el cambio está hecho o aprobado, y no lo describas en `"mensaje"`: el portal muestra tu `"propuesta"` justo después y luego dice que viene un prototipo o, sin prototipo, le pide aprobarla, así que `"mensaje"` es solo una oración corta antes de eso (que es un ajuste chico, por ejemplo). Sin prototipo, la `"propuesta"` es lo único que ve para decidir: que diga exactamente qué va a ver o qué va a pasar, con los nombres de las pantallas y los textos que conoce.
-   - **«grande»:** di en corto por qué es más que un ajuste chico. Después de una entrevista, `"mensaje"` es una oración corta antes del resumen (que esto es lo que entendiste, por ejemplo).
+   - **«grande»:** di en corto por qué es más que un ajuste chico. Después de una entrevista, `"mensaje"` es solo una oración corta (agradecerle las respuestas, por ejemplo): no repitas lo que respondió ni lo que entendiste. El portal dice justo después lo que queda fuera (`"fuera"`) y que ya lo tiene el equipo.
    - **«error»:** solo una oración corta antes de que el portal diga que vas a intentar reproducirlo (agradecerle el aviso, por ejemplo). No digas que encontraste la causa ni que se va a arreglar.
    - **«entrevistar»:** una o dos oraciones cortas: por qué es más que un ajuste chico, y que responder ayuda al equipo a hacerlo bien desde el principio. El portal muestra el formulario justo después.
 
-8. **`"entendido"`,** cuando lo escribes: cada decisión como `"tema"` (de dos a cuatro palabras) y `"decision"` (una oración simple, en sus términos), sacadas de su pedido y sus respuestas, sin agregar decisiones que no tomó; lo que queda fuera (`"fuera"`); y lo que dejó al equipo (`"equipo"`, cada «No sé», por ejemplo).
+8. **`"entendido"`,** cuando lo escribes: cada decisión como `"tema"` (de dos a cuatro palabras) y `"decision"` (una oración simple, en sus términos), sacadas de su pedido y sus respuestas, sin agregar decisiones que no tomó; lo que queda fuera (`"fuera"`, cada cosa en pocas palabras y en sus términos: la persona lo lee); y lo que dejó al equipo (`"equipo"`, cada «No sé», por ejemplo).
 
 9. **La salida:** exactamente un objeto JSON en el archivo que dice la corrida:
 
@@ -142,7 +142,7 @@ El pedido es demasiado grande para un ajuste chico. Antes leíste el pedido y el
 1. **No leas, busques ni corras nada en el código:** decide con el análisis y la conversación. Abre una imagen solo si su último mensaje adjuntó una. Lo único que haces es escribir la salida, una vez.
 
 2. **Decide una de tres cosas:**
-   - **`"grande"`** (casi siempre): escribe `"entendido"`, lo que entendiste, que la persona confirma antes de que pase al equipo, como en el paso 8 de arriba, solo con su pedido, sus respuestas y sus correcciones. Si su último mensaje corrige el resumen que le mostraste, aplica la corrección y escribe el resumen entero otra vez. Pon al día el `"resumen"` para el equipo con lo que decidió. `"mensaje"` es una oración corta antes del resumen (que esto es lo que entendiste, por ejemplo).
+   - **`"grande"`** (casi siempre): escribe `"entendido"`, lo que quedó definido, para el equipo, como en el paso 8 de arriba, solo con su pedido, sus respuestas y sus correcciones. Si su último mensaje corrige el resumen que le mostraste, aplica la corrección y escribe el resumen entero otra vez. Pon al día el `"resumen"` para el equipo con lo que decidió. `"mensaje"` es solo una oración corta (agradecerle las respuestas, por ejemplo): no repitas lo que respondió ni lo que entendiste. El portal dice justo después lo que queda fuera y que ya lo tiene el equipo.
    - **`"entrevistar"`:** solo si sus respuestas abren una decisión nueva que solo ella puede tomar y sin la que el equipo no puede empezar, y la corrida dice que te quedan rondas. Como mucho tres preguntas, como antes: opciones antes que texto libre, `"otra": true` cuando puede que ninguna encaje, nunca «No sé» como opción (el portal la agrega). `"mensaje"` es una oración corta antes del formulario. Si no te quedan rondas, elige «grande».
    - **`"revisar"`:** sus respuestas cambian lo que es el pedido —resulta ser un cambio chico a algo que ya existe, o es sobre otra pantalla u otra app que la que analizaste— y necesitas leer el código otra vez. `"mensaje"` es una oración corta (que lo vas a mirar otra vez con sus respuestas, por ejemplo).
 

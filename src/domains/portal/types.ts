@@ -225,8 +225,10 @@ export interface PortalRequest extends RequestRecord {
   // A reported error (#137), from the moment ronin read it as one.
   bug?: BugReport;
   // The interview (#225): rounds of questions asked, corrections to the
-  // summary, and how it went to the team.
-  interview?: { rounds: number; corrections: number; skipped?: true; confirmed?: true };
+  // summary, and how it went to the team. `understood`: what the answers
+  // left agreed, kept for the team without showing it to be confirmed; the
+  // older ones have it in the message that asked for it.
+  interview?: { rounds: number; corrections: number; skipped?: true; confirmed?: true; understood?: Understood };
   // When the person approved the prototype or turned it down.
   decision?: { kind: 'approved' | 'rejected'; at: string };
   // Marked prioritario approving it.

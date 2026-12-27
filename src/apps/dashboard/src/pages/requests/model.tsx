@@ -48,9 +48,9 @@ const safeRepo = (repo: string) => /^[\w.-]+\/[\w.-]+$/.test(repo);
 export const issueUrl = (repo: string, number: number) => (safeRepo(repo) ? githubWebUrl(`${repo}/issues/${number}`) : null);
 export const prUrl = (repo: string, number: number) => (safeRepo(repo) ? githubWebUrl(`${repo}/pull/${number}`) : null);
 
-// The title of what was agreed: a summary the person didn't confirm says so.
+// The title of what was agreed: a summary shown to be confirmed, and that wasn't, says so.
 export const agreedTitle = (d: Detail): string =>
-  `Lo acordado con ${firstName(d.person)}${d.messages.some((m) => m.understood) && !d.interview?.confirmed ? ' (sin confirmar)' : ''}`;
+  `Lo acordado con ${firstName(d.person)}${d.messages.some((m) => m.understood) && !d.interview?.confirmed && !d.interview?.understood ? ' (sin confirmar)' : ''}`;
 
 // `mine`: the one looking at it can decide it (#406).
 export function waitsLabel(p: Row, w: Words, mine = false): string {

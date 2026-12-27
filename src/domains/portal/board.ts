@@ -27,7 +27,7 @@ import { expiry } from './expire.js';
 // events and its runs) and, once it has them, its issue's and PR's runs.
 
 // Who it waits on now: the person (to answer, decide, or answer the
-// interview and confirm its summary, #225), ronin (reading it,
+// interview, #225), ronin (reading it,
 // drawing a prototype, reproducing an error, opening its issue, making the
 // change) or the dev
 // team (deciding whether ronin makes it, #353; its issue, or approving the
