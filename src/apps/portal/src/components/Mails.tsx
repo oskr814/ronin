@@ -11,13 +11,9 @@ const GROUPS: [Topic, string, string][] = [
   [
     'answer',
     'Cuando te preguntamos algo o te escribimos',
-    'Una pregunta de ronin, la propuesta, el prototipo, el recordatorio de que tu pedido espera y los mensajes del equipo. Apagado, entra al portal para verlos: un pedido sin respuesta se cancela solo.',
+    'Una pregunta de ronin, la propuesta, el prototipo, el recordatorio de que tu pedido espera, los mensajes del equipo y el aviso si se cancela sin tu respuesta. Apagado, entra al portal para verlos: un pedido sin respuesta se cancela solo.',
   ],
-  [
-    'updates',
-    'Novedades de tus pedidos',
-    'Cuando lo recibe el equipo, cuando queda listo para la próxima actualización, y cuando se resuelve, se cierra o se cancela.',
-  ],
+  ['updates', 'Novedades de tus pedidos', 'Cuando lo recibe el equipo, cuando queda listo para la próxima actualización, y cuando se resuelve o se cierra.'],
   ['deployed', 'Cuando sale una actualización', 'Cuando una actualización de tus aplicaciones ya está en la aplicación.'],
 ];
 

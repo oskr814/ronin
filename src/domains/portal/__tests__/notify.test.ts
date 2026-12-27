@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { rm } from 'node:fs/promises';
 import { config } from '@platform/config/config.js';
 import { createUser, getUser, MAIL_DEFAULTS, mailPrefs, setMailPrefs } from '@domains/access/accounts.js';
-import { closedMail, reminderMail } from '../mail.js';
+import { closedMail, expiredMail, reminderMail } from '../mail.js';
 import { createRequest, getRequest } from '../requests.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
 
@@ -43,29 +43,39 @@ beforeEach(async () => {
 });
 
 describe('the emails a person chose (#461)', () => {
-  it('by default sends none of these: they are noted as turned off, not as failed', async () => {
+  it('by default sends what waits for them, and notes the rest as turned off, not as failed', async () => {
     const { user, r } = await request();
     const team = { to: 'equipo@example.com', subject: 'Pedido para el equipo', text: '', team: true };
     await sendPortalMails(r, [reminderMail(r, user, config.portal.url, new Date(), 'UTC'), closedMail(r, user, config.portal.url), team]);
-    expect(sent()).toEqual(['Pedido para el equipo']);
+    expect(sent()).toEqual([`Tu pedido espera tu respuesta: ${r.title}`, 'Pedido para el equipo']);
     expect((await mails(r.number)).map((e) => ({ subject: (e as { subject: string }).subject, muted: (e as { muted?: boolean }).muted ?? false }))).toEqual([
-      { subject: `Tu pedido espera tu respuesta: ${r.title}`, muted: true },
       { subject: `Revisamos tu pedido: ${r.title}`, muted: true },
+      { subject: `Tu pedido espera tu respuesta: ${r.title}`, muted: false },
       { subject: 'Pedido para el equipo', muted: false },
     ]);
   });
 
+  it('by default says it was cancelled without their answer, not that an answered one closed', async () => {
+    const { user, r } = await request();
+
+    await sendPortalMails(r, [expiredMail(r, user, config.portal.url, 24, false), expiredMail(r, user, config.portal.url, 24, true)]);
+
+    expect(sent()).toEqual([`Cancelamos tu pedido: ${r.title}`]);
+  });
+
   it('sends what they turned on, and stops what they turned off', async () => {
     const { user, r } = await request();
-    await setMailPrefs(user.id, { answer: true, deployed: false });
-    await sendPortalMails(r, [reminderMail(r, user, config.portal.url, new Date(), 'UTC')]);
-    expect(sent()).toEqual([`Tu pedido espera tu respuesta: ${r.title}`]);
+    await setMailPrefs(user.id, { answer: false, updates: true });
+
+    await sendPortalMails(r, [reminderMail(r, user, config.portal.url, new Date(), 'UTC'), closedMail(r, user, config.portal.url)]);
+
+    expect(sent()).toEqual([`Revisamos tu pedido: ${r.title}`]);
   });
 
   it('keeps only what differs from the default on the account', async () => {
     const { user } = await request();
     expect(mailPrefs(user)).toEqual(MAIL_DEFAULTS);
-    expect(await setMailPrefs(user.id, { updates: true })).toEqual({ answer: false, updates: true, deployed: true });
+    expect(await setMailPrefs(user.id, { updates: true })).toEqual({ answer: true, updates: true, deployed: true });
     expect((await getUser(user.id))?.mails).toEqual({ updates: true });
     await setMailPrefs(user.id, { updates: false });
     expect((await getUser(user.id))?.mails).toBeUndefined();

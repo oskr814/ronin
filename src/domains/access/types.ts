@@ -132,7 +132,8 @@ export interface PortalUser {
 }
 
 // The person's emails about their requests, in three groups (#461): when
-// ronin or the team asks or writes them something, the request's other
+// ronin or the team asks or writes them something (or it was cancelled
+// because they didn't answer), the request's other
 // news, and when it's live in the app. The account's own (invitation,
 // password) always go.
 export type MailTopic = 'answer' | 'updates' | 'deployed';
