@@ -42,7 +42,7 @@ RUN pnpm install --frozen-lockfile --prod
 
 # The same version as the sidecar's image in compose.yml: its CLI talks to
 # that daemon.
-FROM tailscale/tailscale:v1.94.1@sha256:21df0b5a84efa35c0a507f4dd2340e1b1295683634a28968707354d5bd991d9c AS tailscale
+FROM tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 AS tailscale
 FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-cli
 
 FROM base
