@@ -14,8 +14,10 @@ import type { MailTopic, MailPrefs, PortalUser, UserFields, PortalGrant, LinkKin
 // reset when they forgot it). The link's token is stored only as its hash.
 
 export const MAIL_TOPICS: MailTopic[] = ['answer', 'updates', 'deployed'];
-// Fewer emails (#461): only the one that says it's live, unless they choose.
-export const MAIL_DEFAULTS: MailPrefs = { answer: false, updates: false, deployed: true };
+// Fewer emails (#461): only what waits for them and what says it's live,
+// unless they choose. Without the first, a request was cancelled before they
+// knew they had been asked something.
+export const MAIL_DEFAULTS: MailPrefs = { answer: true, updates: false, deployed: true };
 
 export const mailPrefs = (user: Pick<PortalUser, 'mails'>): MailPrefs => ({ ...MAIL_DEFAULTS, ...user.mails });
 

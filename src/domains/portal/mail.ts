@@ -293,7 +293,8 @@ export function expiredMail(request: PortalRequest, user: PortalUser, portalUrl:
   ];
   const url = requestUrl(portalUrl, request);
   return {
-    topic: 'updates',
+    // Cancelled for want of their answer goes with what asked for it.
+    topic: answered ? 'updates' : 'answer',
     to: user.email,
     subject: `${answered ? 'Cerramos tu pedido' : 'Cancelamos tu pedido'}: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,

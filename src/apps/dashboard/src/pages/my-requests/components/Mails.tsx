@@ -6,7 +6,7 @@ import { client, ended, ME_KEY, type Me } from '../api.js';
 
 type Topic = keyof Me['mails'];
 const TOPICS: Array<[Topic, string, string]> = [
-  ['answer', 'Cuando hace falta tu respuesta', 'Una pregunta, el prototipo o un mensaje del equipo. Un pedido sin respuesta se cancela solo.'],
+  ['answer', 'Cuando hace falta tu respuesta', 'Una pregunta, el prototipo, un mensaje del equipo, o si se canceló sin tu respuesta.'],
   ['updates', 'Novedades de tus pedidos', 'Cuando lo recibe el equipo y cuando queda listo, se resuelve o se cierra.'],
   ['deployed', 'Cuando sale una actualización', 'Cuando lo nuevo ya está en tus aplicaciones.'],
 ];

@@ -143,7 +143,7 @@ describe('request portal', () => {
       email: 'mfernandez@example.com',
       apps: [{ repo: 'northwind/shoppingcart', org: 'Northwind', app: 'backoffice', name: 'Backoffice', description: 'Pedidos' }],
       today: { used: 0, limit: 2, priorityUsed: 0, priorityLimit: 1 },
-      mails: { answer: false, updates: false, deployed: true },
+      mails: { answer: true, updates: false, deployed: true },
       updates: 0,
     });
   });
@@ -208,10 +208,10 @@ describe('request portal', () => {
     const cookie = cookieOf(await post('/api/portal/login', { email: 'mfernandez@example.com', password: 'clave-de-maria' }));
     const res = await post('/api/portal/mails', { updates: true }, { Cookie: cookie });
     expect(res.status).toBe(200);
-    expect((await res.json()).mails).toEqual({ answer: false, updates: true, deployed: true });
+    expect((await res.json()).mails).toEqual({ answer: true, updates: true, deployed: true });
     await post('/api/portal/mails', { deployed: false }, { Cookie: cookie });
     const me = await (await fetch(`${base}/api/portal/me`, { headers: { Cookie: cookie } })).json();
-    expect(me.mails).toEqual({ answer: false, updates: true, deployed: false });
+    expect(me.mails).toEqual({ answer: true, updates: true, deployed: false });
     expect((await post('/api/portal/mails', { updates: 'sí' }, { Cookie: cookie })).status).toBe(400);
     expect((await post('/api/portal/mails', { otro: true }, { Cookie: cookie })).status).toBe(400);
     expect((await post('/api/portal/mails', { updates: true })).status).toBe(401);
