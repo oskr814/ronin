@@ -3,7 +3,7 @@ import type { TrackerStates } from './states-model.js';
 import { settings } from './value-words.js';
 import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
 import type { Level, LevelMap } from '@apps/dashboard/src/lib/levels.js';
-import { short } from '@ui/time.js';
+import { ago } from '@ui/time.js';
 
 // Ajustes' words, and the shapes of what /api/settings answers (its
 // services say `unknown`, so the page says what it reads). The JSON keys
@@ -427,7 +427,7 @@ export const what = (w: string, words: Words) => {
   return w.replace(/^(\S+) · ([\w.]+)$/, (m, sec: string, key: string) => (named[key] ? `${sec} · ${named[key][0]}` : m));
 };
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-export const since = (iso: string | undefined) => (iso ? `hace ${short(Date.now() - Date.parse(iso))}` : 'nunca');
+export const since = (iso: string | undefined) => (iso ? ago(iso) : 'nunca');
 
 export const appKey = (a: Grant) => `${a.repo}:${a.app}`;
 export const appLabel = (apps: PortalApp[] | undefined, grant: Grant) => {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSession, useSnapshot, useWords, type ItemView } from '@apps/dashboard/src/shell/hooks.js';
 import { decideKept } from '@apps/dashboard/src/lib/live.js';
 import { reread } from '@apps/dashboard/src/shell/hooks.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { sameLogin } from './model.js';
 import { githubWebUrl } from '@apps/dashboard/src/lib/github-web.js';
 
@@ -55,7 +55,7 @@ export function KeptChanges({ v, kept }: { v: ItemView; kept: Kept }) {
             <span className="what">
               {plural(kept.files, 'archivo', 'archivos')} de la sesión de {kept.owner}
             </span>
-            {kept.endedAt && <span className="when">se cerró hace {short(Date.now() - Date.parse(kept.endedAt))}</span>}
+            {kept.endedAt && <span className="when">se cerró {since(Date.now() - Date.parse(kept.endedAt))}</span>}
           </div>
           <p className="pvt-note">
             {why}. Sus cambios no están en {w.change.the}: quedaron en la rama <span className="mono">{kept.branch}</span>

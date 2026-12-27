@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { LinearIcon } from '@apps/dashboard/src/lib/github.js';
 import { dayMonth, endDay } from '@apps/dashboard/src/lib/format.js';
 import { duration } from '@apps/dashboard/src/lib/runs.js';
-import { short } from '@ui/time.js';
+import { ago } from '@ui/time.js';
 import { cycleName } from '../sidebar/Scope.js';
 import { linearRepos, repoColor, repoShort, S } from '../state.js';
 import { slowTickText } from './slow-tick.js';
@@ -11,7 +11,6 @@ import { slowTickText } from './slow-tick.js';
 // dropdown.
 
 const lines = (parts: ReactNode[]) => parts.flatMap((part, i) => (i ? [<br key={`b${i}`} />, part] : [part]));
-const ago = (at: string) => `hace ${short(Date.now() - Date.parse(at))}`;
 
 export function Runner() {
   return (

@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { isLocalSpec, specOwnFiles } from '@apps/dashboard/src/lib/item.js';
 import { useSpec } from '@apps/dashboard/src/lib/spec.js';
 import { showDoc, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { workDoc } from '@apps/dashboard/src/pages/item/Doc.js';
 import { useExploration } from '@apps/dashboard/src/pages/item/findingCards.js';
 import { useRunSource } from '@apps/dashboard/src/pages/item/files/run-source.js';
@@ -136,7 +136,7 @@ export function DocBar({ v }: { v: ItemPage }) {
             <span className="bad">GitHub no respondió: {d.error}</span>,{' '}
           </>
         )}
-        {d.fetchedAt ? `leído hace ${short(Date.now() - Date.parse(d.fetchedAt))}` : ''}
+        {d.fetchedAt ? `leído ${since(Date.now() - Date.parse(d.fetchedAt))}` : ''}
       </span>
     </div>
   );

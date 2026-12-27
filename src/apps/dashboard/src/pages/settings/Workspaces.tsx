@@ -113,7 +113,7 @@ export function WorkspaceList({ data }: { data: Data }) {
       <Sec title="Nuevo workspace" lead="Empieza vacío: después se le agregan sus repositorios y se eligen sus integraciones.">
         <Row
           label="Nombre"
-          desc="Cómo se lo ve en el tablero."
+          desc="Cómo se ve en el tablero."
           ctl={
             <input className="aj-in" aria-label="Nombre del workspace" placeholder="Contoso" value={name} onChange={(event) => setName(event.target.value)} />
           }

@@ -7,7 +7,7 @@ import { repoShort } from '@apps/dashboard/src/lib/format.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
-import { short } from '@ui/time.js';
+import { short, since } from '@ui/time.js';
 import type { Attention, Item } from './model.js';
 
 // What waits on a person, by kind; ronin's PRs, the first four until asked for all.
@@ -47,7 +47,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
                 'crit',
                 i.title,
                 `${ref(i)} · ${i.block?.reason ?? 'Espera a una persona'}`,
-                i.block ? `hace ${short(now - Date.parse(i.block.at))}` : '',
+                i.block ? since(now - Date.parse(i.block.at)) : '',
                 i.id,
                 <GhIcon kind="issue" state={i.github} repo={i.repo} />,
               ),
@@ -62,7 +62,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
             'crit',
             i.title,
             [change(i.repo, i.pr!.number), i.linear?.id, failed.join(', ')].filter(Boolean).join(' · '),
-            `hace ${short(now - a.waitedSince(i))}`,
+            since(now - a.waitedSince(i)),
             i.id,
             <GhIcon kind="pr" state="open" repo={i.repo} />,
           );
@@ -75,7 +75,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
                 i.pr!.reviewDecision === 'APPROVED' ? 'ok' : 'warn',
                 i.title,
                 `${change(i.repo, i.pr!.number)} · ${[i.linear?.id, i.pr!.reviewDecision === 'APPROVED' ? 'aprobado, falta el merge' : i.pr!.checks.length ? 'checks en verde' : 'sin checks'].filter(Boolean).join(' · ')}`,
-                `hace ${short(now - a.waitedSince(i))}`,
+                since(now - a.waitedSince(i)),
                 i.id,
                 <GhIcon kind="pr" state="open" repo={i.repo} />,
               ),
@@ -93,7 +93,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
             'run',
             i.title,
             `${change(i.repo, i.number)} · ${repoShort(i.repo)} · fichas para revisar`,
-            i.lastRun ? `hace ${short(now - Date.parse(i.lastRun.endedAt ?? i.lastRun.startedAt))}` : '',
+            i.lastRun ? since(now - Date.parse(i.lastRun.endedAt ?? i.lastRun.startedAt)) : '',
             i.id,
             <GhIcon kind="pr" state={i.github} repo={i.repo} />,
           ),

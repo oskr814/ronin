@@ -52,6 +52,22 @@ const ended: ItemRun = {
   durationMs: 600_000,
 } as ItemRun;
 
+describe('the title', () => {
+  const heading = (container: HTMLElement) => container.querySelector('.head h1')!.textContent;
+
+  it('carries its number', () => {
+    const { container } = show({ item: { title: 'Filtrar los pedidos' } as ItemRead['item'] });
+
+    expect(heading(container)).toMatch(/ #41$/);
+  });
+
+  it("says the number once when it's all that's known of the item", () => {
+    const { container } = show({ item: { title: '#41' } as ItemRead['item'], detail: { ...detail(), issue: undefined } as never });
+
+    expect(heading(container)).toBe('#41');
+  });
+});
+
 describe("the chips of the head's state", () => {
   it("doesn't link to GitHub: the item's tab does", () => {
     // Act

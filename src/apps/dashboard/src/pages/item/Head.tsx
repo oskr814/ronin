@@ -151,7 +151,7 @@ export function Head({
       <div className="row">
         <h1>
           {title}
-          {(item.number !== undefined || item.key) && (
+          {(item.number !== undefined || item.key) && title !== itemRef(item, runNames.kind, w) && (
             <>
               {' '}
               <span className="n">{itemRef(item, runNames.kind, w)}</span>

@@ -1,7 +1,7 @@
 import type { Exploration } from '@apps/dashboard/src/api.js';
 import { type ItemView, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { Md } from '@apps/dashboard/src/lib/markdown.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { decisionOf, fichaKey, fichaStatus, type FichaActionId, type FindingCard } from '@apps/dashboard/src/pages/item/findingCards.js';
 import { Compare } from './Compare.js';
 import { Decisions } from './Decisions.js';
@@ -59,7 +59,7 @@ export function Ficha({
       {' '}
       <span className="m">
         por {f.revisor}
-        {f.revisado ? `, hace ${short(Date.now() - Date.parse(f.revisado))}` : ''}
+        {f.revisado ? `, ${since(Date.now() - Date.parse(f.revisado))}` : ''}
       </span>
     </>
   ) : null;
@@ -69,7 +69,7 @@ export function Ficha({
     <>
       {' '}
       <span className="m">
-        por {decided.by}, hace {short(Date.now() - Date.parse(decided.at))}
+        por {decided.by}, {since(Date.now() - Date.parse(decided.at))}
       </span>
     </>
   );

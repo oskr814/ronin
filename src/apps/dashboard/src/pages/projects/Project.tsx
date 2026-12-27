@@ -4,7 +4,7 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { refresh, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { Description } from './components/Project/Description.js';
 import { Head } from './components/Project/Head.js';
 import { Issues } from './components/Project/Issues.js';
@@ -78,7 +78,7 @@ export function Project({ id }: { id: string }) {
         <span className="keys">
           <kbd>1</kbd>–<kbd>{tabs.length}</kbd> pestaña
         </span>
-        <span className="src">leído hace {short(Date.now() - Date.parse(p.readAt))}</span>
+        <span className="src">leído {since(Date.now() - Date.parse(p.readAt))}</span>
       </div>
       <div className="doc" id="doc">
         {tab === 'issues' ? <Issues p={p} chosen={chosen} onMark={setMarked} onRead={() => void query.refetch()} /> : <Description p={p} />}
