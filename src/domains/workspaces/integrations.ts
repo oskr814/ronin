@@ -2,6 +2,7 @@ import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { hasWorked } from './first-steps.js';
 import { applyGithubToken, forgetGithubApp, forgetGithubCredential, useTokenLogin } from '@platform/integrations/registry/boot.js';
+import { workspacesChanged } from '@platform/integrations/registry/workspace-changes.js';
 import {
   githubConnection,
   clearGithubCredential,
@@ -193,12 +194,13 @@ export async function linearKey(login: string, body: Record<string, unknown>, sl
 
 export async function linearRemove(login: string, slug?: string | null): Promise<unknown> {
   await removeLinear(login, slug);
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   return checkedView('linear', slug);
 }
 
 export async function linearTeam(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setLinearTeam(login, body, slug);
+  await workspacesChanged();
   return checkedView('linear', slug);
 }
 
@@ -209,12 +211,13 @@ export async function jiraKey(login: string, body: Record<string, unknown>, slug
 
 export async function jiraRemove(login: string, slug?: string | null): Promise<unknown> {
   await removeJira(login, slug);
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   return checkedView('jira', slug);
 }
 
 export async function jiraProject(login: string, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setJiraProject(login, body, slug);
+  await workspacesChanged();
   return checkedView('jira', slug);
 }
 
@@ -247,7 +250,7 @@ export async function chooseJiraIssues(login: string, slug?: string | null): Pro
   } catch (error) {
     throw new SettingsError((error as Error).message, { status: 409 });
   }
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   await record({ login, what: await about(db, before, 'issues'), from: before?.issues_connection_id ? 'otra' : 'sin elegir', to: 'JIRA' });
   return integrationsView(slug);
 }
@@ -260,7 +263,7 @@ export async function chooseGithubIssues(login: string, slug?: string | null): P
   } catch (error) {
     throw new SettingsError((error as Error).message, { status: 409 });
   }
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   await record({ login, what: await about(db, before, 'issues'), from: before?.issues_connection_id ? 'otra' : 'sin elegir', to: 'GitHub Issues' });
   return integrationsView(slug);
 }
@@ -274,7 +277,7 @@ export async function chooseLinearIssues(login: string, slug?: string | null): P
   } catch (error) {
     throw new SettingsError((error as Error).message, { status: 409 });
   }
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   await record({ login, what: await about(db, before, 'issues'), from: before?.issues_connection_id ? 'otra' : 'sin elegir', to: 'Linear' });
   return integrationsView(slug);
 }
@@ -285,7 +288,7 @@ export async function removeIssues(login: string, slug?: string | null): Promise
   const issues = await connectionRow(db, workspace?.issues_connection_id ?? null);
   if (issues) {
     await stopUsingIssues(db, login, slug);
-    notifyChange({ type: 'workspaces' });
+    await workspacesChanged();
     await record({
       login,
       what: await about(db, workspace, 'issues'),

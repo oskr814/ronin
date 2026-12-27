@@ -32,6 +32,8 @@ import { LinearIssues } from '@platform/integrations/linear/issues.js';
 import { stateMapOf } from '@platform/integrations/contract/states.js';
 import type { JiraTransport } from '@platform/integrations/jira/client.js';
 import { jiraRole } from './jira.js';
+import { booleanOf, objectOf, stringOf, stringsOf } from './row-config.js';
+import { scopeOf } from './scope.js';
 import { connectedTokens, dbConnectionStore, type ConnectionRow, type ConnectionStore, type PersonTokens } from './store.js';
 
 // The connection registry (#501, S3 step 1, docs/INTEGRATIONS.md §4, §7):
@@ -87,8 +89,9 @@ export interface ConnectionRegistry {
   // builds it again.
   forget(connectionId?: string): void;
   // Forgets the connections whose credential isn't the one they were built
-  // with (another in the row, taken away, or disabled), whichever process
-  // changed it. Says which.
+  // with (another in the row, taken away, or disabled), and the issues of
+  // the ones whose workspaces have other repos, team or project now,
+  // whichever process changed it. Says which.
   forgetChanged(): Promise<string[]>;
 }
 
@@ -140,6 +143,8 @@ interface Built {
   // A JIRA connection's credential, opened: JSON with its site, e-mail and token.
   jira?: { credential: string };
   roles: Map<RegistryRole, Promise<unknown>>;
+  // What its issues were built for (scopeOf).
+  scope?: string;
 }
 
 export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegistry {
@@ -290,6 +295,8 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
   async function buildRole(built: Built, role: RegistryRole): Promise<unknown> {
     const { row, github } = built;
     if (!row.roles.includes(role as IntegrationRole)) throw new IntegrationError('unsupported', `la conexión ${row.name} no tiene el rol ${role}`);
+    // Before they're read: a change in between is seen as one by forgetChanged.
+    if (role === 'issues') built.scope = await scopeOf(opts.store, row);
     if (built.linear) return linearRole(row, built.linear.key, role);
     if (built.jira) return jiraRole(row, built.jira.credential, role, opts.store, opts.jiraTransport);
     if (!github) return row.integration === 'codex' ? codexRole(row, role) : claudeRole(row, role);
@@ -413,7 +420,14 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
         if (!built) continue;
 
         const row = await opts.store.connection(id);
-        if (row && sameCredential(row, built.row)) continue;
+        if (row && sameCredential(row, built.row)) {
+          // Only its issues: its client and its account are still the same.
+          if (built.scope === undefined || built.scope === (await scopeOf(opts.store, row))) continue;
+          built.roles.delete('issues');
+          delete built.scope;
+          changed.push(id);
+          continue;
+        }
 
         // Someone may have forgotten it and built it again meanwhile.
         if (connections.get(id) !== pending) continue;
@@ -432,22 +446,6 @@ function sameCredential(a: ConnectionRow, b: ConnectionRow): boolean {
 
 function siteOf(row: ConnectionRow): string {
   return stringOf(row.config.site) ?? '';
-}
-
-function stringOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : typeof value === 'number' ? String(value) : undefined;
-}
-
-function booleanOf(value: unknown): boolean | undefined {
-  return typeof value === 'boolean' ? value : undefined;
-}
-
-function stringsOf(value: unknown): string[] | undefined {
-  return Array.isArray(value) && value.every((v) => typeof v === 'string') ? value : undefined;
-}
-
-function objectOf(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 // The registry over ronin's database: its connections, and the people's
@@ -484,7 +482,7 @@ export function connectionRegistry(): ConnectionRegistry {
   return shared;
 }
 
-// The process's connections whose credential changed since they were built:
+// The process's connections whose credential, repos, team or project changed since they were built:
 // the next resolve builds them again. Nothing to do before the first one.
 export async function forgetChangedConnections(): Promise<string[]> {
   return shared ? shared.forgetChanged() : [];
