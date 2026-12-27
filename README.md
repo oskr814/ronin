@@ -59,6 +59,7 @@ Algunas necesitan la instalación en un servidor: ver [Qué no hace el modo pers
 ## Antes de darle un repositorio
 
 - **Los agentes ejecutan código.** Corren aislados dentro de los contenedores de ronin, y lo que escriben en GitHub pasa por acciones que ronin valida. El [modelo de amenazas](docs/SECURITY-MODEL.md) cuenta qué se protege y qué riesgos se aceptan.
+- **Úsalo con cuidado.** Un agente se puede equivocar aunque los tests pasen. Empieza con un repositorio de bajo riesgo, dale acceso solo a lo que necesita (una GitHub App se limita a los repositorios que elijas) y lee cada pull request antes de aprobarlo o mergearlo: con el auto-merge activo, aprobarlo lo mergea cuando pasan los checks.
 - **Gasta la cuota** de tu cuenta de Claude o de Codex. Con tu suscripción, úsalo en tus propios proyectos; para una empresa o un servicio a terceros, conviene una API key ([qué cuenta usar](https://oskr814.github.io/ronin/operar/que-cuenta-usar/)).
 - **Está en desarrollo activo.** Las [versiones](https://github.com/Oskr814/ronin/releases) se publican por fecha, y una instalación cambia de versión solo cuando se le pide.
 
@@ -67,6 +68,8 @@ Una vulnerabilidad se reporta [en privado](SECURITY.md), nunca en un issue.
 ## Cómo está hecho
 
 TypeScript, Postgres y React. [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) cuenta la estructura, [`docs/DESIGN.md`](docs/DESIGN.md) las decisiones de cada parte y [`docs/BLOCKING.md`](docs/BLOCKING.md) cuándo se detiene y pregunta. Para cambiar algo, empieza por [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+ronin está escrito en gran parte con Claude Code. Lo dirige [Oscar Blandon](https://github.com/Oskr814), Software Engineer, que decide la arquitectura, qué se construye y qué se mergea. La mayoría de los commits lo indica en `Co-Authored-By`.
 
 ## Licencia
 
