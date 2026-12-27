@@ -19,7 +19,10 @@ const CHIP_ID = 'pvchip';
 
 type Up = ItemView['item']['preview'];
 
-export function previewChip(preview: Up, last: ItemCommand | undefined): { cls: string; label: string } {
+// Over with its item, one that failed is nobody's to fix any more.
+const ENDED = ['merged', 'closed', 'completed', 'not_planned'];
+
+export function previewChip(preview: Up, last: ItemCommand | undefined, github?: string): { cls: string; label: string } {
   const paused = Boolean(preview?.paused);
   const up = paused ? undefined : preview;
   if (up?.preparing) return { cls: 'run', label: 'preview lista, preparando los datos' };
@@ -27,7 +30,7 @@ export function previewChip(preview: Up, last: ItemCommand | undefined): { cls: 
   if (last && GOING.includes(last.status))
     return { cls: 'run', label: last.kind === 'preview-stop' ? 'bajando la preview…' : paused ? 'reanudando la preview…' : 'levantando la preview…' };
   if (paused) return { cls: 'idle', label: 'preview pausada' };
-  if (last?.status === 'failed') return { cls: 'crit', label: 'la preview no levantó' };
+  if (last?.status === 'failed' && !ENDED.includes(github ?? '')) return { cls: 'crit', label: 'la preview no levantó' };
 
   return { cls: 'idle', label: 'preview abajo' };
 }
@@ -44,7 +47,7 @@ export function PreviewChip({ v, pick }: { v: ItemView; pick: (action: Action) =
   const { data: commands } = useQuery({ queryKey: commandsKey(item.id), queryFn: async () => itemCommands(item.id), enabled: false });
   const last = (commands ?? []).find((c) => PREVIEW_COMMANDS.includes(c.kind));
   const up = item.preview && !item.preview.paused ? item.preview : undefined;
-  const { cls, label } = previewChip(item.preview, last);
+  const { cls, label } = previewChip(item.preview, last, item.github);
   // Its chat comes along, as the tab's URL did (#752).
   const href = up && /^https?:\/\//.test(up.url) ? (up.live ? enterUrl(up.live.id) : up.url) : undefined;
   const stop = session.can(item.repo, 'acciones') ? v.detail.data?.actions?.find((a) => a.id === 'preview-stop') : undefined;
