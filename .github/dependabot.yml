@@ -1,0 +1,81 @@
+# Every Monday, what's fixed to a version, a digest or a commit and has a newer
+# one. Claude Code and Codex aren't here: agents.yml proposes those.
+# A person approves and merges each pull request.
+# The cooldown: a version waits a week before it's proposed, which is when a
+# compromised one is usually found. Security updates don't wait.
+version: 2
+
+# In one pull request: the Tailscale of the Dockerfile and the one of
+# compose.yml have to be the same.
+multi-ecosystem-groups:
+  images:
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: chore
+
+updates:
+  # A new major is changed by hand: Postgres's needs its data migrated, and
+  # Node's is also in the workflows.
+  - package-ecosystem: docker
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: images
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    patterns: ['*']
+    multi-ecosystem-group: images
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # Built here (compose.demo.yml).
+      - dependency-name: ronin
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+    groups:
+      actions:
+        patterns: ['*']
+
+  # A major goes in a pull request of its own.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /docs/site
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+    groups:
+      docs:
+        update-types: [minor, patch]

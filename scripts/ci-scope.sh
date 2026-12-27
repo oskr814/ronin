@@ -6,12 +6,13 @@
 #   backend   all | related | none
 #   frontend  all | related | none
 #   agents    true when it can break how ronin talks to the real Claude Code and Codex
+#   dependencies  true when they changed: they're audited
 # `related`: that side didn't change, but it may import something that did.
 # Only the tests that reach a changed file run (vitest --changed).
 # A file it doesn't know counts as the backend's: when in doubt, it runs.
 set -euo pipefail
 
-format=false code=false backend=false frontend=false agents=false
+format=false code=false backend=false frontend=false agents=false dependencies=false
 while IFS= read -r file || [ -n "$file" ]; do
   case "$file" in *.md) ;; *) format=true ;; esac
 
@@ -21,6 +22,8 @@ while IFS= read -r file || [ -n "$file" ]; do
       src/platform/integrations/claude/* | src/platform/integrations/codex/* | src/platform/integrations/real-agents/*)
       agents=true ;;
   esac
+
+  case "$file" in package.json | pnpm-lock.yaml | .github/workflows/audit.yml) dependencies=true ;; esac
 
   case "$file" in
     # What both sides are tested, checked or built with.
@@ -46,3 +49,4 @@ echo "code=$code"
 echo "backend=$(side "$backend")"
 echo "frontend=$(side "$frontend")"
 echo "agents=$agents"
+echo "dependencies=$dependencies"

@@ -51,7 +51,7 @@ x-ronin-env: &ronin-env
 
 services:
   net:
-    image: busybox:1.37.0
+    image: busybox:1.37.0@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
     restart: unless-stopped
     init: true
     command: ['tail', '-f', '/dev/null']
@@ -98,7 +98,7 @@ services:
     stop_grace_period: 30m
 
   docker:
-    image: docker:29-dind
+    image: docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
     privileged: true
     restart: unless-stopped
     network_mode: service:net
@@ -114,7 +114,7 @@ services:
       - net
 
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     environment:
       POSTGRES_USER: ronin

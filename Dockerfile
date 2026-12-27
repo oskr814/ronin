@@ -1,4 +1,4 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # The ronin image (#235, stage 5): the server, the planner and the local
 # runner, with every tool its agents and workers call. compose.yml runs it
 # next to Postgres, the Tailscale sidecar and its own Docker (DinD).
@@ -14,10 +14,13 @@
 #                   socket (the dashboard and the previews' public ports)
 #   Chromium        Debian's, for the browser MCP and the screenshots
 
-ARG NODE_IMAGE=node:26-bookworm-slim
+# Every image by its digest: what's built is what was tested. Dependabot
+# proposes the new ones (.github/dependabot.yml), and it only reads a FROM
+# with its image written in it, not in an ARG. The first line's isn't in a
+# FROM: that one is updated by hand.
 ARG PNPM_VERSION=10.33.0
 
-FROM ${NODE_IMAGE} AS base
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS base
 ARG PNPM_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION} && npm cache clean --force
 WORKDIR /app
@@ -39,8 +42,8 @@ RUN pnpm install --frozen-lockfile --prod
 
 # The same version as the sidecar's image in compose.yml: its CLI talks to
 # that daemon.
-FROM tailscale/tailscale:v1.94.1 AS tailscale
-FROM docker:29-cli AS docker-cli
+FROM tailscale/tailscale:v1.94.1@sha256:21df0b5a84efa35c0a507f4dd2340e1b1295683634a28968707354d5bd991d9c AS tailscale
+FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc416fea27439 AS docker-cli
 
 FROM base
 
@@ -52,7 +55,7 @@ ARG SYSTEM_WEEK=""
 
 # libatomic1: Node 25 and later need it. Node's image brings it since then;
 # it's asked for here too, for an agent on a product that downloads another
-# Node, whatever NODE_IMAGE is.
+# Node, whatever image this one starts from.
 # git talks to GitHub over HTTPS with gh's credentials: no ssh. The key of
 # gh's repository comes already binary: no gnupg.
 RUN apt-get update \
