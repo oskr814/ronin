@@ -80,6 +80,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     mergeAsAdmin,
     concurrency,
     egressHosts,
+    egressBlock,
     apiFallback,
     model,
     appManifest,
@@ -128,6 +129,9 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
   if (concurrency !== undefined && (!Number.isInteger(concurrency) || (concurrency as number) < 1 || (concurrency as number) > MAX_REPO_CONCURRENCY)) {
     throw new Error(`${where}.concurrency debe ser un entero entre 1 y ${MAX_REPO_CONCURRENCY} si está presente`);
   }
+  if (egressBlock !== undefined && typeof egressBlock !== 'boolean') {
+    throw new Error(`${where}.egressBlock debe ser true o false si está presente`);
+  }
   if (
     egressHosts !== undefined &&
     (!Array.isArray(egressHosts) || egressHosts.length > MAX_EGRESS_HOSTS || egressHosts.some((h) => typeof h !== 'string' || allowedHost(h) !== h))
@@ -163,6 +167,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     ...(mergeAsAdmin !== undefined ? { mergeAsAdmin } : {}),
     ...(concurrency !== undefined ? { concurrency: concurrency as number } : {}),
     ...(egressHosts !== undefined ? { egressHosts: egressHosts as string[] } : {}),
+    ...(egressBlock !== undefined ? { egressBlock } : {}),
     ...(model !== undefined ? { model: model as NonNullable<RepoEntry['model']> } : {}),
     ...(appManifest !== undefined ? { appManifest: appManifest as NonNullable<RepoEntry['appManifest']> } : {}),
   };

@@ -97,6 +97,7 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
           concurrency: entry.concurrency ?? null,
           // Where its agents go out to: the ones added, and the ones they went to that aren't.
           egress: {
+            blocks: entry.egressBlock === true,
             allowed: entry.egressHosts ?? [],
             seen: (seen.get(entry.productRepo) ?? []).filter((s) => !isAllowed(s.host, entry.egressHosts ?? [])),
           },

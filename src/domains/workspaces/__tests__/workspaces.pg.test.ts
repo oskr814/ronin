@@ -261,6 +261,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the workspaces', () => {
     const left = (await reposInDb(db))?.map((e) => e.productRepo);
     const listed = (await listWorkspaces(db)).map((w) => [w.slug, w.repos]);
     const back = await addRepo(db, 'contoso/contoso', 'contoso', '/otra', 'carla');
+    const blocks = Object.fromEntries((await reposInDb(db))!.map((e) => [e.productRepo, e.egressBlock]));
     const kinds = (await db.selectFrom('events').select('kind').where('kind', 'like', 'project.%').orderBy('id').execute()).map((e) => e.kind);
 
     expect(added).toEqual({ back: false, path: '/repos/northwind/web/repo', baseRef: null });
@@ -271,6 +272,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the workspaces', () => {
       ['contoso', ['northwind/web']],
     ]);
     expect(back).toEqual({ back: true, path: '/repos/contoso', baseRef: null });
+    // A new one starts blocking; one that comes back, as it was.
+    expect(blocks).toMatchObject({ 'northwind/web': true, 'contoso/contoso': undefined });
     expect(kinds.slice(-3)).toEqual(['project.added', 'project.removed', 'project.restored']);
   });
 

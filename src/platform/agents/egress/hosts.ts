@@ -57,10 +57,12 @@ export function isAllowed(host: string, allowed: readonly string[]): boolean {
   return allowed.some((one) => (one.startsWith('*.') ? host.endsWith(one.slice(1)) : host === one));
 }
 
+export const gatewayHost = (gateway: string | null): string | null => (gateway ? hostOf(URL.parse(gateway)?.hostname ?? '') : null);
+
 // What a repo's agents reach: `gateway`, the address of the one in front of
 // its models (#1302), which goes instead of the provider's.
 export function hostsFor(kind: string, repoHosts: readonly string[] = [], gateway: string | null = null): string[] {
-  const own = gateway ? hostOf(URL.parse(gateway)?.hostname ?? '') : null;
+  const own = gatewayHost(gateway);
 
   return [...(gateway ? (own ? [own] : []) : (MODEL_HOSTS[kind] ?? [])), ...REGISTRY_HOSTS, ...repoHosts];
 }

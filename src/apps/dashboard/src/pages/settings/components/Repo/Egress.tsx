@@ -1,12 +1,12 @@
 import { useRef } from 'react';
 import type { Repo } from '@apps/dashboard/src/pages/settings/model.js';
-import { onCommit, Row, Sec } from '@apps/dashboard/src/pages/settings/parts.js';
+import { onCommit, Row, Sec, Switch } from '@apps/dashboard/src/pages/settings/parts.js';
 import { ago } from '@ui/time.js';
 
 // The sites the repo's agents go out to: the ones added, and the ones they
 // went to that aren't on the list, to add with a click.
 export function Egress({ r, save }: { r: Repo; save: (body: Record<string, unknown>) => Promise<void> }) {
-  const { allowed, seen } = r.egress;
+  const { blocks, allowed, seen } = r.egress;
   const input = useRef<HTMLInputElement | null>(null);
   const allow = (host: string) => save({ egressHosts: [...allowed, host] });
   const add = onCommit<HTMLInputElement>((el) => {
@@ -20,8 +20,17 @@ export function Egress({ r, save }: { r: Repo; save: (body: Record<string, unkno
   return (
     <Sec
       title="Salida a Internet"
-      lead="Los sitios a los que van los agentes de este repositorio. En esta versión no se bloquea ninguno: los que no están permitidos se anotan aquí, para permitir los que hagan falta antes de que se bloqueen."
+      lead="Los sitios a los que van los agentes de este repositorio. Los que no están permitidos se anotan aquí, para permitir los que hagan falta."
     >
+      <Row
+        label="Bloquear los no permitidos"
+        desc={
+          blocks
+            ? 'Un agente que intenta ir a un sitio no permitido recibe un error. No vale todavía en los runners de otras máquinas.'
+            : 'Hoy solo se anotan: un agente puede ir a cualquier sitio. Antes de bloquear, permite de la lista los que hagan falta.'
+        }
+        ctl={<Switch on={blocks} data-ajegress="block" label="Bloquear los sitios no permitidos" onToggle={() => void save({ egressBlock: !blocks })} />}
+      />
       <Row
         label="Permitir un sitio"
         desc="Solo su nombre, sin https://. Con *. adelante valen todos los que cuelgan de él. El modelo del agente y los registros de paquetes, como npm o PyPI, ya están permitidos."
@@ -56,7 +65,7 @@ export function Egress({ r, save }: { r: Repo; save: (body: Record<string, unkno
           key={s.host}
           sub
           label={<code>{s.host}</code>}
-          desc={`Sin permitir · ${s.runs === 1 ? 'una corrida' : `${s.runs} corridas`} · la última, ${s.lastLabel}, ${ago(s.lastAt)}`}
+          desc={`${blocks ? 'Bloqueado' : 'Sin permitir'} · ${s.runs === 1 ? 'una corrida' : `${s.runs} corridas`} · la última, ${s.lastLabel}, ${ago(s.lastAt)}`}
           ctl={
             <button className="btn-s" aria-label={`Permitir ${s.host}`} onClick={() => void allow(s.host)}>
               Permitir
