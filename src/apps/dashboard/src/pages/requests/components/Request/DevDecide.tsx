@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { useSession, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { ago, useNow } from '@ui/time.js';
 import { pairsOf } from '@ui/components/Compare.js';
-import { imagePath, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
+import { agreedTitle, imagePath, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
+import { agreed } from '@apps/dashboard/src/pages/requests/agreed.js';
+import { Agreed } from '../page/Agreed.js';
 import { Pairs } from '../Pairs.js';
-import { PrototypeLink } from './PrototypeLink.js';
 import { Asks } from './DevDecide/Asks.js';
 import { Choices } from './DevDecide/Choices.js';
 import { Confirm } from './DevDecide/Confirm.js';
-import { Details } from './DevDecide/Details.js';
 import { facts } from './DevDecide/model.js';
 import { Row } from './DevDecide/Row.js';
 import { Summary } from './DevDecide/Summary.js';
@@ -18,8 +18,7 @@ import { useDecision } from './DevDecide/useDecision.js';
 // the person approved, or a reported error's small fix (#137). Its Ahora
 // (#406) shows only what the decision needs — what changes with its
 // before and after, what to decide before approving, and one line of scope
-// and tests — with the rest folded under Detalles, and the three
-// decisions: deploy it (ronin approves its PR as whoever decides and it
+// and tests — with the rest folded in the page, and the three decisions: deploy it (ronin approves its PR as whoever decides and it
 // merges on green CI), make it with a review of the PR, or not do it, with
 // a reason the person gets. Approving it, the dev may answer each point of
 // «Antes de aprobar» (#413) and, confirming it, add a note: both go in its
@@ -40,13 +39,13 @@ export function DevDecide({ d, opens, item }: { d: Detail; opens?: ReactNode; it
   const dec = useDecision(d, item, f);
   const { who, big, issue, repro, shown, since, asks } = f;
   const { open, talking, error } = dec;
+  const said = agreed(d);
   const pairs = shown ? pairsOf(shown, (file) => imagePath(d.number, file)) : null;
-  const page = d.bug || d.worded ? undefined : d.prototypes.filter((p) => p.html).at(-1);
   const canAct = session.can(d.repo, 'acciones');
   const canDeploy = canAct && session.can(d.repo, 'desplegar');
 
   return (
-    <div className="pd-now pd-dc">
+    <div className={`pd-now pd-dc${d.turn ? ' waiting' : ''}`}>
       <div className="k">{talking ? 'Ahora · con el equipo' : canAct ? 'Ahora · te toca decidir' : 'Ahora · espera la decisión de un dev'}</div>
       <div className="t">
         {talking ? `El spec se conversa en ${issue}` : big ? '¿Cómo se hace este pedido?' : d.bug ? '¿Se hace este arreglo?' : '¿Se hace este cambio?'}
@@ -69,7 +68,12 @@ export function DevDecide({ d, opens, item }: { d: Detail; opens?: ReactNode; it
         <Row label={d.bug ? 'Qué falla' : 'Qué cambia'}>
           {d.bug ? <p>{d.bug.steps || repro?.summary}</p> : d.verdict?.proposal ? <p>{d.verdict.proposal}</p> : null}
           {pairs && <Pairs pairs={pairs} />}
-          {page && <PrototypeLink n={d.number} round={page.round} />}
+        </Row>
+      )}
+
+      {said.length > 0 && (
+        <Row label={agreedTitle(d)}>
+          <Agreed rows={said} />
         </Row>
       )}
 
@@ -77,14 +81,12 @@ export function DevDecide({ d, opens, item }: { d: Detail; opens?: ReactNode; it
 
       <Summary d={d} f={f} />
 
-      <Details d={d} f={f} />
-
       {!canAct ? (
         <p className="m">Lo decide alguien con permiso para las acciones del tablero en este repositorio.</p>
       ) : open ? (
         <Confirm kind={open} d={d} f={f} dec={dec} />
       ) : (
-        <Choices big={big} canDeploy={canDeploy} item={item} opens={opens} asks={asks} dec={dec} />
+        <Choices big={big} canDeploy={canDeploy} item={item} opens={opens} asks={asks} dec={dec} who={who} />
       )}
       {error && <p className="bad">{error}</p>}
     </div>

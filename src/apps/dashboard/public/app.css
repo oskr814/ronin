@@ -8108,11 +8108,11 @@ button.brow:hover {
   color: var(--ink-2);
   align-items: center;
 }
-.pd-main .pd-ghpage {
+.pd-folds .pd-ghpage {
   padding: var(--s-4) 0 var(--s-1);
   max-width: none;
 }
-.pd-main .comments {
+.pd-folds .comments {
   padding: var(--s-3) 0 0;
   max-width: none;
 }
@@ -8292,9 +8292,6 @@ button.brow:hover {
 .pd-steps .st.idle .b {
   box-shadow: inset 0 0 0 2px var(--faint);
 }
-.pd-steps .st.skip {
-  text-decoration: line-through;
-}
 .pd-steps .ln {
   width: 24px;
   height: 1.5px;
@@ -8320,6 +8317,106 @@ button.brow:hover {
 }
 .pd-main {
   min-width: 0;
+}
+/* A request's page (#1467): one column, what to do and the rest folded. */
+.pd-one {
+  max-width: 860px;
+  padding: var(--s-4) var(--s-5) var(--s-7);
+}
+.pd-head h1 .n {
+  white-space: nowrap;
+}
+.pd-asks {
+  max-width: 66ch;
+  margin: 0 0 var(--s-4);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pd-proto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s-3);
+  margin-bottom: var(--s-4);
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.pd-proto small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.pd-proto .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+}
+.pd-folds > section {
+  border-bottom: 1px solid var(--rule);
+}
+.pd-folds h2 {
+  margin: 0;
+  font: inherit;
+}
+.pd-folds h2 button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pd-folds h2 button::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: var(--s-1);
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg);
+}
+.pd-folds h2 button[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+.pd-folds h2 b {
+  flex: none;
+  font-weight: 600;
+}
+.pd-folds h2 span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-folds .in {
+  padding: var(--s-1) 0 var(--s-4) var(--s-4);
+}
+.pd-data {
+  display: grid;
+  gap: var(--s-4);
+  font-size: 13px;
+}
+.pd-data h4 {
+  margin: 0 0 var(--s-1);
+  font-size: 13px;
+}
+.pd-data .kv small {
+  display: block;
+  color: var(--muted);
+}
+.pd-data .kv a {
+  color: var(--ink);
 }
 .pd-note {
   margin: 0 0 var(--s-3);
@@ -8411,9 +8508,6 @@ button.brow:hover {
 .pd-now .pd-thumbs {
   margin-top: var(--s-3);
 }
-.pd-dpatch {
-  margin-top: var(--s-3);
-}
 .pd-dd {
   margin-top: var(--s-3);
   padding-top: var(--s-3);
@@ -8457,11 +8551,8 @@ button.brow:hover {
   color: var(--lin);
   font-weight: 500;
 }
-.pd-now.pd-dc {
-  border-color: color-mix(in srgb, var(--lin) 55%, var(--rule));
-}
-.pd-dc > .k {
-  color: var(--lin);
+.pd-dc.waiting > .k {
+  color: var(--warn);
   font-weight: 600;
 }
 .pd-dc .meta {
@@ -8569,34 +8660,6 @@ button.brow:hover {
 .pd-dc .warnc {
   color: var(--warn);
   font-weight: 500;
-}
-.pd-dc-more {
-  border-top: 1px solid var(--rule);
-}
-.pd-dc-more > summary {
-  cursor: pointer;
-  padding: var(--s-3) 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.pd-dc-more > summary:hover,
-.pd-dc-more[open] > summary {
-  color: var(--ink);
-}
-.pd-dc-quote {
-  border-left: 3px solid var(--repo-2);
-  padding: 2px 0 2px var(--s-3);
-  color: var(--ink-2);
-  white-space: pre-wrap;
-}
-.pd-dc-quote + .pd-dc-quote {
-  margin-top: var(--s-2);
-}
-.pd-dc-quote small {
-  display: block;
-  color: var(--faint);
-  font-size: 11.5px;
-  white-space: normal;
 }
 .pd-dc-tests {
   list-style: none;
@@ -9479,19 +9542,28 @@ button.brow:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* A request with its chat beside it (#1467): its facts go under it. */
 @media (max-width: 1500px) {
-  .shell:not(.chat-hidden, .chat-over) .pd-rq {
-    grid-template-columns: minmax(0, 1fr);
-  }
   /* The team's list has two columns more, which didn't fit beside it. */
   .shell:not(.mr, .chat-hidden, .chat-over) .pd-t .hide-n {
     display: none;
   }
 }
 @media (max-width: 760px) {
-  .pd-cols {
+  .pd-cols,
+  .pd-one {
     padding: var(--s-4) var(--s-4) var(--s-6);
+  }
+  /* The four phases fit: each one's name under its number. */
+  .pd-steps .st {
+    flex-direction: column;
+    gap: var(--s-1);
+    font-size: 12px;
+  }
+  .pd-steps .ln {
+    flex: 1;
+    width: auto;
+    min-width: 8px;
+    margin: 0 0 var(--s-4);
   }
   .pd-t .hide-m {
     display: none;
@@ -17085,18 +17157,6 @@ table.fdiff tr.inctx.flash td {
 }
 .shell.mr .pd-filters {
   margin-top: var(--s-3);
-}
-.mr-one .pd-cols {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: 980px;
-}
-.mr-one .pd-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-4);
-}
-.mr-one .pd-now {
-  margin: 0;
 }
 .mr-log {
   display: grid;

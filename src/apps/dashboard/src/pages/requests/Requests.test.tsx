@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { detailKey, queryClient } from '@apps/dashboard/src/shell/state.js';
@@ -25,6 +25,7 @@ const row = (number: number, status: string, extra: Record<string, unknown> = {}
   prototypes: 0,
   questions: 0,
   bug: false,
+  advance: null as unknown,
   createdAt: at(600),
   lastAt: at(5),
   ...extra,
@@ -181,10 +182,12 @@ HTMLElement.prototype.scrollTo = () => {};
 
 const asked: string[] = [];
 let rows: unknown[] = ROWS;
+let detail9: unknown = TEAMS;
 let spec: unknown = { session: null, messages: [] };
 beforeEach(() => {
   spec = { session: null, messages: [] };
   rows = ROWS;
+  detail9 = TEAMS;
   asked.length = 0;
   decided.length = 0;
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -204,7 +207,7 @@ beforeEach(() => {
       if (path === '/api/requests/7/reproduction/1') return json({ patch: PATCH });
       if (path === '/api/runs/r1') return json({ summary: DETAIL.runs[0], lines: [{ type: 'text', text: 'Reproduzco el error.' }] });
       if (path === '/api/requests/8') return json(WAITING);
-      if (path === '/api/requests/9') return json(TEAMS);
+      if (path === '/api/requests/9') return json(detail9);
       if (path === '/api/requests/10') return json(ASKING);
       if (path === '/api/requests/12') return json(LINEAR);
       if (path === '/api/requests/12/decision') {
@@ -261,6 +264,9 @@ const show = (page: ReactNode) =>
     snap: testSnapshot({ repos: ['acme/tienda', 'acme/web'], pedidosTotal: ROWS.length, portalAdmin: true, items: [issue107] }),
     data: [[detailKey('acme/tienda#107'), detail({ issue: doc({ number: 107, title: 'El total no suma el envío' }) })]],
   });
+
+// Opens or folds one of the page's sections.
+const unfold = (name: RegExp) => fireEvent.click(within(document.querySelector<HTMLElement>('.pd-folds')!).getByRole('button', { name }));
 
 // One of what's under Acciones, next to the decision's button.
 const more = (name: string) => {
@@ -354,29 +360,31 @@ describe('Pedidos, in React', () => {
     expect(states).toEqual(['Decidir si se haceRespondido por el equipo', 'Respondido por el equipo']);
   });
 
-  it('shows a request on its tabs: activity, reproduction with its diff, issue and runs', async () => {
+  it('shows a request with the rest folded: its history, reproduction with its diff, issue and runs', async () => {
     const { container } = show(<Request n={7} />);
-    await waitFor(() => expect(container.querySelector('.pd-tl')).not.toBeNull());
+    expect(await screen.findByText('El arreglo se hace en #107')).toBeTruthy();
+    expect(container.querySelector('.pd-asks')?.textContent).toBe('El carrito se rompe con cantidad 0.');
+    expect(container.querySelector('.pd-folds .in')).toBeNull();
+    unfold(/^Historial/);
     expect(screen.getByText('Lo leyó como un reporte de error')).toBeTruthy();
-    expect(screen.getByText('El arreglo se hace en #107')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Reproducción/ }));
+    unfold(/^Reproducción/);
     expect(screen.getByText('✓ Reproducido')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ver el diff' }));
     await waitFor(() => expect(container.querySelector('pre.diff')).not.toBeNull());
     expect([...container.querySelectorAll('pre.diff span')].map((s) => s.className)).toEqual(['f', 'h', 'd', 'a']);
     expect(screen.getByText('+1 −1 · 1 archivo')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Issue' }));
+    unfold(/^Issue/);
     expect(container.querySelector('.pd-ghhead h2')?.textContent).toBe('El total no suma el envío #107');
 
-    fireEvent.click(screen.getByRole('tab', { name: /Conversación/ }));
+    unfold(/^Conversación con Ana/);
     fireEvent.click(container.querySelector('.pd-thumbs button')!);
     expect(document.querySelector('#lightbox img')?.getAttribute('src')).toBe('/api/requests/7/img/foto.png');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(document.querySelector('#lightbox')).toBeNull();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Corridas/ }));
+    unfold(/^Corridas/);
     fireEvent.click(screen.getByRole('button', { name: 'Ver corrida →' }));
     expect(await screen.findByText('Reproduzco el error.')).toBeTruthy();
     expect(asked).toContain('/api/runs/r1');
@@ -387,14 +395,15 @@ describe('Pedidos, in React', () => {
     expect(await screen.findByText('¿Se hace este cambio?')).toBeTruthy();
     expect(container.querySelector('.pd-head .chip')?.textContent).toBe('Decidir si se hace');
     expect(screen.getByText('El total se ve en negrita.')).toBeTruthy();
-    // What to decide, and one line of scope and tests; the rest under Detalles (#406).
+    // What to decide, and one line of scope and tests; the rest under Detalle técnico (#406).
     expect(screen.getByText('¿También en el PDF del pedido?')).toBeTruthy();
     // And what the person left without an answer (#1467).
     expect(screen.getByText('¿Quién lo ve?')).toBeTruthy();
     expect(container.querySelector('.pd-dc-sum')?.textContent).toBe('backoffice2 archivos +7 −1·✓ 1 prueba! 1 sin correr o en rojo');
     // The scope the rules give what ronin plans to touch (#739).
     expect(container.querySelector('.pd-dc-scope')?.textContent).toBe('Alcance estimado: acotado · crea una pantalla, una ruta o un endpoint');
-    expect(container.querySelector('.pd-dc-more')?.textContent).toContain('El e2e no se corrió');
+    unfold(/^Detalle técnico/);
+    expect(container.querySelector('.pd-dc-tests')?.textContent).toContain('El e2e no se corrió');
     // Its shots in a pair, compared at full size (#407).
     fireEvent.click(container.querySelector('.pd-pair')!);
     expect(document.querySelector('.cmp .cmp-side.after')?.textContent).toBe('DespuésEl total en negrita.');
@@ -542,7 +551,8 @@ describe('Pedidos, in React', () => {
 
   it('the team writes to the person from Conversación (#353)', async () => {
     show(<Request n={9} />);
-    fireEvent.click(await screen.findByRole('tab', { name: /Conversación/ }));
+    await screen.findByText('¿Cómo se hace este pedido?');
+    unfold(/^Conversación con Ana/);
     expect(screen.getByRole('textbox', { name: 'Escribirle a Ana' })).toBeTruthy();
     expect(screen.getByText(/queda copiado en el issue #109/)).toBeTruthy();
     fireEvent.change(screen.getByPlaceholderText(/firmado «Equipo de desarrollo»/), { target: { value: '¿Por sucursal o en total?' } });
@@ -580,15 +590,62 @@ describe('Pedidos, in React', () => {
     expect(screen.getByText(/Ningún pedido coincide con «nada de esto»/)).toBeTruthy();
   });
 
-  it('a request in Linear has its Issue tab, and opens its issue and its PR in the tablero', async () => {
+  it('a request in Linear has its issue folded, and opens its issue and its PR in the tablero', async () => {
     show(<Request n={12} />);
 
-    const tab = await screen.findByRole('tab', { name: /^Issue/ });
-    fireEvent.click(tab);
+    await screen.findByText('¿Cómo se hace este pedido?');
+    unfold(/^Issue/);
+    unfold(/^Datos del pedido/);
     fireEvent.click(screen.getByRole('button', { name: 'en el tablero' }));
 
     expect(screen.getByRole('button', { name: 'RED-12', pressed: true })).toBeTruthy();
     expect(shell.openItem).toHaveBeenCalledWith('default/RED-12');
+  });
+
+  it('opens with the conversation when the person answered the team, and from Acciones to write to them', async () => {
+    // Arrange
+    const answered = { ...TEAMS, messages: [...TEAMS.messages, message(5, 'person', 'Por sucursal.', 1, { to: 'team' })] };
+    detail9 = answered;
+    const { container } = show(<Request n={9} />);
+    const said = await screen.findByText('Por sucursal.');
+
+    // Act
+    unfold(/^Conversación con Ana/);
+    const folded = container.querySelector('.pd-conv');
+    more('Escribirle a Ana');
+
+    // Assert
+    expect(said.closest('.pd-conv')).not.toBeNull();
+    expect(folded).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Escribirle a Ana' })).toBeTruthy();
+  });
+
+  it('opens the technical detail of an older proposal, whose points are in its summary', async () => {
+    detail9 = { ...WAITING, prototypes: WAITING.prototypes.map(({ team: _team, ...p }) => p) };
+
+    show(<Request n={9} />);
+
+    expect(await screen.findByText('Agrega font-bold a la columna.')).toBeTruthy();
+  });
+
+  it('says what was agreed with the person next to the decision, and that they did not confirm it', async () => {
+    const understood = { decisions: [{ topic: 'Columnas', decision: 'Las de la lista' }], out: ['El PDF'], team: [] };
+    detail9 = { ...TEAMS, messages: [...TEAMS.messages, message(5, 'ronin', 'Esto entendí.', 1, { understood })] };
+
+    const { container } = show(<Request n={9} />);
+    await screen.findByText('Lo acordado con Ana (sin confirmar)');
+
+    expect([...container.querySelectorAll('.mr-said > div')].map((x) => x.textContent)).toEqual(['ColumnasLas de la lista', 'Queda fueraEl PDF']);
+  });
+
+  it('opens its prototype, when it is a page, from the request', async () => {
+    detail9 = { ...WAITING, prototypes: [{ round: 2, version: 3, html: 'p2.html', summary: 'La página.', messageId: 3, at: at(100) }] };
+
+    const { container } = show(<Request n={9} />);
+    await screen.findByText('¿Se hace este cambio?');
+
+    expect(container.querySelector('.pd-proto')?.textContent).toContain('v3');
+    expect(container.querySelector('.pd-proto a')?.getAttribute('href')).toBe('/api/requests/8/prototypes/2/page');
   });
 
   it('follows a request, to see to it later from the sidebar', async () => {

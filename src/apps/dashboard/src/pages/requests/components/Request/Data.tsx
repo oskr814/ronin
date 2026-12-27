@@ -1,12 +1,11 @@
 import { useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { hhmm, when } from '@apps/dashboard/src/lib/format.js';
-import { duration, runTook, typeName } from '@apps/dashboard/src/lib/runs.js';
 import { issueUrl, prUrl, REPRODUCTIONS, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
 
-// The request's facts beside its tabs: who asked, its app, its issue and
-// PR, its runs with how long they took, and the mails it sent.
-export function Side({ d }: { d: Detail }) {
+// The request's facts, folded: who asked, its app, its issue and PR, and
+// the mails it sent.
+export function Data({ d }: { d: Detail }) {
   const shell = useShell();
   const w = useWords()(d.repo);
   const mails = d.activity.entries.flatMap((e) => (e.type === 'event' && e.event.kind === 'mail' ? [{ at: e.at, event: e.event }] : []));
@@ -21,9 +20,8 @@ export function Side({ d }: { d: Detail }) {
     </>
   );
   return (
-    <div className="pd-side">
-      <div className="pd-card">
-        <h3>Pedido</h3>
+    <div className="pd-data">
+      <div>
         <dl className="kv">
           <dt>Quién</dt>
           <dd>
@@ -86,33 +84,9 @@ export function Side({ d }: { d: Detail }) {
           )}
         </dl>
       </div>
-      <div className="pd-card">
-        <h3>Corridas</h3>
-        {d.runs.length ? (
-          <div className="pd-runs">
-            {d.runs
-              .slice()
-              .reverse()
-              .map((run) => (
-                <div key={run.runId}>
-                  <span>{typeName(run.taskType)}</span>
-                  <span>{runTook(run)}</span>
-                </div>
-              ))}
-            <div className="tot">
-              <span>
-                {d.runs.length} {d.runs.length === 1 ? 'corrida' : 'corridas'}
-              </span>
-              <span>{duration(d.runs.reduce((total, run) => total + (run.durationMs ?? 0), 0))}</span>
-            </div>
-          </div>
-        ) : (
-          <p className="m">Ninguna en los últimos 14 días.</p>
-        )}
-      </div>
       {mails.length > 0 && (
-        <div className="pd-card">
-          <h3>Correos</h3>
+        <div>
+          <h4>Correos</h4>
           <div className="pd-mails">
             {mails.map((e, i) => (
               <div key={i} className={e.event.ok ? '' : 'bad'}>

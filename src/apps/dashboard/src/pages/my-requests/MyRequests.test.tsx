@@ -178,12 +178,32 @@ describe('the requests of who has the role Pedidos', () => {
     const chips = document.querySelectorAll('.pd-head .chip').length;
     const side = [...document.querySelectorAll('.side .item')].map((el) => [el.querySelector('.t')!.textContent, el.querySelector('.sub')!.textContent]);
 
-    expect(busy).toBe('5Desarrollo');
+    expect(busy).toBe('3Desarrollo');
     expect(chips).toBe(0);
     expect(side).toEqual([
       ['Pedido 1', 'P-1· Por publicar'],
       ['Pedido 2', 'P-2· En desarrollo, 1 de 3'],
     ]);
+  });
+
+  it('has the page of the team with only its history folded, what was asked and what was agreed', async () => {
+    // Arrange
+    const understood = { decisions: [{ topic: 'Estados', decision: 'Vencidos' }], out: [], team: ['Quién lo ve'] };
+    requests = [request(2, 'awaiting-dev', { messages: [message(1, 'person', 'Un filtro de estados'), message(2, 'ronin', 'Esto entendí.', { understood })] })];
+    open('/pedidos/2');
+    await screen.findByText('El equipo revisa tu pedido');
+
+    // Act
+    const folds = [...document.querySelectorAll('.pd-folds h2')].map((x) => x.textContent);
+    const folded = document.querySelector('.mr-log');
+    fireEvent.click(screen.getByRole('button', { name: /^Historial/ }));
+
+    // Assert
+    expect(document.querySelector('.pd-asks')?.textContent).toBe('Un filtro de estados');
+    expect([...document.querySelectorAll('.pd-agreed dl > div')].map((x) => x.textContent)).toEqual(['EstadosVencidos', 'Lo decide el equipoQuién lo ve']);
+    expect(folds).toEqual(['HistorialAbriste el pedido']);
+    expect(folded).toBeNull();
+    expect(document.querySelectorAll('.mr-log li')).toHaveLength(1);
   });
 
   it('approves the prototype, once confirmed', async () => {

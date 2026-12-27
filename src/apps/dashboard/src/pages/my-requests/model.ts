@@ -114,53 +114,9 @@ export function turnsOf(rows: Array<Pick<Row, 'turn'>>): string | null {
   return n ? (n === 1 ? '1 te toca a ti' : `${n} te tocan a ti`) : null;
 }
 
-// The six steps, which one it's on and how.
-export interface Stage {
-  cur: number;
-  tone: string;
-  labels: string[];
-  busy: boolean;
-}
-const ADVANCED = { working: 4, review: 4, merged: 5, live: 6, ended: 6 };
-export function stageOf(r: Pick<Row, 'status' | 'kind' | 'worded' | 'advance'>): Stage {
-  const shown = r.kind === 'error' ? 'Reproducción' : r.kind === 'big' ? 'Lo acordado' : r.worded ? 'Propuesta' : 'Prototipo';
-  const labels = ['Pedido', 'Detalles', shown, 'Equipo', 'Desarrollo', 'Publicado'];
-  const at: Record<string, number> = {
-    confirming: 2,
-    minor: 2,
-    proposed: 2,
-    reproducing: 2,
-    'awaiting-dev': 3,
-    big: 3,
-    declined: 3,
-    approved: 4,
-    fixing: 4,
-    done: 6,
-    resolved: 6,
-  };
-
-  const cur = r.advance ? ADVANCED[r.advance.state] : (at[r.status] ?? 1);
-
-  return { cur, tone: r.status === 'declined' ? 'crit' : statusOf(r)[0], labels, busy: isWorked(r) };
-}
-
 // The questions on screen: the last message's with some, while it waits for them.
 export const openQuestions = (d: Pick<Detail, 'status' | 'messages'>): NonNullable<AskMessage['questions']> =>
   d.status === 'interviewing' ? (d.messages.filter((m) => m.from === 'ronin').at(-1)?.questions ?? []) : [];
-
-export const summaryRows = (u: NonNullable<AskMessage['understood']>): Array<[string, string]> => [
-  ...u.decisions.map((x): [string, string] => [x.topic, x.decision]),
-  ...(u.team.length ? [['Lo decide el equipo', u.team.join(' · ')] as [string, string]] : []),
-  ...(u.out.length ? [['Queda fuera', u.out.join(' · ')] as [string, string]] : []),
-];
-
-// What was agreed: the last summary, or, without one, the answers given.
-export function agreed(d: Pick<Detail, 'messages'>): Array<[string, string]> {
-  const summary = d.messages.filter((m) => m.understood).at(-1)?.understood;
-  if (summary) return summaryRows(summary);
-
-  return d.messages.flatMap((m) => (m.answers ?? []).map((a): [string, string] => [a.question, a.unsure ? 'Lo decide el equipo' : a.answer]));
-}
 
 const HISTORY: Record<Detail['history'][number]['step'], string> = {
   opened: 'Abriste el pedido',

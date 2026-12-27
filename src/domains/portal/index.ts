@@ -4,6 +4,7 @@
 // test/structure.test.ts fails on an import that this list doesn't have.
 
 export { createAccount, editAccount, portalAdminView, sendAccountLink } from './admin.js';
+export { advancesOf } from './advance.js';
 export { decisionScope, isOpen, requestDetail, requestImage, requestPage, requestPatch, requestRow, withTeamPr } from './board.js';
 export { decidableBig, devDecide, parseDevDecision, specGoingOn, takenDirect } from './dev-decision.js';
 export { expirePortalRequests } from './expire.js';

@@ -23,8 +23,8 @@ export const paragraphs = (text: string) =>
     .filter(Boolean);
 
 // What the decision reads from a request: what ronin made (the last
-// reproduction or prototype), since when it waits, what the person asked,
-// its tests and what to decide before approving.
+// reproduction or prototype), since when it waits, its
+// tests and what to decide before approving.
 export function facts(d: Detail) {
   const who = firstName(d.person);
   const big = d.status === 'big';
@@ -45,8 +45,6 @@ export function facts(d: Detail) {
           : [],
       )
       .at(-1) ?? made?.at;
-  // What the person asked: their first message, and what they wrote to ronin since.
-  const asked = d.messages.filter((m) => m.from === 'person' && m.to !== 'team' && (m.text || m.images.length));
   const tests = [
     ...(repro?.test
       ? [
@@ -65,7 +63,7 @@ export function facts(d: Detail) {
   // answer it (#1467). A big one's goes in its issue, for its spec.
   const asks = [...(team?.decide ?? []), ...(big ? [] : (d.undecided ?? []))];
 
-  return { who, big, issue, repro, made, team, shown, since, asked, tests, passed, failed, scope, asks };
+  return { who, big, issue, repro, made, team, shown, since, tests, passed, failed, scope, asks };
 }
 
 export type Facts = ReturnType<typeof facts>;

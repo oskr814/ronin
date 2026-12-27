@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { showChat } from '@apps/dashboard/src/shell/state/chat.js';
+import { agreed } from '@apps/dashboard/src/pages/requests/agreed.js';
+import { AgreedIn } from '@apps/dashboard/src/pages/requests/components/page/Agreed.js';
 import type { Detail, Me } from '../api.js';
 import { teamAsks } from '../model.js';
 import { DecisionButtons, type Deciding } from './Decide.js';
@@ -14,6 +16,7 @@ export function Now({ d, mails, chatShown, onDecide }: { d: Detail; mails: Me['m
       <div className="k">{k}</div>
       <div className="t">{title}</div>
       <div className="d">{text}</div>
+      {d.status !== 'confirming' && <AgreedIn rows={agreed(d)} />}
       {acts && <div className="acts">{acts}</div>}
     </div>
   );
@@ -63,7 +66,7 @@ export function Now({ d, mails, chatShown, onDecide }: { d: Detail; mails: Me['m
         'waiting',
         mine,
         '¿Así te sirve?',
-        `${d.worded ? 'La propuesta' : 'El prototipo'} está en el chat.${d.adjustmentsLeft > 0 ? ' Si algo no te convence, se puede pedir un cambio ahí.' : ''}`,
+        `${d.worded ? 'La propuesta está en el chat.' : 'El prototipo se abre desde aquí o desde el chat.'}${d.adjustmentsLeft > 0 ? ' Si algo no te convence, se puede pedir un cambio ahí.' : ''}`,
         <DecisionButtons onDecide={onDecide} />,
       );
     case 'awaiting-dev':

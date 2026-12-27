@@ -5,9 +5,10 @@ import type { Message, MessageStatus } from '@ui/components/conversation/types.j
 import { cleanMarkdown } from '@ui/markdown.js';
 import { Pairs } from '@apps/dashboard/src/pages/requests/components/Pairs.js';
 import { WORKING, type AskMessage, type Detail } from '../api.js';
-import { hhmm, summaryRows } from '../model.js';
+import { hhmm } from '../model.js';
+import { summaryRows } from '@apps/dashboard/src/pages/requests/agreed.js';
 import type { Sent } from '../useSent.js';
-import { Agreed } from './Agreed.js';
+import { Agreed } from '@apps/dashboard/src/pages/requests/components/page/Agreed.js';
 import { Questions } from './Questions.js';
 import { SameButtons, Similar } from './Similar.js';
 import { Zoom } from './Zoom.js';
