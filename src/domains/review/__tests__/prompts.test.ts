@@ -10,6 +10,8 @@ import { useTestDb } from '@platform/db/use-test-db.js';
 // The quotas, the locks and the runs are in the database (#831).
 useTestDb(['quotas', 'repo_state', 'locks', 'lock_waits', 'runs']);
 
+// The checkout here is a made-up path.
+vi.mock('@platform/agents/project-files.js', () => ({ removeProjectFiles: async () => {} }));
 vi.mock('@platform/config/config.js', () => ({
   config: {
     worktreeBaseRef: 'origin/main',
