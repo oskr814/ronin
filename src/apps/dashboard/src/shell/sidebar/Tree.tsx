@@ -22,6 +22,7 @@ import {
 import { Following } from './Following.js';
 import { itemRef } from './itemText.js';
 import { ItemRow } from './ItemRow.js';
+import { GroupHead } from './Rows.js';
 import { isListed, listedProjects } from './listed.js';
 import { projectItems } from '@apps/dashboard/src/lib/projects.js';
 import { XplRow } from './XplRow.js';
@@ -150,10 +151,7 @@ export function Tree() {
         const groups = projects.filter((p) => p.repo === repo && !p.finished && projectShown(p));
         return (
           <Fragment key={repo}>
-            <div className="grp">
-              <span className="sq" style={{ background: repoColor(repo) }} />
-              <b>{repoShort(repo)}</b>
-              <span className="n">{items.length + groups.length}</span>
+            <GroupHead color={repoColor(repo)} name={repoShort(repo)} count={items.length + groups.length}>
               {canDo(repo, 'acciones') ? (
                 <button
                   className="grp-add"
@@ -167,7 +165,7 @@ export function Tree() {
                   </svg>
                 </button>
               ) : null}
-            </div>
+            </GroupHead>
             {groups.map((p) => (
               <ProjectRow key={p.id} project={p} />
             ))}

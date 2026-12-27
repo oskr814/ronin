@@ -46,6 +46,7 @@ const { listMessages, openConversation } = await import('@domains/chat/store.js'
 const { getDb } = await import('@platform/db/db.js');
 const { canReplyToTeam, replyToTeam, seenByTeam, writeToPerson } = await import('../team-conversation.js');
 const { requestRow, waitsOn } = await import('../board.js');
+const { otherView, summaryView } = await import('../person-view.js');
 
 const PNG = { ext: 'png' as const, data: Buffer.from('x') };
 
@@ -134,6 +135,27 @@ describe('the team and the person write to each other (#353)', () => {
     });
     await writeToPerson(n, { text: 'x', images: [], by: 'ana-dev' }).catch(() => {});
     expect(await row()).toBeNull();
+  });
+
+  it("the person's list has it as theirs, with what the team wrote, until they answer", async () => {
+    const n = await teams({ issue: { number: 32, url: 'u' } });
+    const seen = async () => {
+      const { turn, asked } = summaryView((await getRequest(n))!, undefined);
+
+      return { turn, asked };
+    };
+
+    const before = await seen();
+    await writeToPerson(n, { text: 'Falta un dato. ¿Lo necesitas **por sucursal**? Gracias.', images: [], by: 'ana-dev' });
+    const written = await seen();
+    const read = otherView((await getRequest(n))!, undefined, { id: 'otra', asker: 'Ana' });
+    await replyToTeam(n, 'Sí.', []);
+    const answered = await seen();
+
+    expect(before).toEqual({ turn: false, asked: null });
+    expect(written).toEqual({ turn: true, asked: '¿Lo necesitas por sucursal?' });
+    expect(read.turn).toBe(false);
+    expect(answered).toEqual({ turn: false, asked: null });
   });
 
   it('only while the team has it, and the person only answers once the team wrote', async () => {

@@ -67,7 +67,7 @@ export function route(): Route {
     // A request's page leaves the chat beside it: it's decided there too (#1467).
     return S.page === 'pedido'
       ? { page: 'request', props: { ...S.ped }, title: `Pedido P-${S.ped.n}`, wide: false }
-      : { page: 'requests', props: {}, title: 'Portal de pedidos', wide: false };
+      : { page: 'requests', props: {}, title: 'Pedidos', wide: false };
   }
   if (!item && (S.page === 'reuniones' || S.page === 'reunion')) {
     return S.page === 'reunion'

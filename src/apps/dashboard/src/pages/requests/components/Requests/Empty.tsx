@@ -46,6 +46,8 @@ export function Empty({
           </button>
           .
         </>
+      ) : filter === 'turn' && !q.trim() ? (
+        'Nada espera por ti.'
       ) : (
         'Ningún pedido aquí.'
       )}

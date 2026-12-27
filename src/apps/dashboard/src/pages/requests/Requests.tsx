@@ -9,11 +9,12 @@ import { Empty } from './components/Requests/Empty.js';
 import { Filters, type Filter } from './components/Requests/Filters.js';
 import { PAGE, Pager } from './components/Requests/Pager.js';
 import { PortalTabs } from './components/Requests/PortalTabs.js';
+import { turnFirst } from './components/Requests/RequestsTable.js';
 import { Search } from './components/Requests/Search.js';
 import { Table } from './components/Requests/Table.js';
 import { CLOSED, EVERY_MS, matchesRequest, type Row } from './model.js';
 
-// Pedidos del portal (#132): what people ask through the portal and where
+// Pedidos (#132): what people ask through the portal and where
 // each request stands, for anyone who sees its repo. The accounts are in
 // Ajustes → Usuarios (#174), for admins only.
 
@@ -35,10 +36,7 @@ export function Requests() {
 
   const head = (
     <>
-      <h1>Portal de pedidos</h1>
-      <p className="lead">
-        Lo que la gente pide desde el portal y en qué va cada pedido: la conversación, lo que se hizo, y el issue y {common.change.the} cuando los hay.
-      </p>
+      <h1>Pedidos</h1>
       <PortalTabs />
     </>
   );
@@ -52,8 +50,13 @@ export function Requests() {
       </div>
     );
   }
-  const list = q.trim() ? loaded.filter((p) => matchesRequest(p, q)) : loaded;
+  const list = turnFirst(
+    q.trim() ? loaded.filter((p) => matchesRequest(p, q)) : loaded,
+    (p) => Boolean(p.priority),
+    (p) => p.lastAt,
+  );
   const groups: Record<Filter, Row[]> = {
+    turn: list.filter((p) => p.turn),
     pend: list.filter((p) => !CLOSED.includes(p.status)),
     todos: list,
     // Prioritarios (#430): the server sends them first while open.

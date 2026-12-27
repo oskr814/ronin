@@ -27,6 +27,9 @@ const request = (number: number, status: string, over = {}) => ({
   cancellable: true,
   prioritized: false,
   replyToTeam: false,
+  turn: ['asking', 'interviewing', 'confirming', 'proposed'].includes(status),
+  asked: null as string | null,
+  questions: 0,
   adjustmentsLeft: 2,
   interview: { round: 1, rounds: 2, correctionsLeft: 2 },
   createdAt: at,
@@ -173,13 +176,13 @@ describe('the requests of who has the role Pedidos', () => {
     await screen.findByText('Se está haciendo el cambio, en 3 partes');
     const busy = document.querySelector('.pd-steps .working')?.textContent;
     const chips = document.querySelectorAll('.pd-head .chip').length;
-    const side = [...document.querySelectorAll('.side .item')].map((el) => [el.querySelector('.t')!.textContent, el.querySelector('.last')!.textContent]);
+    const side = [...document.querySelectorAll('.side .item')].map((el) => [el.querySelector('.t')!.textContent, el.querySelector('.sub')!.textContent]);
 
     expect(busy).toBe('5Desarrollo');
     expect(chips).toBe(0);
     expect(side).toEqual([
-      ['Pedido 1', 'Por publicar'],
-      ['Pedido 2', 'En desarrollo, 1 de 3'],
+      ['Pedido 1', 'P-1· Por publicar'],
+      ['Pedido 2', 'P-2· En desarrollo, 1 de 3'],
     ]);
   });
 
@@ -331,8 +334,59 @@ describe('the requests of who has the role Pedidos', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'P-2 · Pedido 2' }));
 
     expect(location.pathname).toBe('/pedidos/2');
-    expect(screen.getByRole('button', { name: 'Mis pedidos (2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pedidos (2): 2 te tocan a ti' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Desplegar la barra lateral' })).toBeTruthy();
+  });
+
+  it('marks what is theirs to do, above the rest, with what is asked', async () => {
+    requests = [
+      request(9, 'awaiting-dev'),
+      request(8, 'big', { turn: true, replyToTeam: true, asked: '¿Con o sin impuestos?' }),
+      request(7, 'asking', { asked: '¿En qué pantalla?', updatedAt: '2026-12-19T15:00:00.000Z' }),
+    ];
+    const { unmount } = open('/');
+    const table = within(await screen.findByRole('table'));
+
+    const listed = table
+      .getAllByRole('row')
+      .slice(1)
+      .map((tr) => [tr.querySelector('.pn')?.textContent, tr.classList.contains('turn'), tr.querySelector('.pd-asked')?.textContent]);
+    fireEvent.click(screen.getByRole('button', { name: /^Te toca a ti/ }));
+
+    expect(listed).toEqual([
+      ['P-7', true, '¿En qué pantalla?'],
+      ['P-8', true, '«¿Con o sin impuestos?»'],
+      ['P-9', false, undefined],
+    ]);
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    expect(document.title).toBe('(2) Pedidos');
+    unmount();
+    expect(document.title).not.toContain('(2)');
+  });
+
+  it('no longer says the team wrote once they answered it', async () => {
+    requests = [request(8, 'big', { replyToTeam: true, advance: null })];
+    open('/pedidos/8');
+
+    await screen.findByText('Conversación');
+
+    expect(screen.queryByText('El equipo te escribió')).toBeNull();
+    expect(document.querySelector('.pd-head .chip')?.textContent).toBe('Lo define el equipo');
+  });
+
+  it('has in its menu the open ones by application, and the number does not change with what is theirs to do', async () => {
+    requests = [request(5, 'asking', { app: 'webapp' }), request(4, 'approved'), request(3, 'done')];
+    open('/');
+    const menu = within(await screen.findByRole('complementary', { name: 'Pedidos' }));
+    const said = () => document.querySelector('#quick button')?.textContent;
+    const before = [said(), menu.queryByRole('img', { name: '1 te toca a ti' }) !== null];
+
+    fireEvent.click(menu.getByRole('button', { name: /Pedido 4/ }));
+
+    expect(before).toEqual(['Pedidos2', true]);
+    expect([...document.querySelectorAll('.tree .grp b')].map((b) => b.textContent)).toEqual(['Backoffice', 'Tienda en línea']);
+    expect(menu.queryByRole('button', { name: /Pedido 3/ })).toBeNull();
+    expect(location.pathname).toBe('/pedidos/4');
   });
 
   it('shows the request as it is now when a message is refused, and keeps what was written', async () => {

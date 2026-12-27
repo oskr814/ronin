@@ -17,7 +17,7 @@ El portal, en la URL pública que se configura con `PORTAL_URL`, es para que la 
 
 3. **Si es chico, se lo propone:** con un prototipo cuando una imagen ayuda a decidir (algo que cambia en una pantalla), o solo en palabras cuando la propuesta basta (una regla, un filtro, un cálculo, un texto exacto, qué opciones salen en una lista). El prototipo son capturas del antes y el después, con la aplicación levantada y un cambio borrador: un par por cada cosa que cambia, sin pares donde nada cambia ni el mismo cambio repetido en varias pantallas. La persona aprueba la propuesta, pide un ajuste (hasta 3 propuestas en total, con o sin prototipo) o elige *No me sirve*.
 
-4. **Aprobado por la persona, lo decide un dev.** ronin todavía no hace el cambio: en la lista, el pedido dice **Decidir si se hace** (o **Decidir el arreglo**), en índigo, y al equipo del repositorio le llega un correo. En la ficha, *Ahora* muestra solo lo que hace falta para decidir:
+4. **Aprobado por la persona, lo decide un dev.** ronin todavía no hace el cambio: en la lista, el pedido dice **Decidir si se hace** (o **Decidir el arreglo**), en ámbar para quien puede decidirlo, y al equipo del repositorio le llega un correo. En la ficha, *Ahora* muestra solo lo que hace falta para decidir:
    - **qué cambia,** en palabras simples, con las capturas del antes y el después en miniatura. Un clic las abre para [compararlas](#comparar-el-antes-y-el-después). Si la persona aprobó la propuesta sin prototipo, no hay capturas ni diff: el diff aparece en el pull request;
    - **antes de aprobar:** lo que el dev tiene que decidir, si ronin dejó algo, con un campo para responder cada punto. Es opcional: al aprobar, las respuestas van en el issue y ronin las sigue al hacer el cambio, aunque no coincidan con el borrador. Lo que quede sin responder, lo hace como propuso;
    - **una línea de alcance y pruebas:** las áreas, cuántos archivos, las líneas agregadas y quitadas, cuántas pruebas pasaron y cuántas no se corrieron o fallaron;
@@ -49,7 +49,7 @@ El portal, en la URL pública que se configura con `PORTAL_URL`, es para que la 
 
 Con el rol [Pedidos](/ronin/operar/portal/#pedidos-en-el-tablero-experimental), la persona entra al tablero y pide ahí. El recorrido es el de arriba; esto es lo que cambia para ella:
 
-- **Pedir algo** es escribirlo en el chat junto a la lista; en el teléfono, en la caja al pie. La aplicación sale de lo que escribe y, si no queda claro, se le pregunta. Si solo era una pregunta, se responde ahí mismo y no se abre un pedido: queda en el reloj del chat, y no aparece en *Mis pedidos* ni en la lista del equipo, ni cuenta en el tope del día.
+- **Pedir algo** es escribirlo en el chat junto a la lista; en el teléfono, en la caja al pie. La aplicación sale de lo que escribe y, si no queda claro, se le pregunta. Si solo era una pregunta, se responde ahí mismo y no se abre un pedido: queda en el reloj del chat, y no aparece en su lista ni en la del equipo, ni cuenta en el tope del día.
 - **Si ya se pidió algo parecido,** la respuesta es una lista con esos pedidos, propios y de otras personas, con su estado y un enlace a cada uno. **No es ninguno** sigue con el pedido; **Ya está pedido** termina ahí, sin abrir otro. También se puede preguntar («¿ya hay algún pedido de las facturas?»). Solo salen los de las aplicaciones en las que esa persona puede pedir.
 - **El pedido de otra persona** se abre completo, con su conversación y sus capturas, solo para leerlo. **Avisarme cuando esté** manda un correo cuando llegue a la aplicación.
 - **El chat** se abre a **Pantalla completa** con el botón de su cabecera (en el teléfono ya la ocupa), y `.` lo muestra o lo oculta. En una ventana angosta se abre encima de la página. La barra lateral se pliega con « o `[`. Lo que se deja escrito, con sus capturas, sigue en la caja al volver de otra página.
@@ -58,13 +58,15 @@ Con el rol [Pedidos](/ronin/operar/portal/#pedidos-en-el-tablero-experimental), 
   - **Detener** la respuesta, con el botón redondo de la caja vacía. El pedido queda *Detenido* hasta que se escriba cómo seguir; si había un prototipo por decidir, vuelve a estar por decidir;
   - **Editar** lo recién enviado, durante unos segundos (o con `Esc`): vuelve a la caja sin que nadie lo lea. Si con ese mensaje se abría el pedido, no se abre ni cuenta en el tope del día.
 - **Pedir varias cosas a la vez:** el reloj de arriba del chat abre *Tus pedidos*, con **Nuevo pedido** primero. El que estaba sigue en curso, y desde ahí mismo se vuelve a él. Se trabaja en hasta 3 pedidos de cada persona a la vez, o los que diga *Pedidos a la vez* en [Ajustes → General](/ronin/operar/ajustes/); los que esperan su respuesta o al equipo no cuentan. Con el máximo, la caja lo avisa y guarda lo escrito hasta que termine uno.
-- **Buscar un pedido** se hace arriba de *Mis pedidos*, por número, título o aplicación.
+- **El menú** es el del tablero, con lo que esa persona puede ver: *Pedidos*, *Novedades* y, debajo, sus pedidos abiertos por aplicación. El número de *Pedidos* cuenta los abiertos, y un punto ámbar a su lado avisa que alguno espera por ella.
+- **Lo que le toca** va primero en la lista, con una marca ámbar y lo que se le preguntó, y tiene su filtro, *Te toca a ti*. El nombre de la pestaña del navegador dice cuántos son: *(2) Pedidos*.
+- **Buscar un pedido** se hace arriba de la lista, por número, título o aplicación.
 - **Las preguntas** van por pasos, con sus opciones, y cualquiera se puede dejar sin responder.
 - **La página de un pedido** dice en qué va, qué sigue, lo acordado y la actividad, con la conversación al lado.
 - **Cuando el equipo lo toma,** también si es un pedido grande, se ve cómo avanza, sin hablar de issues ni de pull requests:
   - **En desarrollo:** el paso gira mientras se trabaja. Si va en varias partes, dice cuántas están hechas (*1 de 3*);
   - **En revisión:** el cambio está hecho y el equipo lo revisa;
-  - **Por publicar:** está aprobado y todavía no se ve en la aplicación. El pedido sigue en *En curso*;
+  - **Por publicar:** está aprobado y todavía no se ve en la aplicación. El pedido sigue entre los abiertos;
   - **Publicado:** ya está en la aplicación.
 
   Si el repositorio no registra despliegues, el pedido termina en **Listo** al aprobarse el cambio.
@@ -209,7 +211,7 @@ docker compose exec runner rm /data/knowledge/<repo>/bitacora.json   # la del re
 
 ## Los pedidos en el tablero
 
-**Pedidos del portal** (`/pedidos`) muestra los pedidos de los repositorios que ves. En la barra lateral, el issue de un pedido en curso lleva su número (**P-n**); un pedido sin issue solo está aquí.
+**Pedidos** (`/pedidos`) muestra los pedidos de los repositorios que ves. Lo que puedes decidir, y lo que la persona te respondió, va primero, con una marca ámbar y su filtro, *Te toca a ti*; los [prioritarios](#pedidos-prioritarios) abiertos siguen arriba. En la barra lateral, el número cuenta los abiertos y un punto ámbar avisa que alguno te toca. Hace falta el permiso para las acciones del repositorio. En la barra lateral, el issue de un pedido en curso lleva su número (**P-n**); un pedido sin issue solo está aquí.
 
 - **La lista** dice en qué está cada pedido y a quién espera: a **la persona** (responder, contestar la entrevista, confirmar su resumen o decidir sobre la propuesta o el prototipo), a **ronin** (leerlo, prototipar, abrir el issue o hacer el cambio) o al **equipo** (decidir si se hace, su issue, o aprobar el pull request). Abre en *Pendientes*, con filtros por a quién espera, *Cerrados* y *Todos*, de 25 en 25. **El buscador** de arriba filtra por número (`P-12`), título, persona, aplicación, issue (`#109` o `RED-12`) o pull request (`#220`); con varias palabras, tienen que estar todas. Los filtros cuentan lo que coincide.
 - **La ficha de un pedido** (`/pedidos/<n>`):
@@ -233,4 +235,4 @@ Los pedidos anteriores al 17 de octubre de 2026 no guardaban su historial de eve
 - **Un pedido grande no se cerró al cerrar su issue:** los pedidos cuyo issue se abrió en GitHub antes de que ronin siguiera cada pedido por su trabajo (diciembre de 2026) ya no se cierran solos. Ciérralo desde su ficha, con **No hacerlo** o **Cerrar pedido**.
 - **La persona tenía el portal abierto durante un despliegue:** la página se recarga sola en cuanto le pregunta algo al servidor. Si estaba escribiendo, le muestra *Hay una versión nueva del portal* con un botón para recargar.
 - **La persona dice que no le llegó un correo:** la actividad y la columna de la derecha muestran cada correo y si salió. Los que fallan quedan también en el log del tick.
-- **No aparece *Pedidos del portal*:** solo aparece si hay pedidos en algún repositorio que ves, o si eres administrador.
+- **No aparece *Pedidos* en la barra lateral:** solo aparece si hay pedidos en algún repositorio que ves, o si eres administrador.

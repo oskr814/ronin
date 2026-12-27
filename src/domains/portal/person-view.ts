@@ -2,6 +2,7 @@ import type { Advance } from './advance.js';
 import { MAX_CORRECTIONS, MAX_ROUNDS } from './interview.js';
 import { personHistory } from './person-history.js';
 import { activePriority, CANCELLABLE, changingLive, MAX_PROTOTYPES, pageOf, pointedAt, roundsSinceRedirect, takeBack, WORKING } from './requests-rules.js';
+import { teamWrote, waitsOn } from './board.js';
 import { canReplyToTeam } from './team-conversation.js';
 import { asksIfSame, followable } from './similar.js';
 import type { PortalApp, PortalRequest } from './types.js';
@@ -69,6 +70,8 @@ export function personView(r: PortalRequest, app: PortalApp | undefined, { doing
     expired: expiredHow(r),
     // Whether they can answer the team now (#353): the team has it and wrote to them.
     replyToTeam: canReplyToTeam(r),
+    // It's theirs to answer or decide: what their list and their menu mark.
+    turn: waitsOn(r) === 'person' || teamWrote(r) !== null,
     // Approved as prioritario (#430): why, and whether the team took it away.
     priority: r.priority
       ? {
@@ -122,9 +125,25 @@ export function personView(r: PortalRequest, app: PortalApp | undefined, { doing
   };
 }
 
+const ASKED_MAX = 200;
+
+// What was asked of them, for their list: the question itself when the
+// message has one, or what the team wrote.
+function askedOf(r: PortalRequest): string | null {
+  const byTeam = teamWrote(r) !== null;
+  if (!byTeam && r.status !== 'asking') return null;
+
+  const text = r.messages.filter((m) => m.from === (byTeam ? 'team' : 'ronin')).at(-1)?.text ?? '';
+  const line = (text.match(/¿[^?¿]*\?/g)?.at(-1) ?? text).replace(/[*`_]/g, '').replace(/\s+/g, ' ').trim();
+
+  return line.length > ASKED_MAX ? `${line.slice(0, ASKED_MAX - 1).trimEnd()}…` : line || null;
+}
+
 export function summaryView(r: PortalRequest, app: PortalApp | undefined, advance: Advance | null = null) {
   const { messages, history: _history, ...rest } = personView(r, app, { advance });
-  return { ...rest, messages: messages.length };
+  const questions = r.status === 'interviewing' ? (messages.filter((m) => m.from === 'ronin').at(-1)?.questions?.length ?? 0) : 0;
+
+  return { ...rest, messages: messages.length, asked: askedOf(r), questions };
 }
 
 // Another person's request, to understand what was asked (#1467): the same,
@@ -138,6 +157,7 @@ export function otherView(r: PortalRequest, app: PortalApp | undefined, reader: 
     asksIfSame: false,
     cancellable: false,
     replyToTeam: false,
+    turn: false,
     priority: null,
     adjustmentsLeft: 0,
     prototype: null,

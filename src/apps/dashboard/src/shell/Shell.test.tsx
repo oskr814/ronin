@@ -200,7 +200,7 @@ describe('the shell, in React', () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole('heading', { name: 'Mis pedidos' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Pedidos' })).toBeTruthy();
     expect(view.container.querySelectorAll('#shell')).toHaveLength(1);
     expect(gets.filter((path) => path !== '/api/auth/me' && !path.startsWith('/api/portal/'))).toEqual([]);
   });

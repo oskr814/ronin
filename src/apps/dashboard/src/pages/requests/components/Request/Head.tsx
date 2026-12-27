@@ -17,7 +17,7 @@ export function Head({ d }: { d: Detail }) {
     <div className="head pd-head">
       <div className="crumb">
         <button className="link" onClick={() => shell.openRequests()}>
-          Portal de pedidos
+          Pedidos
         </button>{' '}
         / <i style={{ background: repoColor(d.repo) }} />
         {repoShort(d.repo)} · {d.appName}

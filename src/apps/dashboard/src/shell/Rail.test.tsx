@@ -93,7 +93,7 @@ describe('the sidebar, folded (#1077)', () => {
     ).toEqual([
       'ronin: desplegar la barra lateral',
       'Hoy',
-      'Pedidos del portal',
+      'Pedidos',
       'Reuniones (2)',
       'Métricas',
       'El total no suma el envío',

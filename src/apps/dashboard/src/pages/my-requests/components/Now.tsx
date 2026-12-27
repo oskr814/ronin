@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { showChat } from '@apps/dashboard/src/shell/state/chat.js';
 import type { Detail, Me } from '../api.js';
+import { teamAsks } from '../model.js';
 import { DecisionButtons, type Deciding } from './Decide.js';
 
 type Card = (cls: string, k: ReactNode, title: string, text: string, acts?: ReactNode) => ReactNode;
@@ -28,7 +29,7 @@ export function Now({ d, mails, chatShown, onDecide }: { d: Detail; mails: Me['m
       Ir al chat
     </button>
   );
-  if (d.replyToTeam) return card('waiting', team, 'El equipo te escribió', 'Su mensaje está en el chat. Se le puede responder ahí mismo.', toChat);
+  if (teamAsks(d)) return card('waiting', team, 'El equipo te escribió', 'Su mensaje está en el chat. Se le puede responder ahí mismo.', toChat);
 
   if (d.stopped) return card('waiting', mine, 'Se detuvo', 'Se puede seguir desde el chat, o cancelar el pedido.', toChat);
 

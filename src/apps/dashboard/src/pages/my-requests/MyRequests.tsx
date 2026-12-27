@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { ChatOpen } from '@apps/dashboard/src/shell/context/ChatOpen.js';
 import { S } from '@apps/dashboard/src/shell/state/store.js';
 import { chatClass, chatOverlays, chatShown, focusText, hideChat, showChat, uncoverPage } from '@apps/dashboard/src/shell/state/chat.js';
+import { TurnDot } from '@apps/dashboard/src/shell/sidebar/QuickList.js';
 import { useMe, useRequest, useRequests } from './api.js';
-import { MINE } from './model.js';
+import { MINE, turnsOf } from './model.js';
 import { usePlace } from './path.js';
 import { useTalk } from './talk.js';
 import { useKeys } from './useKeys.js';
@@ -16,7 +17,7 @@ import { Request } from './components/Request.js';
 import { Side } from './components/Side.js';
 import { Updates } from './components/Updates.js';
 
-const TITLE = { list: 'Mis pedidos', updates: 'Novedades' };
+const TITLE = { list: 'Pedidos', updates: 'Novedades' };
 
 // The dashboard of whoever has the role Pedidos (#1467), experimental: the
 // same shell, with only their requests and Novedades, and the conversation
@@ -78,10 +79,20 @@ export function MyRequests() {
     if (chatOverlays(false)) showChat(false);
   }, [talking, setTalk, navigate]);
 
+  // Another tab open: how many are theirs to do, in this one's name.
+  const waiting = (list.data ?? []).filter((r) => r.turn && !r.talk).length;
+  useEffect(() => {
+    const name = document.title;
+    if (waiting) document.title = `(${waiting}) Pedidos`;
+
+    return () => void (document.title = name);
+  }, [waiting]);
+
   if (!me) return null;
 
   const rows = list.data ?? [];
   const asked = rows.filter((r) => !r.talk);
+  const turns = turnsOf(asked);
   const talks = place.page !== 'updates';
   const shown = talks && chatShown(false);
   const others = {
@@ -113,6 +124,7 @@ export function MyRequests() {
               <path d={n === null ? 'M4 6h16M4 12h16M4 18h16' : 'm15 18-6-6 6-6'} />
             </svg>
             <span>{place.page === 'request' ? `P-${place.n}` : TITLE[place.page]}</span>
+            {turns && <TurnDot says={turns} />}
           </button>
           {place.page === 'updates' ? (
             <Updates />

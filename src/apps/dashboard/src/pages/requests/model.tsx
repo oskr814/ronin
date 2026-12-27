@@ -2,7 +2,7 @@ import type { RequestDetail, RequestRow } from '@apps/dashboard/src/api.js';
 import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
-import { MiniSteps, Steps } from './components/Steps.js';
+import { Steps } from './components/Steps.js';
 import { githubWebUrl } from '@apps/dashboard/src/lib/github-web.js';
 
 // What the list and a request's page share: the states, the steps a request
@@ -27,7 +27,7 @@ export const STATUS: Record<string, [string, string]> = {
   confirming: ['warn', 'Espera que confirme'],
   minor: ['run', 'Armando el prototipo'],
   proposed: ['warn', 'Espera que apruebe'],
-  'awaiting-dev': ['decide', 'Decidir si se hace'],
+  'awaiting-dev': ['warn', 'Decidir si se hace'],
   approved: ['run', 'Aprobado'],
   reproducing: ['run', 'Reproduciendo el error'],
   fixing: ['run', 'En corrección'],
@@ -225,15 +225,19 @@ export function stage(p: Staged, w: Words): Stage {
   return { cur, tone, skip, labels };
 }
 
-export const Mini = ({ p }: { p: Staged }) => <MiniSteps {...stage(p, useWords()(p.repo))} />;
-
 export const Stepper = ({ p }: { p: Staged }) => <Steps {...stage(p, useWords()(p.repo))} />;
 
 // The team wrote to the person last: a state of its own on a big one, the
 // team's; on the others, next to the one they're in.
-export function StatusChip({ p }: { p: { repo: string; status: string; pr?: number | null; bug?: unknown; teamWrote?: { by: string } | null } }) {
+export function StatusChip({
+  p,
+}: {
+  p: { repo: string; status: string; turn: boolean; pr?: number | null; bug?: unknown; teamWrote?: { by: string } | null };
+}) {
   const w = useWords()(p.repo);
-  const [cls, label] = STATUS[p.status] ?? ['idle', p.status];
+  const [tone, label] = STATUS[p.status] ?? ['idle', p.status];
+  // Amber is only what's theirs to do: what waits for somebody else is gray.
+  const cls = p.turn ? 'warn' : tone === 'warn' ? 'idle' : tone;
   const wrote = p.teamWrote ? (
     <span className="chip idle" title={p.teamWrote.by ? `Le escribió ${p.teamWrote.by}` : undefined}>
       Respondido por el equipo
