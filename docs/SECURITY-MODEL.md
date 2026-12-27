@@ -104,6 +104,7 @@ Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previ
 - El `.env` es `600`.
 - La base no publica puertos y no se monta el socket de Docker de la máquina.
 - Los logs y los registros de corrida se borran a los 14 días.
+- Un servidor se respalda cada día si quien lo mantiene lo habilita (`scripts/backup.sh enable`), cifrado para una clave que no vive en la máquina. El tablero le avisa a un administrador si falla o deja de hacerse. **Límite:** los respaldos quedan en el disco de la misma máquina; llevarlos a otra es de quien la mantiene.
 
 ### Cadena de suministro
 

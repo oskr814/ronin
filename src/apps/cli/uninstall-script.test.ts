@@ -28,6 +28,7 @@ beforeEach(() => {
   for (const dir of ['scripts', 'bin', 'out', 'updates-personal/inbox', 'backups/2026-12-24']) mkdirSync(at(dir), { recursive: true });
   for (const script of ['image.sh', 'uninstall.sh']) copyFileSync(join(ROOT, 'scripts', script), at('scripts', script));
   writeFileSync(at('scripts', 'updates.sh'), 'echo "updates.sh $*" >> "$OUT/calls"\n');
+  writeFileSync(at('scripts', 'backup.sh'), 'echo "backup.sh $*" >> "$OUT/calls"\n');
   writeFileSync(at('bin', 'docker'), FAKE_DOCKER);
   chmodSync(at('bin', 'docker'), 0o755);
   writeFileSync(at('.env.personal'), 'RONIN_VERSION=v2026.12.24-1\n');
@@ -86,6 +87,17 @@ describe('taking ronin out of a machine', () => {
 
     expect(calls).toContain('updates.sh disable --personal');
     expect(calls.indexOf('updates.sh disable')).toBeLessThan(calls.indexOf(' down'));
+  });
+
+  it('takes out the daily backup too', () => {
+    writeFileSync(at('.env'), '');
+    mkdirSync(at('updates'), { recursive: true });
+    writeFileSync(at('updates', 'backup-daily'), '03:15');
+
+    const { calls } = run(['--yes', '--server']);
+
+    expect(calls).toContain('backup.sh disable');
+    expect(calls.indexOf('backup.sh disable')).toBeLessThan(calls.indexOf(' down'));
   });
 
   it.each([
