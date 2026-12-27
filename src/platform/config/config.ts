@@ -97,6 +97,9 @@ export const config = {
   // Only to work on ronin itself and for its tests: agents run as ronin's own
   // user, within reach of everything it has. Without it, and without users, none runs.
   agentsShareUser: process.env.RONIN_AGENTS_SHARE_USER === '1',
+  // Set by the compose files, which bring the service that puts it
+  // (agents/egress/net-rule.ts): a repo that blocks needs it to start an agent.
+  agentNetRule: process.env.RONIN_AGENT_NET_RULE === '1',
   agentHomeBase: process.env.RONIN_AGENT_HOME_BASE || '/home',
   // Their leases: in ronin's data, which the API and the runner share and
   // agents can't read.

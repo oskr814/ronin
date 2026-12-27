@@ -55,6 +55,8 @@ prepare_image ronin
 # Before touching what runs (#1390). Going back to the version there was
 # (scripts/updates.sh) doesn't ask: it ran with this same .env.
 [ -n "${RONIN_SKIP_ENV_CHECK:-}" ] || env_ready
+# What the agents' network needs, before them: it holds no job.
+docker compose up -d --no-deps agent-net
 if [ "$what" != runner ]; then
   docker compose up -d --no-deps ronin
   echo "deploy: la API está arriba"

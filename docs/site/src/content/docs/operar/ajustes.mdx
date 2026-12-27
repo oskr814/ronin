@@ -66,7 +66,14 @@ Los agentes de un repositorio salen a Internet por un proxy de ronin, que sabe a
 
 Con el bloqueo prendido, un agente tampoco llega por el proxy a tu red interna. Para un servicio propio, como un registro de paquetes, permite su nombre completo: con `*.` no alcanza.
 
-El bloqueo vale para los programas que usan el proxy, que son casi todos; uno que lo ignore todavía puede salir. Las corridas en un [runner](/ronin/operar/runners/) de otra máquina no se anotan ni se bloquean.
+En una instalación con Docker, una regla de red impide además que un programa salga sin pasar por el proxy, y que llegue a la base de datos de ronin. La pone el servicio `agent-net`; si falta, los agentes de los repositorios que bloquean no arrancan.
+
+**Lo que el bloqueo no cubre:**
+
+- **La aplicación de una preview** y la preparación del entorno (`agent.setup`) salen sin restricción, para instalar sus dependencias y llamar a sus servicios.
+- **Un pull request o una preview que ya tenía su copia del código** cuando prendes el bloqueo usa el proxy, pero no la regla de red, hasta que esa copia se renueve.
+- **Las corridas en un [runner](/ronin/operar/runners/) de otra máquina** no se anotan ni se bloquean.
+- **En una instalación a mano,** sin Docker, no hay regla de red: solo el proxy.
 
 ## La versión
 

@@ -20,7 +20,13 @@ vi.mock('../host/host.js', () => ({
     },
   }),
 }));
-const repo = { productRepo: 'acme/tienda', productRepoPath: '/repos/acme/tienda/repo', worktreeBasePath: '/repos/acme/tienda/ronin-worktrees' };
+const requireNetRule = vi.fn();
+vi.mock('./egress/net-rule.js', () => ({ requireNetRule: (...args: unknown[]) => requireNetRule(...args) }));
+const repo: Record<string, unknown> = {
+  productRepo: 'acme/tienda',
+  productRepoPath: '/repos/acme/tienda/repo',
+  worktreeBasePath: '/repos/acme/tienda/ronin-worktrees',
+};
 vi.mock('./repo-context.js', () => ({ activeRepo: () => repo }));
 const other = { productRepo: 'otra/app', productRepoPath: '/repos/otra/app/repo' };
 vi.mock('../config/repos.js', () => ({ loadRepos: async () => [repo, other] }));
@@ -42,6 +48,8 @@ beforeEach(async () => {
   vi.clearAllMocks();
   config.agentUidBase = 1500;
   config.agentsShareUser = false;
+  delete repo.egressBlock;
+  requireNetRule.mockResolvedValue(undefined);
   const root = await fsp.mkdtemp(join(tmpdir(), 'ronin-agent-users-'));
   config.agentHomeBase = join(root, 'home');
   config.agentLeasesDir = join(root, 'leases');
@@ -115,6 +123,34 @@ describe('leaseAgentUser', () => {
     ]);
     expect(calls('chmod')).toContainEqual(['750', '/repos/acme/tienda']);
     expect(calls('chmod')).toContainEqual(['750', '/repos/otra/app']);
+  });
+
+  it('gives a repo that blocks the users the network holds, and the others to what goes out on its own', async () => {
+    const { leaseAgentUser, isClosed } = await load();
+    const before = (await leaseAgentUser('fix-issue #1'))!;
+    repo.egressBlock = true;
+
+    const agent = (await leaseAgentUser('fix-issue #2'))!;
+    const setup = (await leaseAgentUser('agent-setup', { open: true }))!;
+
+    expect([before, agent, setup].map((l) => [l.uid, isClosed(l)])).toEqual([
+      [6501, false],
+      [7501, true],
+      [6502, false],
+    ]);
+    expect(requireNetRule.mock.calls.map(([user]) => user.uid)).toEqual([7501]);
+  });
+
+  it('gives none to a repo that blocks without the network’s rule, nor its checkout’s', async () => {
+    const { leaseAgentUser, checkoutLease } = await load();
+    const checkout = await fsp.mkdtemp(join(tmpdir(), 'ronin-preview-'));
+    repo.egressBlock = true;
+    await leaseAgentUser('preview PR #3', { checkout });
+    requireNetRule.mockRejectedValue(new Error('sin regla'));
+
+    await expect(leaseAgentUser('fix-issue #1')).rejects.toThrow('sin regla');
+    await expect(checkoutLease(checkout)).rejects.toThrow('sin regla');
+    expect(await fsp.readdir(config.agentLeasesDir)).toEqual(['1001']);
   });
 
   it('never gives one user to two runs at the same time', async () => {

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { getFreePort } from '@platform/git/worktree.js';
 import { log } from '@platform/logger.js';
-import { apartFrom } from '@platform/agents/agent-user.js';
+import { apartFrom, isClosed } from '@platform/agents/agent-user.js';
 import { AGENT_ENV_KEYS } from '@platform/agents/sealed-env.js';
 import { host } from '@platform/host/host.js';
 import type { UserIds } from '@platform/host/as-user.js';
@@ -19,14 +19,15 @@ import { composeVars, hasVars, maskError, stepEnv, type AppVars } from './vars.j
 // stackStep instead.
 //
 // With a person's variables (vars.ts), in a group apart (apartFrom): the
-// agents of this checkout run as the same user, and can't read them.
+// agents of this checkout run as the same user, and can't read them. And in a
+// repo that blocks: the app goes out to what it needs, its agents don't.
 export function stepProcess(state: Pick<AppState, 'as'>, extra: Record<string, string>, vars?: AppVars): { env: NodeJS.ProcessEnv } & UserIds {
   if (!state.as) return { env: appEnv({ ...extra, ...composeVars(vars) }) };
   const env: NodeJS.ProcessEnv = {};
   for (const key of AGENT_ENV_KEYS) if (process.env[key] !== undefined) env[key] = process.env[key];
   Object.assign(env, { HOME: state.as.home, USER: state.as.name, LOGNAME: state.as.name, CI: 'true', [APP_PROCESS_ENV]: '1' }, extra);
 
-  return { env, ...(hasVars(vars) ? apartFrom(state.as) : { uid: state.as.uid, gid: state.as.gid }) };
+  return { env, ...(hasVars(vars) || isClosed(state.as) ? apartFrom(state.as) : { uid: state.as.uid, gid: state.as.gid }) };
 }
 
 const quote = (word: string) => `'${word.replace(/'/g, `'\\''`)}'`;
