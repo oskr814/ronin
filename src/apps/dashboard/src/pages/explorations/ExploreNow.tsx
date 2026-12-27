@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { explored, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { hhmm, repoShort } from '@apps/dashboard/src/lib/format.js';
@@ -45,7 +45,8 @@ export function ExploreNow({ repo, app, onClose }: { repo: string; app: string; 
   const close = () => {
     if (!sending) onClose();
   };
-  useEffect(() => {
+  // With the screen, not after it: Escape works as soon as the error shows.
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') close();
     };
