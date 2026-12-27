@@ -103,7 +103,8 @@ vi.mock('../criteria.js', () => ({ loadReviewCriteria: (...args: unknown[]) => l
 const { runAgentTask: run } = await import('@platform/agents/agent-task.js');
 const { GITHUB_READS_RULE } = await import('@platform/agents/prompts.js');
 const { RUN_READS } = await import('@platform/actions/catalog/reads.js');
-const { reviewTask, reviewAgentDefinitions } = await import('../prompts.js');
+const { reviewTask } = await import('../prompts.js');
+const { reviewAgentDefinitions } = await import('../workers.js');
 // Each task runs through the real runAgentTask, with its checkout and
 // `claude -p` mocked: what a test reads is the prompt it was handed.
 const runAgentTask = (task: Parameters<typeof reviewTask>[0]) => run(reviewTask(task));
@@ -559,6 +560,22 @@ describe('runAgentTask — external-review with mentions', () => {
     expect(running.services).toBeTypeOf('function');
     expect(running.prompt).toContain('Puedes correr el código del PR');
     expect(skill).toContain('ronin-act services.run --service <nombre>');
+  });
+
+  it('gives a fork no terminal: the diff as a file, its findings as its answer', async () => {
+    const criteria = { ...task.criteria, agents: [{ name: 'review-security', description: 'S', incrementalOnly: false, body: 'b' }] };
+
+    const fork = await buildTask({ ...task, criteria, files: { diff: '/tmp/pr.diff', since: '/tmp/since.diff' } });
+    const own = await buildTask({ ...task, criteria, canExecute: true });
+
+    expect(fork.readOnly).toBe(true);
+    expect(fork.agents!.definitions['review-security']!.tools).toEqual(['Read', 'Grep', 'Glob']);
+    expect(fork.agents!.definitions['review-security']!.prompt).toContain('/tmp/since.diff');
+    expect(fork.prompt).toContain('el diff entero está en /tmp/pr.diff');
+    expect(fork.prompt).toContain('Tu salida es tu respuesta final');
+    expect(fork.prompt).not.toContain('/tmp/out.json');
+    expect(own.readOnly).toBeUndefined();
+    expect(own.prompt).toContain('Tu salida: /tmp/out.json');
   });
 
   it('shows confirmed findings before it ends only with actions, never on a fork (#1470)', async () => {

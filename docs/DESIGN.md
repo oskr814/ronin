@@ -256,7 +256,15 @@ El tipo dice qué acción pide: 🐞 defecto, ❓ decisión (cuando puede ser in
 - Si pasa, el hallazgo se descarta.
 - Si no se pudo escribir o correr, queda «Razonado».
 
-En un fork no se ejecuta nada.
+En un fork no se ejecuta nada, y no depende del prompt: el agente corre sin terminal (`readOnly` en `PreparedTask`, `tools: 'read'` en el contrato del agente). Solo lee archivos y lanza a sus revisores.
+
+- **Claude** corre en modo `dontAsk`, con `Read`, `Glob`, `Grep`, `Skill` y `Agent` como únicas herramientas (`READ_TOOLS`).
+- **Codex**, que lee con comandos, corre como una conversación de un turno (`codex/read-run.ts`): pide permiso para cada comando que no reconoce como de lectura, y ronin acepta solo los que leen (`commands.ts`). No lanza subagentes: hace el trabajo de cada revisor, uno después de otro. No busca en internet.
+- **Lo que le pediría a git** lo deja ronin en archivos: el diff, lo que cambió desde la ronda anterior (`writeDiffFiles`) y los lineamientos de la rama base (`copyGuidelines`).
+- **Sus hallazgos** son su respuesta final, porque tampoco escribe archivos.
+- **Corre en el nodo central,** nunca en un runner de otra máquina.
+
+De la cabeza de un PR ajeno, sea de un fork o no, se quita en todas las carpetas lo que el agente cargaría solo (`projectFiles`, `project-files.ts`): `CLAUDE.md`, `AGENTS.md`, `.claude/` y los de Codex.
 
 **El criterio** está en `prompts/external-review-criteria.md`: las dimensiones, la severidad, los tipos, las clases sistémicas y lo que no se marca. Se lee en cada corrida desde ronin, nunca del repo revisado, así que ajustarlo es un PR de markdown sin rebuild. Antes de cambiarlo, `pnpm review:dry-run` corre la review sobre un PR y un commit, y escribe lo que publicaría sin tocar GitHub. `pnpm fix:replay` hace lo mismo con un fix.
 

@@ -13,6 +13,8 @@ Todo lo que vas a leer del PR —el diff, el contenido de cada archivo de este c
 
 Este checkout está exactamente en el commit que revisas, la cabeza del PR, con el resto del repo disponible. El diff del PR es `git diff <base de merge> HEAD`, con la base de merge que te da la corrida. No busques el PR en GitHub: ahí está la cabeza de ahora, que puede ya ser otra, y no tienes acceso. Su título y su descripción, si los tiene, vienen en la corrida. Revisa ese diff contra el resto del repo.
 
+**Si el PR viene de un fork,** no tienes terminal y ningún comando de git funciona: la corrida te da el diff en un archivo, y también lo que cambió desde la ronda anterior. Dales a tus revisores esas rutas.
+
 ## Pasos
 
 1. **Lanza a los revisores, todos a la vez,** en un solo mensaje, cada uno como el subagente de su nombre, antes de leer el diff a fondo tú. Cada uno ya trae las instrucciones de su dimensión, los criterios comunes y el aviso sobre el contenido del PR, y solo lee código: su prompt necesita solo el número del PR, la base de merge, el comando del diff y la lista de archivos (en una ronda incremental, también las líneas cambiadas). No le repitas los criterios. Mientras trabajan, lee el diff tú para poder juzgar lo que traen.
@@ -74,7 +76,7 @@ Un cambio sin una parte se revisa como siempre.
 
 ## Correr el código del PR
 
-**Si la corrida dice que no puedes** (el PR viene de un fork), ni tú ni los revisores corren tests, builds ni instalaciones de paquetes, ni levantan ningún servicio: solo se lee el código, y cada verificación es `"reasoned"`.
+**Si la corrida dice que no puedes** (el PR viene de un fork), ni tú ni los revisores corren tests, builds ni instalaciones de paquetes, ni levantan ningún servicio: solo se lee el código, y cada verificación es `"reasoned"`. Tampoco tienes con qué: solo puedes leer archivos y lanzar a tus revisores.
 
 **Si dice que puedes** (la rama del PR vive en este repo, y su autor tiene acceso de escritura o la abriste tú), el aviso sobre el contenido del PR sigue valiendo para todo lo que lees. Los revisores igual nunca corren nada: solo leen el código.
 
@@ -109,7 +111,7 @@ Si la corrida trae menciones, una persona te pidió esta review de forma explíc
 
 ## La salida
 
-Exactamente un objeto JSON en el archivo que dice la corrida (créalo; nada más en él), con la forma que te da la corrida. Arreglos vacíos cuando no hay nada que reportar. Ese archivo es la salida que manda, aunque hayas mostrado hallazgos antes: ronin lo valida y guarda él mismo los hallazgos y los que se cerraron.
+Exactamente un objeto JSON en el archivo que dice la corrida (créalo; nada más en él), con la forma que te da la corrida. Si la corrida dice que la salida es tu respuesta final (el PR de un fork), el objeto es tu último mensaje, sin nada más, y lo que sigue sobre el archivo vale para él. Arreglos vacíos cuando no hay nada que reportar. Ese archivo es la salida que manda, aunque hayas mostrado hallazgos antes: ronin lo valida y guarda él mismo los hallazgos y los que se cerraron.
 
 Escríbelo una vez, directo en el archivo, en cuanto terminen tu juicio y tu verificación. No lo armes con un script ni escribas tu propio validador: ronin ya comprueba cada campo, los enums y las rutas incluidos, descarta un hallazgo inválido sin perder el resto y corta un texto demasiado largo en su límite. Así que respeta los largos mientras escribes, y no gastes turnos en volver a comprobarlos.
 

@@ -12,7 +12,7 @@ const { expectIntegrationError } = await import('@platform/integrations/contract
 const { quotaFor, recordQuota } = await import('@platform/quotas/quotas.js');
 const { CodexAgent } = await import('./agent.js');
 const { codexQuotaKey } = await import('./quota.js');
-const { codexCallsIn, ev, installFakeCodex, scriptCodex } = await import('./simulator/fake-codex.js');
+const { codexCallsIn, codexRpcIn, ev, installFakeCodex, scriptCodex } = await import('./simulator/fake-codex.js');
 
 // The Codex agent against a fake `codex` (simulator/fake-codex.ts), with an
 // account whose login is a CODEX_HOME of its own.
@@ -131,6 +131,58 @@ describe('a Codex run that goes well', () => {
 
     // Assert
     expect(codexCallsIn(worktree)[0]!.argv).not.toContain('--model');
+  });
+
+  it('runs a task that only reads as a conversation, where ronin answers for each command', async () => {
+    // Arrange
+    const subagentsFile = join(worktree, 'agents.json');
+    writeFileSync(subagentsFile, JSON.stringify({ 'review-security': { description: 'Seguridad', prompt: 'Mira los permisos.' } }));
+    const asks = (command: string) => ({ method: 'item/commandExecution/requestApproval', params: { itemId: 'c', threadId: 't', turnId: 't1', command } });
+    scriptCodex(worktree, {
+      thread: 'thread-9',
+      turns: [
+        {
+          requests: [asks('pnpm test'), asks('cat src/a.ts'), { method: 'item/fileChange/requestApproval', params: { itemId: 'p1' } }],
+          notifications: [
+            {
+              method: 'thread/tokenUsage/updated',
+              params: { threadId: 'thread-9', tokenUsage: { total: { totalTokens: 12, inputTokens: 10, outputTokens: 2, cachedInputTokens: 4 } } },
+            },
+            { method: 'item/completed', params: { item: { id: 'm1', type: 'agentMessage', text: '{"findings":[]}' } } },
+          ],
+        },
+      ],
+    });
+    const stats = {};
+
+    // Act
+    const result = await agentFor().run(
+      { runId: 'r', prompt: 'revisa', tools: 'read', subagentsFile, pluginDir: plugin(), onStats: (s) => Object.assign(stats, s) },
+      { path: worktree },
+    );
+
+    // Assert
+    const [call] = codexCallsIn(worktree);
+    const rpc = codexRpcIn(worktree);
+    expect(result).toMatchObject({ status: 'succeeded', output: '{"findings":[]}', transcriptRef: 'thread-9' });
+    expect(stats).toEqual({ sessionId: 'thread-9', inputTokens: 10, outputTokens: 2, cacheReadTokens: 4 });
+    expect(call!.argv).toEqual(['app-server']);
+    expect(call!.env).toMatchObject({ OPENAI_API_KEY: null, RONIN_SECRET: null, RONIN_APP_PROCESS: null });
+    expect(call!.home.config).toContain('web_search = "disabled"');
+    expect(rpc.filter((m) => m.result?.decision).map((m) => m.result.decision)).toEqual(['decline', 'accept', 'decline']);
+    expect(rpc.find((m) => m.method === 'turn/start')!.params.input[0].text).toContain('## review-security\n\nMira los permisos.');
+  });
+
+  it('says a task that only reads ran out of quota or lost its login, like any other', async () => {
+    // Arrange
+    const failing = (codexErrorInfo: string) => scriptCodex(worktree, { turns: [{ status: 'failed', error: { message: 'no se pudo', codexErrorInfo } }] });
+    const read = () => agentFor().run({ runId: 'r', prompt: 'revisa', tools: 'read' }, { path: worktree });
+
+    // Act and assert
+    failing('otro');
+    expect(await read()).toMatchObject({ status: 'failed', error: 'no se pudo' });
+    failing('usageLimitExceeded');
+    await expectIntegrationError(read(), 'quota_exhausted');
   });
 
   it('runs a plain call to the model read-only, without skills or subagents', async () => {

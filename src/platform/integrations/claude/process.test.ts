@@ -204,6 +204,16 @@ describe('claudeArgs', () => {
     expect(args[args.indexOf('--tools') + 1]).toBe('');
   });
 
+  it('leaves a run that only reads without a terminal, the web or a file to write', () => {
+    const args = claudeArgs({ readOnly: true, pluginDir: '/plugin' });
+    const tools = args[args.indexOf('--tools') + 1]!.split(',');
+
+    expect(args.join(' ')).toContain('--permission-mode dontAsk');
+    expect(args).not.toContain('bypassPermissions');
+    expect(args[args.indexOf('--allowedTools') + 1]).toBe(tools.join(','));
+    expect(tools).toEqual(['Read', 'Glob', 'Grep', 'Skill', 'Agent']);
+  });
+
   // A pending wakeup keeps `claude -p` alive after the agent is done
   // (contoso#517).
   it('never lets an agent schedule work for later', () => {

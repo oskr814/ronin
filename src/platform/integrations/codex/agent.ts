@@ -24,6 +24,7 @@ import { asideLoginError, loginBack, loginLostError, recordLoginLost } from '@pl
 import { codexEnv, codexExecArgs, codexModel, spawnCodex, type CodexOutcome } from './process.js';
 import { codexQuotaKey, readSessionRateLimits, readSessionTokens, recordCodexLimit, recordCodexUsage, type CodexRateLimits } from './quota.js';
 import { LiveCodex } from './live.js';
+import { runCodexReading } from './read-run.js';
 import { withAccountAppServer } from './app-server.js';
 import { codexSizes, listCodexModels } from './models.js';
 import type { ModelSize } from '@platform/config/model-size.js';
@@ -142,43 +143,45 @@ export class CodexAgent implements AgentIntegration {
     // What the run's session measured of the account (#1004), read before its home goes.
     const measured: { limits?: CodexRateLimits | null } = {};
     try {
-      outcome = await withCodexHome(
-        {
-          account: this.account,
-          home: this.codexHome,
-          ...(workspace.runAs ? { runAs: workspace.runAs } : {}),
-          label,
-          setup,
-          mapModel: (m) => codexModel(m, sizes, gateway),
-          ...(task.session ? { keep: { dir: task.session.dir } } : {}),
-        },
-        async (codexHome, extra) => {
-          const resumed = task.session?.resume;
-          const usedBefore = resumed ? await readSessionTokens([codexHome, accountHome(this.codexHome)], resumed) : undefined;
-
-          const ended = await spawnCodex({
-            command: this.command,
-            cwd: workspace.path,
-            args,
-            prompt: task.prompt,
-            env: codexEnv(this.baseEnv, { ...(workspace.env ?? {}), ...extra, CODEX_HOME: codexHome }, this.capabilities.sealed),
-            label,
-            timeoutMs: task.maxDurationMs ?? this.timeoutMs,
-            ...(usedBefore ? { usedBefore } : {}),
+      if (task.tools === 'read') outcome = await this.reading(task, workspace, label, model, stats);
+      else
+        outcome = await withCodexHome(
+          {
+            account: this.account,
+            home: this.codexHome,
             ...(workspace.runAs ? { runAs: workspace.runAs } : {}),
-            ...(workspace.onSpawn ? { onSpawn: workspace.onSpawn } : {}),
-            ...(workspace.signal ? { signal: workspace.signal } : {}),
-            onStep: (step) => task.onStep?.(step),
-            onStats: (s) => {
-              Object.assign(stats, s);
-              task.onStats?.(s);
-            },
-          });
-          if (stats.sessionId) measured.limits = await readSessionRateLimits(codexHome, stats.sessionId);
+            label,
+            setup,
+            mapModel: (m) => codexModel(m, sizes, gateway),
+            ...(task.session ? { keep: { dir: task.session.dir } } : {}),
+          },
+          async (codexHome, extra) => {
+            const resumed = task.session?.resume;
+            const usedBefore = resumed ? await readSessionTokens([codexHome, accountHome(this.codexHome)], resumed) : undefined;
 
-          return ended;
-        },
-      );
+            const ended = await spawnCodex({
+              command: this.command,
+              cwd: workspace.path,
+              args,
+              prompt: task.prompt,
+              env: codexEnv(this.baseEnv, { ...(workspace.env ?? {}), ...extra, CODEX_HOME: codexHome }, this.capabilities.sealed),
+              label,
+              timeoutMs: task.maxDurationMs ?? this.timeoutMs,
+              ...(usedBefore ? { usedBefore } : {}),
+              ...(workspace.runAs ? { runAs: workspace.runAs } : {}),
+              ...(workspace.onSpawn ? { onSpawn: workspace.onSpawn } : {}),
+              ...(workspace.signal ? { signal: workspace.signal } : {}),
+              onStep: (step) => task.onStep?.(step),
+              onStats: (s) => {
+                Object.assign(stats, s);
+                task.onStats?.(s);
+              },
+            });
+            if (stats.sessionId) measured.limits = await readSessionRateLimits(codexHome, stats.sessionId);
+
+            return ended;
+          },
+        );
     } catch (error) {
       if (error instanceof CodexLoginMissingError) throw await this.loginLostFor(task, error);
       throw new IntegrationError('unsupported', `no se pudo arrancar ${this.command}: ${(error as Error).message}`, { cause: error });
@@ -209,6 +212,35 @@ export class CodexAgent implements AgentIntegration {
       transcriptRef: stats.sessionId ?? null,
       durationMs,
     };
+  }
+
+  private reading(task: AgentTask, workspace: AgentWorkspace, label: string, model: string | undefined, stats: AgentStats): Promise<CodexOutcome> {
+    return runCodexReading({
+      live: {
+        command: this.command,
+        account: this.account,
+        codexHome: this.codexHome,
+        cwd: workspace.path,
+        user: workspace.runAs ?? null,
+        label,
+        pluginDir: task.pluginDir ?? '',
+        textSteps: true,
+        ...(model ? { model } : {}),
+        ...(task.effort ? { effort: task.effort } : {}),
+        env: workspace.env ?? {},
+        run: { baseEnv: this.baseEnv },
+        ...(workspace.onSpawn ? { onSpawn: workspace.onSpawn } : {}),
+      },
+      prompt: task.prompt,
+      ...(task.subagentsFile ? { subagentsFile: task.subagentsFile } : {}),
+      timeoutMs: task.maxDurationMs ?? this.timeoutMs,
+      ...(workspace.signal ? { signal: workspace.signal } : {}),
+      onStep: (text) => task.onStep?.({ kind: 'text', text }),
+      onStats: (said) => {
+        Object.assign(stats, said);
+        task.onStats?.(said);
+      },
+    });
   }
 
   async quota(): Promise<QuotaView | null> {

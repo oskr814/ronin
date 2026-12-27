@@ -26,11 +26,12 @@ import { recordAgentRun } from './metrics.js';
 import { currentRunGroup } from './run-group.js';
 import { host } from '../host/host.js';
 import { agentCheckout, rootCheckout, type RunCheckout, type RunServices } from '../actions/executors.js';
-import { agentUsersOn, asAgent, checkoutLease, leaseAgentUser, releaseAgentUser, requireAgentUser, type AgentUser } from './agent-user.js';
+import { agentUsersOn, checkoutLease, leaseAgentUser, releaseAgentUser, requireAgentUser, type AgentUser } from './agent-user.js';
 import { isRunRead } from '../actions/catalog/reads.js';
 import type { ActionsServer } from '../actions/server.js';
 import { install } from '@platform/config/reach.js';
-import { findGuidelines, guidelinesRule, guidelinesUse } from './guidelines.js';
+import { copyGuidelines, findGuidelines, guidelinesRule, guidelinesUse } from './guidelines.js';
+import { removeProjectFiles } from './project-files.js';
 import { storedManifestLine } from './stored-manifest.js';
 import { currentInstructions, instructionsFor } from './skills.js';
 import { getDb } from '../db/db.js';
@@ -164,12 +165,16 @@ export async function workspaceInstructions(taskType: string): Promise<ReturnTyp
   }
 }
 
-async function guidelinesLine(taskType: string, checkout: TaskCheckout, dir: string, appPath: string | undefined): Promise<string> {
+// `copies`: where a run without a terminal gets the base's, which it can't ask git for.
+async function guidelinesLine(taskType: string, checkout: TaskCheckout, dir: string, appPath: string | undefined, copies?: string): Promise<string> {
   const use = guidelinesUse(taskType);
   if (!use) return '';
   const baseRef = checkout.kind === 'untrusted-pr-head' ? (activeRepo().worktreeBaseRef ?? config.worktreeBaseRef) : undefined;
 
-  return guidelinesRule(await findGuidelines(dir, baseRef), use, { ...(appPath ? { appPath } : {}), ...(baseRef ? { baseRef } : {}) });
+  const found = await findGuidelines(dir, baseRef);
+  if (copies && baseRef) return guidelinesRule(await copyGuidelines(dir, baseRef, found, copies), use, { copies });
+
+  return guidelinesRule(found, use, { ...(appPath ? { appPath } : {}), ...(baseRef ? { baseRef } : {}) });
 }
 
 async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: AgentUser | null, dir: string | null): Promise<string> {
@@ -191,6 +196,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     comment,
     openIssue,
     sealed,
+    readOnly,
     appPath,
     conversation,
     maxDurationMs,
@@ -202,7 +208,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   // The product's guidelines (#739), for the runs that propose, change or
   // review code: named, not inlined. A PR someone else opened is read
   // from its base, before its head's project config goes below.
-  const guides = await guidelinesLine(task.type, checkout, worktreeDir, appPath);
+  const guides = await guidelinesLine(task.type, checkout, worktreeDir, appPath, readOnly && sealed ? join(sealed.outputDir, 'lineamientos') : undefined);
   // What the repo's workspace adds to the task's skill (#739), and which versions.
   const instructions = await workspaceInstructions(task.type);
   // The manifest ronin keeps for a repo that can't have one (#925).
@@ -232,16 +238,8 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   // .codex/ and .agents/), so a malicious PR could otherwise get code
   // execution on this host before the model reads a single line of the
   // diff. Removing what the agent loads (its projectFiles) is blunt but
-  // effective. Known follow-up, deliberately NOT attempted here: running
-  // this task type under a restricted permission mode / explicit tool
-  // allowlist instead, which needs a new parameter plumbed through the
-  // agent's run (shared by every other task type).
-  if (checkout.kind === 'untrusted-pr-head') {
-    // In the agent's own clone, as its user: root never touches what the
-    // PR's author controls.
-    if (as) await host().exec('rm', ['-rf', ...agent.projectFiles], asAgent(as, { cwd: worktreeDir }));
-    else for (const file of agent.projectFiles) await host().fs.rm(join(worktreeDir, file), { recursive: true, force: true });
-  }
+  // effective. A fork's also runs without a terminal (readOnly).
+  if (checkout.kind === 'untrusted-pr-head') await removeProjectFiles(worktreeDir, agent.projectFiles, as);
 
   // A file rather than inline JSON: with every worker's criteria it's tens of
   // KB, too much for one argv entry to be comfortable.
@@ -348,6 +346,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
         needs: { sealed: true, actions: server !== null, plugins: true },
         model,
         effort,
+        ...(readOnly ? { tools: 'read' as const } : {}),
         ...(maxDurationMs ? { maxDurationMs } : {}),
         ...(agentsFile ? { subagentsFile: agentsFile } : {}),
         ...(mcpConfigFile ? { mcpConfigFile } : {}),

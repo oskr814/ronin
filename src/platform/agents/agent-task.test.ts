@@ -45,6 +45,8 @@ vi.mock('./repo-agent.js', async (importOriginal) => {
 });
 
 const rm = vi.fn();
+const removeProjectFiles = vi.fn();
+vi.mock('./project-files.js', () => ({ removeProjectFiles: (...args: unknown[]) => removeProjectFiles(...args) }));
 const writeFile = vi.fn();
 vi.mock('node:fs/promises', () => ({
   rm: (...args: unknown[]) => rm(...args),
@@ -322,14 +324,18 @@ describe('runAgentTask — an untrusted PR head', () => {
     expect(ensureWorktree).not.toHaveBeenCalled();
   });
 
-  it('removes the worktree-local .claude/ and CLAUDE.md before the headless run', async () => {
+  it('takes out what the agent would load from the PR before the headless run', async () => {
     await runAgentTask(review());
 
-    expect(rm).toHaveBeenCalledWith('/tmp/worktree/.claude', { recursive: true, force: true });
-    expect(rm).toHaveBeenCalledWith('/tmp/worktree/CLAUDE.md', { recursive: true, force: true });
-    const worktreeRms = rm.mock.invocationCallOrder.filter((_, i) => String(rm.mock.calls[i][0]).startsWith('/tmp/worktree/'));
-    const lastRmOrder = Math.max(...worktreeRms);
-    expect(lastRmOrder).toBeLessThan(runAgent.mock.invocationCallOrder[0]);
+    expect(removeProjectFiles).toHaveBeenCalledWith('/tmp/worktree', ['.claude', 'CLAUDE.md'], null);
+    expect(removeProjectFiles.mock.invocationCallOrder[0]!).toBeLessThan(runAgent.mock.invocationCallOrder[0]!);
+  });
+
+  it('only reads when the task says so, with every tool otherwise', async () => {
+    await runAgentTask(review({ readOnly: true }));
+    await runAgentTask(review());
+
+    expect(runAgent.mock.calls.map(([asked]) => asked.tools)).toEqual(['read', undefined]);
   });
 
   it("removes what a Codex agent loads by itself instead, when it's the repo's agent (#921)", async () => {
@@ -340,8 +346,7 @@ describe('runAgentTask — an untrusted PR head', () => {
     await runAgentTask(review()).finally(() => (agentKind.as = undefined));
 
     // Assert
-    const removed = rm.mock.calls.map((c) => String(c[0])).filter((p) => p.startsWith('/tmp/worktree/'));
-    expect(removed).toEqual(['/tmp/worktree/AGENTS.md', '/tmp/worktree/AGENTS.override.md', '/tmp/worktree/.codex', '/tmp/worktree/.agents']);
+    expect(removeProjectFiles).toHaveBeenCalledWith('/tmp/worktree', ['AGENTS.md', 'AGENTS.override.md', '.codex', '.agents'], null);
   });
 
   it('writes the workers to the --agents file, and removes it after the run', async () => {
