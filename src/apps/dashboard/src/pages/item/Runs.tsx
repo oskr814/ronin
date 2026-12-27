@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type ItemView, showRun } from '@apps/dashboard/src/shell/hooks.js';
 import { duration, RUN_STATE, RunDot, runSlice, Since } from '@apps/dashboard/src/lib/runs.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { commandsKey, itemCommands } from '@apps/dashboard/src/shell/state.js';
 import { type Entry, entryRun, runEntries, runsOf, runNames } from './model.js';
 import { shownCommands } from './Commands.js';
@@ -72,7 +72,7 @@ export function Activity({ v }: { v: ItemView }) {
       <button key={entry.idx[0]} className="pill" onClick={() => open(entry.idx[0])}>
         <RunDot state={run.state} />
         {runNames.entryName(item, runs, entry)}
-        <span className="m">hace {short(Date.now() - Date.parse(run.endedAt ?? run.startedAt))}</span>
+        <span className="m">{since(Date.now() - Date.parse(run.endedAt ?? run.startedAt))}</span>
       </button>
     );
   });
@@ -81,7 +81,7 @@ export function Activity({ v }: { v: ItemView }) {
     const label = (RUN_STATE[latest.state] ?? RUN_STATE.error)[2];
     const facts = [
       label,
-      `hace ${short(Date.now() - Date.parse(latest.endedAt ?? latest.startedAt))}`,
+      since(Date.now() - Date.parse(latest.endedAt ?? latest.startedAt)),
       latest.durationMs !== undefined ? duration(latest.durationMs) : null,
     ]
       .filter(Boolean)

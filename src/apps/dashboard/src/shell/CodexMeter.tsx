@@ -1,5 +1,5 @@
 import { dayMonth, hhmm, pct, untilShort } from '../lib/format.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import type { S } from './state.js';
 import { loginLost, outTitle } from './quota-text.js';
 
@@ -40,7 +40,7 @@ export function CodexMeter({ quota }: { quota: Quota }) {
   // Only windows still running: one past its reset says nothing of now.
   const fresh = windowsOf(quota).filter((w) => w.resetsAt && Date.parse(w.resetsAt) > now);
   const [first, second] = fresh;
-  const measured = typeof quota.measuredAt === 'string' ? `, medido hace ${short(now - Date.parse(quota.measuredAt))}` : '';
+  const measured = typeof quota.measuredAt === 'string' ? `, medido ${since(now - Date.parse(quota.measuredAt))}` : '';
   const title =
     `Cuenta de Codex ${quota.name}${typeof quota.plan === 'string' ? ` (plan ${quota.plan})` : ''}${measured}` +
     (fresh.length ? `. ${fresh.map(resetText).join(', ')}` : '') +

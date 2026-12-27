@@ -6,7 +6,7 @@ import { commandRun, runsOf } from './model.js';
 import { commandsKey, itemCommands, loadRuns, queryClient, trackerKeyOf } from '@apps/dashboard/src/shell/state.js';
 import { RunDot } from '@apps/dashboard/src/lib/runs.js';
 import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 
 // What was asked of ronin on the item from the tablero (#446), under its
 // activity: who asked for what, how it's going and what ronin answered —
@@ -119,7 +119,7 @@ export function CommandRow({ c, first, repo, run, item }: { c: ItemCommand; firs
           <RunDot state={state} />
           <b>{commandName(c, item)}</b>
           <span className="m">
-            {label} · pedido por {by} · hace {short(Date.now() - Date.parse(c.createdAt))}
+            {label} · pedido por {by} · {since(Date.now() - Date.parse(c.createdAt))}
           </span>
           {more && <span className="n">{more}</span>}
         </button>

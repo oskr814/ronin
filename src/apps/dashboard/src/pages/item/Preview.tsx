@@ -11,7 +11,7 @@ import { commandsKey, itemCommands } from '@apps/dashboard/src/shell/state.js';
 import { clock, Dot } from '@apps/dashboard/src/lib/runs.js';
 import { PREVIEW_COMMANDS } from '@apps/dashboard/src/lib/item.js';
 import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
-import { short } from '@ui/time.js';
+import { short, since } from '@ui/time.js';
 import { Vars } from './components/Preview/Vars.js';
 import { Problems } from './components/Preview/Problems.js';
 import { Timings } from './components/Preview/Timings.js';
@@ -91,7 +91,7 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
       ) : prNumber !== undefined ? (
         <span className="what">Preview de {w.change.ref(prNumber)}</span>
       ) : null}
-      {up?.startedAt && <span className="when">levantada hace {short(Date.now() - Date.parse(up.startedAt))}</span>}
+      {up?.startedAt && <span className="when">levantada {since(Date.now() - Date.parse(up.startedAt))}</span>}
       {!up && going && <span className="when">{askedWhen(going.createdAt)}</span>}
     </div>
   );
@@ -166,7 +166,7 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
             {!up && !paused && !GOING.includes(last?.status ?? '') && (
               <p className="pvt-note">
                 {capital(w.change.the)} no tiene una preview arriba.
-                {last?.kind === 'preview-stop' ? ` La bajó ${last.requestedBy} hace ${short(Date.now() - Date.parse(last.finishedAt ?? last.createdAt))}.` : ''}
+                {last?.kind === 'preview-stop' ? ` La bajó ${last.requestedBy} ${since(Date.now() - Date.parse(last.finishedAt ?? last.createdAt))}.` : ''}
               </p>
             )}
           </div>

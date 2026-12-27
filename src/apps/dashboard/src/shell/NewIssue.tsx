@@ -15,11 +15,7 @@ import { changed, closeNewIssue, linearRepos, md, repoShort, S, sendNewIssue, tr
 // created there and is ronin's work at once; a /spec is asked without a
 // comment, and there's no /spike.
 function afterOptions(w: Words, personal: boolean, tracker: string | null): Array<[string, string, string]> {
-  const none: [string, string, string] = [
-    'none',
-    'Solo crearlo',
-    tracker ? `Queda en ${tracker} para quien lo tome.` : 'Queda en GitHub (y en Linear, por la sincronización) para quien lo tome.',
-  ];
+  const none: [string, string, string] = ['none', 'Solo crearlo', tracker ? `Queda en ${tracker} para quien lo tome.` : 'Queda en GitHub para quien lo tome.'];
   const takes = `Empieza enseguida: lo investiga, pregunta si le falta algo y abre ${w.change.a}.`;
   const spec: [string, string, string] = ['spec', 'Pedir un spec', `El spec se conversa en el issue mientras se escribe; abres ${w.change.a} cuando quieras.`];
   if (personal) return [none, ['assign', 'Delegar', `${takes} Un spike se pide después, desde Acciones del issue.`]];

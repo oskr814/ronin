@@ -1,5 +1,5 @@
 import { hhmm, pct, untilShort } from '../lib/format.js';
-import { short } from '@ui/time.js';
+import { since } from '@ui/time.js';
 import { MINUTE, repoShort, S } from './state.js';
 import { CodexMeter, showsCodex } from './CodexMeter.js';
 import { loginLost, outTitle } from './quota-text.js';
@@ -26,7 +26,7 @@ function UsageMeter({ usage, quota }: { usage: Usage; quota: Quota | undefined }
   const five = fresh(usage.fiveHour) ? usage.fiveHour!.utilization : null;
   const week = fresh(usage.sevenDay) ? usage.sevenDay!.utilization : null;
   const title =
-    `Cuenta ${usage.account}, medido hace ${short(now - Date.parse(usage.measuredAt))}` +
+    `Cuenta ${usage.account}, medido ${since(now - Date.parse(usage.measuredAt))}` +
     (usage.fiveHour ? `. La ventana de 5 h se reinicia a las ${hhmm(usage.fiveHour.resetsAt)}` : '') +
     (usage.sevenDay ? `, la semanal el ${new Date(usage.sevenDay.resetsAt).toLocaleDateString('es', { weekday: 'long' })}` : '') +
     (out ? `. ${outTitle(out)}` : '');
@@ -114,7 +114,7 @@ export function StatusBar() {
         label={
           <>
             <span className={`ok-dot${tickAge === null || tickAge > 45 * MINUTE ? ' stale' : ''}`} />
-            {tickAge === null ? 'sin tick hoy' : `tick hace ${short(tickAge)}`}
+            {tickAge === null ? 'sin tick hoy' : `tick ${since(tickAge)}`}
           </>
         }
       >
