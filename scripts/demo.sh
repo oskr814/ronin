@@ -36,8 +36,15 @@ fail() {
   exit 1
 }
 
-# A port of the demo that something else already took.
-port_taken() { ss -ltnH "sport = :$1" 2>/dev/null | grep -q .; }
+# A port of the demo that something else already took. With bash alone: macOS
+# has no `ss`. The one of the demo just taken down can take a moment to go.
+port_taken() {
+  for _ in 1 2 3 4 5; do
+    answers 127.0.0.1 "$1" || answers ::1 "$1" || return 1
+    sleep 1
+  done
+}
+answers() { (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null; }
 
 wait_for_dashboard() {
   for _ in $(seq 1 90); do

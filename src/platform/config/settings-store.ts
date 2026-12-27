@@ -35,13 +35,17 @@ export async function readFromDb(conn: Pick<Db, 'selectFrom'>): Promise<Settings
 
 // The dashboard's values. A database that doesn't answer is "nothing
 // changed" with an error in the log: .env still applies, and no process
-// stops for it.
+// stops for it. One without its tables is new: whoever loads the settings
+// first is the server that is about to create them, so it's no error.
+const NO_TABLE = '42P01';
+
 export async function readSettings(): Promise<SettingsFile> {
   try {
     const conn = getDb();
     return await timed('db', () => readFromDb(conn));
   } catch (error) {
-    log.error(`ajustes: no se pudieron leer de la base, uso los de .env: ${(error as Error).message}`);
+    if ((error as { code?: string }).code === NO_TABLE) log.info('ajustes: la base todavía no tiene tablas, uso los de .env');
+    else log.error(`ajustes: no se pudieron leer de la base, uso los de .env: ${(error as Error).message}`);
     return emptySettings();
   }
 }
