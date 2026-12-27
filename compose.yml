@@ -56,6 +56,8 @@ x-ronin-env: &ronin-env
   DOCKER_HOST: tcp://localhost:2376
   DOCKER_TLS_VERIFY: '1'
   DOCKER_CERT_PATH: /certs/client
+  # There's an agent-net below: without its rule, no agent of a repo that blocks starts.
+  RONIN_AGENT_NET_RULE: '1'
 
 x-env-file: &env-file
   - path: .env
@@ -75,6 +77,22 @@ services:
     # already reaches it.
     ports:
       - '${RONIN_PUBLIC_BIND:-127.0.0.1}:${SERVER_PORT:-3939}:${SERVER_PORT:-3939}'
+
+  # Leaves the agents of a repo that blocks sites no way out but ronin's
+  # proxy (scripts/agent-net.sh). The only one that may change the network, and
+  # nothing of ronin's runs in it. The image is Docker's, for its iptables.
+  agent-net:
+    image: docker:29-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
+    restart: unless-stopped
+    init: true
+    network_mode: service:net
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    entrypoint: ['sh', '/agent-net.sh']
+    volumes:
+      - ./scripts/agent-net.sh:/agent-net.sh:ro
+    depends_on:
+      - net
 
   tailscale:
     image: tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45
@@ -168,6 +186,8 @@ services:
       docker:
         condition: service_started
       net:
+        condition: service_started
+      agent-net:
         condition: service_started
       tailscale:
         condition: service_started

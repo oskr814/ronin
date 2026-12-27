@@ -17,6 +17,7 @@ Con Docker Compose, ronin se instala y se recupera en pocos pasos: descargarlo, 
 | `runner` | El planificador y el runner de la cola: los ticks, los handlers de los webhooks, los agentes y los workers. Usa la misma imagen que `ronin`, con todo lo que usan los agentes: Node y pnpm, git, `gh`, el cliente de Docker y Chromium para el navegador. Claude Code y Codex no vienen en la imagen: [se instala después el que se use](#el-programa-del-agente). |
 | `net` | Un contenedor mínimo que solo sostiene la red que comparten los demás y publica `SERVER_PORT`. No se redespliega ni se reinicia. |
 | `procs` | Un contenedor mínimo que no se redespliega. `ronin` y `runner` comparten sus procesos, para que cada uno vea vivos los agentes y los locks del otro. |
+| `agent-net` | Pone la regla de red que deja a los agentes de un repositorio que bloquea salir solo por el proxy de ronin ([Salida a Internet](/ronin/operar/ajustes/#salida-a-internet)). Es el único servicio que puede cambiar la red. |
 | `postgres` | [La base](/ronin/operar/base-de-datos/). Solo se alcanza desde adentro del compose. |
 | `tailscale` | El nodo de ronin en la tailnet, el del tablero. Lo publica con `tailscale serve`. |
 | `tailscale-previews` | Un segundo nodo, solo para las previews (`<TS_HOSTNAME>-previews`). Ver [El nodo de las previews](#el-nodo-de-las-previews). |
@@ -287,6 +288,7 @@ Para que la instalación siga en esa versión, fíjala en `.env` con `RONIN_IMAG
 3. Recrea la API y después el runner, por separado:
 
    ```bash
+   docker compose up -d --no-deps agent-net
    docker compose up -d --no-deps ronin
    docker compose up -d --no-deps runner
    ```
@@ -406,6 +408,7 @@ Para un runner que ya corre con systemd y [la base de datos](/ronin/operar/base-
 - **El tablero no abre:** `docker compose logs ronin | grep tablero` dice si se publicó. `docker compose exec ronin tailscale serve status` muestra lo publicado. La primera vez, el nodo necesita su auth key (`TS_AUTHKEY`) y HTTPS habilitado en la tailnet. Si la key no tenía tag, el nodo entra como dispositivo de quien la creó: la política de las previews no le aplica y su key vence. Pónselo en la consola de Tailscale (el nodo → *Edit ACL tags*); después la auth key ya no hace falta y se puede revocar.
 - **Las previews no se publican:** `docker compose logs tailscale-previews` dice si el nodo entró a la tailnet; sin `TS_PREVIEWS_AUTHKEY`, se queda esperando un login. `docker compose exec runner tailscale --socket=/var/run/tailscale-previews/tailscaled.sock serve status` muestra lo publicado. Como con el del tablero, si la key no tenía tag, pónselo en la consola de Tailscale.
 - **Después de un corte de luz, ronin no responde:** en una instalación anterior a `net`, los servicios quedaban colgados de la red vieja de `tailscale`. `docker compose up -d --force-recreate` los vuelve a crear; con `net`, no hace falta.
+- **Un agente no arranca porque falta la regla de red:** `docker compose logs agent-net` dice por qué no se pudo poner, y `docker compose up -d --no-deps agent-net` la vuelve a poner. En un Linux muy recortado, al kernel le puede faltar el módulo `xt_owner`.
 - **Docker no responde adentro:** `docker compose exec ronin docker info`. Los certificados los genera el servicio `docker` al arrancar; los primeros segundos puede fallar.
 - **Claude no tiene sesión:** el paso 4, en la cuenta que use el repositorio.
 - **Los webhooks o el portal no llegan:** el proxy no alcanza `SERVER_PORT`. Si corre en otro contenedor o en otra máquina, necesita `RONIN_PUBLIC_BIND=0.0.0.0` (ver [Instalar](#instalar), paso 6) y `docker compose up -d`.

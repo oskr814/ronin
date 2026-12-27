@@ -5,6 +5,7 @@ import { config } from '../config/config.js';
 import { host } from '../host/host.js';
 import { activeRepo, type RepoEntry } from './repo-context.js';
 import { loadRepos } from '../config/repos.js';
+import { requireNetRule } from './egress/net-rule.js';
 import { asAgent, killAll, makeUser, wipeHere, type AgentUser } from './own-user.js';
 import { pidAlive } from '../workers/process.js';
 import { log } from '../logger.js';
@@ -80,6 +81,10 @@ interface LeaseRecord extends AgentLease {
 // the slots start above them, so none gets the files one of those left.
 const LEGACY_SPAN = 5_000;
 const SLOTS = 1_000;
+// As many again, above them, for the repos that block the sites that aren't
+// allowed: the network lets these users out only through ronin's proxy
+// (scripts/agent-net.sh, which names their uids).
+const CLOSED_SLOTS = 1_000;
 // The repos' groups, apart from the users' own.
 const GROUP_OFFSET = 10_000;
 const GROUP_SPAN = 10_000;
@@ -125,6 +130,21 @@ function slotUser(slot: number, gid: number): AgentUser {
 // without it the process can't reach its checkout (fence).
 export function apartFrom(user: AgentUser): { uid: number; gid: number; groups: number[] } {
   return { uid: user.uid, gid: user.uid + APART_OFFSET, groups: [user.gid] };
+}
+
+export function closedUids(): { first: number; last: number } {
+  const first = config.agentUidBase! + LEGACY_SPAN + SLOTS + 1;
+
+  return { first, last: first + CLOSED_SLOTS - 1 };
+}
+
+// Whether the network holds this user to the proxy. What ronin starts as it
+// without being an agent, and has to go out, goes apart (apartFrom).
+export function isClosed(user: Pick<AgentUser, 'uid'>): boolean {
+  if (!agentUsersOn()) return false;
+  const { first, last } = closedUids();
+
+  return user.uid >= first && user.uid <= last;
 }
 
 const slotFile = (slot: number) => join(config.agentLeasesDir, String(slot));
@@ -282,8 +302,9 @@ async function fenceRepos(): Promise<void> {
 
 // A user of its own for `purpose`, in the active repo: for one run, or,
 // with `checkout`, for as long as that checkout lives. Null only where
-// agents share ronin's (RONIN_AGENTS_SHARE_USER).
-export async function leaseAgentUser(purpose: string, opts: { checkout?: string } = {}): Promise<AgentLease | null> {
+// agents share ronin's (RONIN_AGENTS_SHARE_USER). `open`: not for an agent
+// but for what the base branch says to run, which goes out on its own.
+export async function leaseAgentUser(purpose: string, opts: { checkout?: string; open?: boolean } = {}): Promise<AgentLease | null> {
   if (!agentUsersOn()) {
     requireAgentUser(null);
 
@@ -292,7 +313,11 @@ export async function leaseAgentUser(purpose: string, opts: { checkout?: string 
   await fenceRepos();
   await readyDirs();
   const gid = repoGroup(activeRepo().productRepo);
-  for (let slot = 1; slot <= SLOTS; slot++) {
+  const closed = activeRepo().egressBlock === true && !opts.open;
+  const [first, last] = closed ? [SLOTS + 1, SLOTS + CLOSED_SLOTS] : [1, SLOTS];
+  if (closed) await requireNetRule(slotUser(first, gid));
+
+  for (let slot = first; slot <= last; slot++) {
     const lease: AgentLease = {
       ...slotUser(slot, gid),
       id: randomBytes(8).toString('hex'),
@@ -312,7 +337,7 @@ export async function leaseAgentUser(purpose: string, opts: { checkout?: string 
       await dropLease(lease);
     }
   }
-  throw new Error(`no queda ningún usuario de agente libre (${SLOTS})`);
+  throw new Error(`no queda ningún usuario de agente libre (${last - first + 1})`);
 }
 
 async function dropLease(lease: AgentLease): Promise<boolean> {
@@ -358,6 +383,7 @@ export async function checkoutLease(dir: string): Promise<AgentLease | null> {
   const record = (await leases()).find((r) => r.checkout === dir);
   if (!record) return null;
   const lease = leaseOf(record);
+  if (isClosed(lease)) await requireNetRule(lease);
   await readyHere(lease);
   return lease;
 }

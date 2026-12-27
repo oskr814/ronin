@@ -186,7 +186,7 @@ async function build(setup: AgentSetup, dir: string, entry: RepoEntry): Promise<
   await seal(dirname(dirname(dir)), gid);
   await seal(dirname(dir), gid);
 
-  const user = await leaseAgentUser('agent-setup');
+  const user = await leaseAgentUser('agent-setup', { open: true });
   const work = await host().fs.mkdtemp('ronin-setup-');
   log.info(`agent setup de ${entry.productRepo}: preparando ${dir}`);
   try {

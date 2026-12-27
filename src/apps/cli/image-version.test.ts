@@ -178,7 +178,8 @@ describe('an installation that builds its own', () => {
 
     const done = run('deploy.sh', []);
 
-    expect(done.docker).toBe('compose build ronin\ncompose config ronin\ncompose up -d --no-deps ronin\ncompose up -d --no-deps runner\n');
+    const started = ['agent-net', 'ronin', 'runner'].map((service) => `compose up -d --no-deps ${service}\n`);
+    expect(done.docker).toBe(`compose build ronin\ncompose config ronin\n${started.join('')}`);
     expect(done.env()).toBe(ENV);
   });
 

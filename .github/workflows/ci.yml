@@ -138,6 +138,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:agents
+      # What the network lets the agents of a repo that blocks reach.
+      - run: bash scripts/check-agent-net.sh
 
   # Only when they change: a vulnerability published today doesn't stop a pull
   # request that has nothing to do with it. audit.yml also looks every week.

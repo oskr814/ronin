@@ -18,7 +18,7 @@ while IFS= read -r file || [ -n "$file" ]; do
 
   case "$file" in
     agents.json | scripts/real-agents.sh | scripts/ci-scope.sh | .github/workflows/ci.yml | src/platform/agents/program/* | \
-      src/platform/agents/egress/gate.ts | \
+      src/platform/agents/egress/* | src/platform/agents/agent-user.ts | scripts/*agent-net.sh | compose.yml | compose.local.yml | \
       src/platform/integrations/claude/* | src/platform/integrations/codex/* | src/platform/integrations/real-agents/*)
       agents=true ;;
   esac

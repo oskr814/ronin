@@ -68,6 +68,7 @@ Descarga la última versión, cambia los scripts y el compose por los suyos y vu
 | `postgres` | [La base](/ronin/operar/base-de-datos/). Solo se alcanza desde adentro del compose. |
 | `docker` | Un Docker propio (Docker-in-Docker), para los servicios que levanta una corrida, como la base de tu aplicación para sus tests. El socket de tu máquina nunca se monta. |
 | `net` | La red que comparten. Publica el tablero y los puertos de las [previews](#previews) solo en el `127.0.0.1` de tu máquina, nunca en la red local. |
+| `agent-net` | Pone la regla de red que deja a los agentes de un repositorio que bloquea salir solo por el proxy de ronin. |
 
 Lo que guarda:
 
