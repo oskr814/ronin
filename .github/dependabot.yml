@@ -53,7 +53,9 @@ updates:
       actions:
         patterns: ['*']
 
-  # A major goes in a pull request of its own.
+  # A major is changed by hand here too. Dependabot runs the pnpm of each
+  # package.json's `packageManager`: with a newer one, it would take the
+  # overrides out of the lockfile.
   - package-ecosystem: npm
     directory: /
     schedule:
@@ -63,6 +65,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: chore
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         update-types: [minor, patch]
@@ -76,6 +81,9 @@ updates:
       default-days: 7
     commit-message:
       prefix: chore
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     groups:
       docs:
         update-types: [minor, patch]

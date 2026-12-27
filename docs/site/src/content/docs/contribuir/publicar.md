@@ -59,7 +59,8 @@ gh secret set RELEASES_APP_KEY --env releases --repo Oskr814/ronin < clave.pem
 Las imágenes base van fijadas por digest y las acciones de GitHub por commit. Los lunes, Dependabot (`.github/dependabot.yml`) propone lo nuevo de eso y de las dependencias, una semana después de que sale. **Sus pull requests no se mergean solos.**
 
 - **Las imágenes** llegan juntas en un pull request. La prueba completa de la imagen corre solo si cambia el `Dockerfile`; el Docker interno y Tailscale de `compose.yml` se prueban a mano.
-- **Una versión mayor de una imagen** no se propone: la de Postgres necesita migrar los datos, y la de Node se cambia también en los workflows.
+- **Una versión mayor** de una imagen o de una dependencia no se propone, y se sube a mano: la de Postgres necesita migrar los datos, y la de Node se cambia también en los workflows. Las de las acciones sí llegan.
+- **La versión de pnpm** es la misma en `packageManager` de los dos `package.json`, en el `Dockerfile` y en los workflows. Se cambia en todos a la vez.
 - **La primera línea del `Dockerfile`** (`# syntax=`) se actualiza a mano, porque Dependabot no la lee.
 
 El workflow [`audit.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/audit.yml) revisa las dependencias de producción cuando cambian y cada lunes. Falla si una tiene una vulnerabilidad conocida alta o crítica. Se arregla subiendo esa dependencia o, si la trae otra, con `pnpm.overrides` en `package.json`.

@@ -49,6 +49,18 @@ describe('what ronin is built and run with', () => {
     expect(found(workflows, /^[ \t]*image:[ \t]*([^\s$]\S*)/gm)).toEqual([]);
   });
 
+  // Dependabot takes it from packageManager: with another, it rewrites the
+  // lockfile in a way that the CI's doesn't accept.
+  it('pnpm is the same version everywhere', () => {
+    const declared = found(['package.json', join('docs', 'site', 'package.json')], /"packageManager": "pnpm@([^"]+)"/g);
+    const image = found(['Dockerfile'], /^ARG PNPM_VERSION=(\S+)/gm);
+    const ci = found(workflows, /uses: pnpm\/action-setup@.*\n\s*with:\n\s*version: (\S+)/g);
+
+    expect([declared.length, image.length]).toEqual([2, 1]);
+    expect(ci.length).toBeGreaterThan(0);
+    expect(new Set([...declared, ...image, ...ci].map(({ value }) => value)).size).toBe(1);
+  });
+
   it("Tailscale's CLI and its sidecar are the same version", () => {
     const tailscale = [...composeImages, ...found(['Dockerfile'], /^FROM (\S+)/gm)].map(({ value }) => value).filter((value) => value.startsWith('tailscale/'));
 
