@@ -12837,16 +12837,33 @@ p.warnl {
 .doctab {
   flex: none;
 }
-/* The keys' hint gives way first, then when it was read. */
+/* The keys' hint gives way first, then when it was read. The hint shows
+   whole or not at all: after an empty first item, it wraps to a second line
+   that isn't seen when it doesn't fit. Its «?» always stays. */
 .doctabs .keys {
+  display: flex;
+  align-items: center;
+  min-width: calc(18px + var(--s-1) + var(--s-3));
+  flex-shrink: 100000;
+}
+.doctabs .keys .fit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   min-width: 0;
+  height: 20px;
+  line-height: 20px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 1;
+}
+.doctabs .keys .fit::before {
+  content: '';
+  height: 20px;
+}
+.doctabs .keys .kh {
+  flex: none;
 }
 .doctabs .src {
   min-width: 0;
-  flex-shrink: 2;
 }
 /* The item's runs in their tab: the page scrolls. */
 .doc .hist {

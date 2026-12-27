@@ -2,6 +2,7 @@ import { Component, memo, Suspense, type ComponentType, type ReactNode } from 'r
 import { Item } from '../pages/item/Item.js';
 import { Today } from '../pages/today/Today.js';
 import { lazyNamed } from './lazy.js';
+import { NotFound } from './NotFound.js';
 import { RunDot } from '../lib/runs.js';
 import { IntegrationsNotice } from './IntegrationsNotice.js';
 import { LevelsNotice } from './LevelsNotice.js';
@@ -34,6 +35,7 @@ export const PAGES: Record<string, ComponentType<any>> = {
   explorations: Explorations,
   exploration: Exploration,
   item: Item,
+  lost: NotFound,
   meetings: Meetings,
   meeting: Meeting,
   metrics: Work,
@@ -96,6 +98,7 @@ export function route(): Route {
   }
   // Mounted again on each visit: the page reads what to show, and reads it again.
   if (!item && S.page === 'ajustes') return { page: 'settings', props: {}, key: `settings-${S.aj.visits}`, title: 'Ajustes', wide: true };
+  if (!item && S.page === 'perdida') return { page: 'lost', props: {}, title: 'Página no encontrada', wide: false };
   if (!item) return { page: 'today', props: {}, title: 'Hoy', tabs: true, wide: false };
   // Findings and a diff leave the chat beside them, as the other pages
   // (their file tree starts hidden, and the chat hides with `.`).

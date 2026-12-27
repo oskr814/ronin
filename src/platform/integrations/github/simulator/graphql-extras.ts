@@ -96,3 +96,26 @@ operation('RoninIssueGroup', (ctx) => {
 
   return { repository: { issue: { parent: null, milestone: null } } };
 });
+
+// The merged pull requests that said they close an issue.
+function closers(ctx: GraphqlContext, issue: SimItem) {
+  const pulls = [...ctx.sim.repo(issue.repo).items.values()].filter(
+    (i) => i.pull?.merged === true && closingIssues(ctx, i).nodes.some((n) => n.number === issue.number),
+  );
+
+  return { nodes: pulls.map((p) => ({ number: p.number, state: 'MERGED', repository: { nameWithOwner: p.repo } })) };
+}
+
+// What closed each issue asked for ($n0, $n1…): i0, i1….
+operation('IssueClosers', (ctx) => {
+  const fullName = repoOf(ctx);
+  const repository: Record<string, unknown> = {};
+
+  for (const [name, value] of Object.entries(ctx.variables)) {
+    const alias = /^n(\d+)$/.exec(name);
+    const item = alias ? ctx.sim.repos.get(fullName)!.items.get(Number(value)) : undefined;
+    if (alias) repository[`i${alias[1]}`] = item && !item.pull ? { timelineItems: { nodes: [] }, closedByPullRequestsReferences: closers(ctx, item) } : null;
+  }
+
+  return { repository };
+});

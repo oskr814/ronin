@@ -125,7 +125,11 @@ export function DocBar({ v }: { v: ItemPage }) {
         </Fragment>
       ))}
       <span className="keys">
-        <kbd>1</kbd>–<kbd>{v.tabs.length}</kbd> pestaña {hint && <>· {hint}</>}{' '}
+        <span className="fit">
+          <span>
+            <kbd>1</kbd>–<kbd>{v.tabs.length}</kbd> pestaña {hint && <>· {hint}</>}
+          </span>
+        </span>
         <button className="kh" title="Atajos (?)" aria-label="Atajos" onClick={() => shell.keysHelp()}>
           ?
         </button>

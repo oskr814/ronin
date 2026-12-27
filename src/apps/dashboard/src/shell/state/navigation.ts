@@ -57,6 +57,13 @@ export function back() {
   scrollTo(0, 0);
 }
 
+// An address that opens nothing keeps it: what was typed can be fixed there.
+export function openLost() {
+  toPage('perdida');
+  changed();
+  shown();
+}
+
 export function openExplorations() {
   toPage('exploraciones');
   go('/exploraciones');

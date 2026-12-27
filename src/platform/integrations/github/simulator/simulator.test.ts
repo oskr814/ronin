@@ -3,6 +3,7 @@ import { expectIntegrationError } from '@platform/integrations/contract-tests/co
 import { repoWorkActivity } from '../activity.js';
 import { GithubClient } from '../client.js';
 import { GithubCode } from '../code.js';
+import { closedWorks } from '../issues/lists.js';
 import { GithubProjects } from '../projects.js';
 import { repoOf } from '../shared.js';
 import { startGithubSimulator, type RunningSimulator } from './server.js';
@@ -154,6 +155,11 @@ describe('simulador de GitHub: pull requests', () => {
 
     expect((await ana.rest<Issue>('GET', `/repos/${REPO}/issues/${closes.number}`)).data).toMatchObject({ state: 'closed', state_reason: 'completed' });
     expect((await ana.rest<Issue>('GET', `/repos/${REPO}/issues/${stays.number}`)).data.state).toBe('open');
+
+    const core = { reposFor: () => [repoOf(REPO)], view: (_repo: unknown, issue: { number: number }) => ({ number: issue.number, updatedAt: new Date() }) };
+    const closed = await closedWorks(core as never, ana, {});
+
+    expect(closed).toMatchObject([{ number: closes.number, closedBy: `${REPO}#${pull.number}` }]);
   });
 
   it('con reglas en la base, no mergea sin aprobación ni checks', async () => {
