@@ -297,6 +297,8 @@ const cache = new ReadCache<GithubRead>({
   },
   label: (repo) => `el repositorio ${repo}`,
   ttlMs: reconcileMs,
+  // Not ten minutes saying GitHub doesn't answer after a cut of one.
+  retryMs: () => config.dashboard.githubTtlSeconds * 1000,
   reconciled: (repo, before, after) => sayMissed(repo, before.error ? [] : repoDiff(before, after)),
   failed: (previous, error) => ({
     ...(previous ?? nothingRead('')),
