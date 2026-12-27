@@ -310,6 +310,7 @@ async function toIssues() {
   await submit('Token de GitHub');
   await stop('Agrega el primer repositorio', '#ajws-new-repo');
   expect($('.tour .next').textContent).toBe('Después: Elegir los issues');
+  await act(async () => void fireEvent.focus($('#ajws-new-repo')));
   await waitFor(() => expect($('#ajws-reachable option')).toBeTruthy());
   await type('Repositorio nuevo', REPO);
   expect($<HTMLInputElement>('#ajws-new-branch').value).toBe('develop');

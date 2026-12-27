@@ -39,6 +39,8 @@ export interface ReadCacheOptions<T> {
   store?: ReadStore<T>;
   // What it reads, for the log: "los archivos de acme/tienda#12".
   label: (key: string) => string;
+  // Where from, for the log too: GitHub without it.
+  from?: string;
   ttlMs: () => number;
   forgetMs?: number;
   // What changed with nobody looking (not asked for in IN_USE_MS) is read
@@ -316,7 +318,7 @@ export class ReadCache<T> {
         return data;
       })
       .catch((error: unknown) => {
-        log.error(`tablero: no se pudo leer ${this.options.label(key)} de GitHub`, error);
+        log.error(`tablero: no se pudo leer ${this.options.label(key)} de ${this.options.from ?? 'GitHub'}`, error);
         const data = entry.failed(entry.data, (error as Error).message.split('\n')[0] ?? '', error);
         if (current()) {
           entry.data = data;

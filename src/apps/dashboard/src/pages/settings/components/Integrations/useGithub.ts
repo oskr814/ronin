@@ -96,8 +96,16 @@ export function useGithub(x: IntegrationsData) {
   }, [shell]);
   const test = async () => {
     setBusy(true);
-    await queryClient.invalidateQueries({ queryKey: KEY });
-    setBusy(false);
+    try {
+      await ok(client.api.settings.integrations.check.$get({ query: { ...queryOf(workspace).query, only: 'github', fresh: 'true' } }));
+      await queryClient.invalidateQueries({ queryKey: KEY });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) shell.unauthorized(error.message);
+      else shell.toast((error as Error).message);
+      return;
+    } finally {
+      setBusy(false);
+    }
     shell.toast('Probado: lo de abajo es lo que respondió recién.');
   };
 

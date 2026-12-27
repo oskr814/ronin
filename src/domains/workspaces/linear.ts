@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { config } from '@platform/config/config.js';
+import { Remembered } from '@platform/cache/remembered.js';
 import { getDb } from '@platform/db/db.js';
 import { checkLinearKey, type LinearCheck } from '@platform/integrations/linear/check.js';
 import { openCredential, setConnectionCredential, workspaceBySlug, type Querier } from '@platform/integrations/registry/credentials.js';
@@ -36,16 +37,9 @@ export interface LinearConnectionView {
   apiKeyEnv: string | null;
 }
 
-// A key is checked against Linear once a minute at most: each view of the
-// workspace's page reads every connection.
-const checks = new Map<string, { at: number; value: LinearCheck }>();
-async function checked(id: string, key: string): Promise<LinearCheck> {
-  const memo = checks.get(id);
-  if (memo && Date.now() - memo.at < 60_000) return memo.value;
-  const value = await checkLinearKey(key);
-  checks.set(id, { at: Date.now(), value });
-  return value;
-}
+// A key is checked against Linear once a minute at most.
+const checks = new Remembered<LinearCheck>(60_000);
+const checked = (id: string, key: string, fresh = false): Promise<LinearCheck> => checks.get(id, () => checkLinearKey(key), { fresh });
 
 const needDb = (): Querier => getDb();
 
@@ -87,26 +81,30 @@ async function workspaceConnection(db: Querier, workspace: { id: string; issues_
 }
 
 // What the workspace's Linear page shows: its connection, if it has one,
-// with whether it answers, and its team.
+// with what it last answered, and its team. Doesn't ask Linear.
 export async function linearView(db: Querier, slug?: string | null) {
   const workspace = await workspaceBySlug(db, slug);
   const row = await workspaceConnection(db, workspace);
-  const key = config.connectionsKey;
+  const value = row ? openCredential(row.credential_sealed, config.connectionsKey) : null;
   const connections: LinearConnectionView[] = row
     ? [
-        await (async () => {
-          const value = openCredential(row.credential_sealed, key);
-          return {
-            id: row.id,
-            name: row.name,
-            credential: Boolean(value),
-            check: value ? await checked(row.id, value) : null,
-            apiKeyEnv: typeof row.config.apiKeyEnv === 'string' ? row.config.apiKeyEnv : null,
-          };
-        })(),
+        {
+          id: row.id,
+          name: row.name,
+          credential: Boolean(value),
+          check: value ? (checks.last(row.id)?.value ?? null) : null,
+          apiKeyEnv: typeof row.config.apiKeyEnv === 'string' ? row.config.apiKeyEnv : null,
+        },
       ]
     : [];
   return { connections, scope: scopeOf(workspace?.issues_scope), suggested: row?.id ?? null };
+}
+
+// Asks Linear whether the workspace's connection answers, and the teams it sees.
+export async function checkLinearOf(db: Querier, workspace: { id: string; issues_scope: unknown }, fresh = false): Promise<void> {
+  const row = await workspaceConnection(db, workspace);
+  const key = row ? openCredential(row.credential_sealed, config.connectionsKey) : null;
+  if (row && key) await checked(row.id, key, fresh);
 }
 
 // A key for Linear: it has to answer before it's kept. A workspace that
@@ -170,7 +168,7 @@ export async function setLinearKey(login: string, body: Record<string, unknown>,
   // Another workspace's working key stays: this one only joins its connection.
   if (!shared) {
     await setConnectionCredential(db, id, value, config.connectionsKey, login);
-    checks.set(id, { at: Date.now(), value: check });
+    checks.set(id, check);
   }
   const where = workspace.slug === 'default' ? WHAT : `Integraciones · ${workspace.name} · Linear`;
   await record({ login, what: `${where} · conexión`, from: 'sin conectar', to: `${check.org.name}${shared ? ' (la que ya estaba)' : ''}` });

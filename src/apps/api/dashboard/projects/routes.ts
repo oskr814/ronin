@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { getDb } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
+import { publishQuietly } from '@platform/events/bus.js';
 import { log } from '@platform/logger.js';
 import { body, jsonBody, onError, onlyJson } from '@platform/http/middleware.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
@@ -21,9 +22,9 @@ import { projectPage, waitView } from './page.js';
 import { projectViews } from './view.js';
 
 // A project's page (#954), under /api/projects:
-//   GET  /:n             the project, with its issues and its description,
-//                        read again from its tracker when the periodic queries saw
-//                        something change (#1293), or every now and then
+//   GET  /:n             the project, with its issues and its description, as last
+//                        read; read again from its tracker behind it when the periodic
+//                        queries saw something change (#1293), or every now and then
 // And delegating several of its issues at once (#1146):
 //   POST /:n/check       which of them changed in the tracker, and the repos they can go in
 //   POST /:n/delegate    delegates them, in a group
@@ -63,6 +64,22 @@ async function projectOf(c: Context<DashboardEnv>): Promise<StoredProject> {
   return project;
 }
 
+// The projects being read again, each once however many ask.
+const refreshing = new Set<string>();
+
+// Reads a project from its tracker without anyone waiting, and tells the
+// pages that show it (the `tracker` event). One that fails is tried again on
+// the next request; one gone from its tracker, the next request doesn't find it.
+function refreshProject(project: StoredProject): void {
+  if (refreshing.has(project.id)) return;
+  refreshing.add(project.id);
+
+  void readProject(getDb(), resolveIssues, project)
+    .then(() => publishQuietly(getDb(), { type: 'tracker', repo: project.repo, items: [] }))
+    .catch((error: unknown) => log.error(`tablero: no se pudo leer ${project.key ?? project.title} de su tracker; se muestra lo último leído`, error))
+    .finally(() => refreshing.delete(project.id));
+}
+
 export function projectsRoutes({ wake }: { wake?: Wake } = {}) {
   return new Hono<DashboardEnv>()
     .onError(onError)
@@ -70,14 +87,9 @@ export function projectsRoutes({ wake }: { wake?: Wake } = {}) {
       const db = getDb();
       const had = await projectOf(c);
 
-      const stale = had.stale || Date.now() - had.readAt.getTime() > reconcileMs();
-      const project = stale
-        ? await readProject(db, resolveIssues, had).catch((error: unknown) => {
-            log.error(`tablero: no se pudo leer ${had.key ?? had.title} de su tracker; se muestra lo último leído`, error);
-            return had;
-          })
-        : had;
-      if (!project) return c.json({ error: 'Ese proyecto ya no está en su tracker.' }, 404);
+      // Old, what's kept is shown at once and it's read again behind.
+      if (had.stale || Date.now() - had.readAt.getTime() > reconcileMs()) refreshProject(had);
+      const project = had;
       await touchOpened(db, project.id);
       const followed = Boolean(
         await db.selectFrom('follows').select('item').where('login', '=', c.env.session.login).where('item', '=', `project:${project.id}`).executeTakeFirst(),

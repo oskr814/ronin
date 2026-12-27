@@ -120,12 +120,25 @@ describe.skipIf(!TEST_DATABASE_URL)("a repo's branch when it's added (#1437)", (
   it('offers the repositories its credential reaches that are not in ronin, and none when it does not answer (#1438)', async () => {
     await add();
 
-    const offered = await reachableRepos('northwind');
     at.down = true;
     const down = await reachableRepos('northwind');
+    at.down = false;
+    const offered = await reachableRepos('northwind');
 
     expect(offered.repos).toEqual([{ repo: 'contoso/contoso', main: 'main' }]);
     expect(down.repos).toBeNull();
+  });
+
+  it('asks for them once in a few minutes, and leaves out the ones added meanwhile', async () => {
+    await add();
+    const before = await reachableRepos('northwind');
+    at.down = true;
+
+    await addRepoTo('ana-dev', 'northwind', { repo: 'contoso/contoso', path: '/srv/repos/contoso' });
+    const after = await reachableRepos('northwind');
+
+    expect(before.repos).toEqual([{ repo: 'contoso/contoso', main: 'main' }]);
+    expect(after.repos).toEqual([]);
   });
 
   it("says each repo's branch, and that one's doesn't exist, without changing it", async () => {

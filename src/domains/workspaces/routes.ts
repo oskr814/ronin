@@ -51,6 +51,7 @@ import { agentModelsView, askAgentModels } from './agent-models.js';
 import { modelsPageView, setAgentLevel, setTaskLevel, setWorkspaceLevel } from './model-levels.js';
 import { notifyChange } from '@platform/events/changes.js';
 import { editRepo, reposView } from './repos.js';
+import { checkIntegrations } from './integration-checks.js';
 import { reachableRepos, repoBranchesView } from './repo-branch.js';
 import { saveSkillInstruction, skillsView } from './skills.js';
 import { visibleRepos } from '../access/visible.js';
@@ -58,16 +59,20 @@ import { adminsOnly, anyObject, jsonBody, onError, onlyJson, repoParam } from '@
 import type { DashboardEnv } from '@domains/access/types.js';
 
 // Integraciones of a workspace (#501, workspaces): `?workspace=<slug>`, the default without it.
-const inWorkspace = zValidator(
+const workspaceQuery = z.object({
+  workspace: z
+    .string()
+    .regex(/^[a-z0-9-]{1,40}$/)
+    .optional(),
+});
+const inWorkspace = zValidator('query', workspaceQuery, (result, c) => {
+  if (!result.success) return c.json({ error: 'workspace inválido' }, 400);
+});
+const toCheck = zValidator(
   'query',
-  z.object({
-    workspace: z
-      .string()
-      .regex(/^[a-z0-9-]{1,40}$/)
-      .optional(),
-  }),
+  workspaceQuery.extend({ only: z.enum(['github', 'linear', 'jira']).optional(), fresh: z.enum(['true']).optional() }),
   (result, c) => {
-    if (!result.success) return c.json({ error: 'workspace inválido' }, 400);
+    if (!result.success) return c.json({ error: 'comprobación inválida' }, 400);
   },
 );
 
@@ -146,6 +151,13 @@ export function settingsRoutes() {
       .get('/', async (c) => c.json(await settingsPageView(c.env.session.login, c.env.access.admin, await visibleRepos(c.env.access)), 200))
       .get('/log', adminsOnly('solo los administradores ven el registro'), async (c) => c.json({ registro: await readSettingsLog() }, 200))
       .get('/integrations', integrations, inWorkspace, async (c) => c.json(await integrationsView(c.req.valid('query').workspace), 200))
+      // Whether they answer (integration-checks.ts), asked behind the page, which reads itself again after.
+      .get('/integrations/check', integrations, toCheck, async (c) => {
+        const { workspace, only, fresh } = c.req.valid('query');
+        await checkIntegrations(workspace, { only, fresh: fresh === 'true' });
+
+        return c.json({}, 200);
+      })
       .post('/integrations/issues/github', integrations, onlyJson, inWorkspace, async (c) =>
         c.json(await chooseGithubIssues(c.env.session.login, c.req.valid('query').workspace), 200),
       )

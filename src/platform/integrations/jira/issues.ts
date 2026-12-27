@@ -91,6 +91,8 @@ export class JiraIssues implements IssuesIntegration {
   private readonly discardedLabel: string;
   private readonly pageSize: number;
   private readonly workflow: JiraWorkflow;
+  // Each issue's key, by the id or key it was last read with.
+  private readonly keys = new Map<string, Promise<string>>();
   // Its epics (#954).
   readonly projects: ProjectsRead;
 
@@ -210,9 +212,9 @@ export class JiraIssues implements IssuesIntegration {
   // The oldest first; read whole, by pages of 100.
   async comments(ref: ExternalRef, opts: { last?: number } = {}): Promise<WorkComment[]> {
     // At once: JIRA takes the comments by the issue's id or its key.
-    const [node, nodes] = await Promise.all([this.node(ref.id), this.commentNodes(encodeURIComponent(ref.id))]);
+    const [key, nodes] = await Promise.all([this.keyOf(ref.id), this.commentNodes(encodeURIComponent(ref.id))]);
     const all = nodes.map((c) => ({
-      ref: this.commentRef(node, c),
+      ref: this.commentRef({ key }, c),
       author: c.author?.displayName ?? null,
       body: adfToMarkdown(c.body),
       createdAt: new Date(c.created),
@@ -366,8 +368,21 @@ export class JiraIssues implements IssuesIntegration {
 
   private async node(idOrKey: string): Promise<JiraIssueNode> {
     const params = new URLSearchParams({ fields: FIELDS });
+    const reading = this.client.request<JiraIssueNode>('GET', `/rest/api/3/issue/${encodeURIComponent(idOrKey)}?${params}`);
+    const key = reading.then((node) => node.key);
+    this.keys.set(idOrKey, key);
+    key.catch(() => {
+      if (this.keys.get(idOrKey) === key) this.keys.delete(idOrKey);
+    });
 
-    return this.client.request<JiraIssueNode>('GET', `/rest/api/3/issue/${encodeURIComponent(idOrKey)}?${params}`);
+    return reading;
+  }
+
+  // An issue's key, for the links to its comments: the one its last read
+  // brought, or the read on its way brings (its page asks for both at once).
+  // It only changes if the issue moves to another project, and JIRA takes the old one.
+  private keyOf(idOrKey: string): Promise<string> {
+    return this.keys.get(idOrKey) ?? this.node(idOrKey).then((node) => node.key);
   }
 
   private async commentNodes(issueId: string): Promise<JiraCommentNode[]> {
@@ -385,7 +400,7 @@ export class JiraIssues implements IssuesIntegration {
     return all.sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
   }
 
-  private commentRef(node: JiraIssueNode, c: JiraCommentNode): ExternalRef {
+  private commentRef(node: Pick<JiraIssueNode, 'key'>, c: JiraCommentNode): ExternalRef {
     return { connectionId: this.connectionId, kind: 'comment', id: c.id, url: `${this.site}/browse/${node.key}?focusedCommentId=${c.id}` };
   }
 

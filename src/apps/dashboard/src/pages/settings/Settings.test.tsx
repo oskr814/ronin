@@ -920,6 +920,36 @@ describe('Ajustes, in React', () => {
       expect((screen.getByText('Crear la App en GitHub') as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it('shows the integrations as saved at once, and a problem only once their check says so', async () => {
+      // Arrange
+      let answer = () => {};
+      const checking = new Promise<void>((resolve) => (answer = resolve));
+      let github: unknown = null;
+      const asked: string[] = [];
+      const answered = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        const url = new URL(String(input), 'http://x');
+        if (url.pathname === '/api/settings/integrations/check') {
+          asked.push(url.search);
+          await checking;
+          github = { ok: false, error: 'GitHub no reconoce el token' };
+          return Response.json({});
+        }
+        if (url.pathname === '/api/settings/integrations') return Response.json({ ...INTEGRATIONS, code: { ...INTEGRATIONS.code, credential: true, github } });
+        return answered(input, init);
+      });
+      const card = () => document.querySelector('[data-intcard="code:github"]')?.textContent;
+
+      // Act
+      show({ section: 'workspaces', workspace: 'default' });
+      await waitFor(() => expect(card()).toContain('● Conectado'));
+      await waitFor(() => expect(asked).toEqual(['?workspace=default&only=github']));
+      answer();
+
+      // Assert
+      await waitFor(() => expect(card()).toContain('○ GitHub no reconoce el token'));
+    });
+
     it('connects Linear with a key, chooses the workspace team, and then uses it for the issues', async () => {
       who = 'admin';
       const connection = {

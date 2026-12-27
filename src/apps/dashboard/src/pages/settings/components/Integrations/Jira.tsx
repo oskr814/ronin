@@ -9,7 +9,7 @@ import { JiraTeam } from './JiraTeam.js';
 import { PickByName } from './PickByName.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
 import { TrackerStates } from './TrackerStates.js';
-import { keyOf, queryOf } from './query.js';
+import { keyOf, queryOf, works } from './query.js';
 
 // JIRA Cloud in the workspace (#501): the connection (a site, with a
 // person's e-mail and API token, the installation's, shared by the
@@ -25,6 +25,9 @@ export function Jira({ x }: { x: IntegrationsData }) {
   const put = (next: IntegrationsData) => queryClient.setQueryData(keyOf(workspace), next);
   const jira = x.jira ?? { connections: [], scope: null };
   const current = jira.connections[0] ?? null;
+  // Not read yet, the chosen one is what there is to choose from.
+  const { scope } = jira;
+  const projects = current?.check?.projects ?? (works(current) && scope ? [{ key: scope.projectKey, name: scope.projectName }] : []);
   const site = useRef<HTMLInputElement>(null);
   const email = useRef<HTMLInputElement>(null);
   const token = useRef<HTMLInputElement>(null);
@@ -104,6 +107,8 @@ export function Jira({ x }: { x: IntegrationsData }) {
       <span className="bad">○ Sin token</span>
     ) : c.check?.ok ? (
       <span className="ok-t">● Responde</span>
+    ) : works(c) ? (
+      <span className="ok-t">● Conectado</span>
     ) : (
       <span className="bad">○ {c.check?.error ?? 'No responde'}</span>
     );
@@ -116,7 +121,7 @@ export function Jira({ x }: { x: IntegrationsData }) {
         base. En JIRA se escribe como esa persona. Los workspaces que conectan el mismo sitio y la misma persona comparten la conexión, y cada uno elige su
         proyecto.
       </p>
-      {current?.credential && current.check?.ok ? null : (
+      {works(current) ? null : (
         <TourTip step="issues" title="Conecta JIRA">
           Con el correo de la cuenta y un API token de id.atlassian.com.
         </TourTip>
@@ -197,19 +202,19 @@ export function Jira({ x }: { x: IntegrationsData }) {
           </>
         )}
       </Sec>
-      {current?.check?.projects?.length && !jira.scope ? (
+      {projects.length && !scope ? (
         <TourTip step="issues" title="Elige el proyecto">
           De ahí salen las incidencias de este workspace.
         </TourTip>
       ) : null}
-      {current?.check?.projects?.length ? (
+      {current && projects.length ? (
         <Sec title="Proyecto" lead="De dónde salen las incidencias de este workspace.">
           <Row
             label="Proyecto"
             desc={current.site ? `De ${current.site}.` : undefined}
             ctl={
               <PickByName
-                options={current.check.projects.map((p) => ({ id: p.key, label: `${p.name} (${p.key})`, code: p.key }))}
+                options={projects.map((p) => ({ id: p.key, label: `${p.name} (${p.key})`, code: p.key }))}
                 value={jira.scope?.projectKey ?? null}
                 label="Proyecto de JIRA"
                 placeholder="Nombre o clave"
@@ -220,7 +225,7 @@ export function Jira({ x }: { x: IntegrationsData }) {
           />
         </Sec>
       ) : null}
-      {jira.scope && current?.check?.ok ? <JiraTeam workspace={workspace} scope={jira.scope} onChoose={(team) => void setTeam(team)} /> : null}
+      {jira.scope && works(current) ? <JiraTeam workspace={workspace} scope={jira.scope} onChoose={(team) => void setTeam(team)} /> : null}
       {jira.scope && types.length ? (
         <Sec title="Tipo de incidencia" lead={`Los tipos que el proyecto deja crear: ${types.map((t) => t.name).join(', ')}. Sin épicas ni subtareas.`}>
           <Row
@@ -247,7 +252,7 @@ export function Jira({ x }: { x: IntegrationsData }) {
       {jira.scope && jira.states ? (
         <TrackerStates tracker="jira" connection={jira.scope.connectionId} states={jira.states} types={types.map((t) => t.name)} label="ronin:discarded" />
       ) : null}
-      {jira.scope && current?.check?.ok ? (
+      {jira.scope && works(current) ? (
         <TourTip step="issues" title="Usa JIRA">
           Desde ahí se delega, y ahí se refleja cómo avanza cada incidencia.
         </TourTip>

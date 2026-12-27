@@ -29,6 +29,8 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
     ) : (
       <span className="bad">○ {github.error ?? 'No responde'}</span>
     )
+  ) : code?.credential ? (
+    <span className="ok-t">● Conectado</span>
   ) : (
     <span className="bad">○ Sin credencial</span>
   );
@@ -56,7 +58,7 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
       <section className="aj-sec int-role" data-role="Código">
         <h2>
           Código{' '}
-          {code?.credential && github?.ok ? (
+          {code?.credential && github?.ok !== false ? (
             <Chip good>● Conectado</Chip>
           ) : (
             <Chip good={code?.credential ? false : null}>{code?.credential ? '○ No responde' : 'Falta conectar'}</Chip>

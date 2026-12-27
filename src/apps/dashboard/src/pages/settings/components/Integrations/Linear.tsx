@@ -4,7 +4,7 @@ import { useCommonWords, useSettingsView, useShell } from '@apps/dashboard/src/s
 import { missingText } from '@apps/dashboard/src/lib/integrations.js';
 import type { Integrations as IntegrationsData } from '@apps/dashboard/src/pages/settings/model.js';
 import { Row, Sec, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
-import { keyOf, queryOf } from './query.js';
+import { keyOf, queryOf, works } from './query.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
 import { TrackerStates } from './TrackerStates.js';
 import { TokenField } from '@apps/dashboard/src/pages/settings/TokenField.js';
@@ -24,6 +24,9 @@ export function Linear({ x }: { x: IntegrationsData }) {
   const linear = x.linear ?? { connections: [], scope: null, suggested: null };
   // The workspace's connection (#713): one, of one Linear organization.
   const current = linear.connections[0] ?? null;
+  // Not read yet, the chosen one is what there is to choose from.
+  const { scope } = linear;
+  const teams = current?.check?.teams ?? (works(current) && scope ? [{ id: scope.teamId, key: scope.teamKey, name: scope.teamName }] : []);
 
   const setKey = (el: HTMLInputElement) =>
     change(async () => {
@@ -85,6 +88,8 @@ export function Linear({ x }: { x: IntegrationsData }) {
       <span className="bad">○ Sin key</span>
     ) : c.check?.ok ? (
       <span className="ok-t">● Responde</span>
+    ) : works(c) ? (
+      <span className="ok-t">● Conectado</span>
     ) : (
       <span className="bad">○ {c.check?.error ?? 'No responde'}</span>
     );
@@ -97,7 +102,7 @@ export function Linear({ x }: { x: IntegrationsData }) {
         workspaces que la usan, y cada uno elige su equipo. Con el equipo elegido, todos sus repositorios usan esta conexión también para los ciclos, los
         proyectos, las reuniones y las exploraciones.
       </p>
-      {current?.credential && current.check?.ok ? null : (
+      {works(current) ? null : (
         <TourTip step="issues" title="Conecta Linear">
           Con una API key personal, de Settings → Security & access.
         </TourTip>
@@ -129,16 +134,16 @@ export function Linear({ x }: { x: IntegrationsData }) {
           <Row label="Conectar" desc="Con la key se leen los equipos a los que da acceso." ctl={keyInput} />
         )}
       </Sec>
-      {current?.check?.teams?.length && !linear.scope ? (
+      {teams.length && !linear.scope ? (
         <TourTip step="issues" title="Elige el equipo">
           De ahí salen los issues de este workspace.
         </TourTip>
       ) : null}
-      {current?.check?.teams?.length ? (
+      {current && teams.length ? (
         <Sec title="Equipo" lead="De dónde salen los issues de este workspace.">
           <Row
             label="Equipo"
-            desc={current.check.org ? `De ${current.check.org.name}.` : undefined}
+            desc={current.check?.org ? `De ${current.check.org.name}.` : undefined}
             ctl={
               <select
                 className="aj-in"
@@ -148,7 +153,7 @@ export function Linear({ x }: { x: IntegrationsData }) {
                 onChange={(event) => void setTeam(event.target.value)}
               >
                 {linear.scope ? null : <option value="">Elegir…</option>}
-                {current.check.teams.map((t) => (
+                {teams.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name} ({t.key})
                   </option>
@@ -161,7 +166,7 @@ export function Linear({ x }: { x: IntegrationsData }) {
       {linear.scope && linear.states ? (
         <TrackerStates tracker="linear" connection={linear.scope.connectionId} states={linear.states} types={[]} label={null} />
       ) : null}
-      {linear.scope && current?.check?.ok ? (
+      {linear.scope && works(current) ? (
         <TourTip step="issues" title="Usa Linear">
           Desde ahí se delega, y ahí se refleja cómo avanza cada issue.
         </TourTip>

@@ -23,7 +23,7 @@ vi.mock('@platform/integrations/linear/check.js', async (original) => ({
   checkLinearKey: async (key: string) => (at.keys[key] ? { ok: true, user: 'Ana', ...at.keys[key] } : { ok: false, error: 'Linear no reconoce la key' }),
 }));
 
-const { linearView, removeLinear, setLinearKey, setLinearTeam } = await import('../linear.js');
+const { checkLinearOf, linearView, removeLinear, setLinearKey, setLinearTeam } = await import('../linear.js');
 
 const KEY = 'clave-de-las-conexiones';
 const mutable = config as unknown as { connectionsKey: string };
@@ -102,6 +102,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Linear in Ajustes → Workspaces', () => {
     const id = await linearOfRepos();
     await setConnectionCredential(db, id, 'lin_northwind', KEY, 'test');
     await db.updateTable('workspaces').set({ issues_connection_id: id }).execute();
+    const unasked = await linearView(db);
+    await checkLinearOf(db, await db.selectFrom('workspaces').select(['id', 'issues_scope']).executeTakeFirstOrThrow());
     const before = await linearView(db);
 
     const refused = await setLinearKey('ana-dev', { key: 'lin_contoso' }).catch((error: Error) => error.message);
@@ -112,6 +114,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Linear in Ajustes → Workspaces', () => {
     const connection = await db.selectFrom('connections').select(['disabled_at', 'credential_sealed']).where('id', '=', id).executeTakeFirstOrThrow();
     await setLinearKey('ana-dev', { key: 'lin_contoso' });
 
+    expect(unasked.connections).toEqual([expect.objectContaining({ id, credential: true, check: null })]);
     expect(before.connections).toEqual([
       expect.objectContaining({ id, credential: true, check: expect.objectContaining({ org: { name: 'Northwind', urlKey: 'northwind' } }) }),
     ]);

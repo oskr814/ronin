@@ -106,6 +106,51 @@ describe.skipIf(!TEST_DATABASE_URL)("a Linear team's issues in the dashboard", (
     expect(after[0].issues.map((i) => i.key)).toEqual(['ENG-2']);
   });
 
+  it('serves the last read at once when it is old and the tracker takes 5 s, and what changed after', async () => {
+    // Arrange
+    const me = sim.addUser('ana');
+    sim.viewerId = me.id;
+    const first = sim.createIssue(team, { title: 'El total' });
+    sim.editIssue(first.id, { assigneeId: me.id });
+    await trackerQueues([entry]);
+    const second = sim.createIssue(team, { title: 'El recibo' });
+    sim.editIssue(second.id, { assigneeId: me.id });
+    const assigned = linear.issues!.assigned.bind(linear.issues);
+    let answer = () => {};
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    const read = vi.spyOn(linear.issues!, 'assigned').mockImplementation(async (opts) => {
+      await slow;
+      return assigned(opts);
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 21_000);
+
+    // Act
+    const meanwhile = await Promise.all([trackerQueues([entry]), trackerQueues([entry])]);
+    answer();
+    await vi.waitFor(async () => expect((await trackerQueues([entry]))[0].issues).toHaveLength(2));
+    now.mockRestore();
+
+    // Assert
+    expect(meanwhile.map(([queue]) => queue.issues.map((i) => i.key))).toEqual([['ENG-1'], ['ENG-1']]);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a new read once the last one was forgotten', async () => {
+    // Arrange
+    const me = sim.addUser('ana');
+    sim.viewerId = me.id;
+    const empty = await trackerQueues([entry]);
+    sim.editIssue(sim.createIssue(team, { title: 'El total' }).id, { assigneeId: me.id });
+
+    // Act
+    const kept = await trackerQueues([entry]);
+    forgetOpen(conn);
+    const read = await trackerQueues([entry]);
+
+    // Assert
+    expect([empty, kept, read].map(([queue]) => queue.issues.length)).toEqual([0, 0, 1]);
+  });
+
   // #699: one opens its page by its key, and is delegated from there; then it's the model's.
   // Not assigned, it isn't in the sidebar: its key is read from Linear.
   it('finds an issue the model does not have by its key, and delegates it from its page', async () => {

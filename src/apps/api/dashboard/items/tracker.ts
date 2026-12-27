@@ -1,5 +1,6 @@
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { getDb } from '@platform/db/db.js';
+import { ReadCache } from '@platform/cache/read-cache.js';
 import { log } from '@platform/logger.js';
 import type { ExternalWork, WorkType } from '@platform/integrations/contract/issues.js';
 import type { ExternalRef } from '@platform/integrations/contract/common.js';
@@ -135,22 +136,42 @@ export async function runPendingAction(
 
 // A connection's open issues, read again after a while: the sidebar reads
 // them every minute, and an issue's page as often as it reads its detail.
+// Only the first read of a connection is waited for: past its time, the last
+// one is served while it's read again behind it.
 const OPEN_TTL_MS = 20_000;
-const openRead = new Map<string, { at: number; works: Promise<ExternalWork[]> }>();
+const TYPES_TTL_MS = 60_000;
+const ALL = 'all';
 
-function openWorksOf(connectionId: string, read: () => Promise<ExternalWork[]>): Promise<ExternalWork[]> {
-  const had = openRead.get(connectionId);
-  if (had && Date.now() - had.at < OPEN_TTL_MS) return had.works;
-  const works = read();
-  openRead.set(connectionId, { at: Date.now(), works });
-  works.catch(() => openRead.delete(connectionId));
-  return works;
+const openRead = new ReadCache<ExternalWork[]>({
+  from: 'su tracker',
+  label: () => 'los issues sin delegar',
+  ttlMs: () => OPEN_TTL_MS,
+  failed: (previous, _message, error) => {
+    if (!previous) throw error;
+    return previous;
+  },
+});
+const typesRead = new ReadCache<WorkType[]>({
+  from: 'su tracker',
+  label: () => 'los tipos de issue',
+  ttlMs: () => TYPES_TTL_MS,
+  failed: (previous) => previous ?? [],
+});
+
+const issuesOf = (connectionId: string) => connectionRegistry().resolve(connectionId, 'issues');
+const openWorksOf = (connectionId: string): Promise<ExternalWork[]> =>
+  openRead.get(connectionId, async () => (await issuesOf(connectionId)).assigned({ first: SHOWN }), { tags: [ALL, connectionId] });
+const workTypesOf = (connectionId: string): Promise<WorkType[]> =>
+  typesRead.get(connectionId, async () => (await (await issuesOf(connectionId)).workTypes?.()) ?? []);
+
+// Delegated, or asked for: read again, and the next request waits for it.
+export function forgetOpen(connectionId?: string): void {
+  openRead.forget(connectionId ?? ALL);
 }
 
-// Delegated, or asked for: read again.
-export function forgetOpen(connectionId?: string): void {
-  if (connectionId) openRead.delete(connectionId);
-  else openRead.clear();
+// Something changed in the tracker: read again, serving the last read meanwhile.
+export function expireOpen(): void {
+  openRead.expire(ALL);
 }
 
 async function readQueues(repos: RepoEntry[]): Promise<Array<TrackerQueue & { connectionId: string }>> {
@@ -178,14 +199,7 @@ async function readQueues(repos: RepoEntry[]): Promise<Array<TrackerQueue & { co
   const queues = await Promise.all(
     [...bySlug.entries()].map(async ([workspace, q]): Promise<(TrackerQueue & { connectionId: string }) | null> => {
       try {
-        const issues = await connectionRegistry().resolve(q.connectionId, 'issues');
-        const [open, types] = await Promise.all([
-          openWorksOf(q.connectionId, () => issues.assigned({ first: SHOWN })),
-          issues.workTypes?.().catch((error: unknown) => {
-            log.error(`tablero: no se pudieron leer los tipos de ${q.label}`, error);
-            return undefined;
-          }),
-        ]);
+        const [open, types] = await Promise.all([openWorksOf(q.connectionId), workTypesOf(q.connectionId)]);
         // The ones the model has are already listed by their repo.
         const had = open.length
           ? await db
@@ -208,7 +222,7 @@ async function readQueues(repos: RepoEntry[]): Promise<Array<TrackerQueue & { co
           repos: q.repos,
           connectionId: q.connectionId,
           issues: open.filter((w) => !known.has(w.ref.id)).map(issueOf),
-          ...(types?.length ? { types } : {}),
+          ...(types.length ? { types } : {}),
         };
       } catch (error) {
         log.error(`tablero: no se pudieron leer los issues de ${q.label}`, error);

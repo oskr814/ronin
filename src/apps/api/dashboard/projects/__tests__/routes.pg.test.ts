@@ -10,13 +10,15 @@ vi.mock('@platform/db/db.js', async (importOriginal) => ({
   getDb: () => db,
 }));
 // The tracker answers with the epic as it is now.
-const tracker = vi.hoisted(() => ({ epic: null as ExternalProject | null, reads: 0 }));
+const tracker = vi.hoisted(() => ({ epic: null as ExternalProject | null, reads: 0, wait: Promise.resolve() as Promise<void>, told: [] as object[] }));
+vi.mock('@platform/events/bus.js', () => ({ publishQuietly: (_db: unknown, event: object) => void tracker.told.push(event) }));
 vi.mock('@platform/integrations/registry/registry.js', () => ({
   connectionRegistry: () => ({
     resolve: async () => ({
       projects: {
         get: async () => {
           tracker.reads += 1;
+          await tracker.wait;
           return tracker.epic;
         },
       },
@@ -63,6 +65,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
         .executeTakeFirstOrThrow()
     ).id;
     tracker.reads = 0;
+    tracker.told = [];
+    tracker.wait = Promise.resolve();
     tracker.epic = {
       ref: { connectionId: conn, kind: 'project', id: '100' },
       kind: 'epic',
@@ -193,7 +197,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
     expect(project.issues.map((i: { key: string }) => i.key)).toEqual(['SAN-9', 'SAN-22', 'SAN-110']);
   });
 
-  it('reads it again once something changed in its tracker (#1293), and not before', async () => {
+  it('reads it again behind the page once something changed in its tracker (#1293), and not before', async () => {
     // Arrange
     const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
     await call(`/${saved.id}`);
@@ -202,13 +206,15 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
 
     // Act
     await call(`/${saved.id}`);
+    await vi.waitFor(() => expect(tracker.told).toHaveLength(1));
     await call(`/${saved.id}`);
 
     // Assert
     expect([before, tracker.reads]).toEqual([0, 1]);
+    expect(tracker.told).toEqual([{ type: 'tracker', repo: REPO, items: [] }]);
   });
 
-  it('reads it again when the last read is old, whatever the queries saw', async () => {
+  it('shows the last read at once with a tracker that takes 5 s, reading it only once, and then what it brought', async () => {
     // Arrange
     const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
     await db!
@@ -216,13 +222,41 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
       .set({ read_at: new Date(Date.now() - 11 * 60_000).toISOString() })
       .execute();
     tracker.epic = { ...tracker.epic!, title: 'Checkout en una pantalla' };
+    let answer = () => {};
+    tracker.wait = new Promise((resolve) => (answer = resolve));
 
     // Act
+    const [first, second] = await Promise.all([call(`/${saved.id}`), call(`/${saved.id}`)]);
+    const meanwhile = [(await first.json()).project.title, (await second.json()).project.title];
+    answer();
+    await vi.waitFor(() => expect(tracker.told).toHaveLength(1));
     const { project } = await (await call(`/${saved.id}`)).json();
 
     // Assert
+    expect(meanwhile).toEqual([saved.title, saved.title]);
     expect(tracker.reads).toBe(1);
     expect(project.title).toBe('Checkout en una pantalla');
+  });
+
+  it('keeps showing it when its tracker fails, and tries again on the next request', async () => {
+    // Arrange
+    const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
+    await staleProjects(db!, { connectionId: conn });
+    tracker.wait = Promise.reject(new Error('Jira no respondió'));
+    tracker.wait.catch(() => {});
+
+    // Act
+    const failed = await call(`/${saved.id}`);
+    await vi.waitFor(() => expect(tracker.reads).toBe(1));
+    tracker.wait = Promise.resolve();
+    await vi.waitFor(async () => {
+      await call(`/${saved.id}`);
+      expect(tracker.told).toHaveLength(1);
+    });
+
+    // Assert
+    expect(failed.status).toBe(200);
+    expect(tracker.reads).toBe(2);
   });
 
   it("refuses one of a repo the person doesn't see", async () => {

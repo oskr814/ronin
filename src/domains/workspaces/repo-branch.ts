@@ -1,7 +1,8 @@
+import { Remembered } from '@platform/cache/remembered.js';
 import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import type { CodeIntegration } from '@platform/integrations/contract/code.js';
-import { githubConnection, missingWorkspace, workspaceBySlug, type Querier } from '@platform/integrations/registry/credentials.js';
+import { connectionRow, githubConnection, missingWorkspace, workspaceBySlug, type Querier } from '@platform/integrations/registry/credentials.js';
 import { resolveIntegration } from '@platform/integrations/registry/registry.js';
 import { log } from '@platform/logger.js';
 import { SettingsError } from './settings.js';
@@ -42,11 +43,15 @@ function chosenBranch(given: unknown): string | null {
 }
 
 // By the workspace and not by the repo (codeOf): a repo being added isn't in it yet.
-async function codeOfWorkspace(db: Querier, slug: string): Promise<CodeIntegration | null> {
+async function codeConnectionOf(db: Querier, slug: string): Promise<string | null> {
   const workspace = await workspaceBySlug(db, slug);
   if (!workspace) throw new SettingsError(missingWorkspace(slug), { status: 404 });
 
-  const connection = workspace.code_connection_id ?? (await githubConnection(db))?.id;
+  return workspace.code_connection_id ?? (await githubConnection(db))?.id ?? null;
+}
+
+async function codeOfWorkspace(db: Querier, slug: string): Promise<CodeIntegration | null> {
+  const connection = await codeConnectionOf(db, slug);
 
   return connection ? resolveIntegration(connection, 'code') : null;
 }
@@ -85,16 +90,24 @@ export async function branchForNewRepo(slug: string, repo: string, given: unknow
 // The repositories the workspace's credential reaches (#1438) that aren't in
 // ronin yet, each with its main branch, to choose the new one from. Null
 // when they can't be read: the name is written by hand then.
+// Kept a few minutes: GitHub gives them page by page.
+const REACHED_TTL_MS = 5 * 60_000;
+const reached = new Remembered<Awaited<ReturnType<NonNullable<CodeIntegration['listProjects']>>>>(REACHED_TTL_MS);
+
 export async function reachableRepos(slug: string): Promise<{ repos: Array<{ repo: string; main: string }> | null }> {
   const db = getDb();
-  const code = await codeOfWorkspace(db, slug).catch(() => null);
-  if (!code?.listProjects) return { repos: null };
+  const connection = await connectionRow(db, await codeConnectionOf(db, slug).catch(() => null));
+  const code = connection ? await resolveIntegration(connection.id, 'code').catch(() => null) : null;
+  if (!connection || !code?.listProjects) return { repos: null };
 
   try {
-    const [reached, projects] = await Promise.all([code.listProjects(), db.selectFrom('projects').select('repo').where('archived_at', 'is', null).execute()]);
+    const [found, projects] = await Promise.all([
+      reached.get(connection.id, () => code.listProjects!(), { of: connection.credential_sealed ?? '' }),
+      db.selectFrom('projects').select('repo').where('archived_at', 'is', null).execute(),
+    ]);
     const taken = new Set(projects.map((p) => p.repo.toLowerCase()));
 
-    return { repos: reached.filter((p) => !taken.has(p.repo.toLowerCase())).map((p) => ({ repo: p.repo, main: p.defaultBranch })) };
+    return { repos: found.filter((p) => !taken.has(p.repo.toLowerCase())).map((p) => ({ repo: p.repo, main: p.defaultBranch })) };
   } catch (error) {
     log.error(`repositorios: no se pudo leer la lista del workspace ${slug}`, error);
 

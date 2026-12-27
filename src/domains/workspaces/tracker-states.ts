@@ -1,4 +1,5 @@
 import { config } from '@platform/config/config.js';
+import { Remembered } from '@platform/cache/remembered.js';
 import { getDb } from '@platform/db/db.js';
 import type { WorkState } from '@platform/db/schema.js';
 import { stateMapOf, WORK_STATES, type StateMap, type TrackerStatuses } from '@platform/integrations/contract/states.js';
@@ -33,7 +34,7 @@ export interface StatesView extends TrackerStatuses {
 
 // Read every ten minutes at most, or when an admin asks again.
 const READ_TTL_MS = 10 * 60_000;
-const reads = new Map<string, { at: number; value: Promise<TrackerStatuses> }>();
+const reads = new Remembered<TrackerStatuses>(READ_TTL_MS);
 
 const NAMES: Record<Tracker, string> = { jira: 'JIRA', linear: 'Linear' };
 const STATE_NAMES: Record<WorkState, string> = {
@@ -81,34 +82,26 @@ function reader(tracker: Tracker, row: Row, scope: string): { statuses(): Promis
 
 // The statuses of the connection's project or team, and its mapping. Null
 // without a credential, or when the tracker doesn't answer.
+// `known`: the ones last read, without asking the tracker.
 export async function trackerStates(
   db: Querier,
   tracker: Tracker,
   connectionId: string,
   scope: string,
-  opts: { fresh?: boolean } = {},
+  opts: { fresh?: boolean; known?: boolean } = {},
 ): Promise<StatesView | null> {
   const row = await connectionRow(db, tracker, connectionId);
   const read = row && reader(tracker, row, scope);
   if (!row || !read) return null;
 
   const key = `${tracker}:${connectionId}:${scope}`;
-  let had = reads.get(key);
-  if (opts.fresh || !had || Date.now() - had.at >= READ_TTL_MS) {
-    had = { at: Date.now(), value: read.statuses() };
-    reads.set(key, had);
-  }
-
-  const kept = had;
-  const statuses = await kept.value.catch(() => {
-    if (reads.get(key) === kept) reads.delete(key);
-    return null;
-  });
-  if (!statuses) return null;
+  const answered = opts.known || (await reads.get(key, () => read.statuses(), { fresh: opts.fresh }).catch(() => null));
+  const had = reads.last(key);
+  if (!answered || !had) return null;
 
   const issues = (row.config.issues ?? {}) as Record<string, unknown>;
 
-  return { ...statuses, map: stateMapOf(issues.states), readAt: new Date(kept.at).toISOString() };
+  return { ...had.value, map: stateMapOf(issues.states), readAt: new Date(had.at).toISOString() };
 }
 
 // The workspace's connection and its project or team, for `tracker`; it has to be `connection`.
