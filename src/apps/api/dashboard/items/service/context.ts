@@ -15,6 +15,7 @@ import type { Discussion, ItemRef, PreviewDetail, RepoGithub } from '../types.js
 import { prFiles, warmPrFiles } from '../files.js';
 import { itemKindOf } from '../issue-doc.js';
 import { repoGithub } from '../github.js';
+import { runsOfItem } from '../item-runs.js';
 import { itemRunKeys } from '../list.js';
 import { withReviewer } from '../reviewers.js';
 import { pageRepo, pendingTrackerIssue } from '../tracker.js';
@@ -33,8 +34,10 @@ export async function itemRef(access: Access, id: string) {
   if (!entry) return null;
   const gh = await repoGithub(entry);
   const keys = itemRunKeys(id, gh);
-  const runs = (await visibleRuns(access, HISTORY_DAYS)).filter((run) => keys.includes(itemKey(run)));
-  const changedSince = Math.max(0, ...runs.map((run) => Date.parse(run.endedAt ?? run.startedAt)));
+  const all = await visibleRuns(access, HISTORY_DAYS);
+  const runs = all.filter((run) => keys.includes(itemKey(run)));
+  // A part's are recorded under its spec's issue.
+  const changedSince = Math.max(0, ...runsOfItem(all, id, gh).map((run) => Date.parse(run.endedAt ?? run.startedAt)));
   const runKind = runs[0] ? (runs[0].issueNumber !== undefined ? 'issue' : 'pr') : undefined;
   // Neither listed nor run on lately (opened by its number): the integrations say what it is.
   const number = Number(match[2]);

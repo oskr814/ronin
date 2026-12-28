@@ -16,7 +16,7 @@ import {
   changed,
 } from './store.js';
 import { Unauthorized, api, showLogin } from './api.js';
-import { itemById, runsRead } from './items.js';
+import { itemById, ownerOfPart, runsRead } from './items.js';
 import { withSentReviews } from './review.js';
 import { itemPath, itemUrl } from './paths.js';
 
@@ -54,10 +54,14 @@ async function readDetail(id: string): Promise<ItemDetail> {
 }
 export const detailQuery = (id: string) => ({ queryKey: detailKey(id), queryFn: () => readDetail(id), staleTime: DETAIL_EVERY_MS });
 
+// The last run of a part's spec when the part's runs were read (followNewRun).
+const ownerRun = new Map<string, string | undefined>();
+
 // Its runs of the last 14 days, newest first: read when it's opened and when
 // a new one starts. Whoever was looking at an older run stays on it.
 async function readRuns(id: string): Promise<ItemRun[]> {
   const before = runsRead(id);
+  const ofOwner = ownerOfPart(S.snap, id)?.lastRun?.runId;
   let runs: ItemRun[];
   try {
     let commands: ItemCommand[] | undefined;
@@ -65,6 +69,7 @@ async function readRuns(id: string): Promise<ItemRun[]> {
     ({ runs, commands, origin } = await api<{ runs: ItemRun[]; commands?: ItemCommand[]; origin?: ItemOrigin }>(`/api/items/${encodeURIComponent(id)}`));
     queryClient.setQueryData(commandsKey(id), commands ?? []);
     queryClient.setQueryData(originKey(id), origin ?? null);
+    ownerRun.set(id, ofOwner);
   } catch (error) {
     if (error instanceof Unauthorized) showLogin(error);
     throw error;
@@ -224,6 +229,9 @@ export async function refresh() {
 async function followNewRun() {
   const item = itemById(S.sel);
   const known = S.sel ? runsRead(S.sel) : undefined;
+  // A part's page has no last run of its own: a new one on its spec may be its.
+  const owner = item && ownerOfPart(S.snap, item.id);
+  if (item && known && owner?.lastRun && ownerRun.get(item.id) !== owner.lastRun.runId) return loadRuns(item.id);
   if (!item?.lastRun || !known || known.some((run) => run.runId === item.lastRun!.runId)) return;
   await loadRuns(item.id);
 }

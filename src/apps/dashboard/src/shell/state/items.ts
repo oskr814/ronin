@@ -66,6 +66,14 @@ export function repoInSnapshot(snap: Snapshot | null | undefined, id: string): s
   return snap?.projects?.find((p) => p.issues.some((i) => i.item === id) || p.specs.some((s) => s.item === id))?.repo;
 }
 
+// The item of the spec whose part this page is, by the part's issue or its
+// pull request: the snapshot has the part's runs on it.
+export function ownerOfPart(snap: Snapshot | null | undefined, id: string): Item | undefined {
+  return snap?.items?.find(
+    (item) => item.id !== id && item.slices?.some((slice) => slice.issue?.id === id || (slice.prNumber !== null && `${item.repo}#${slice.prNumber}` === id)),
+  );
+}
+
 // Not in the sidebar (a team issue nobody took, a closed one): known by its number.
 // Another tracker's work the sidebar doesn't have (a done one, opened from
 // its request, from Siguiendo or from a link): by its id, in `repo` when

@@ -6,6 +6,7 @@ import { TASK_SKILL } from '@platform/agents/skills.js';
 import type { Wake } from './types.js';
 import { repoGithub } from './github.js';
 import { itemRunKeys } from './list.js';
+import { partOf, runsOfItem } from './item-runs.js';
 import { getDb } from '@platform/db/db.js';
 import { listCommands } from '@platform/commands/store.js';
 import { chatOriginOf } from '@domains/chat/actions/origin.js';
@@ -144,27 +145,31 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
     new Hono<DashboardEnv>()
       .onError(onError)
       // An issue ronin manages can have no runs in that window: an empty list.
-      // Its slices' PR runs are its own too (itemRunKeys), as in the sidebar.
+      // Its slices' PR runs are its own too (itemRunKeys), as in the sidebar;
+      // a part's page lists its part's (runsOfItem).
       .get('/:id', async (c) => {
         const id = c.req.param('id');
         const runs = await visibleRuns(c.env.access, HISTORY_DAYS);
         // A work of another tracker (`<workspace>/ENG-12`) is found by its repo's works.
         const entry = (await visibleRepos(c.env.access)).find((repo) => id.startsWith(`${repo.productRepo}#`)) ?? (await workRef(c.env.access, id))?.entry;
         if (!entry && !runs.some((run) => itemKey(run) === id)) return c.json({ error: 'no existe ese ítem' }, 404);
-        const keys = itemRunKeys(id, entry ? await repoGithub(entry) : undefined);
+        const gh = entry ? await repoGithub(entry) : undefined;
+        const keys = itemRunKeys(id, gh);
+        const partPr = partOf(gh, id)?.slice.prNumber ?? null;
+        if (entry && partPr !== null) keys.push(`${entry.productRepo}#${partPr}`);
         // What was asked of ronin from the tablero (#446) on its issue and its PR.
         const db = getDb();
         const numbers = entry
-          ? keys.flatMap((key) => (key.startsWith(`${entry.productRepo}#`) ? [Number(key.slice(entry.productRepo.length + 1))] : [])).filter(Number.isInteger)
+          ? [...new Set(keys)]
+              .flatMap((key) => (key.startsWith(`${entry.productRepo}#`) ? [Number(key.slice(entry.productRepo.length + 1))] : []))
+              .filter(Number.isInteger)
           : [];
         const commands = entry ? await listCommands(db, entry.productRepo, numbers) : [];
         // The workspace's conversation it was created from (#1146), only to whose it is.
         const origin = entry ? await chatOriginOf(db, id, c.env.session.login) : null;
 
         // With the skill each one ran, which its transcript names.
-        const own = runs
-          .filter((run) => keys.includes(itemKey(run)))
-          .map((run) => ({ ...run, ...(run.taskType in TASK_SKILL ? { skill: TASK_SKILL[run.taskType] } : {}) }));
+        const own = runsOfItem(runs, id, gh).map((run) => ({ ...run, ...(run.taskType in TASK_SKILL ? { skill: TASK_SKILL[run.taskType] } : {}) }));
 
         return c.json({ id, runs: own, commands, ...(origin ? { origin } : {}) }, 200);
       })
