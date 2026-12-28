@@ -2,6 +2,7 @@ import { getDb } from '@platform/db/db.js';
 import type { EventHub, LiveEvent } from '@platform/events/bus.js';
 import { log } from '@platform/logger.js';
 import { askingSince, CHAT_ACTION_EVENT, failOrphans } from '@domains/chat/actions/store.js';
+import { SPEC_EVENT } from '@domains/spec/store.js';
 import { TAKE_TIMEOUT_MS } from '@domains/chat/actions/wait.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { noteAnalysis } from '../analysis-note.js';
@@ -25,9 +26,9 @@ const failed = (id: string) => void notePreviewFailed(id).catch((error) => log.e
 const analyzed = (repo: string, pr: number) =>
   void noteAnalysis(repo, pr).catch((error) => log.error(`chat: no se pudo avisar el análisis de ${repo}#${pr}`, error));
 
-// The answers that wait for a PR's changes (#1080): its changes moved.
+// What waits for a PR's changes (#1080), or for a spec's answer to end: they moved.
 const held = (repo: string | undefined, wake?: Wake) =>
-  void releaseHeld(repo, { wake }).catch((error) => log.error('chat: no se pudieron revisar las respuestas en espera', error));
+  void releaseHeld(repo, { wake }).catch((error) => log.error('chat: no se pudieron revisar las acciones en espera', error));
 
 async function sweep(wake?: Wake): Promise<void> {
   for (const asked of await askingSince(getDb(), TAKE_TIMEOUT_MS)) quietly(asked.id, wake);
@@ -41,7 +42,7 @@ export async function startChatActionListener(hub: EventHub | null, { wake }: { 
   const stop =
     hub?.subscribe((event: LiveEvent) => {
       if (event.type === CHAT_ACTION_EVENT && event.status === 'asking' && typeof event.id === 'string') quietly(event.id, wake);
-      if (event.type === 'pr-changes' && typeof event.repo === 'string') held(event.repo, wake);
+      if ((event.type === 'pr-changes' || event.type === SPEC_EVENT) && typeof event.repo === 'string') held(event.repo, wake);
       if (event.type === 'command' && event.status === 'failed' && typeof event.id === 'string' && isPreviewKind(event.kind)) failed(event.id);
       if (event.type === 'presentation' && typeof event.repo === 'string' && typeof event.number === 'number') analyzed(event.repo, event.number);
       if (event.type === 'reconnected') void sweep(wake).catch((error) => log.error('chat: no se pudieron tomar las acciones pendientes', error));

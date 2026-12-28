@@ -429,7 +429,7 @@ describe("a spec's conversation in the issue's chat (#1086)", () => {
     const shown = [...container.querySelectorAll('.ctx .msg, .ctx .spec-mark, .ctx .spec-closed')].map((e) => e.textContent ?? '');
     const at = (text: string) => shown.findIndex((t) => t.includes(text));
     expect([at('¿Hace falta'), at('pidió un spec'), at('Empieza por'), at('Encontré la'), at('se aprobó'), at('¿Cuándo')]).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(container.querySelector('.spec-closed')?.textContent).toContain('El spec se aprobó y se mergeó');
+    expect(container.querySelector('.spec-closed')?.textContent).toContain('El spec se aprobó: sus partes siguen en este issue');
     expect(screen.queryByRole('textbox', { name: 'Mensaje sobre el spec' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Mensaje' })).toBeTruthy();
   });

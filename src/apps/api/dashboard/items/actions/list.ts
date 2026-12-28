@@ -196,6 +196,15 @@ function openSpecOf(ref: ItemRef, gh: RepoGithub | undefined): OpenSpec | undefi
   return issue !== null ? gh?.specs?.find((s) => s.issue === issue) : undefined;
 }
 
+export const APPROVE_SPEC: ListedAction = {
+  id: 'approve-spec',
+  label: 'Aprobar el spec',
+  command: 'aprobar el spec',
+  opens: 'spec-approve',
+  help: 'El spec queda aprobado como está y ya no cambia: se arman sus partes y empieza la primera. Un ajuste después se hace sobre las partes.',
+  preview: '',
+};
+
 // «Pedir un spec» opens its conversation in the issue (#772), and while
 // one is going on the issue offers neither asking for another nor
 // delegating it. Closing the issue stops it (spec/stop.ts).
@@ -228,15 +237,7 @@ function withSpec(actions: ListedAction[], ref: ItemRef, gh: RepoGithub | undefi
   // One of the specs git (#1141) is approved here, once there's a draft
   // and ronin isn't answering: its branch goes to the workspace's specs
   // and its work starts.
-  if (open.local && open.drafted && !open.working)
-    pr.push({
-      id: 'approve-spec',
-      label: 'Aprobar el spec',
-      command: 'aprobar el spec',
-      opens: 'spec-approve',
-      help: 'El spec queda aprobado como está y ya no cambia: se arman sus partes y empieza la primera. Un ajuste después se hace sobre las partes.',
-      preview: '',
-    });
+  if (open.local && open.drafted && !open.working) pr.push(APPROVE_SPEC);
   const closing = kept.findIndex((a) => CLOSES_ITEM.has(a.id));
 
   return closing < 0 ? [...kept, ...pr] : [...kept.slice(0, closing), ...pr, ...kept.slice(closing)];

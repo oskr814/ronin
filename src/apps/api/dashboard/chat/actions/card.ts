@@ -43,6 +43,7 @@ const ON_ISSUE = new Set([
   'assign',
   'unblock',
   'spec',
+  'approve-spec',
   'pause-work',
   'cancel-run',
   'resume-work',

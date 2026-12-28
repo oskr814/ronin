@@ -5,7 +5,7 @@
 
 export { migrateLegacySpecs } from './migrate.js';
 export { specVersionFiles, specVersions } from './history.js';
-export { ApproveRefused, approveLocalSpec, approvedFiles, approvedSpecOf, approvedSpecText, approvedWaiting, setPlanState } from './approve.js';
+export { ApproveRefused, answering, approveLocalSpec, approvedFiles, approvedSpecOf, approvedSpecText, approvedWaiting, setPlanState } from './approve.js';
 export type { ApprovedFile } from './approve.js';
 export { AttachmentRefused, keepAttachments, refusalOf } from './attachments.js';
 export { launchPrototypeWorker } from './issue-prototype.js';

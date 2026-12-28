@@ -12,10 +12,9 @@ import type { ActionView } from '@apps/api/dashboard/items/types.js';
 
 // Aprobar el spec asked for in the spec's conversation while it goes on
 // (#1086), end to end with a fake agent and a real database: the person
-// writes in the spec, the agent asks with `ronin-act`, the API approves it
-// at once in that person's name (#1334) and keeps its card in the issue's
-// conversation, the agent hears `done`, and the next answer isn't told
-// again what it already heard.
+// writes in the spec, the agent asks with `ronin-act`, the API holds it
+// while that answer goes on, with its card in the issue's conversation, and
+// approves it in that person's name once it ends.
 
 const REPO = 'northwind/shoppingcart';
 const ISSUE = `${REPO}#12`;
@@ -79,7 +78,7 @@ const acts = vi.hoisted(() => ({
 vi.mock('@apps/api/dashboard/items/service/acts.js', () => acts);
 // What Aprobar el spec does in ronin (#1141), as its button: here, who approved.
 const approving = vi.hoisted(() => ({
-  localSpecOfItem: vi.fn(async () => ({ id: 'spec' })),
+  localSpecOfItem: vi.fn(async (): Promise<object | null> => null),
   approveSpec: vi.fn(async () => {}),
 }));
 vi.mock('@apps/api/dashboard/spec/approve.js', () => approving);
@@ -90,6 +89,10 @@ vi.mock('@domains/spec/lifecycle.js', async (importOriginal) => ({
 }));
 
 const { takeChatAction } = await import('../actions/take.js');
+const { releaseHeld } = await import('../actions/held.js');
+const { ANSWER_FAILED, SAID_MORE } = await import('../actions/approve-spec.js');
+const { startChatActionListener } = await import('../actions/listener.js');
+const { chatActionView } = await import('../actions/view.js');
 const { chatRoutes } = await import('../routes.js');
 const { specRoutes } = await import('@apps/api/dashboard/spec.js');
 
@@ -129,6 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Aprobar el spec from the spec’s conversat
     page.offers = new Set(['approve-spec']);
     page.acting = new Set([ANA, 'otra']);
     session = await createSession(db!, newSession({ item: ISSUE, issue: String(Date.now()), issueNumber: 12, issueKey: ISSUE }));
+    approving.localSpecOfItem.mockResolvedValue({ ...session, files: [{ path: 'spec.md' }] });
     acting = await startChatActions({
       repo: REPO,
       label: 'spec',
@@ -236,6 +240,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Aprobar el spec from the spec’s conversat
   it('can’t ask for what the page doesn’t offer who wrote, and who has no permission can’t write', async () => {
     // Arrange
     page.offers = new Set();
+    approving.localSpecOfItem.mockResolvedValue({ ...session, files: [] });
     const heard: Array<Record<string, unknown>> = [];
     const conversation = conversationOf(new ActingAgent([asking('spec.approve', heard)]));
     await write('Apruébalo');
@@ -251,26 +256,115 @@ describe.skipIf(!TEST_DATABASE_URL)('Aprobar el spec from the spec’s conversat
     expect(refused).toBe(403);
   });
 
-  it('approves it at once as who wrote, keeps its card, and isn’t told again on the next turn', async () => {
+  it('holds it while the answer that asked goes on, and approves it as who wrote once it ends', async () => {
     // Arrange
     const heard: Array<Record<string, unknown>> = [];
-    const agent = new ActingAgent([asking('spec.approve', heard), async () => {}]);
-    const conversation = conversationOf(agent);
+    const during: Array<{ approved: number; outcome: string | undefined }> = [];
+    const conversation = conversationOf(
+      new ActingAgent([
+        async () => {
+          await asking('spec.approve', heard)();
+          await releaseHeld(REPO);
+          during.push({ approved: approving.approveSpec.mock.calls.length, outcome: chatActionView((await cardsOf())[0]!, ANA).outcome });
+        },
+      ]),
+    );
     await write('Apruébalo');
 
     // Act
     await conversation.turn();
-    await write('¿Y ahora?');
-    await conversation.turn();
+    await Promise.all([releaseHeld(REPO), releaseHeld(REPO)]);
 
     // Assert
     const [card] = await cardsOf();
-    expect(heard[0]).toMatchObject({ status: 'done' });
-    expect(card).toMatchObject({ status: 'done', decidedBy: ANA, card: { title: expect.any(String) } });
+    expect(heard[0]).toMatchObject({ status: 'held', done: false, message: expect.stringContaining('cuando termines') });
+    expect(during).toEqual([{ approved: 0, outcome: 'Se aprueba cuando termine la respuesta.' }]);
+    expect(card).toMatchObject({ status: 'done', decidedBy: ANA, card: { title: expect.stringMatching(/^Aprobar el spec del issue/) } });
     expect(approving.approveSpec).toHaveBeenCalledOnce();
-    expect(approving.approveSpec).toHaveBeenCalledWith(db, expect.objectContaining({ login: ANA }), { id: 'spec' });
-    expect(agent.asked).toHaveLength(2);
-    expect(agent.asked[1]).not.toContain('La tarjeta');
+    expect(approving.approveSpec).toHaveBeenCalledWith(db, expect.objectContaining({ login: ANA }), expect.objectContaining({ id: session.id }));
+  });
+
+  it('is offered to what is written while ronin answers, when the page has no button', async () => {
+    // Arrange
+    page.offers = new Set();
+    const heard: Array<Record<string, unknown>> = [];
+    const conversation = conversationOf(new ActingAgent([asking('spec.approve', heard)]));
+    await write('Apruébalo');
+
+    // Act
+    await conversation.turn();
+
+    // Assert
+    expect(heard[0]).toMatchObject({ status: 'held' });
+  });
+
+  it('is approved on the notice of its spec', async () => {
+    // Arrange
+    const heard: Array<(event: Record<string, unknown>) => void> = [];
+    const hub = { subscribe: (fn: (event: Record<string, unknown>) => void) => (heard.push(fn), () => {}) };
+    const conversation = conversationOf(new ActingAgent([asking('spec.approve', [])]));
+    const stop = await startChatActionListener(hub as never);
+    await write('Apruébalo');
+    await conversation.turn();
+    const before = (await cardsOf())[0]!.status;
+
+    // Act
+    for (const fn of heard) fn({ type: 'spec', repo: REPO, session: session.id });
+
+    // Assert
+    expect(before).toBe('held');
+    await vi.waitFor(async () => expect((await cardsOf())[0]!.status).toBe('done'));
+    expect(approving.approveSpec).toHaveBeenCalledOnce();
+    stop();
+  });
+
+  it('isn’t approved when something else was written before the answer ended', async () => {
+    // Arrange
+    const heard: Array<Record<string, unknown>> = [];
+    const conversation = conversationOf(
+      new ActingAgent([
+        async () => {
+          await asking('spec.approve', heard)();
+          await write('Espera, falta el redondeo');
+        },
+        async () => {},
+      ]),
+    );
+    await write('Apruébalo');
+
+    // Act
+    await conversation.turn();
+    await releaseHeld(REPO);
+    const waiting = (await cardsOf())[0]!.status;
+    await conversation.turn();
+    await releaseHeld(REPO);
+
+    // Assert
+    expect(waiting).toBe('held');
+    expect((await cardsOf())[0]).toMatchObject({ status: 'stale', error: SAID_MORE });
+    expect(approving.approveSpec).not.toHaveBeenCalled();
+  });
+
+  it('isn’t approved when the answer that asked for it failed', async () => {
+    // Arrange
+    const heard: Array<Record<string, unknown>> = [];
+    const conversation = conversationOf(
+      new ActingAgent([
+        async () => {
+          await asking('spec.approve', heard)();
+          throw new Error('se cortó');
+        },
+      ]),
+    );
+    await write('Apruébalo');
+
+    // Act
+    await conversation.turn();
+    await releaseHeld(REPO);
+
+    // Assert
+    expect((await cardsOf())[0]).toMatchObject({ status: 'stale', error: ANSWER_FAILED });
+    expect(approving.approveSpec).not.toHaveBeenCalled();
   });
 
   it('reads another issue with what who wrote sees, as a step of its answer and with no card', async () => {
@@ -316,11 +410,12 @@ describe.skipIf(!TEST_DATABASE_URL)('Aprobar el spec from the spec’s conversat
 
     // Act
     await conversation.turn();
+    await releaseHeld(REPO);
     const [card] = await cardsOf();
     const byOther = await click(card!.id, 'confirm', 'otra');
 
     // Assert
-    expect(heard[0]).toMatchObject({ status: 'done' });
+    expect(heard[0]).toMatchObject({ status: 'held' });
     expect(heard[1]).toEqual({ error: expect.any(String) });
     expect(byOther.status).toBe(403);
     expect((await getChatAction(db!, card!.id))?.status).toBe('done');

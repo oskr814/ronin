@@ -63,7 +63,7 @@ function outcomeOf(action: ChatAction): string | undefined {
       // A held answer whose changes were discarded says why (#1080).
       return action.error ?? 'Sin hacer.';
     case 'held':
-      return 'Sale cuando se envíen los cambios.';
+      return action.action === 'approve-spec' ? 'Se aprueba cuando termine la respuesta.' : 'Sale cuando se envíen los cambios.';
     case 'replaced':
       return 'La reemplazó otra tarjeta.';
     case 'running':

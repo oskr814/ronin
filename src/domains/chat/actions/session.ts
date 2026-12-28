@@ -32,6 +32,10 @@ export const HELD =
   'Las respuestas esperan a que la persona envíe los cambios: salen entonces, con el commit enviado, y si los descarta no salen. No están publicadas: no digas que respondiste.';
 
 // tone: keep, an answer to the agent.
+export const APPROVES_AFTER =
+  'El spec se aprueba solo cuando termines esta respuesta. Todavía no está aprobado: di que se aprueba al terminar, y no cambies el spec salvo que te lo hayan pedido en el mismo mensaje.';
+
+// tone: keep, an answer to the agent.
 const NOTED = 'Anotado. No lo menciones en tu respuesta.';
 
 // What the turn answers: the message, who wrote it, and what the page
@@ -142,7 +146,7 @@ function answerOf(action: ChatAction): Record<string, unknown> {
       return { status: 'waiting', done: false, message: WAITING };
     case 'held':
       // tone: keep, an answer to the agent.
-      return { status: 'held', done: false, message: HELD };
+      return { status: 'held', done: false, message: action.action === 'approve-spec' ? APPROVES_AFTER : HELD };
     case 'running':
       // tone: keep, an answer to the agent.
       return { status: 'running', done: false, message: 'Sigue en curso: no se sabe todavía si se hizo.' };
