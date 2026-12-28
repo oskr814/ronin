@@ -145,6 +145,30 @@ export function describeChangeReview({ h, open }: CodeContext): void {
     await expectIntegrationError(code().requestReview!(ref, [login], null), 'conflict');
   });
 
+  it('deja de pedir la review, y no falla si no la esperaba', async (ctx) => {
+    const login = h().person.login;
+    if (!code().requestReview || !code().unrequestReview || !login || sameIdentity(code().actor.identity, h().person)) return ctx.skip();
+    const { ref } = await open();
+    await code().requestReview!(ref, [login], null);
+
+    await code().unrequestReview!(ref, [login], null);
+    await code().unrequestReview!(ref, [login], null);
+
+    expect((await code().discussion(ref)).requested.people).toEqual([]);
+  });
+
+  it('busca a quién pedirle la review', async (ctx) => {
+    const login = h().person.login;
+    if (!code().reviewerChoices || !login) return ctx.skip();
+    const { ref } = await open();
+
+    const found = await code().reviewerChoices!(ref, login);
+    const nobody = await code().reviewerChoices!(ref, 'nadie-se-llama-asi');
+
+    expect(found.people).toContainEqual(expect.objectContaining({ login }));
+    expect(nobody.people).toEqual([]);
+  });
+
   it('no pide la review a quien no tiene acceso', async (ctx) => {
     if (!code().requestReview) return ctx.skip();
     const { ref } = await open();

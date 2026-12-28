@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react';
+import { useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { useSettled } from '@apps/dashboard/src/lib/useSettled.js';
+import { Avatar } from '@apps/dashboard/src/pages/item/model.js';
+import { FULL, has, loadOf, loadText, useChoices } from './reviewer-picker.js';
+
+// The reviewers to ask, on the review's card: the ones proposed as chips that
+// are pressed or not, each with how many reviews wait for them, and a search
+// for anybody else.
+
+const TYPING_MS = 250;
+const STEPS = [1, 2, 3];
+
+const Load = ({ n }: { n: number }) => (
+  <span className={`rp-load${n >= FULL ? ' full' : ''}`} aria-hidden="true">
+    {STEPS.map((step) => (
+      <i key={step} className={n >= step ? 'on' : undefined} />
+    ))}
+  </span>
+);
+
+function Search({ item, names, onPick, onClose }: { item: string; names: string[]; onPick: (name: string) => void; onClose: () => void }) {
+  const loads = useSnapshot().reviews?.loads ?? {};
+  const [text, setText] = useState('');
+  const asked = useSettled(text.trim(), TYPING_MS);
+  const q = useChoices(item, asked, true);
+  const found = (q.data?.people ?? []).filter((name) => !has(names, name));
+  const searching = q.isFetching || asked !== text.trim();
+
+  useEffect(() => {
+    const away = (e: MouseEvent) => {
+      if (!(e.target as Element).closest('.rp-more')) onClose();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc, true);
+
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc, true);
+    };
+  }, [onClose]);
+
+  return (
+    <div className="rp-search" role="dialog" aria-label="Buscar revisores">
+      <input
+        className="aj-in"
+        type="search"
+        aria-label="Buscar a una persona"
+        placeholder="Nombre o usuario"
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="rp-found">
+        {found.map((name) => (
+          <button key={name} type="button" title={loadText(loadOf(loads, name))} onClick={() => onPick(name)}>
+            <Avatar login={name} />
+            <span className="nm">{name}</span>
+            <Load n={loadOf(loads, name)} />
+          </button>
+        ))}
+        {!found.length && (
+          <p className="m" role="status">
+            {q.error ? `No se pudo buscar: ${q.error.message}` : searching ? 'Buscando…' : 'Nadie más coincide.'}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ReviewerPicker({
+  item,
+  names,
+  chosen,
+  busy,
+  onToggle,
+}: {
+  item: string;
+  names: string[];
+  chosen: string[];
+  busy: boolean;
+  onToggle: (name: string) => void;
+}) {
+  const loads = useSnapshot().reviews?.loads ?? {};
+  const [searching, setSearching] = useState(false);
+
+  return (
+    <span className="rp">
+      {names.map((name) => (
+        <button
+          key={name}
+          type="button"
+          className="btn-s rp-who"
+          aria-pressed={has(chosen, name)}
+          disabled={busy}
+          title={loadText(loadOf(loads, name))}
+          onClick={() => onToggle(name)}
+        >
+          <Avatar login={name} />
+          <span className="rp-name">
+            {name}
+            <Load n={loadOf(loads, name)} />
+          </span>
+        </button>
+      ))}
+      <span className="rp-more">
+        <button
+          type="button"
+          className="btn-s rp-add"
+          aria-label="Buscar a otra persona"
+          title="Buscar a otra persona"
+          aria-haspopup="dialog"
+          aria-expanded={searching}
+          disabled={busy}
+          onClick={() => setSearching(!searching)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+        {searching && (
+          <Search
+            item={item}
+            names={names}
+            onClose={() => setSearching(false)}
+            onPick={(name) => {
+              onToggle(name);
+              setSearching(false);
+            }}
+          />
+        )}
+      </span>
+    </span>
+  );
+}

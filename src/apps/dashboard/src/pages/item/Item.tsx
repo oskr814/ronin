@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { railKey, reread, shellLayer, showDoc, undoRailKey, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { S } from '@apps/dashboard/src/shell/state.js';
+import { changeReviewers } from '@apps/dashboard/src/pages/item/components/Doc/reviewer-picker.js';
 import { openAsked, othersAsked } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { ActionDialog, menuKey, type Asked } from './Actions.js';
 import { decideAction, decideKey, useDecide, type DecideKind } from './Decide.js';
@@ -79,6 +80,10 @@ export function Item({ id }: { id: string }) {
       review.open('head');
     },
     bringIn: () => setBringing(id),
+    reviewers: () => {
+      changeReviewers(id, true);
+      showDoc(id, 'pr');
+    },
     nextReview: () => {
       const following = othersAsked(S.snap, id)[0];
       if (following) openAsked(shell, following);

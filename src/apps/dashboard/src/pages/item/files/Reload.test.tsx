@@ -150,7 +150,7 @@ describe('Archivos when commits arrive (#955)', () => {
   it('offers what came since their last review, and commenting a line of it in the whole pull request', async () => {
     // Arrange
     visits[H1] = { since: H0, unviewed: [] };
-    show({ reviews: { asked: [], own: [], repos: [] }, reviewed: H0 });
+    show({ reviews: { asked: [], own: [], repos: [], loads: {} }, reviewed: H0 });
 
     // Act
     fireEvent.click(await screen.findByRole('button', { name: /Todos los commits/ }));

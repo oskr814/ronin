@@ -21,6 +21,7 @@ import { anyObject, body, jsonBody, onError, onlyJson, repoParam } from '@platfo
 import type { DashboardEnv } from '@domains/access/types.js';
 import { detail, lookAt, snapshot, todayWithCycles, warmFiles, workRef } from './service.js';
 import { actionsRoutes } from './routes/actions.js';
+import { reviewersRoutes } from './routes/reviewers.js';
 import { branchesRoutes } from './routes/branches.js';
 import { decisionRoutes } from './routes/decision.js';
 import { filesRoutes } from './routes/files.js';
@@ -184,6 +185,7 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
       .route('/', commitsRoutes())
       .route('/', actionsRoutes({ wake }))
       .route('/', branchesRoutes())
+      .route('/', reviewersRoutes())
       .route('/', previewVarsRoutes())
       .route('/', decisionRoutes({ wake }))
   );

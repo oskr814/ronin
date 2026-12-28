@@ -2253,6 +2253,116 @@ select,
 .rv-sum:hover {
   background: var(--hover);
 }
+/* Choosing whom to ask (ReviewerPicker.tsx), in the place of who was asked. */
+.rv-pick {
+  flex-wrap: wrap;
+}
+.rv-pick:hover {
+  background: none;
+}
+/* As wide as its chips, and never less than the search, which opens under
+   them: the button may be anywhere once they wrap. */
+.rp {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 250px;
+  max-width: 100%;
+}
+.rp .rp-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 100%;
+  padding: 0 var(--s-3) 0 var(--s-1);
+  border-radius: 999px;
+}
+.rp-who[aria-pressed='true'] {
+  border-color: var(--ink-2);
+}
+.rp-name {
+  display: grid;
+  gap: 2px;
+  min-width: 34px;
+  overflow: hidden;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+}
+.rp-load {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  width: 34px;
+  height: 3px;
+}
+.rp-load i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.rp-load i.on {
+  background: var(--ink-2);
+}
+.rp-load.full i {
+  background: var(--crit);
+}
+.rp .rp-add {
+  width: var(--btn-h);
+  padding: 0;
+  border-radius: 50%;
+}
+.rp-add svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.rp-search {
+  position: absolute;
+  top: calc(100% + var(--s-1));
+  right: 0;
+  z-index: 30;
+  width: 250px;
+  padding: var(--s-2);
+  background: var(--raise);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.rp-search .aj-in {
+  width: 100%;
+}
+.rp-found {
+  max-height: 220px;
+  margin-top: var(--s-1);
+  overflow: auto;
+}
+.rp-found button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--s-1) var(--s-2);
+  border-radius: 6px;
+}
+.rp-found button:hover {
+  background: var(--hover);
+}
+.rp-found .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.rp-found p {
+  margin: var(--s-2);
+}
 .rv-part {
   display: grid;
   gap: var(--s-2);

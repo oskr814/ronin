@@ -23,7 +23,8 @@ const REVIEWS: ReviewsData = {
     { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
-  repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, busiest: { name: 'luis', count: 4 } }],
+  repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, busiest: { name: 'luis', count: 4 }, people: [] }],
+  loads: {},
   overloaded: { name: 'luis', count: 4, oldest: `${REPO}#6` },
 };
 
@@ -55,7 +56,7 @@ describe('Reviews', () => {
   });
 
   it('leaves out the repos with nothing waiting past the first ones', () => {
-    const idle = Array.from({ length: 9 }, (_, i) => ({ repo: `northwind/r${i}`, fresh: 0, day: 0, old: 0 }));
+    const idle = Array.from({ length: 9 }, (_, i) => ({ repo: `northwind/r${i}`, fresh: 0, day: 0, old: 0, people: [] }));
 
     const { container } = show({ ...REVIEWS, repos: [...idle, ...REVIEWS.repos] });
 
@@ -94,7 +95,7 @@ describe('Reviews', () => {
   });
 
   it('says when there is nothing, without the card of the repos', () => {
-    const { container } = show({ asked: [], own: [], repos: [{ repo: REPO, fresh: 0, day: 0, old: 0 }] });
+    const { container } = show({ asked: [], own: [], repos: [{ repo: REPO, fresh: 0, day: 0, old: 0, people: [] }], loads: {} });
 
     expect(container.querySelector('.lead')?.textContent).toBe('Ninguna review te espera.');
     expect(container.querySelector('.rr-card')).toBeNull();

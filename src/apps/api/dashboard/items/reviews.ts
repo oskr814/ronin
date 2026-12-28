@@ -1,6 +1,7 @@
 import type { ExternalChange } from '@platform/integrations/contract/code.js';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
 import { sameLogin } from '@platform/integrations/contract/login.js';
+import type { ReviewersChange } from './reviewers.js';
 import type { OpenPr, PrReview } from './types.js';
 
 // The reviews of the repos someone sees, for Hoy and Reviews: the ones asked
@@ -44,6 +45,15 @@ export function reviewAskedAgain(review: PrReview, by: string, at: string): PrRe
   const again = review.said.filter((s) => s.state === 'changes' && !sameLogin(s.name, by) && !waits(s.name));
 
   return { ...review, asked: [...review.asked, ...again.map((s) => ({ name: s.name, at }))] };
+}
+
+// Others asked, or not any more, before it's read again.
+export function reviewersMoved(review: PrReview, { ask, drop }: ReviewersChange, at: string): PrReview {
+  const has = (names: string[], name: string) => names.some((n) => sameLogin(n, name));
+  const kept = review.asked.filter((a) => a.name === null || !has(drop, a.name));
+  const fresh = ask.filter((name) => !kept.some((a) => a.name !== null && sameLogin(a.name, name)));
+
+  return { ...review, asked: [...kept, ...fresh.map((name) => ({ name, at }))] };
 }
 
 // Someone's review just sent, before it's read again.
@@ -93,6 +103,8 @@ export interface RepoReviews {
   old: number;
   // Who has the most waiting for them.
   busiest?: { name: string; count: number };
+  // Who takes part in the reviews of its open pull requests.
+  people: string[];
 }
 
 export interface Reviews {
@@ -101,6 +113,8 @@ export interface Reviews {
   repos: RepoReviews[];
   // Who has too many waiting for them, in all the repos, and the one that has waited the longest.
   overloaded?: { name: string; count: number; oldest: string };
+  // How many wait for each one, in all the repos.
+  loads: Record<string, number>;
 }
 
 type Read = { repo: string; prs: OpenPr[] };
@@ -185,7 +199,19 @@ function repoOf(repo: string, prs: Reviewed[], loads: Load[], now: number): Repo
   const day = ages.filter((age) => age > DAY).length - old;
   const busiest = busiestOf(loads);
 
-  return { repo, fresh: ages.length - day - old, day, old, ...(busiest ? { busiest: { name: busiest.name, count: busiest.count } } : {}) };
+  const people = prs.flatMap((pr) => [
+    ...pr.review.asked.flatMap((a) => a.name ?? []),
+    ...pr.review.said.filter((s) => !sameLogin(s.name, pr.author)).map((s) => s.name),
+  ]);
+
+  return {
+    repo,
+    fresh: ages.length - day - old,
+    day,
+    old,
+    ...(busiest ? { busiest: { name: busiest.name, count: busiest.count } } : {}),
+    people: [...new Set(people)].sort((a, b) => a.localeCompare(b)),
+  };
 }
 
 export function reviewsOf(login: string, reads: Read[], now = Date.now()): Reviews {
@@ -207,5 +233,8 @@ export function reviewsOf(login: string, reads: Read[], now = Date.now()): Revie
   }
   const most = busiestOf(all);
 
-  return { asked: asked.sort(longestFirst), own: own.sort(longestFirst), repos, ...(most && most.count >= BUSY ? { overloaded: most } : {}) };
+  const loads: Record<string, number> = {};
+  for (const { name } of all) loads[name] = (loads[name] ?? 0) + 1;
+
+  return { asked: asked.sort(longestFirst), own: own.sort(longestFirst), repos, ...(most && most.count >= BUSY ? { overloaded: most } : {}), loads };
 }

@@ -33,6 +33,17 @@ export function useOwnActions(v: ItemPage | null): HeadAction[] {
   const following = mine === 'approved' || mine === 'changes' ? othersAsked(snap, v.item.id)[0] : undefined;
   if (following && !pending) own.push({ id: 'next-review', label: 'Siguiente review', help: following.title });
 
+  // Whose review is asked: the card of its tab, where they're chosen.
+  const pr = v.detail?.data?.pr;
+  if (snap.reviews && pr?.state === 'OPEN' && !pr.isDraft && session.can(v.item.repo, 'acciones')) {
+    const asked = pr.reviewers?.some((r) => r.state === 'waiting');
+    own.push({
+      id: 'reviewers',
+      label: asked ? 'Cambiar revisores' : 'Pedir review',
+      help: asked ? 'Pedírsela a otra persona, o dejar de esperar la de alguien.' : `Elegir quién revisa ${w.change.the}.`,
+    });
+  }
+
   // Where it only takes what's delegated, Delegar brings the issue in by
   // itself: importing it first is for one whose pull request is already open.
   const data = v.detail?.data;
@@ -92,11 +103,12 @@ export function HeadButtons({
 }
 
 // Which page action a review's, the next one's or an import's button asks for.
-export function usePageAction(open: { review: () => void; bringIn: () => void; nextReview: () => void }) {
+export function usePageAction(open: { review: () => void; bringIn: () => void; nextReview: () => void; reviewers: () => void }) {
   return (id: string): boolean => {
     if (id === 'review' || id === 'start-review') open.review();
     else if (id === 'import') open.bringIn();
     else if (id === 'next-review') open.nextReview();
+    else if (id === 'reviewers') open.reviewers();
     else return false;
 
     return true;

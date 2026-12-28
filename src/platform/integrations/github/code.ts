@@ -44,7 +44,7 @@ import type { GithubCodeCore } from './code/core.js';
 import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fileAt, listChanges, treeAt } from './code/content.js';
 import { listProjects } from './code/projects.js';
 import { defaultBranch, listBranches } from './code/branches.js';
-import { requestReview, unreachable } from './code/reach.js';
+import { requestReview, reviewerChoices, unreachable, unrequestReview } from './code/reach.js';
 import {
   closeChange,
   commentAs,
@@ -202,6 +202,8 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
   readonly review: CodeIntegration['review'] = (ref, input, as) => review(this, ref, input, as);
   readonly closeChange: CodeIntegration['closeChange'] = (ref, as) => closeChange(this, ref, as);
   readonly requestReview = (ref: ExternalRef, logins: string[], as: IdentityRef | null) => requestReview(this, ref, logins, as);
+  readonly unrequestReview = (ref: ExternalRef, logins: string[], as: IdentityRef | null) => unrequestReview(this, ref, logins, as);
+  readonly reviewerChoices = (ref: ExternalRef, query: string) => reviewerChoices(this, ref, query);
 
   // With a user's token (a service account, the dev's), the identity is
   // whoever GET /user says. An installation token can't ask that: an app's

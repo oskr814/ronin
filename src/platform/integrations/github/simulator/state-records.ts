@@ -92,6 +92,11 @@ export class SimRecords {
     return user;
   }
 
+  // Whom something can be assigned to, or a review asked of.
+  assignable(query: string): SimUser[] {
+    return [...this.users.values()].filter((u) => u.type !== 'Bot' && u.permission !== 'none' && u.login.toLowerCase().includes(query.toLowerCase()));
+  }
+
   findUser(login: string): SimUser | null {
     return this.users.get(login) ?? null;
   }

@@ -16,7 +16,7 @@ const row = (number: number, moved?: string) => ({
   files: 1,
   ...(moved ? { again: true as const, moved } : {}),
 });
-const snap = (...asked: ReturnType<typeof row>[]) => ({ reviews: { asked, own: [], repos: [] } }) as Pick<Snapshot, 'reviews'>;
+const snap = (...asked: ReturnType<typeof row>[]) => ({ reviews: { asked, own: [], repos: [], loads: {} } }) as Pick<Snapshot, 'reviews'>;
 const shell = { openItem: (id: string) => void done.push(`abrir ${id}`) };
 
 beforeEach(() => {
