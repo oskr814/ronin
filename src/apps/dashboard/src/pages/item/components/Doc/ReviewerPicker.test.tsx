@@ -19,7 +19,7 @@ const REVIEWS = (people: string[], loads: Record<string, number>): Snapshot['rev
 
 beforeEach(() => {
   posted = [];
-  choices = { knows: ['luis'], people: ['bruno', 'luis', 'marta'] };
+  choices = { knows: ['luis'], people: ['bruno', 'luis', 'marta'], teams: [] };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -71,7 +71,7 @@ describe('asking for the first review', () => {
     const { card } = show([]);
     await within(card).findByRole('button', { name: 'Pedir a luis' });
 
-    fireEvent.click(within(card).getByRole('button', { name: 'Buscar a otra persona' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Buscar a otra persona o a un equipo' }));
     fireEvent.change(within(card).getByRole('searchbox'), { target: { value: 'mar' } });
     fireEvent.click(await within(card).findByRole('button', { name: /marta/ }));
     fireEvent.click(await within(card).findByRole('button', { name: 'Pedir a luis y marta' }));
@@ -79,8 +79,20 @@ describe('asking for the first review', () => {
     await waitFor(() => expect(posted).toEqual([{ decision: 'reviewers', ask: ['luis', 'marta'], drop: [] }]));
   });
 
+  it('asks a team too, and takes it back', async () => {
+    choices = { knows: [], people: [], teams: ['pagos'] };
+    const { card, shell } = show([]);
+
+    fireEvent.click(await within(card).findByRole('button', { name: 'Buscar a otra persona o a un equipo' }));
+    fireEvent.click(await within(card).findByRole('button', { name: /pagos/ }));
+    fireEvent.click(await within(card).findByRole('button', { name: 'Pedir a pagos' }));
+    await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Se pidió la review a pagos.'));
+
+    expect(posted).toEqual([{ decision: 'reviewers', ask: ['team:pagos'], drop: [] }]);
+  });
+
   it('is not there with nobody else in the repository, nor with Reviews off', async () => {
-    choices = { knows: [], people: [] };
+    choices = { knows: [], people: [], teams: [] };
     const { card } = show([], REVIEWS([], {}));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/reviewers'))).toBe(true));
     expect(card.textContent).toContain('Falta la review de otra persona');
@@ -117,6 +129,12 @@ describe('whom to propose', () => {
   });
 
   it('says whom it asks', () => {
-    expect([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(askLabel)).toEqual(['Elige a alguien', 'Pedir a a', 'Pedir a a y b', 'Pedir a 3 personas']);
+    expect([[], ['a'], ['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'team:c']].map(askLabel)).toEqual([
+      'Elige a alguien',
+      'Pedir a a',
+      'Pedir a a y b',
+      'Pedir a 3 personas',
+      'Pedir a 3 revisores',
+    ]);
   });
 });

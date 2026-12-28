@@ -30,7 +30,8 @@ import { githubVocabularies, repoVocabularies } from '@platform/integrations/reg
 import { codeCapabilities } from '@platform/integrations/registry/code-of.js';
 import { teamRows } from '@apps/api/dashboard/requests/rows.js';
 import { buildItems } from '../list.js';
-import { reviewsOf } from '../reviews.js';
+import { askingTeams, reviewsOf } from '../reviews.js';
+import { askedOf } from '../team-asks.js';
 import { finishedIssues, listedProjects } from '@domains/model/projects/store.js';
 import { workItemId } from '@domains/model/keys.js';
 import { projectViews } from '@apps/api/dashboard/projects/view.js';
@@ -133,6 +134,12 @@ function tickInfoOf(repos: string[]) {
   return { ...info, slow: info.slow.filter((s) => repos.includes(s.repo)) };
 }
 
+function reviewsFor(login: string, github: Array<RepoGithub | null | undefined>) {
+  const reads = github.flatMap((gh) => (gh ? [{ repo: gh.repo, prs: gh.prs }] : []));
+
+  return reviewsOf(login, reads, Date.now(), askedOf(login, askingTeams(reads)));
+}
+
 // `firstWaitMs`: a repo GitHub is still being read of, with nothing of it
 // in the base, comes without its part, and the next poll brings it
 // (repoGithub). The board asks for it so; the chat, which answers once, waits.
@@ -198,12 +205,7 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
     quotaWaits: entries.flatMap((entry) => quotaWaitsOf(entry, agents.get(entry.productRepo) ?? [], quotas)),
     items,
     // The reviews asked of them, and whom their pull requests wait for. Experimental (Ajustes → General).
-    reviews: config.reviewsEnabled
-      ? reviewsOf(
-          login,
-          github.flatMap((gh) => (gh ? [{ repo: gh.repo, prs: gh.prs }] : [])),
-        )
-      : null,
+    reviews: config.reviewsEnabled ? reviewsFor(login, github) : null,
     // The trackers' projects it shows, with their issues (#954).
     projects: await listedViews(repos, login),
     // Whether it can deploy (#158): an admin, with a repo that has deploy.

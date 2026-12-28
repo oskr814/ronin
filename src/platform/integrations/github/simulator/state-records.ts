@@ -324,6 +324,7 @@ export class SimRecords {
       autoMerge: null,
       reviews: [],
       requestedReviewers: [],
+      requestedTeams: [],
       reviewRequests: [],
       reviewComments: [],
       threads: [],

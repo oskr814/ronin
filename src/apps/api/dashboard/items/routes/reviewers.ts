@@ -23,10 +23,10 @@ export function reviewersRoutes() {
     if (no) return no;
 
     const code = await codeOf(repo);
-    const found = (await code.code.reviewerChoices?.(code.change(ctx.prNumber), c.req.valid('query').q?.trim() ?? '')) ?? { knows: [], people: [] };
+    const found = (await code.code.reviewerChoices?.(code.change(ctx.prNumber), c.req.valid('query').q?.trim() ?? '')) ?? { knows: [], people: [], teams: [] };
     // Nobody reviews their own.
     const names = (people: typeof found.people) => people.map((p) => p.login).filter((login) => !sameLogin(login, ctx.files.author));
 
-    return c.json({ knows: names(found.knows), people: names(found.people) }, 200);
+    return c.json({ knows: names(found.knows), people: names(found.people), teams: found.teams }, 200);
   });
 }

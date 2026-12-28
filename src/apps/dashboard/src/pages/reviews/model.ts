@@ -29,7 +29,12 @@ export const OWN: Record<OwnReview['state'], { icon: Icon; tone: Tone; text: (r:
 };
 
 export const askedText = (r: AskedReview) =>
-  [`de ${r.author}`, r.again ? `te la volvió a pedir${r.moved ? ', con commits nuevos' : ''}` : '', `${r.files} ${r.files === 1 ? 'archivo' : 'archivos'}`]
+  [
+    `de ${r.author}`,
+    r.team ? 'se la pidieron a tu equipo' : '',
+    r.again ? `te la volvió a pedir${r.moved ? ', con commits nuevos' : ''}` : '',
+    `${r.files} ${r.files === 1 ? 'archivo' : 'archivos'}`,
+  ]
     .filter(Boolean)
     .join(' · ');
 

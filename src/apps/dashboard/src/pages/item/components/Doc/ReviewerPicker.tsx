@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { useSettled } from '@apps/dashboard/src/lib/useSettled.js';
 import { Avatar } from '@apps/dashboard/src/pages/item/model.js';
-import { FULL, has, loadOf, loadText, useChoices } from './reviewer-picker.js';
+import { asTeam, FULL, has, isTeam, loadOf, loadText, shown, useChoices } from './reviewer-picker.js';
 
 // The reviewers to ask, on the review's card: the ones proposed as chips that
 // are pressed or not, each with how many reviews wait for them, and a search
@@ -10,6 +10,15 @@ import { FULL, has, loadOf, loadText, useChoices } from './reviewer-picker.js';
 
 const TYPING_MS = 250;
 const STEPS = [1, 2, 3];
+
+const Face = ({ name }: { name: string }) =>
+  isTeam(name) ? (
+    <span className="av rv-team" aria-hidden="true">
+      {shown(name)[0]?.toUpperCase()}
+    </span>
+  ) : (
+    <Avatar login={name} />
+  );
 
 const Load = ({ n }: { n: number }) => (
   <span className={`rp-load${n >= FULL ? ' full' : ''}`} aria-hidden="true">
@@ -24,7 +33,7 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
   const [text, setText] = useState('');
   const asked = useSettled(text.trim(), TYPING_MS);
   const q = useChoices(item, asked, true);
-  const found = (q.data?.people ?? []).filter((name) => !has(names, name));
+  const found = [...(q.data?.people ?? []), ...(q.data?.teams ?? []).map(asTeam)].filter((name) => !has(names, name));
   const searching = q.isFetching || asked !== text.trim();
 
   useEffect(() => {
@@ -51,8 +60,8 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
       <input
         className="aj-in"
         type="search"
-        aria-label="Buscar a una persona"
-        placeholder="Nombre o usuario"
+        aria-label="Buscar a una persona o un equipo"
+        placeholder="Persona o equipo"
         autoComplete="off"
         spellCheck={false}
         autoFocus
@@ -61,10 +70,10 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
       />
       <div className="rp-found">
         {found.map((name) => (
-          <button key={name} type="button" title={loadText(loadOf(loads, name))} onClick={() => onPick(name)}>
-            <Avatar login={name} />
-            <span className="nm">{name}</span>
-            <Load n={loadOf(loads, name)} />
+          <button key={name} type="button" title={isTeam(name) ? 'Un equipo' : loadText(loadOf(loads, name))} onClick={() => onPick(name)}>
+            <Face name={name} />
+            <span className="nm">{shown(name)}</span>
+            {isTeam(name) ? <span className="m">equipo</span> : <Load n={loadOf(loads, name)} />}
           </button>
         ))}
         {!found.length && (
@@ -102,13 +111,13 @@ export function ReviewerPicker({
           className="btn-s rp-who"
           aria-pressed={has(chosen, name)}
           disabled={busy}
-          title={loadText(loadOf(loads, name))}
+          title={isTeam(name) ? 'Un equipo' : loadText(loadOf(loads, name))}
           onClick={() => onToggle(name)}
         >
-          <Avatar login={name} />
+          <Face name={name} />
           <span className="rp-name">
-            {name}
-            <Load n={loadOf(loads, name)} />
+            {shown(name)}
+            {!isTeam(name) && <Load n={loadOf(loads, name)} />}
           </span>
         </button>
       ))}
@@ -116,8 +125,8 @@ export function ReviewerPicker({
         <button
           type="button"
           className="btn-s rp-add"
-          aria-label="Buscar a otra persona"
-          title="Buscar a otra persona"
+          aria-label="Buscar a otra persona o a un equipo"
+          title="Buscar a otra persona o a un equipo"
           aria-haspopup="dialog"
           aria-expanded={searching}
           disabled={busy}

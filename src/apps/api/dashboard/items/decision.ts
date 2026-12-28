@@ -6,7 +6,7 @@ import { sameIdentity, type ExternalRef, type IdentityRef } from '@platform/inte
 import type { DiffSpot, ReviewVerdict } from '@platform/integrations/contract/code-review.js';
 import { codeOf, personIdentity, type RepoCode } from '@platform/integrations/registry/code-of.js';
 import { justReminded, remindText, toRemind } from './remind.js';
-import { reviewersChange, toAskAgain } from './reviewers.js';
+import { reviewersChange, splitTeams, toAskAgain } from './reviewers.js';
 import type { Discussion, PrFiles, Wake } from './types.js';
 import { DomainError } from '@platform/errors.js';
 import { getDb } from '@platform/db/db.js';
@@ -303,8 +303,9 @@ export async function runDecision(
     const as = await personIdentity(session.login, code);
     const ref = code.change(prNumber);
     // The new ones first: if one can't be asked, nobody is taken off.
-    if (change.ask.length) await code.code.requestReview(ref, change.ask, as);
-    if (change.drop.length) await code.code.unrequestReview(ref, change.drop, as);
+    const [ask, drop] = [splitTeams(change.ask), splitTeams(change.drop)];
+    if (change.ask.length) await code.code.requestReview(ref, ask.people, as, ask.teams);
+    if (change.drop.length) await code.code.unrequestReview(ref, drop.people, as, drop.teams);
     log.info(
       `tablero: ${session.login} cambió los revisores de ${repo}#${prNumber}: ${[...change.ask.map((n) => `+${n}`), ...change.drop.map((n) => `-${n}`)].join(' ')}`,
     );

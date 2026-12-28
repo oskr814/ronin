@@ -45,7 +45,7 @@ import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fil
 import { DEFAULT_CAPS } from './code/capabilities.js';
 import { listProjects } from './code/projects.js';
 import { defaultBranch, listBranches } from './code/branches.js';
-import { requestReview, reviewAsks, reviewerChoices, teamMembers, unreachable, unrequestReview } from './code/reach.js';
+import { askedOf, requestReview, reviewAsks, reviewerChoices, teamMembers, unreachable, unrequestReview } from './code/reach.js';
 import {
   closeChange,
   commentAs,
@@ -191,8 +191,9 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
   readonly resolveThread: CodeIntegration['resolveThread'] = (ref, thread, resolved, as) => resolveThread(this, ref, thread, resolved, as);
   readonly review: CodeIntegration['review'] = (ref, input, as) => review(this, ref, input, as);
   readonly closeChange: CodeIntegration['closeChange'] = (ref, as) => closeChange(this, ref, as);
-  readonly requestReview: NonNullable<CodeIntegration['requestReview']> = (ref, logins, as) => requestReview(this, ref, logins, as);
-  readonly unrequestReview = (ref: ExternalRef, logins: string[], as: IdentityRef | null) => unrequestReview(this, ref, logins, as);
+  readonly requestReview: NonNullable<CodeIntegration['requestReview']> = (ref, logins, as, teams) => requestReview(this, ref, logins, as, teams);
+  readonly unrequestReview: NonNullable<CodeIntegration['unrequestReview']> = (ref, logins, as, teams) => unrequestReview(this, ref, logins, as, teams);
+  readonly askedOf = (projects: ProjectRef[], login: string) => askedOf(this, projects, login);
   readonly reviewAsks = (ref: ExternalRef) => reviewAsks(this, ref);
   readonly teamMembers = (project: ProjectRef, team: string) => teamMembers(this, project, team);
   readonly reviewerChoices = (ref: ExternalRef, query: string) => reviewerChoices(this, ref, query);

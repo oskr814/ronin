@@ -82,8 +82,8 @@ function sinceOf(waiting: Reviewer[]): { since?: string } {
 export const NOBODY_ASKED = 'Falta la review de otra persona';
 
 // Where it stands, by what holds it back first. `me`: whoever looks at it;
-// `approves`: they may approve it.
-export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: string; approves: boolean }): Standing {
+// `approves`: they may approve it; `team`: it waits for a team they're in.
+export function standingOf(doc: Doc, checks: Checks, { me, approves, team = false }: { me: string; approves: boolean; team?: boolean }): Standing {
   const reviewers = doc.reviewers ?? [];
   const of = (state: Reviewer['state']) => reviewers.filter((r) => r.state === state);
   const waiting = of('waiting');
@@ -103,7 +103,7 @@ export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: str
   if (doc.isDraft) return { tone: 'idle', icon: 'waiting', text: 'En borrador' };
   if (doc.staleApproval) return { tone: 'warn', icon: 'waiting', text: 'Falta aprobar los commits nuevos' };
 
-  const mine = waiting.find((r) => !r.team && r.name.toLowerCase() === me.toLowerCase());
+  const mine = waiting.find((r) => (r.team ? team : r.name.toLowerCase() === me.toLowerCase()));
   if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review', ...sinceOf(mine ? [mine] : []) };
   if (waiting.length) return { tone: 'warn', icon: 'waiting', text: `Esperando review de ${names(waiting)}`, ...sinceOf(waiting) };
 

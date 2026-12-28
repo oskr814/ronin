@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
-import { prReviewOf, reviewAfter, reviewAskedAgain, reviewersMoved, reviewSent, reviewsOf } from '../reviews.js';
+import { prReviewOf, reviewAfter, reviewAskedAgain, reviewersMoved, reviewSent, reviewsOf, askingTeams } from '../reviews.js';
 import { withSince } from '../reviewers.js';
 import type { OpenPr, PrReview, Reviewer } from '../types.js';
 
@@ -39,6 +39,22 @@ describe('the reviews asked of someone', () => {
 
     expect(asked.map((r) => r.id)).toEqual([`${REPO}#2`, `${REPO}#1`]);
     expect(asked[0]).toMatchObject({ author: 'beto', files: 2, since: ago(3) });
+  });
+
+  it('has the ones asked of a team they are in, but for their own', () => {
+    const team = { asked: [{ name: null, at: ago(2) }] };
+    const reads = [
+      { repo: REPO, prs: [pr(1, team), pr(2, team, { author: 'ana' }), pr(3, team), pr(4, { asked: [{ name: 'ana', at: ago(1) }, ...team.asked] })] },
+    ];
+    const waiting = new Set([1, 2, 4].map((n) => `${REPO}#${n}`.toLowerCase()));
+
+    const { asked } = reviewsOf('ana', reads, NOW, waiting);
+
+    expect(asked.map((r) => [r.number, r.team])).toEqual([
+      [1, true],
+      [4, undefined],
+    ]);
+    expect(askingTeams([...reads, { repo: 'northwind/notas', prs: [pr(5)] }])).toEqual([REPO]);
   });
 
   it('says it was asked again, and counts from when it opened if it does not know when', () => {
