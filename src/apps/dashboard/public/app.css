@@ -7124,6 +7124,20 @@ table.fdiff td.asked {
   color: var(--muted);
   font-size: 12px;
 }
+/* How many it has, as a tag beside its title; with none, the card says so. */
+.card h2 .n {
+  padding: 0 var(--s-2);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.card h2 .btn-s {
+  margin-left: auto;
+}
 .att {
   display: grid;
   gap: 2px;

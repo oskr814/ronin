@@ -128,7 +128,7 @@ describe('Hoy, in React', () => {
     redraw({ snap: DATA.emptySnap });
     // TanStack Query tells its observers on the next turn.
     await waitFor(() => expect(container.querySelector('.lead')?.textContent).toContain('ningún agente trabajando.'));
-    expect(container.querySelector('.card h2 .c')?.textContent).toBe('nada');
+    expect(container.querySelector('.card h2 .n')).toBeNull();
   });
 
   it('shows a cycle day under the pointer', async () => {

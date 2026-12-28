@@ -20,9 +20,7 @@ export function Reviews() {
       <h1>Reviews</h1>
       <p className="lead">{asked.length ? `${asked.length} ${asked.length === 1 ? 'espera' : 'esperan'} tu review. ${late}` : 'Ninguna review te espera.'}</p>
       <div className="card">
-        <h2>
-          Te las pidieron<span className="c">{asked.length || 'nada'}</span>
-        </h2>
+        <h2>Te las pidieron{asked.length > 0 && <span className="n">{asked.length}</span>}</h2>
         <div className="att">{asked.length ? <AskedRows rows={asked} now={now} /> : <div className="none">Ninguna.</div>}</div>
       </div>
       <OwnCard rows={own} now={now} />
