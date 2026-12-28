@@ -114,4 +114,37 @@ describe('delegating an issue from its page', () => {
     await waitFor(() => expect(yes().disabled).toBe(false));
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  describe('one that was never imported, where it only takes what is delegated', () => {
+    const investigate = inMenu({ id: 'spike' as const, label: 'Investigar', command: '/spike', help: '', preview: '' });
+    const show = (item: Record<string, unknown> = {}) => {
+      const shown = itemRead({
+        item: { id: 'tienda/ENG-12', number: undefined, key: 'ENG-12', title: 'El PDF', status: 'open', listed: false, pr: undefined, ...item },
+        detail: { ...pending, importable: true, actions: [...pending.actions!, investigate] },
+        doc: 'issue',
+      });
+      const snap = { ...shown.snap, install: { ...shown.snap.install, takes: 'delegated' } } as typeof shown.snap;
+      showPage(<Item id={shown.id} />, { shell: testShell(), snap, data: shown.data });
+    };
+
+    it('is delegated in one step, with Importar in Acciones', async () => {
+      // Act
+      show();
+      const primary = document.querySelector('.btn-s.primary')?.textContent;
+      const alone = screen.queryByRole('button', { name: 'Importar' });
+      fireEvent.click(screen.getByRole('button', { name: /Acciones/ }));
+      fireEvent.click(document.querySelector('.menu [data-action="import"]')!);
+
+      // Assert
+      expect(primary).toBe('Delegar');
+      expect(alone).toBeNull();
+      expect(await screen.findByRole('heading', { name: 'Importar ENG-12' })).toBeTruthy();
+    });
+
+    it('is imported first when its pull request is already open', () => {
+      show({ pr: { number: 8, author: 'ana', isDraft: false, reviewDecision: 'REVIEW_REQUIRED', checks: [] } });
+
+      expect(document.querySelector('.btn-s.primary')?.textContent).toBe('Importar');
+    });
+  });
 });

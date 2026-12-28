@@ -32,6 +32,7 @@ function Tick() {
   return (
     <section>
       <h3>Runner</h3>
+      <p className="note">Un tick es la pasada que revisa los repositorios y toma el trabajo pendiente.</p>
       <dl className="kv">
         <dt>Agentes</dt>
         <dd>{used.length ? lines(used) : `${slots.used} de ${slots.limit} lugares ocupados`}</dd>

@@ -60,7 +60,7 @@ describe('Hoy, in React', () => {
     // Four of ronin's five PRs, the one that waits longest first.
     expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 4 + 1 + 2);
     expect(container.querySelectorAll('.att .arow')[1].querySelector('.t')?.textContent).toBe('Cambio número 54 que espera una review');
-    expect(container.querySelectorAll('.rcol .burn')).toHaveLength(2);
+    await waitFor(() => expect(container.querySelectorAll('.rcol .burn')).toHaveLength(2));
     expect(container.querySelectorAll('.lane')).toHaveLength(2);
     expect(container.querySelectorAll('.bar.fail')).toHaveLength(3);
   });
@@ -92,7 +92,7 @@ describe('Hoy, in React', () => {
     expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 5 + 1 + 2);
     fireEvent.click(container.querySelector('.bar.live')!);
     expect(shell.openRun).toHaveBeenCalledWith('acme/tienda#41', expect.stringMatching(/^r-acme\/tienda-41-/));
-    fireEvent.click(screen.getByRole('button', { name: /Checkout/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Checkout/ }));
     expect(screen.getByRole('button', { name: /Checkout/ }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -100,7 +100,7 @@ describe('Hoy, in React', () => {
     const { container, redraw } = show();
     await waitFor(() => expect(container.querySelector('.tiles')).not.toBeNull());
     redraw({ project: 'p1' });
-    expect(screen.getByRole('button', { name: /Checkout/ }).getAttribute('aria-pressed')).toBe('true');
+    expect((await screen.findByRole('button', { name: /Checkout/ })).getAttribute('aria-pressed')).toBe('true');
     redraw({ snap: DATA.emptySnap });
     // TanStack Query tells its observers on the next turn.
     await waitFor(() => expect(container.querySelector('.lead')?.textContent).toContain('ningún agente trabajando.'));

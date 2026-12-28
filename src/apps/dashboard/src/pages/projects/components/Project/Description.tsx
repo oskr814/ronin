@@ -1,3 +1,4 @@
+import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { Body } from '@apps/dashboard/src/pages/item/Doc.js';
 import { projectRef } from '@apps/dashboard/src/lib/projects.js';
 import type { ProjectPage } from './model.js';
@@ -13,7 +14,7 @@ export function Description({ p }: { p: ProjectPage }) {
       </a>
       {p.state ? (
         <div className="meta">
-          <span className="chip plain">{p.state}</span>
+          <span className="chip plain">{stateWord(p.state)}</span>
         </div>
       ) : null}
       <Body body={p.body} repo={p.repo} />

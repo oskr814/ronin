@@ -81,6 +81,8 @@ export function StatusBar() {
   const snap = S.snap!;
   const { slots, queue, tick } = snap.runner;
   const tickAge = tick.lastTickAt ? Date.now() - Date.parse(tick.lastTickAt) : null;
+  // With nothing set up yet there's nothing for a tick to go over: not a problem.
+  const settingUp = tickAge === null && Boolean(snap.integrations && !snap.integrations.ready);
   const badGithub = snap.github.filter((g) => g.error);
   return (
     <footer className={foot ? 'bar-s up-on' : 'bar-s'} id="statusbar">
@@ -113,8 +115,8 @@ export function StatusBar() {
         name="Runner"
         label={
           <>
-            <span className={`ok-dot${tickAge === null || tickAge > 45 * MINUTE ? ' stale' : ''}`} />
-            {tickAge === null ? 'sin tick hoy' : `tick ${since(tickAge)}`}
+            <span className={`ok-dot${!settingUp && (tickAge === null || tickAge > 45 * MINUTE) ? ' stale' : ''}`} />
+            {settingUp ? 'todavía sin tick' : tickAge === null ? 'sin tick hoy' : `tick ${since(tickAge)}`}
           </>
         }
       >

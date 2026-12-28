@@ -24,6 +24,7 @@ import { itemRef } from './itemText.js';
 import { ItemRow } from './ItemRow.js';
 import { GroupHead } from './Rows.js';
 import { isListed, listedProjects } from './listed.js';
+import { listsOpenIssues, OpenIssues, openIssuesOf } from './OpenIssues.js';
 import { projectItems } from '@apps/dashboard/src/lib/projects.js';
 import { XplRow } from './XplRow.js';
 import { issueMatches, ProjectRow } from './ProjectRow.js';
@@ -147,7 +148,10 @@ export function Tree() {
       ) : null}
       {snap.repos.map((repo, index) => {
         // A blocked one in its place, with its red dot: no group of its own.
-        const items = [...snap.items.filter((item) => item.repo === repo && shown(item)), ...undelegated(repo)].filter((item) => !inProject.has(item.id));
+        const open = openIssuesOf(repo).filter((item) => !inProject.has(item.id));
+        const items = [...snap.items.filter((item) => item.repo === repo && shown(item) && !open.includes(item)), ...undelegated(repo)].filter(
+          (item) => !inProject.has(item.id),
+        );
         const groups = projects.filter((p) => p.repo === repo && !p.finished && projectShown(p));
         return (
           <Fragment key={repo}>
@@ -171,15 +175,18 @@ export function Tree() {
             ))}
             {items.length ? (
               items.map(row)
-            ) : groups.length ? null : (
+            ) : groups.length || open.length ? null : (
               <div className="grp-empty">
                 {q || S.filter
                   ? 'Nada coincide.'
                   : S.scope === 'cycle' || S.project
                     ? `Ningún issue abierto ${S.scope === 'cycle' ? 'en este ciclo' : ''}${S.project ? ' para este proyecto' : ''}.`
-                    : 'Nada en curso ni corridas en los últimos 3 días.'}
+                    : listsOpenIssues()
+                      ? 'Ningún issue abierto.'
+                      : 'Nada en curso ni corridas en los últimos 3 días.'}
               </div>
             )}
+            <OpenIssues items={open} />
             {/* A number nothing listed has: open it anyway (a closed issue, a PR without an issue). */}
             {num && !found && safeRepo(repo) ? (
               <button className="item open-n" data-id={`${repo}#${num}`} onClick={() => void select(`${repo}#${num}`)}>
