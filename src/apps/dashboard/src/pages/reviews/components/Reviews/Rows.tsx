@@ -1,5 +1,6 @@
-import { useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
+import { repoShort } from '@apps/dashboard/src/lib/format.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { since } from '@ui/time.js';
@@ -15,6 +16,8 @@ interface RowProps {
 function Row({ r, dot, text, now }: RowProps) {
   const shell = useShell();
   const words = useWords()(r.repo).change;
+  // With several, two can have the same number.
+  const several = useSnapshot().repos.length > 1;
 
   return (
     <button className="arow" onClick={() => shell.openItem(r.id)}>
@@ -23,7 +26,8 @@ function Row({ r, dot, text, now }: RowProps) {
       <span className="w">{since(now - Date.parse(r.since))}</span>
       <span className="s">
         <GhIcon kind="pr" state="open" repo={r.repo} />
-        {capital(words.one)} {words.ref(r.number)} {text}
+        {capital(words.one)} {words.ref(r.number)}
+        {several ? ` en ${repoShort(r.repo)}` : ''} {text}
       </span>
     </button>
   );

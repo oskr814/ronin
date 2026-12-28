@@ -26,8 +26,8 @@ const REVIEWS: ReviewsData = {
   overloaded: { name: 'luis', count: 4, oldest: `${REPO}#6` },
 };
 
-const show = (reviews: ReviewsData, me = 'ana') =>
-  showPage(<Reviews />, { snap: { me, repos: [REPO], items: [], previews: [], reviews } as unknown as Snapshot });
+const show = (reviews: ReviewsData, me = 'ana', repos = [REPO]) =>
+  showPage(<Reviews />, { snap: { me, repos, items: [], previews: [], reviews } as unknown as Snapshot });
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
 afterEach(() => {
@@ -45,6 +45,21 @@ describe('Reviews', () => {
     expect(container.querySelector('.lead')?.textContent).toBe('2 esperan tu review. 1 lleva más de un día.');
     expect(container.querySelector('.arow .s')?.textContent).toContain('#11 de carla · te la volvió a pedir · 4 archivos');
     expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#11`);
+  });
+
+  it('says which repo each is of when there are several', () => {
+    const { container } = show(REVIEWS, 'ana', [REPO, 'northwind/recetas']);
+
+    expect(container.querySelector('.arow .s')?.textContent).toContain('#11 en shoppingcart de carla');
+  });
+
+  it('leaves out the repos with nothing waiting past the first ones', () => {
+    const idle = Array.from({ length: 9 }, (_, i) => ({ repo: `northwind/r${i}`, fresh: 0, day: 0, old: 0 }));
+
+    const { container } = show({ ...REVIEWS, repos: [...idle, ...REVIEWS.repos] });
+
+    const shown = [...container.querySelectorAll('.rr-row:not(.rr-head) .rr-name')].map((e) => e.textContent);
+    expect(shown).toEqual(['shoppingcart', 'r0', 'r1', 'r2', 'r3']);
   });
 
   it('says whom each of their own waits for', () => {

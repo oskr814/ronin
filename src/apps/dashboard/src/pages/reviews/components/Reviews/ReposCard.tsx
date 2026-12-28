@@ -8,13 +8,16 @@ const AGES = [
   ['old', 'Más de 3 días', 'var(--crit)'],
 ] as const;
 
+// The ones with nothing waiting only fill up to this many rows.
+const ROWS = 5;
+
 // How much each repo has waiting for a review, by how long it has, and who
 // has the most of it. The bars share a scale: the repo with the most fills it.
 export function ReposCard({ reviews }: { reviews: Reviews }) {
   const shell = useShell();
   const { me } = useSession();
   const words = useCommonWords().change;
-  const repos = [...reviews.repos].sort((a, b) => totalOf(b) - totalOf(a));
+  const repos = [...reviews.repos].sort((a, b) => totalOf(b) - totalOf(a)).filter((r, i) => totalOf(r) > 0 || i < ROWS);
   const most = totalOf(repos[0] ?? { repo: '', fresh: 0, day: 0, old: 0 });
   // Nobody waits for anybody: nothing to say.
   if (!most) return null;
@@ -77,7 +80,7 @@ function RepoRow({ r, most, busy, words }: { r: RepoReviews; most: number; busy:
       <span className="rr-total">
         {total} {total === 1 ? words.one : words.many}
       </span>
-      <span className="rr-most">
+      <span className={`rr-most ${r.busiest ? '' : 'none'}`}>
         {r.busiest ? (
           <>
             {r.busiest.name} <b className={r.busiest.name === busy ? 'busy' : ''}>{r.busiest.count}</b>
