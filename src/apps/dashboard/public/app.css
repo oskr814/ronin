@@ -1574,11 +1574,43 @@ select,
 .hist .hrow .st.warn {
   color: var(--warn);
 }
+.hist .hrow .by {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
 .hist .hrow .m {
   flex: none;
   margin-left: auto;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.hist .hrow .by + .m {
+  margin-left: var(--s-3);
+}
+/* On a phone the model goes under the name. */
+@media (max-width: 760px) {
+  .hist .hrow {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    row-gap: 2px;
+  }
+  .hist .hrow .m {
+    grid-column: 4;
+  }
+  .hist .hrow .by {
+    grid-area: 2 / 2 / 3 / -1;
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .hist .hrow .by + .m {
+    grid-row: 1;
+    margin-left: 0;
+  }
 }
 .hist .hnote {
   margin: var(--s-4) 0 0;
