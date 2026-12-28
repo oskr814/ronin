@@ -57,7 +57,7 @@ describe("the card of a pull request's review", () => {
     expect(closed).toContain('Cambios solicitados');
     expect(closed).toContain('Checks 2/2');
     expect(closed).toContain('luis solicitó cambios');
-    expect(rows).toEqual([expect.stringContaining('luisCambios solicitados'), expect.stringContaining('carlaAprobó'), 'testpasó', 'lintpasó']);
+    expect(rows).toEqual([expect.stringContaining('luisCambios solicitados'), expect.stringContaining('carlaAprobó'), 'testPasó', 'lintPasó']);
   });
 
   it('asks again whoever asked for changes, in one click', async () => {

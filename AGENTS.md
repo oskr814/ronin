@@ -87,10 +87,20 @@ Todo botón del tablero que hace algo sigue esta regla:
 - **La primaria va primero, a la izquierda;** después, la secundaria o **Acciones**. En un diálogo, lo que confirma va antes de **Cancelar** o **Volver**, y los botones empiezan a la izquierda.
 - **La primaria es el paso que sigue** y cambia con el estado (`pages/item/components/Head/next.ts`). Si no toca hacer nada, porque hay una corrida en curso o el trabajo terminó, no hay primaria.
 - **Lo destructivo nunca es la primaria:** va al final del menú, separado y en rojo.
-- **Solo texto:** sin «…» al final, «⋯», «+», «✓» ni «↗». Se exceptúan la flecha de **Acciones ▾**, la tecla de un atajo, que no se muestra en el teléfono, y lo que está en curso («Creando…»).
+- **Solo texto:** sin «…» al final, «⋯», «+», «✓» ni «↗». Se exceptúan la flecha de un menú, que es un icono dibujado (`Chevron`), la tecla de un atajo, que no se muestra en el teléfono, y lo que está en curso («Creando…»).
 - **En el teléfono,** los dos botones comparten una fila y el menú se abre a todo el ancho.
 
 Los iconos de una barra de herramientas (← →, comentar un archivo) y los enlaces no son botones de acción. `test/style/buttons.test.ts` prueba lo que se puede leer en el código: la clase, la altura y los textos.
+
+## Los iconos, dibujados
+
+Un icono es siempre un SVG, nunca un carácter que se le parece (▾, ▸, ✓, ✕, ✎, ⚠, ↗) ni un emoji: cada fuente lo dibuja distinto, o no lo tiene. Lo mismo en el `content` de una regla de CSS.
+
+- **Primero, los que ya hay:** `Chevron` (`src/ui/components/`) para todo lo que se despliega, y los de `src/apps/dashboard/src/lib/icons.tsx`. Uno nuevo se dibuja con el mismo trazo: `viewBox="0 0 24 24"`, sin relleno y con el color del texto.
+- **Con su texto o su nombre:** si el icono dice algo que no está escrito al lado, lleva `aria-label`; si no, `aria-hidden`.
+- **Lo que sí se escribe:** la flecha de un recorrido dentro de un texto («Ajustes → Workspaces», `main ← feat/cupones`) y las teclas de un atajo.
+
+`test/style/icons.test.ts` lo prueba. Los archivos que ya usaban caracteres están en `test/style/icons-baseline.json`: no pueden sumar más, y salen de la lista al dibujarlos. Si el carácter es un dato y no un icono, lleva en la línea de antes `// icon: keep` con el motivo.
 
 ## También en el teléfono
 

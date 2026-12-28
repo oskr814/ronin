@@ -178,7 +178,7 @@ describe("the chips of the head's state", () => {
     const shown = chips(container);
 
     // Assert
-    expect(shown).toContain('checks corriendo ▾');
+    expect(shown).toContain('checks corriendo');
   });
 
   it('leaves the runs that ended well to Corridas', () => {
@@ -375,7 +375,7 @@ describe('the notices under the head', () => {
 
     // Assert
     expect(shown).toContain('la parte 2 espera tu review');
-    expect(shown).toContain('parte 2: checks corriendo ▾');
+    expect(shown).toContain('parte 2: checks corriendo');
     expect(container.querySelector('#pvchip')).toBeNull();
   });
 
@@ -422,7 +422,7 @@ describe("the head's buttons (#1081)", () => {
 
     const { container } = show({ detail: detail({ pr: pr(), actions }) });
 
-    expect(buttons(container)).toEqual(['Aprobar A', 'Acciones M ▾']);
+    expect(buttons(container)).toEqual(['Aprobar A', 'Acciones M']);
     expect(screen.getByRole('button', { name: 'Aprobar A' }).getAttribute('title')).toBe(`${headAction('approve').help} (A)`);
   });
 

@@ -23,6 +23,10 @@ Quedan fuera:
 - las migraciones, que no se editan una vez mergeadas;
 - lo declarativo, como los tipos de las tablas en `schema.ts`, marcado con `// size: keep` y el motivo en sus primeras líneas.
 
+## Los iconos
+
+Un icono se dibuja en SVG; no se escribe con un carácter que se le parece (▾, ✓, ✕, ↗). Para lo que se despliega está `Chevron`, en `src/ui/components/`. `test/style/icons.test.ts` hace fallar el CI si aparece uno nuevo. Los archivos que ya los usaban están en `test/style/icons-baseline.json` con cuántos tienen: ninguno puede sumar más, y sale de la lista al dibujarlos.
+
 ## Las páginas del tablero y del portal
 
 **La página solo compone.** Lee los datos, guarda el estado de la vista y arma la pantalla con sus partes. Sus partes van junto a ella, un componente exportado por archivo:

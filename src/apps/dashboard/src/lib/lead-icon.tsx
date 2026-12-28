@@ -53,6 +53,7 @@ const ICONS: Record<string, [string, ReactNode]> = {
     ),
   ],
 };
+// icon: keep (what a text brings, to draw its icon instead)
 const EMOJI: Record<string, string> = { '🚀': 'launch', '✅': 'ok', '🛑': 'stop', '⚠': 'warn', '❌': 'error', '🔄': 'update', '🔀': 'merge' };
 const LEAD = /^\s*(\p{Extended_Pictographic})️?\s*/u;
 

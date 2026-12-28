@@ -35,7 +35,7 @@ function WorkPage({ item, d }: { item: SnapshotItem; d: ItemDetail }) {
   const n = doc.comments.length + asked.commands.length;
   return (
     <>
-      <div className="page">
+      <div className="page full-w">
         <a className="other" href={work.url} target="_blank" rel="noopener">
           {work.title}{' '}
           <span className="m">
@@ -48,7 +48,7 @@ function WorkPage({ item, d }: { item: SnapshotItem; d: ItemDetail }) {
         <Body body={issueBody(item, work.body)} repo={item.repo} />
         <Slices item={item} />
       </div>
-      <section className="conv">
+      <section className="conv full-w">
         <h3>
           Comentarios en {work.tracker}
           {n ? (
@@ -84,7 +84,7 @@ function NoDoc({ item, tab }: { item: SnapshotItem; tab: 'issue' | 'pr' }) {
   const w = useWords()(item.repo);
 
   return (
-    <div className="page">
+    <div className="page full-w">
       <p className="m">Sin {tab === 'pr' ? w.change.one : w.issue.one} que mostrar.</p>
       {tab === 'issue' && <Slices item={item} />}
     </div>
@@ -114,7 +114,7 @@ function DiscussionPage({
   const n = conversation(doc, asked.commands).length + pendingOn(item.repo, doc.number, doc.comments).length;
   return (
     <>
-      <div className="page">
+      <div className="page full-w">
         {other && (
           <a className="other" href={doc.url} target="_blank" rel="noopener">
             {doc.title}{' '}
@@ -146,7 +146,7 @@ function DiscussionPage({
         )}
         {tab === 'issue' && <Slices item={item} />}
       </div>
-      <section className="conv">
+      <section className="conv full-w">
         <h3>
           Comentarios {tab === 'pr' ? w.change.of : w.issue.of}
           {n ? (

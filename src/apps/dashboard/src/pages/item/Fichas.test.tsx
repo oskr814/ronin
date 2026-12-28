@@ -172,11 +172,11 @@ describe('an exploration PR’s Fichas', () => {
   it('asks for an issue and a question from Acciones, and Escape closes the dialog', async () => {
     show();
     await screen.findByText('El buscador no avisa', { selector: '.tl' });
-    fireEvent.click(screen.getByRole('button', { name: 'Acciones ▾' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Preguntar/ }));
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.getElementById('flayer')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Acciones ▾' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Pedir un issue aparte/ }));
     fireEvent.change(document.getElementById('fdlg-text')!, { target: { value: 'Revisar los filtros' } });
     expect(document.getElementById('fdlg-prev')!.textContent?.trim()).toBe('Abre un issue aparte: Revisar los filtros');
@@ -188,7 +188,7 @@ describe('an exploration PR’s Fichas', () => {
   it('sends a finding to development from Acciones, with or without context', async () => {
     const { shell } = show();
     await screen.findByText('El buscador no avisa', { selector: '.tl' });
-    fireEvent.click(screen.getByRole('button', { name: 'Acciones ▾' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Desarrollar ya/ }));
     expect(document.getElementById('fdlg-prev')!.textContent?.trim()).toBe('Desarrollar ya.');
     expect((document.getElementById('fdlg-yes') as HTMLButtonElement).disabled).toBe(false);

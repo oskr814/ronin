@@ -2183,6 +2183,11 @@ select,
     height: 36px;
   }
 }
+/* An item's tabs, as wide as there's room for: the same margin on both sides. */
+.page.full-w,
+.conv.full-w {
+  max-width: none;
+}
 /* A pull request's review on its tab (components/Doc/ReviewCard.tsx). */
 .rv-card {
   margin-bottom: var(--s-4);
@@ -2252,9 +2257,6 @@ select,
   min-width: 0;
   min-height: 26px;
 }
-.rv-line .dot {
-  margin-top: 0;
-}
 .rv-line .m,
 .rv-open {
   color: var(--muted);
@@ -2289,6 +2291,14 @@ select,
   font-size: 11px;
   font-weight: 700;
 }
+.rv-card .rv-check {
+  border-radius: 6px;
+  background: var(--hover);
+}
+.rv-check .rv-mark {
+  width: 12px;
+  height: 12px;
+}
 .rv-face .rv-mark {
   position: absolute;
   right: -6px;
@@ -2318,9 +2328,6 @@ select,
 }
 .rv-bar .crit {
   background: var(--crit);
-}
-.rv-bar .run {
-  background: var(--run);
 }
 .rv-card .rv-list {
   padding: var(--s-2) var(--s-3);
@@ -15186,6 +15193,11 @@ select.cv-pill {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.7;
+}
+.bar-m > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
 }
 .chev-d.up {
   transform: rotate(180deg);

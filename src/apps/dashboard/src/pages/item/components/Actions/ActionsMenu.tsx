@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import type { HeadAction } from '../Head/next.js';
 
 // The item's actions (#85): each one a command that exists on GitHub,
@@ -45,7 +46,8 @@ export function ActionsMenu({
           setOpen(!open);
         }}
       >
-        Acciones <kbd>M</kbd> ▾
+        Acciones <kbd>M</kbd>
+        <Chevron open={open} />
       </button>
       {open && (
         <div className="menu" role="menu">

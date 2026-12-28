@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
@@ -72,7 +73,8 @@ export function StateChip({ v, decide, parts }: { v: ItemPage; decide: Decide; p
         onClick={toggle}
       >
         <GhIcon kind={kind} state={state} />
-        {label} ▾
+        {label}
+        <Chevron open={open} />
       </button>
       {open && (
         <div className="menu start" role="menu" aria-label={`Estado (${w.change.ref(pr.number)})`}>

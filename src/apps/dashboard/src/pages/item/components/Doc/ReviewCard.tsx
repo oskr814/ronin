@@ -2,26 +2,27 @@ import { useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { CheckName } from '@apps/dashboard/src/lib/CheckName.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
-import { Dot } from '@apps/dashboard/src/lib/runs.js';
+import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, checksChip, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
-import { CHECK_STATE } from '../Item/model.js';
-import { SAID, standingOf, type Reviewer, type Tone } from './review-card.js';
+import { CHECKED, SAID, standingOf, type Icon, type Reviewer, type Tone } from './review-card.js';
 
 // A pull request's review on its tab: where it stands with the step that
 // comes next, and under it its checks and its reviewers, one mark each. Open,
 // it names them all.
 
-const PATHS: Record<Tone, string> = {
-  ok: 'M20 6 9 17l-5-5',
-  warn: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
-  crit: 'M14 3H5v18h14V8ZM12 9v5M9.5 11.5h5M9.5 17h5',
-  idle: 'M4 5h16v11H9l-5 4Z',
+const PATHS: Record<Icon, string> = {
+  changes: 'M6 3h9l4 4v14H6zM12.5 8v6M9.5 11h6M9.5 17.5h6',
+  waiting: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
+  done: 'M20 6 9 17l-5-5',
+  failed: 'M6 6l12 12M18 6 6 18',
+  commented: 'M4 5h16v11H10l-5 4v-4H4z',
+  run: 'M8 5l10 7-10 7z',
 };
 
-const Mark = ({ tone }: { tone: Tone }) => (
+const Mark = ({ icon, tone }: { icon: Icon; tone: Tone }) => (
   <svg className={`rv-mark ${tone}`} viewBox="0 0 24 24" aria-hidden="true">
-    <path d={PATHS[tone]} />
+    <path d={PATHS[icon]} />
   </svg>
 );
 
@@ -57,7 +58,7 @@ function Reviewers({ reviewers }: { reviewers: Reviewer[] }) {
           <span key={`${r.team ? 'team:' : ''}${r.name}`} className="rv-who" title={`${r.name}: ${SAID[r.state].text}`}>
             <span className="rv-face">
               <Face r={r} />
-              <Mark tone={SAID[r.state].tone} />
+              <Mark {...SAID[r.state]} />
             </span>
             {r === changes && <span className="rv-said">{r.name} solicitó cambios</span>}
           </span>
@@ -108,13 +109,14 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   const chip = checksChip(checks);
   // Whoever asks doesn't ask themself.
   const asked = reviewers.filter((r) => r.state === 'changes' && r.name.toLowerCase() !== session.me?.toLowerCase()).map((r) => r.name);
+  const worst = checks.some((c) => c.outcome === 'failed') ? 'failed' : checks.some((c) => c.outcome === 'pending') ? 'pending' : 'passed';
   const action = d.actions?.find((a) => a.id === 'ask-again');
   const standing = standingOf(doc, checks, { me: session.me ?? '', approves: Boolean(d.actions?.some((a) => a.id === 'approve')) });
 
   return (
     <section className="rv-card" aria-label="Estado de la review">
       <div className="rv-top">
-        <Mark tone={standing.tone} />
+        <Mark icon={standing.icon} tone={standing.tone} />
         <b>{standing.text}</b>
         {action && (
           <button className={`btn-s${headNext ? '' : ' primary'}`} title={action.help} disabled={again.sending} onClick={() => void again.send(asked)}>
@@ -126,15 +128,15 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
         {chip && (
           <span className="rv-part">
             <span className="rv-line">
-              <Dot cls={chip[0]} />
+              <Mark {...CHECKED[worst]} />
               <span>{chip[1][0]!.toUpperCase() + chip[1].slice(1)}</span>
             </span>
-            <Bar tones={checks.map((c) => CHECK_STATE[c.outcome]![0])} />
+            <Bar tones={checks.map((c) => CHECKED[c.outcome].tone)} />
           </span>
         )}
         <Reviewers reviewers={reviewers} />
         <span className="rv-open" aria-hidden="true">
-          {open ? '▴' : '▾'}
+          <Chevron open={open} />
         </span>
       </button>
       {open && (
@@ -144,16 +146,21 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
               <Face r={r} />
               <span>{r.name}</span>
               <span className="m">
-                <Mark tone={SAID[r.state].tone} />
                 {SAID[r.state].text}
+                <Mark {...SAID[r.state]} />
               </span>
             </li>
           ))}
           {checks.map((check, i) => (
             <li key={`check:${i}`}>
-              <Dot cls={CHECK_STATE[check.outcome]![0]} />
+              <span className="av rv-check" aria-hidden="true">
+                <Mark icon="run" tone="idle" />
+              </span>
               <CheckName check={check} />
-              <span className="m">{CHECK_STATE[check.outcome]![1]}</span>
+              <span className="m">
+                {CHECKED[check.outcome].text}
+                <Mark {...CHECKED[check.outcome]} />
+              </span>
             </li>
           ))}
         </ul>
