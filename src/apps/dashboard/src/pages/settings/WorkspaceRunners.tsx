@@ -71,6 +71,12 @@ export function WorkspaceRunners({ slug }: { slug: string }) {
           : 'Por ahora se conectan y muestran su estado: todo corre todavía en el nodo central.'}
         {data.version ? ` La versión del nodo central es la ${data.version}.` : ''}
       </p>
+      {data.takesRuns && !data.readsCode && data.runners.length ? (
+        <p className="bad">
+          Estos runners no reciben corridas: hace falta una GitHub App, que les da un token que solo lee el repositorio. Se crea en <b>Código → GitHub</b>, en
+          la página del workspace.
+        </p>
+      ) : null}
       <Sec title="Runners">
         {data.runners.map((r) => (
           <RunnerRow key={r.id} r={r} central={data.version} actions={actions} />

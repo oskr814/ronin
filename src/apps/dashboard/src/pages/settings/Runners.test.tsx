@@ -35,6 +35,7 @@ const WAITING = { ...RUNNER, state: 'waiting', codeUntil: '2099-01-01T00:00:00Z'
 let runners: object[] = [];
 let url: string | null = URL_;
 let takesRuns = false;
+let readsCode = true;
 let version: string | null = null;
 let central = 'busy';
 const calls: Array<{ path: string; body: unknown }> = [];
@@ -44,6 +45,7 @@ beforeEach(() => {
   runners = [];
   url = URL_;
   takesRuns = false;
+  readsCode = true;
   version = null;
   central = 'busy';
   vi.stubGlobal(
@@ -55,10 +57,10 @@ beforeEach(() => {
         calls.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined });
         if (path.endsWith('/runners')) {
           runners = [WAITING];
-          return json({ url, takesRuns, central, version, runners, added: { id: '3', code: 'RNR-ABCDE-FGHJK' } });
+          return json({ url, takesRuns, readsCode, central, version, runners, added: { id: '3', code: 'RNR-ABCDE-FGHJK' } });
         }
       }
-      if (path.includes('/runners')) return json({ url, takesRuns, central, version, runners });
+      if (path.includes('/runners')) return json({ url, takesRuns, readsCode, central, version, runners });
       if (path === '/api/settings') return json(PAGE);
       return json({
         db: true,
@@ -79,6 +81,16 @@ const show = () => {
 };
 
 describe('the runners of a workspace', () => {
+  it('says they take no run without a GitHub App', async () => {
+    runners = [RUNNER];
+    takesRuns = true;
+    readsCode = false;
+
+    show();
+
+    expect(await screen.findByText(/hace falta una GitHub App/)).toBeTruthy();
+  });
+
   it('adds one and shows its command until the machine joins', async () => {
     show();
     fireEvent.click(await screen.findByText('Agregar un runner'));

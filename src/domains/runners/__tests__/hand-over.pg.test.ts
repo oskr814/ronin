@@ -3,18 +3,21 @@ import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { RemoteLaunch } from '@platform/runners/protocol.js';
 
-const opened = vi.hoisted(() => ({ claude: 'sk-claude' as string | null, gateway: null as object | null }));
+const opened = vi.hoisted(() => ({ git: 'gh-lee' as string | null, claude: 'sk-claude' as string | null, gateway: null as object | null }));
 vi.mock('@platform/config/repos.js', async (original) => ({
   ...(await original<object>()),
   loadRepos: async () => [{ productRepo: 'northwind/shoppingcart', productRepoPath: '/nowhere' }],
 }));
-vi.mock('@platform/integrations/github/runner-token.js', () => ({ runnerGitToken: async () => 'gh-lee' }));
+vi.mock('@platform/integrations/github/read-token.js', async (original) => ({
+  ...(await original<object>()),
+  mintReadToken: async () => opened.git,
+}));
 vi.mock('@platform/claude/claude-tokens.js', () => ({ claudeAccountToken: async () => opened.claude, claudeGatewayOf: async () => opened.gateway }));
 
 const { addCall, addEvents, answerCall, callAnswer, endRun, runNews } = await import('@platform/runners/runs.js');
 const { placeRun } = await import('@platform/runners/placement.js');
 const { handOver } = await import('../hand-over.js');
-const { addRunner, joinRunner, listRunners, machineOf } = await import('../store.js');
+const { addRunner, joinRunner, listRunners, machineOf, readsCode } = await import('../store.js');
 
 const MACHINE = { cores: 4, cpu: 0, memUsedBytes: 0, memTotalBytes: 1, diskFreeBytes: 1 };
 const launch = (runId: string): RemoteLaunch => ({
@@ -57,7 +60,7 @@ describe.skipIf(!TEST_DATABASE_URL)('handing a run over to a runner', () => {
   afterAll(async () => drop());
 
   beforeEach(async () => {
-    Object.assign(opened, { claude: 'sk-claude', gateway: null });
+    Object.assign(opened, { git: 'gh-lee', claude: 'sk-claude', gateway: null });
     for (const table of ['runners', 'projects', 'workspaces'] as const) await db.deleteFrom(table).execute();
     const rows = await db
       .insertInto('workspaces')
@@ -170,6 +173,37 @@ describe.skipIf(!TEST_DATABASE_URL)('handing a run over to a runner', () => {
     expect(await callAnswer(db, owner.id, id, call.id)).toEqual({ answer: { status: 200, payload: { ok: true } } });
     expect(await callAnswer(db, stranger.id, id, call.id)).toBeNull();
     expect(await addCall(db, stranger.id, id, call)).toBeNull();
+  });
+
+  it('gives nothing without an App to mint a token that only reads, and says so', async () => {
+    opened.git = null;
+    const machine = await join(shop, 'taller');
+    const { id } = (await assignRun(db, launch('r1')))!;
+
+    const run = await handOver(db, machine);
+
+    const outcome = (await runNews(db, id, { event: '0', call: '0' }, false))?.ended?.outcome;
+    expect(run).toBeNull();
+    expect(outcome).toMatchObject({ kind: 'unable', message: expect.stringContaining('hace falta una GitHub App') });
+  });
+
+  it('knows whether the workspace has that App', async () => {
+    const connection = async (kind: string) =>
+      (
+        await db
+          .insertInto('connections')
+          .values({ integration: 'github', name: kind, roles: ['code'], actor_profile: 'app', credential_kind: kind } as never)
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+    const use = (id: string) => db.updateTable('workspaces').set({ code_connection_id: id }).where('id', '=', shop).execute();
+
+    await use(await connection('token'));
+    const token = await readsCode(db, shop);
+    await use(await connection('app'));
+    const app = await readsCode(db, shop);
+
+    expect([token, app]).toEqual([false, true]);
   });
 
   it('ends as one the runner could not start when its credentials do not open', async () => {

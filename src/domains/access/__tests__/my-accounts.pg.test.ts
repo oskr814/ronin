@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { config } from '@platform/config/config.js';
 import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
+import { seedTeam } from '@domains/access/testing.js';
 import { connectedTokens, personGithubToken } from '@platform/integrations/registry/store.js';
 
 const at = vi.hoisted(() => ({ db: null as unknown, github: { status: 200, login: 'ana', id: 7, expires: '2026-12-01 00:00:00 UTC' as string | null } }));
@@ -14,7 +15,9 @@ vi.mock('@platform/integrations/github/rest.js', () => ({
     }),
 }));
 
-const { connectGithub, connectedGithubToken, disconnectGithub, forgetHeld, myAccounts, userOfLogin } = await import('../my-accounts.js');
+const { connectGithub, connectedGithubToken, disconnectGithub, forgetAccounts, forgetHeld, forgetLeavers, myAccounts, userOfLogin } =
+  await import('../my-accounts.js');
+const { removeUser } = await import('../users.js');
 
 const KEY = 'clave-de-las-conexiones';
 const mutable = config as unknown as { connectionsKey: string };
@@ -36,7 +39,7 @@ describe.skipIf(!TEST_DATABASE_URL)('Mis cuentas', () => {
   });
 
   beforeEach(async () => {
-    for (const table of ['person_accounts', 'identity_accounts', 'users'] as const) await db.deleteFrom(table).execute();
+    for (const table of ['team_members', 'team_settings', 'person_accounts', 'identity_accounts', 'users'] as const) await db.deleteFrom(table).execute();
     mutable.connectionsKey = KEY;
     at.github = { status: 200, login: 'ana', id: 7, expires: '2026-12-01 00:00:00 UTC' };
     forgetHeld();
@@ -75,6 +78,41 @@ describe.skipIf(!TEST_DATABASE_URL)('Mis cuentas', () => {
     await expect(connectGithub('ana', { token: 'con espacios' })).rejects.toThrow('sin espacios');
 
     expect(await db.selectFrom('person_accounts').select('id').execute()).toEqual([]);
+  });
+
+  it("goes with whoever leaves the team, and nobody else's", async () => {
+    await connectGithub('ana', { token: 'ghp_de_ana' });
+    at.github = { status: 200, login: 'beto', id: 8, expires: null };
+    await connectGithub('beto', { token: 'ghp_de_beto' });
+    await connectedGithubToken('ana');
+
+    await forgetAccounts('Ana');
+
+    expect([await connectedGithubToken('ana'), await connectedGithubToken('beto')]).toEqual([null, 'ghp_de_beto']);
+  });
+
+  it('taking someone off the list in Ajustes takes their account too', async () => {
+    await seedTeam({ people: { jefa: { role: 'admin' }, ana: {} } });
+    await connectGithub('ana', { token: 'ghp_de_ana' });
+
+    await removeUser('jefa', 'ana');
+    const again = removeUser('jefa', 'ana');
+
+    await expect(again).rejects.toThrow(/no está en la lista/);
+    expect(await db.selectFrom('person_accounts').select('id').execute()).toEqual([]);
+  });
+
+  it('when the server starts, the ones of who had already left go, and with nobody in the list none', async () => {
+    await connectGithub('ana', { token: 'ghp_de_ana' });
+    at.github = { status: 200, login: 'beto', id: 8, expires: null };
+    await connectGithub('beto', { token: 'ghp_de_beto' });
+
+    const nobody = await forgetLeavers();
+    await seedTeam({ people: { ana: {} } });
+    const gone = await forgetLeavers();
+
+    expect([nobody, gone]).toEqual([[], ['beto']]);
+    expect([await connectedGithubToken('ana'), await connectedGithubToken('beto')]).toEqual(['ghp_de_ana', null]);
   });
 
   it('replaces it with another, and takes it out', async () => {

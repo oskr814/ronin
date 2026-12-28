@@ -15,6 +15,7 @@ Cada runner es de un solo workspace. Se conecta al tablero por la tailnet y no n
 
 ## Qué necesita la máquina
 
+- Que ronin trabaje en GitHub con una [GitHub App](/ronin/operar/ajustes/), la del workspace o una solo de lectura en el `.env` (`RONIN_GITHUB_APP_ID`, `RONIN_GITHUB_APP_KEY_PATH`). Con un token personal, los runners se conectan pero no reciben corridas.
 - Linux, con Docker y Docker Compose. El runner levanta un Docker propio, en un contenedor con privilegios, para los servicios de las pruebas; nunca usa el de la máquina.
 - Salida a internet, para GitHub, para el agente y para descargar Claude Code de npm.
 - Tailscale, en la misma tailnet que el nodo central y con acceso al puerto del tablero.
@@ -89,7 +90,7 @@ Vale para lo que puede correr en un runner: lo demás sigue en el nodo central. 
 El nodo central las abre para cada corrida y las envía al runner, que las tiene solo en memoria:
 
 - **Claude:** el token de la cuenta, o la dirección y la clave de su gateway.
-- **GitHub:** con una GitHub App, un token de una hora que solo lee ese repositorio. Con un token personal se envía ese mismo. Solo sirve para traer el código: el agente no lo recibe en ningún caso, y lo que necesita leer de un issue o un pull request se lo pide al nodo central.
+- **GitHub:** un token de una hora que solo lee ese repositorio, hecho con la GitHub App. El token con el que ronin escribe nunca sale del nodo central: sin una App, la corrida sigue ahí, o falla diciéndolo si el workspace no usa el nodo central. Solo sirve para traer el código: el agente no lo recibe en ningún caso, y lo que necesita leer de un issue o un pull request se lo pide al nodo central.
 
 <Aside type="caution">
 Quien controla la máquina puede ver esas credenciales mientras se usan. Quitar el runner corta las entregas, pero un token que se copió se revoca en su proveedor. Ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
@@ -142,6 +143,7 @@ Borra los contenedores, la credencial de la máquina, las copias de los reposito
 
 ## Problemas
 
+- **«Hace falta una GitHub App»:** ronin trabaja con un token personal, que no le da a otra máquina. Se crea la App en la página del workspace, en *Código → GitHub*.
 - **«Sin conexión»:** el nodo central no sabe de la máquina desde hace casi un minuto. Está apagada, suspendida o fuera de la tailnet. Cuando vuelve, se conecta sola.
 - **«Ese código no sirve»:** ya se usó o venció. Se crea otro en el tablero.
 - **«Tienen versiones de ronin que no se entienden»:** hay que actualizar ronin del lado que dice el mensaje. En el runner: `scripts/runner.sh update`, con la versión del nodo central si no es la última.
