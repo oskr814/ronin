@@ -272,6 +272,7 @@ function approvedIn(pr: Discussion, own: OwnApproval): Discussion {
   return {
     ...pr,
     reviewDecision: 'APPROVED',
+    staleApproval: false,
     decisions: [...decisions, { author: own.by, state: 'APPROVED' }],
     reviewers: withReviewer(pr.reviewers, own.by, 'approved'),
   };

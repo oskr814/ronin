@@ -20,6 +20,7 @@ const REVIEWS: ReviewsData = {
     { ...row(10, 'Aplicar cupones', 3), state: 'changes', who: ['luis', 'sofia'] },
     { ...row(9, 'Validar totales', 1), state: 'waiting', who: ['carla'], team: true },
     { ...row(8, 'Guardar el carrito', 1), state: 'approved', who: ['luis'] },
+    { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
   repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, busiest: { name: 'luis', count: 4 } }],
@@ -65,7 +66,13 @@ describe('Reviews', () => {
   it('says whom each of their own waits for', () => {
     show(REVIEWS);
 
-    for (const text of ['luis y sofia solicitaron cambios', 'espera a carla y un equipo', 'con la aprobación de luis, falta el merge', 'sin review pedida'])
+    for (const text of [
+      'luis y sofia solicitaron cambios',
+      'espera a carla y un equipo',
+      'con la aprobación de luis, falta el merge',
+      'sin review pedida',
+      'falta aprobar los commits nuevos',
+    ])
       expect(screen.getByText(new RegExp(text))).toBeTruthy();
   });
 

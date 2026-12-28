@@ -19,6 +19,7 @@ export const OWN: Record<OwnReview['state'], { dot: string; text: (r: OwnReview)
   changes: { dot: 'crit', text: (r) => `${people(r)} ${r.who.length > 1 ? 'solicitaron' : 'solicitó'} cambios` },
   waiting: { dot: 'warn', text: (r) => `espera a ${people(r)}` },
   approved: { dot: 'ok', text: (r) => (r.who.length ? `con la aprobación de ${people(r)}, falta el merge` : 'aprobado, falta el merge') },
+  stale: { dot: 'warn', text: () => 'falta aprobar los commits nuevos' },
   unasked: { dot: '', text: () => 'sin review pedida' },
 };
 

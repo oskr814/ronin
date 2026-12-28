@@ -4,24 +4,13 @@ import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import { mergeReadiness, type MergeReadiness } from '@domains/develop/merge.js';
 import { checksOfChange } from '@domains/model/repo-code.js';
-import type { Discussion, ItemDetail, OpenPr, RepoGithub } from '../types.js';
+import type { ItemDetail, OpenPr, RepoGithub } from '../types.js';
 
 // Whether the item's PR is ready to merge (#1081), for its list: from what
 // the dashboard already read of the repo, without asking the integration
 // for anything more. Merging it reads everything again (mergeAsPerson).
 
 const STATES: Record<OpenPr['checks'][number]['outcome'], Check['state']> = { passed: 'success', failed: 'failure', pending: 'pending' };
-
-// As a person reads it, where the base has no rule about reviews: an
-// approval and nobody asking for changes.
-function decisionOf(listed: OpenPr, pr: Discussion): OpenPr['reviewDecision'] {
-  if (listed.reviewDecision !== '') return listed.reviewDecision;
-
-  const standing = (pr.decisions ?? []).map((d) => d.state);
-  if (standing.includes('CHANGES_REQUESTED')) return 'CHANGES_REQUESTED';
-
-  return standing.includes('APPROVED') ? 'APPROVED' : '';
-}
 
 async function checksOf(repo: string, listed: OpenPr) {
   const checks = listed.checks.map((c) => ({ name: c.name, state: STATES[c.outcome] }));
@@ -44,7 +33,9 @@ export async function readinessOf(ctx: { entry: RepoEntry; gh?: RepoGithub; deta
     const status = {
       number: listed.number,
       state: 'OPEN' as const,
-      reviewDecision: decisionOf(listed, pr),
+      // Where the base has no rule about reviews, what those who can write say.
+      reviewDecision: listed.reviewDecision || (listed.standing ?? ''),
+      staleApproval: listed.staleApproval,
       ...(await checksOf(entry.productRepo, listed)),
       mergeable: listed.mergeable === 'MERGEABLE',
       headRefName: listed.headRefName,

@@ -3,7 +3,7 @@ import { DomainError } from '@platform/errors.js';
 import type { IdentityRef } from '@platform/integrations/contract/common.js';
 import { log } from '@platform/logger.js';
 import { forgetOwnApproval, getInternalReviews, getOwnApprovals } from '@platform/state/local-state.js';
-import { decisionWithoutRule, mergeApprovedPr, openPrs, readPrStatus } from '@domains/model/repo-code.js';
+import { mergeApprovedPr, openPrs, readPrStatus } from '@domains/model/repo-code.js';
 import { autoMergeBlockers, headIndex, rootBranchName, type AutoMergeCandidate } from './auto-merge.js';
 
 // Merging a pull request because a person asked for it (#1081), from its
@@ -26,6 +26,8 @@ export class MergeError extends DomainError {
 // `heads`: every open PR's head branch → its number (headIndex). The base's
 // other rules (conversations to resolve, a branch to bring up to date) only
 // the host knows: the merge itself is refused by them.
+// An internal review that failed doesn't hold it: the person merging sees it
+// didn't run.
 export async function mergeReadiness(candidate: AutoMergeCandidate, heads: Map<string, number>): Promise<MergeReadiness> {
   const [{ reviewed, failed }, own] = await Promise.all([getInternalReviews(), getOwnApprovals()]);
   const { disable, waits } = autoMergeBlockers(candidate, heads, reviewed, failed, own, rootBranchName());
@@ -46,7 +48,7 @@ export async function mergeAsPerson(prNumber: number, as: IdentityRef, seenSha: 
   if (!found) throw new MergeError('El pull request ya no está abierto.');
   if (found.status.headRefOid !== seenSha) throw new MergeError('El pull request tiene commits nuevos. Revísalos antes de mergear.');
 
-  const { ready, why } = await mergeReadiness(await withStandingReviews(found), headIndex(open));
+  const { ready, why } = await mergeReadiness(withStandingReviews(found), headIndex(open));
   if (!ready) throw new MergeError(why ?? 'Todavía no se puede mergear.');
 
   const here = (await getOwnApprovals())[prNumber];
@@ -68,11 +70,8 @@ export async function mergeAsPerson(prNumber: number, as: IdentityRef, seenSha: 
 
 // Where the base has no rule about reviews the host gives no decision: the
 // approval is in the reviews. Auto-merge doesn't count it (docs/DESIGN.md §13).
-async function withStandingReviews(candidate: AutoMergeCandidate): Promise<AutoMergeCandidate> {
+function withStandingReviews(candidate: AutoMergeCandidate): AutoMergeCandidate {
   if (candidate.status.reviewDecision !== '') return candidate;
 
-  const decision = await decisionWithoutRule(candidate.status.number);
-  const reviewDecision = decision === 'approved' ? 'APPROVED' : decision === 'changes_requested' ? 'CHANGES_REQUESTED' : '';
-
-  return { ...candidate, status: { ...candidate.status, reviewDecision } };
+  return { ...candidate, status: { ...candidate.status, reviewDecision: candidate.status.standing ?? '' } };
 }

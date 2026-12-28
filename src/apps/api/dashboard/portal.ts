@@ -154,16 +154,13 @@ export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
         const removed = await removePriority(request.number, { reason: typeof body.reason === 'string' ? body.reason : '', by: c.env.session.login });
         return c.json(await detailOf(c.env.access, removed), 200);
       })
-      // Making it or not is the repo's actions; deploying it without anyone
-      // else's review, its deploys too.
+      // Making it or not is the repo's actions.
       .post('/:n/decision', onlyJson, jsonBody(16 * 1024, 'falta la decisión'), anyObject(), async (c) => {
         const request = await visibleRequest(c.env.access, c.req.param('n'));
         if (!request) return c.json(missing, 404);
         const input = parseDevDecision(c.req.valid('json'));
-        for (const perm of input.decision === 'deploy' ? (['acciones', 'desplegar'] as const) : (['acciones'] as const)) {
-          const refused = refusal(c, c.env.access, request.repo, perm);
-          if (refused) return refused;
-        }
+        const refused = refusal(c, c.env.access, request.repo, 'acciones');
+        if (refused) return refused;
         const { session } = c.env;
         // A big one done without a spec (#1467): its issue, delegated.
         if (input.decision === 'review' && request.status === 'big') {
@@ -171,12 +168,7 @@ export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
 
           return c.json(await detailOf(c.env.access, taken), 200);
         }
-        // Declining a big one closes its GitHub issue as whoever declines it.
-        await devDecide(request.number, {
-          ...input,
-          by: session.login,
-          ...(input.decision === 'deploy' || input.decision === 'decline' ? { token: session.token } : {}),
-        });
+        await devDecide(request.number, { ...input, by: session.login });
         const decided = (await getRequest(request.number))!;
         return c.json(await detailOf(c.env.access, decided), 200);
       })

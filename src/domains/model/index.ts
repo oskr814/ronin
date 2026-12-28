@@ -85,12 +85,12 @@ export { recordEvent } from './work/events.js';
 export { InvalidMoveError, isClosedWork } from './work/states.js';
 export type { Querier } from './work/types.js';
 export { modelWrites } from './writes.js';
+export { approvalOf, type Approval } from './approvals.js';
 export {
   activeCode,
   checksOfChange,
   closePr,
   commentOnPr,
-  decisionWithoutRule,
   mergeApprovedPr,
   openPrs,
   openRoninPrs,

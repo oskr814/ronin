@@ -61,8 +61,8 @@ export interface AutoMergeBlockers {
 // PR, the head its internal review (#194, domains/review/internal.ts) is
 // done with — a slice PR waits for the one of its head. What it left open
 // doesn't hold it (#1450): whoever approves decides. `internalFailed`:
-// the head it failed on, which it doesn't wait for (#491): the tablero says
-// it didn't run, and someone can ask for it again. `ownApprovals`: the ones
+// the head it failed on, for the ones that don't wait for it (letGo): the
+// tablero says it didn't run, and someone can ask for it again (#491). `ownApprovals`: the ones
 // given in ronin (#658), an approval while the PR is on their head.
 // `root`: the repo's main branch; a PR of ronin's on another one, a work's
 // that was delegated on it (#1040), waits for it to land there.
@@ -87,12 +87,33 @@ export function autoMergeBlockers(
   if (below !== undefined && below !== pr.number) waits.push(`que se mergee #${below}, que está abajo en el stack`);
   else if (root && pr.baseRefName !== root && slice) waits.push(`que \`${pr.baseRefName}\` llegue a \`${root}\``);
   if (pr.reviewDecision === 'CHANGES_REQUESTED') waits.push('que se resuelvan los cambios pedidos y lo aprueben');
-  else if (pr.reviewDecision !== 'APPROVED' && !approvedHere(ownApprovals, pr)) waits.push('una aprobación');
+  else if (pr.reviewDecision !== 'APPROVED' && !approvedHere(ownApprovals, pr))
+    waits.push(pr.staleApproval ? 'que alguien apruebe los commits nuevos' : 'una aprobación');
   if (pr.checksPending) waits.push('que terminen los checks');
   else if (!pr.checksPassing) waits.push('que pasen los checks que están fallando');
   else if (!pr.mergeable) waits.push('que GitHub lo dé por mergeable');
   if (slice && internalReviewed[pr.number] !== pr.headRefOid && internalFailed[pr.number] !== pr.headRefOid) waits.push('la review interna');
   return { waits };
+}
+
+// The heads whose internal review failed that auto-merge doesn't wait for: a
+// person approved that code after it failed, so they could see it didn't
+// run. ronin's own approval (autonomy) isn't a person's. Without when it
+// failed (from before it was kept), any approval of a person.
+export function letGo(
+  candidates: Array<Pick<AutoMergeCandidate, 'status'>>,
+  { failed, failedAt }: { failed: Record<string, string>; failedAt: Record<string, string> },
+  own: Record<string, OwnApproval>,
+): Record<string, string> {
+  const free: Record<string, string> = {};
+  for (const { status: pr } of candidates) {
+    if (failed[pr.number] !== pr.headRefOid) continue;
+    const here = approvedHere(own, pr) && own[pr.number]!.by !== 'ronin' ? own[pr.number]!.at : null;
+    const since = Date.parse(failedAt[pr.number] ?? '') || 0;
+    if ([here, pr.approvedAt].some((at) => at && Date.parse(at) > since)) free[pr.number] = pr.headRefOid;
+  }
+
+  return free;
 }
 
 export const rootBranchName = (): string | undefined => (activeRepo().worktreeBaseRef ?? config.worktreeBaseRef)?.replace(/^origin\//, '');
@@ -120,12 +141,12 @@ export async function sweepAutoMerge(): Promise<boolean> {
     await seedInternalReviews(candidates.filter((c) => workBranchOf(c.status.headRefName) !== null).map((c) => c.status));
     internal = await getInternalReviews();
   }
-  const { reviewed, failed } = internal;
   const own = await getOwnApprovals();
+  const failed = letGo(turnedOn, internal, own);
   let merged = false;
   for (const candidate of turnedOn) {
     const prNumber = candidate.status.number;
-    const blockers = autoMergeBlockers(candidate, heads, reviewed, failed, own, rootBranchName());
+    const blockers = autoMergeBlockers(candidate, heads, internal.reviewed, failed, own, rootBranchName());
     if (blockers.disable) {
       await turnOff(prNumber, blockers.disable);
       continue;
@@ -172,11 +193,12 @@ export async function sweepOwnApproved(): Promise<boolean> {
   const open = new Set(candidates.map((c) => c.status.number));
   for (const n of Object.keys(own).map(Number)) if (!open.has(n)) await forgetOwnApproval(n);
   const heads = headIndex(candidates);
-  const { reviewed, failed } = await getInternalReviews();
+  const internal = await getInternalReviews();
+  const failed = letGo(candidates, internal, own);
   let merged = false;
   for (const candidate of candidates.filter((c) => approvedHere(own, c.status))) {
     const prNumber = candidate.status.number;
-    const blockers = autoMergeBlockers(candidate, heads, reviewed, failed, own, rootBranchName());
+    const blockers = autoMergeBlockers(candidate, heads, internal.reviewed, failed, own, rootBranchName());
     if (blockers.disable || blockers.waits.length > 0) {
       log.info(`aprobado en ronin, pull request #${prNumber}: esperando ${blockers.disable ?? blockers.waits.join(', ')}`);
       continue;

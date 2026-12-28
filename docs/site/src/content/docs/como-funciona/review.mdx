@@ -43,5 +43,5 @@ Mientras revisa, el pull request muestra el check `ronin/review`. Cada commit nu
 <Aside type="caution">
 Sin cuota de Claude, la review interna espera: la de una parte sin publicar la deja sin publicar hasta que vuelve la cuota; la de un pull request deja el check pendiente con «Espera cuota de Claude: se retoma …», corre sola cuando vuelve la cuota, y el auto-merge la espera.
 
-Si la review interna falla por otra cosa, el check no queda en rojo: dice que no corrió, y no se reintenta sobre ese mismo commit. El auto-merge no la espera. En el tablero, la cabecera del pull request dice «la review interna no corrió», **Aprobar** avisa que se mergea sin ella, y **Acciones → Pedir la review interna** la vuelve a correr. Con el próximo commit corre de nuevo sola.
+Si la review interna falla por otra cosa, el check no queda en rojo: dice que no corrió, y no se reintenta sobre ese mismo commit. El auto-merge espera a que se repita o a que una persona apruebe el pull request después de la falla; una aprobación de antes no alcanza. En el tablero, la cabecera del pull request dice «la review interna no corrió», **Aprobar** avisa que se mergea sin ella, y **Acciones → Pedir la review interna** la vuelve a correr. Con el próximo commit corre de nuevo sola.
 </Aside>

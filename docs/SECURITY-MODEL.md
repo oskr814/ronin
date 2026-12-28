@@ -58,6 +58,16 @@ Cruza: el proceso `claude` de cada corrida y todo lo que lance.
 - El agente no habla con Docker. Los servicios de una tarea usan el compose de la rama base.
 - Ninguna corrida recibe el token de una persona.
 
+### Código del agente → `main`
+
+Cruza: lo que escribió un agente, cuando se mergea.
+
+- ronin mergea solo con una aprobación de quien tiene permiso de escritura en el repo, y esa aprobación vale para el código que esa persona vio. Con otro código hay que aprobar de nuevo. Se conserva si ronin solo movió la rama a una base más nueva y el resultado es idéntico; ante la duda, no.
+- Nadie aprueba un pull request antes de que exista su código, tampoco al decidir un pedido del portal.
+- Si la review interna falla, el auto-merge espera a que se repita o a que una persona apruebe sabiéndolo.
+- El merge va siempre atado al commit que se comprobó: si entra otro en el medio, GitHub lo rechaza.
+- **Límite:** en los alcances que un admin pone en aprobación tácita o libre, ronin aprueba su propio cambio si pasa los controles y la review interna. Es una decisión por aplicación y alcance, y viene apagada.
+
 ### Internet → API pública
 
 Cruzan: GitHub con los webhooks, las personas del portal y cualquiera en Internet.

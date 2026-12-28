@@ -178,6 +178,7 @@ export function pullNode(number: number, over: Record<string, unknown> = {}) {
     assignees: { nodes: [] },
     labels: { nodes: [] },
     latestReviews: { nodes: [] },
+    latestOpinionatedReviews: { nodes: [] },
     commits: { nodes: [{ commit: { oid: 'a'.repeat(40), statusCheckRollup: null } }] },
     ...over,
   };

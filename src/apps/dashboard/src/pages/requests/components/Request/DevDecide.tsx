@@ -42,7 +42,6 @@ export function DevDecide({ d, opens, item }: { d: Detail; opens?: ReactNode; it
   const said = agreed(d);
   const pairs = shown ? pairsOf(shown, (file) => imagePath(d.number, file)) : null;
   const canAct = session.can(d.repo, 'acciones');
-  const canDeploy = canAct && session.can(d.repo, 'desplegar');
 
   return (
     <div className={`pd-now pd-dc${d.turn ? ' waiting' : ''}`}>
@@ -86,7 +85,7 @@ export function DevDecide({ d, opens, item }: { d: Detail; opens?: ReactNode; it
       ) : open ? (
         <Confirm kind={open} d={d} f={f} dec={dec} />
       ) : (
-        <Choices big={big} canDeploy={canDeploy} item={item} opens={opens} asks={asks} dec={dec} who={who} />
+        <Choices big={big} item={item} opens={opens} asks={asks} dec={dec} who={who} />
       )}
       {error && <p className="bad">{error}</p>}
     </div>

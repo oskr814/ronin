@@ -84,6 +84,26 @@ describe('whom their own wait for', () => {
   });
 });
 
+describe('an approval of their own', () => {
+  const said: PrReview['said'] = [{ name: 'luis', state: 'approved', at: ago(1) }];
+  const own = (over: Partial<OpenPr>) => read([pr(1, { said }, { author: 'ana', ...over })]);
+
+  it('does not count once it got other code', () => {
+    const { own: rows, repos } = own({ staleApproval: true, reviewDecision: 'REVIEW_REQUIRED' });
+
+    expect(rows[0]).toMatchObject({ state: 'stale', who: ['luis'] });
+    expect(repos[0]).toMatchObject({ old: 1 });
+  });
+
+  it('counts without a rule only when it is of someone who can write', () => {
+    const writer = own({ standing: 'APPROVED' }).own[0];
+    const reader = own({}).own[0];
+
+    expect(writer).toMatchObject({ state: 'approved', who: ['luis'] });
+    expect(reader).toMatchObject({ state: 'unasked' });
+  });
+});
+
 describe('what each repo has waiting', () => {
   it('counts them by age, with who has the most', () => {
     const prs = [

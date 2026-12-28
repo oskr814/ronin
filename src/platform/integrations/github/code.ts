@@ -27,11 +27,10 @@ import type { GithubClient } from './client.js';
 import {
   checkOf,
   CONVERT_TO_DRAFT,
-  decisionOf,
   identityOf,
   MARK_READY,
   PULL_REQUEST_QUERY,
-  reviewOf,
+  reviewsOf,
   stateOf,
   truncate,
   type PullRequestNode,
@@ -466,8 +465,7 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
       draft: node.isDraft,
       // The rollup of the last commit; if the head moved since, it isn't the head's.
       checks: commit && commit.oid === node.headRefOid ? (commit.statusCheckRollup?.contexts.nodes ?? []).map(checkOf) : [],
-      reviews: node.latestReviews.nodes.flatMap(reviewOf),
-      reviewDecision: decisionOf(node.reviewDecision),
+      ...reviewsOf(node),
       mergeable: node.state !== 'OPEN' || node.mergeable === 'UNKNOWN' ? null : node.mergeable === 'MERGEABLE',
       autoMerge: node.autoMergeRequest !== null,
       author: identityOf(node.author),

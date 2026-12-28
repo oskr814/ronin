@@ -1,4 +1,4 @@
-import { useSession, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import type { Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { SENDING, type Facts, type Kind } from './model.js';
 import type { Decision } from './useDecision.js';
@@ -6,7 +6,6 @@ import type { Decision } from './useDecision.js';
 // What a decision asks before it goes: the spec's app and where to start,
 // the other way to make it, the reason not to, or the note for its issue.
 export function Confirm({ kind, d, f, dec }: { kind: Kind; d: Detail; f: Facts; dec: Decision }) {
-  const session = useSession();
   const w = useWords()(d.repo);
   const { who, big, issue, asks } = f;
   const { sending, setOpen, apps, app, setApp, start, setStart, askSpec, approach, setApproach, reason, setReason, note, setNote, answered, send } = dec;
@@ -114,11 +113,6 @@ export function Confirm({ kind, d, f, dec }: { kind: Kind; d: Detail; f: Facts; 
       <>
         Se delega el issue {issue}, sin un spec, y se abre {w.change.the}.
       </>
-    ) : kind === 'deploy' ? (
-      <>
-        ronin {big ? `toma el issue ${issue} y abre` : 'abre el issue y'} {w.change.the}, <b>lo aprueba a tu nombre</b> ({session.me}) y lo mergea cuando el CI
-        esté en verde. Sale en el próximo despliegue.
-      </>
     ) : (
       <>
         ronin {big ? `toma el issue ${issue} y abre` : 'abre el issue y'} {w.change.the}, que se mergea cuando un dev lo apruebe y el CI esté en verde.
@@ -153,7 +147,7 @@ export function Confirm({ kind, d, f, dec }: { kind: Kind; d: Detail; f: Facts; 
       </label>
       <div className="acts">
         <button className="btn-s primary" disabled={sending} onClick={() => void send(kind)}>
-          {sending ? SENDING[kind] : kind === 'direct' ? 'Hacerlo directo' : kind === 'deploy' ? 'Aprobar y desplegar' : 'Aprobar con revisión'}
+          {sending ? SENDING[kind] : kind === 'direct' ? 'Hacerlo directo' : 'Aprobar con revisión'}
         </button>
         <button className="btn-s" disabled={sending} onClick={() => setOpen(null)}>
           Volver

@@ -56,7 +56,8 @@ export interface AskedReview extends Row {
 }
 
 export interface OwnReview extends Row {
-  state: 'changes' | 'waiting' | 'approved' | 'unasked';
+  // `stale`: approved, and got other code since.
+  state: 'changes' | 'waiting' | 'approved' | 'stale' | 'unasked';
   // Who asked for changes, whom it waits for or who approved it.
   who: string[];
   // It waits for a team too, which a list doesn't name.
@@ -85,7 +86,8 @@ type Read = { repo: string; prs: OpenPr[] };
 type Reviewed = OpenPr & { review: PrReview };
 
 const longestFirst = (a: { since: string }, b: { since: string }) => Date.parse(a.since) - Date.parse(b.since);
-const earliest = (dates: string[]) => [...dates].sort()[0];
+const earliest = (dates: string[]): string | undefined => [...dates].sort()[0];
+const latest = (dates: string[]): string | undefined => [...dates].sort().at(-1);
 
 const rowOf = (repo: string, pr: Reviewed, since: string): Row => ({ id: `${repo}#${pr.number}`, repo, number: pr.number, title: pr.title, since });
 
@@ -107,25 +109,20 @@ function ownOf(repo: string, pr: Reviewed): OwnReview {
   const stands = (state: 'changes' | 'approved') => pr.review.said.filter((s) => s.state === state && !sameLogin(s.name, pr.author) && !waitsFor(s.name));
   const row = (state: OwnReview['state'], who: string[], since: string | undefined): OwnReview => ({ ...rowOf(repo, pr, since ?? createdAt), state, who });
 
-  const changes = stands('changes');
-  if (changes.length)
-    return row(
-      'changes',
-      changes.map((s) => s.name),
-      earliest(changes.map((s) => s.at)),
+  const by = (state: OwnReview['state'], said: PrReview['said'], at: (dates: string[]) => string | undefined): OwnReview =>
+    row(
+      state,
+      said.map((s) => s.name),
+      at(said.map((s) => s.at)),
     );
 
+  const changes = stands('changes');
+  if (changes.length) return by('changes', changes, earliest);
+
   const approved = stands('approved');
-  // As the base's rules say: one approval may not be enough.
-  if (pr.reviewDecision === 'APPROVED')
-    return row(
-      'approved',
-      approved.map((s) => s.name),
-      approved
-        .map((s) => s.at)
-        .sort()
-        .at(-1),
-    );
+  // As the rest of the dashboard says it: one approval may not be enough,
+  // and one of other code doesn't count.
+  if (pr.reviewDecision === 'APPROVED') return by('approved', approved, latest);
 
   if (asked.length) {
     const people = asked.flatMap((a) => a.name ?? []);
@@ -133,17 +130,11 @@ function ownOf(repo: string, pr: Reviewed): OwnReview {
 
     return people.length < asked.length ? { ...waiting, team: true } : waiting;
   }
+  if (pr.staleApproval) return by('stale', approved, latest);
+  // A base without a rule: what those who can write say.
+  if (!pr.reviewDecision && pr.standing === 'APPROVED') return by('approved', approved, latest);
 
-  return approved.length
-    ? row(
-        'approved',
-        approved.map((s) => s.name),
-        approved
-          .map((s) => s.at)
-          .sort()
-          .at(-1),
-      )
-    : row('unasked', [], createdAt);
+  return row('unasked', [], createdAt);
 }
 
 // Who each pull request waits for, once per person.
@@ -163,7 +154,7 @@ function busiestOf(loads: Load[]): { name: string; count: number; oldest: string
 
 function repoOf(repo: string, prs: Reviewed[], loads: Load[], now: number): RepoReviews {
   const ages = prs
-    .filter((pr) => pr.review.asked.length > 0 || pr.reviewDecision === 'REVIEW_REQUIRED')
+    .filter((pr) => pr.review.asked.length > 0 || pr.reviewDecision === 'REVIEW_REQUIRED' || pr.staleApproval)
     .map((pr) => now - Date.parse(earliest(pr.review.asked.map((a) => askedAt(pr, a))) ?? pr.review.createdAt));
   const old = ages.filter((age) => age > 3 * DAY).length;
   const day = ages.filter((age) => age > DAY).length - old;

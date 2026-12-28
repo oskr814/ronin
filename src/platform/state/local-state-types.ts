@@ -24,8 +24,10 @@ export interface LocalState {
   internalReviewedSha: Record<string, string>;
   // PR number -> head SHA whose internal review failed: not retried every
   // tick on the same commit (a new one does get its review), and auto-merge
-  // keeps waiting, so a person merges it.
+  // keeps waiting until it's asked for again or a person approves it after.
   internalReviewFailed: Record<string, string>;
+  // Per PR, when that was: only an approval after it says the person knew.
+  internalReviewFailedAt: Record<string, string>;
   // Per PR, the head on which it left a bug or a risk it couldn't fix (#1450):
   // a change of ronin's isn't approved on its own there.
   internalReviewUnfixed: Record<string, string>;

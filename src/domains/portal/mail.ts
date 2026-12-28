@@ -296,9 +296,7 @@ export function teamPrMail(request: PortalRequest, user: PortalUser | undefined,
         ? `Lo que aprobó: ${request.verdict.proposal}`
         : null,
     `Pull request: ${prUrl}`,
-    request.devDecision?.kind === 'deploy'
-      ? `${request.devDecision.by} eligió aprobarlo y desplegarlo: ronin lo aprueba a su nombre y lo mergea cuando CI está en verde.`
-      : 'Tiene el auto-merge activado: se mergea cuando alguien del equipo lo aprueba y CI está en verde. Entonces se le avisa a la persona que sale en la próxima actualización.',
+    'Tiene el auto-merge activado: se mergea cuando alguien del equipo lo aprueba y CI está en verde. Entonces se le avisa a la persona que sale en la próxima actualización.',
     request.issue || request.work ? `Issue: ${(request.issue ?? request.work)!.url}` : null,
   ]
     .filter(Boolean)
@@ -379,7 +377,7 @@ export function decideMail(request: PortalRequest, user: PortalUser | undefined,
       ? `Es un error que reportó: ronin lo reprodujo con un test que falla y un arreglo chico lo pasó a verde.${repro?.summary ? `\n\nCausa:\n${repro.summary}` : ''}`
       : `Aprobó el prototipo${request.verdict?.proposal ? `: ${request.verdict.proposal}` : '.'}`,
     request.verdict?.summary ? `Resumen técnico:\n${request.verdict.summary}` : null,
-    'Se puede:\n- Aprobar y desplegar: ronin hace el cambio, aprueba el pull request a nombre de quien decidió y lo mergea con el CI en verde.\n- Aprobar con revisión: ronin hace el cambio y el pull request espera que un dev lo apruebe.\n- No hacerlo: el pedido se cierra con el motivo, que le llega a la persona.',
+    'Se puede:\n- Aprobar con revisión: ronin hace el cambio y el pull request espera que un dev lo apruebe.\n- No hacerlo: el pedido se cierra con el motivo, que le llega a la persona.',
     link ? `Decidir en el tablero: ${link}` : 'Se decide en el tablero, en Pedidos del portal.',
   ]
     .filter(Boolean)
