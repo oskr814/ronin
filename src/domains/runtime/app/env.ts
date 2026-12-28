@@ -83,6 +83,26 @@ export function withServiceEnv(config: any, env: Record<string, Record<string, s
   return { ...config, services };
 }
 
+// How long a service is looked at closely while it starts, and how often.
+const START_PERIOD = '30s';
+const START_INTERVAL = '500ms';
+
+// Docker looks at a service's health on its interval, the first time too: a
+// database ready in one second holds whatever waits for it the five or ten
+// of its interval (#1566). While it starts, it's looked at every half second
+// instead. Failing then counts for nothing, so one that never gets well is
+// said to be so 30 s later at most. What the compose sets for it stays.
+export function quickHealth(config: any): any {
+  const services = Object.entries<any>(config.services ?? {}).map(([name, service]) => {
+    const own = service.healthcheck;
+    if (!own || own.disable || own.start_interval) return [name, service];
+
+    return [name, { ...service, healthcheck: { ...own, start_period: own.start_period ?? START_PERIOD, start_interval: START_INTERVAL } }];
+  });
+
+  return { ...config, services: Object.fromEntries(services) };
+}
+
 // Takes `docker compose config --format json` (every path already absolute,
 // every variable resolved) and makes it safe to run next to anything else on
 // this host: a published port becomes a free one, and a fixed container_name

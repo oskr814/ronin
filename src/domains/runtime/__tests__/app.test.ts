@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@platform/config/config.js', () => ({ config: { worktreeBaseRef: 'origin/main' } }));
 vi.mock('@platform/agents/repo-context.js', () => ({
@@ -6,7 +6,8 @@ vi.mock('@platform/agents/repo-context.js', () => ({
 }));
 
 import { appEnv, appProjectName, rewriteComposeConfig } from '@domains/runtime/app.js';
-import { onlyServices } from '../app/env.js';
+import { onlyServices, quickHealth } from '../app/env.js';
+import { waitForUrl } from '../app/steps.js';
 
 const resolved = {
   name: 'app-probe',
@@ -40,6 +41,52 @@ describe('onlyServices', () => {
 
     expect(Object.keys(kept)).toEqual(['web', 'api', 'base', 'db']);
     expect(volumes).toEqual({ datos: {} });
+  });
+});
+
+describe('quickHealth (#1566)', () => {
+  it('looks closely at a service while it starts, and leaves what its compose sets', () => {
+    const test = ['CMD', 'pg_isready'];
+    const services = {
+      db: { image: 'postgres', healthcheck: { test, interval: '10s' } },
+      slow: { healthcheck: { test, start_period: '2m0s' } },
+      set: { healthcheck: { test, start_interval: '3s' } },
+      off: { healthcheck: { disable: true } },
+      web: { image: 'web' },
+    };
+
+    const { services: out } = quickHealth({ services });
+
+    expect(out.db).toEqual({ image: 'postgres', healthcheck: { test, interval: '10s', start_period: '30s', start_interval: '500ms' } });
+    expect(out.slow.healthcheck).toEqual({ test, start_period: '2m0s', start_interval: '500ms' });
+    expect([out.set, out.off, out.web]).toEqual([services.set, services.off, services.web]);
+  });
+});
+
+describe('waitForUrl', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks often while nothing listens, and less once it answers with an error (#1566)', async () => {
+    vi.useFakeTimers();
+    const asked: number[] = [];
+    const started = Date.now();
+    const answers = [new Error('fetch failed'), new Error('fetch failed'), { status: 503 }, { status: 200 }];
+    vi.stubGlobal('fetch', async () => {
+      asked.push(Date.now() - started);
+      const answer = answers.shift()!;
+      if (answer instanceof Error) throw answer;
+
+      return answer;
+    });
+
+    const waiting = waitForUrl('http://x', 60_000);
+    await vi.runAllTimersAsync();
+    await waiting;
+
+    expect(asked).toEqual([0, 200, 400, 2_400]);
   });
 });
 
