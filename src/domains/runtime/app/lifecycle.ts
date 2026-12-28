@@ -5,6 +5,7 @@ import { host } from '@platform/host/host.js';
 import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains/runtime/manifest.js';
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
+import { runsTogether } from '@domains/runtime/step-order.js';
 import { removeImages } from './images.js';
 import { appEnv, appProjectName, onlyServices, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
@@ -85,10 +86,20 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
 
     // A preview's data, from the copy of an earlier one (snapshot.ts).
     const snapshot = options.snapshotCommit && !hasVars(options.vars) ? appSnapshot(app, { appName, dir, state, logFile, sha: options.snapshotCommit }) : null;
-    const steps = await timeSteps(app.steps, app.steps, async (step) => {
+    const steps = await timeSteps(app.steps, app.steps, async (step, signal) => {
       if (await snapshot?.before(step)) return 'skipped';
 
-      await runStep(step, { appName, dir, state, ctx, options, logFile, ...(options.vars ? { vars: options.vars } : {}) });
+      await runStep(step, {
+        appName,
+        dir,
+        state,
+        ctx,
+        options,
+        logFile,
+        signal,
+        apart: runsTogether(app.steps),
+        ...(options.vars ? { vars: options.vars } : {}),
+      });
       await snapshot?.after(step);
     });
 
@@ -120,9 +131,9 @@ export async function appRerun(dir: string, app: AppDefinition, steps: AppStep[]
   await host().fs.writeFile(logFile, '');
   if (app.compose && namesOf(vars).join() !== (state.vars ?? []).join()) await writeCompose(dir, app, state, namesOf(vars), ctx);
   // The steps of the app it doesn't run again are told as skipped.
-  const timings = await timeSteps(app.steps, steps, async (step) => {
+  const timings = await timeSteps(app.steps, steps, async (step, signal) => {
     try {
-      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, ...(vars ? { vars } : {}) });
+      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, signal, apart: runsTogether(app.steps), ...(vars ? { vars } : {}) });
     } catch (error) {
       throw new Error(`falló "${stepLabel(step)}": ${(error as Error).message}`);
     }

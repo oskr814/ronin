@@ -22,11 +22,14 @@ export interface EvidenceFile {
 // commit of its PR, only the steps whose globs match a changed file run
 // again — the dev servers pick up the rest on their own (see
 // stepsToRerun).
+//
+// `after`: the steps it waits for, by name (`compose` is the compose one's),
+// instead of every one before it: see step-order.ts.
 export type AppStep =
-  | { compose: 'up'; rerunOn?: string[] }
-  | { run: string; name?: string; cwd?: string; env?: Record<string, string>; timeoutSeconds?: number; rerunOn?: string[] }
-  | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[] }
-  | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[] };
+  | { compose: 'up'; rerunOn?: string[]; after?: string[] }
+  | { run: string; name?: string; cwd?: string; env?: Record<string, string>; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] }
+  | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[]; after?: string[] }
+  | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] };
 
 // A step of the browser login, run with Playwright for each user — see
 // domains/runtime/browser.ts. `{{username}}`/`{{password}}` are filled per user.

@@ -73,6 +73,92 @@ describe('timeSteps', () => {
   });
 });
 
+describe('timeSteps with `after` (#1566)', () => {
+  const migrate: AppStep = { run: 'migrar', name: 'migrar' };
+  const early: AppStep = { ...install, after: [] };
+  const build: AppStep = { run: 'compilar', name: 'compilar', after: ['dependencias'] };
+  const serve: AppStep = { ...web, after: ['migrar', 'compilar'] };
+  const steps = [compose, migrate, early, build, serve];
+  const nameOf = (step: AppStep) => ('compose' in step ? 'compose' : step.name!);
+
+  // Each step ends when the test says so.
+  function byHand(all: AppStep[], toRun = all) {
+    const log: string[] = [];
+    const ends = new Map<string, { ok: () => void; fail: (error: Error) => void }>();
+    const done = timeSteps(all, toRun, (step, signal) => {
+      log.push(nameOf(step));
+
+      return new Promise<void>((ok, fail) => {
+        ends.set(nameOf(step), { ok, fail });
+        if ('wait' in step) signal.addEventListener('abort', () => fail(signal.reason));
+      });
+    });
+    done.catch(() => {});
+    const settle = () => new Promise((r) => setImmediate(r));
+
+    return {
+      log,
+      done,
+      start: settle,
+      end: async (name: string) => (ends.get(name)!.ok(), settle()),
+      fail: async (name: string, error: Error) => (ends.get(name)!.fail(error), settle()),
+    };
+  }
+
+  it('starts each once the ones it names are done, and tells them in the manifest order', async () => {
+    const run = byHand(steps);
+    await run.start();
+    const first = [...run.log];
+
+    await run.end('dependencias');
+    await run.end('compilar');
+    const waiting = [...run.log];
+    await run.end('compose');
+    await run.end('migrar');
+    await run.end('web');
+
+    expect(first).toEqual(['compose', 'dependencias']);
+    expect(waiting).toEqual(['compose', 'dependencias', 'compilar']);
+    expect(run.log).toEqual(['compose', 'dependencias', 'compilar', 'migrar', 'web']);
+    expect((await run.done).map((t) => t.step)).toEqual(['compose', 'migrar', 'dependencias', 'compilar', 'web']);
+  });
+
+  it('waits through a step it does not run again', async () => {
+    const run = byHand(steps, [early, serve]);
+    await run.start();
+    const first = [...run.log];
+
+    await run.end('dependencias');
+
+    expect(first).toEqual(['dependencias']);
+    expect(run.log).toEqual(['dependencias', 'web']);
+  });
+
+  it('starts nothing else when one fails, cuts the waits, and lets the ones going on end', async () => {
+    const failure = new Error('compose falló');
+    const wait: AppStep = { wait: 'http://x', name: 'espera', after: [] };
+    const run = byHand([...steps, wait]);
+    let ended = false;
+    void run.done.catch(() => (ended = true));
+    await run.start();
+
+    await run.fail('compose', failure);
+    const before = ended;
+    await run.end('dependencias');
+
+    expect(before).toBe(false);
+    await expect(run.done).rejects.toBe(failure);
+    expect(stepTimingsOf(failure)!.map((t) => [t.step, t.outcome])).toEqual([
+      ['compose', 'failed'],
+      ['migrar', 'skipped'],
+      ['dependencias', 'ran'],
+      ['compilar', 'skipped'],
+      ['web', 'skipped'],
+      ['espera', 'skipped'],
+    ]);
+  });
+});
+
 describe('timeStep', () => {
   it('adds what it took to the timings, failed or not', async () => {
     const clock = fakeClock();

@@ -42,10 +42,11 @@ function stackStep(state: AppState, template: string, ctx: TemplateContext): str
 
 // Any answer below 500 counts as up: a 404 on "/" still means the server is
 // listening, which is all a readiness check needs.
-export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 2000): Promise<void> {
+export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 2000, signal?: AbortSignal): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastError = '';
   while (Date.now() < deadline) {
+    signal?.throwIfAborted();
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (response.status < 500) return;
@@ -61,7 +62,17 @@ export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 20
 // Everything a template needs before it can render: its named ports, and —
 // when the caller publishes the app on ports of its own — the public port
 // of every `{{public.…}}` it references.
+// One caller at a time: two steps that run at once and name the same port
+// have to get the same one.
 export async function reservePorts(templates: string[], ctx: TemplateContext, options: AppUpOptions): Promise<void> {
+  const mine = (reserving.get(ctx) ?? Promise.resolve()).catch(() => {}).then(() => reserve(templates, ctx, options));
+  reserving.set(ctx, mine);
+  await mine;
+}
+
+const reserving = new WeakMap<TemplateContext, Promise<void>>();
+
+async function reserve(templates: string[], ctx: TemplateContext, options: AppUpOptions): Promise<void> {
   for (const name of templates.flatMap(namedPortsIn)) {
     if (ctx.port[name] === undefined) ctx.port[name] = await getFreePort();
   }
@@ -80,6 +91,11 @@ export interface StepRun {
   options: AppUpOptions;
   logFile: string;
   vars?: AppVars;
+  // Another step failed: a wait ends.
+  signal?: AbortSignal;
+  // Runs at the same time as others: what it prints goes to a log of its
+  // own, and to the app's once it ends, so its failure doesn't tell another's.
+  apart?: boolean;
 }
 
 // How a step is named in logs and in what a preview tells the PR.
@@ -95,9 +111,25 @@ export function stepLabel(step: AppStep): string {
 // restarts it. What fails says so without the variables' values.
 export async function runStep(step: AppStep, run: StepRun): Promise<void> {
   try {
-    await runOne(step, run);
+    await (run.apart ? runApart(step, run) : runOne(step, run));
   } catch (error) {
+    // Cut short by another step, as timeSteps knows it.
+    if (run.signal?.aborted && error === run.signal.reason) throw error;
+
     throw maskError(error, run.vars);
+  }
+}
+
+let logs = 0;
+
+async function runApart(step: AppStep, run: StepRun): Promise<void> {
+  const own = run.logFile.replace(/\.log$/, `.${++logs}.log`);
+  await host().fs.writeFile(own, '');
+  try {
+    await runOne(step, { ...run, logFile: own });
+  } finally {
+    await host().fs.appendFile(run.logFile, await host().fs.readFile(own, 'utf8'));
+    await host().fs.rm(own, { force: true });
   }
 }
 
@@ -148,6 +180,6 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
     await reservePorts([step.wait], ctx, options);
     const url = renderTemplate(step.wait, ctx);
     log.info(`app ${appName}: esperando ${step.name ?? url}`);
-    await waitForUrl(url, (step.timeoutSeconds ?? 300) * 1000);
+    await waitForUrl(url, (step.timeoutSeconds ?? 300) * 1000, undefined, run.signal);
   }
 }
