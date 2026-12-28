@@ -210,11 +210,7 @@ describe('runFilesAction', () => {
     expect(askRonin).not.toHaveBeenCalled();
   });
 
-  it('turns the auto-merge on with an approval, on any PR, and only with one', async () => {
-    // Arrange
-    fake = new FakeCode();
-    await openPr({ by: BETO });
-
+  it('turns the auto-merge on with an approval, and only with one', async () => {
     // Act
     const done = await run({ action: 'submit', event: 'APPROVE', autoMerge: true });
     await run({ action: 'submit', event: 'COMMENT', text: 'nota', autoMerge: true });
@@ -223,6 +219,20 @@ describe('runFilesAction', () => {
     expect(autoMergeDirect).toHaveBeenCalledTimes(1);
     expect(autoMergeDirect).toHaveBeenCalledWith(ENTRY, number, 'oskr814', true, expect.any(Function));
     expect(done).toEqual({ url: expect.any(String), autoMerge: { id: 'AM' } });
+  });
+
+  it("leaves the auto-merge of another person's alone, approving it", async () => {
+    // Arrange
+    fake = new FakeCode();
+    await openPr({ by: BETO });
+
+    // Act
+    const done = await run({ action: 'submit', event: 'APPROVE', autoMerge: true });
+
+    // Assert
+    expect(done).toEqual({ url: expect.any(String) });
+    expect((await reviews()).map((r) => r.state)).toEqual(['approved']);
+    expect(autoMergeDirect).not.toHaveBeenCalled();
   });
 
   it("refuses what the integration would: approving one's own PR, an empty comment review, an unknown event", async () => {

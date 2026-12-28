@@ -216,11 +216,16 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       </div>
     );
   }
+  // Another person's is only approved: they merge it.
   if (p.kind === 'approve') {
+    const merges = decideAction(v, 'approve')?.merges === true;
+    const label = merges ? 'Aprobar y mergear' : 'Aprobar';
     const checks = checksChip(v.item.pr?.checks);
-    const autoMerge = !pr.autoMerge && pr.mergeable !== 'CONFLICTING';
+    const autoMerge = merges && !pr.autoMerge && pr.mergeable !== 'CONFLICTING';
     const when =
-      pr.mergeable === 'CONFLICTING' ? (
+      !merges && !pr.autoMerge ? (
+        'Lo mergea quien lo abrió.'
+      ) : pr.mergeable === 'CONFLICTING' ? (
         <>Tiene conflictos con {pr.baseRefName ?? 'la base'}: no se va a mergear hasta que se resuelvan.</>
       ) : checks?.[0] === 'crit' ? (
         <>
@@ -239,7 +244,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       </span>
     ) : null;
     return (
-      <div className="drop ok" role="dialog" aria-label="Aprobar y mergear">
+      <div className="drop ok" role="dialog" aria-label={label}>
         <div className="dt">
           Lo apruebas como <b>{me}</b>
           {autoMerge && ' y pides el auto-merge'}. {when}
@@ -253,7 +258,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
           )}
         </div>
         {err}
-        {footer('↵', 'primary', 'Aprobar y mergear')}
+        {footer('↵', 'primary', label)}
       </div>
     );
   }

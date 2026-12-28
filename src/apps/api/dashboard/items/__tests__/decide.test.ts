@@ -44,6 +44,21 @@ describe('decideActions', () => {
     expect(conflicting.help).not.toContain('lo mergea');
   });
 
+  it("only approves another person's: merging it is up to who opened it", () => {
+    const ready = { ready: true, why: null };
+    const theirs = { author: 'beto-dev', authorRef: { id: 'u-beto', login: 'beto-dev' } };
+    const [approve] = decideActions(pr(theirs), TEAM, ready);
+    const [ronins] = decideActions(pr(), TEAM, ready);
+
+    expect(approve).toMatchObject({ id: 'approve', help: 'Queda tu aprobación, con tu revisión pendiente si la hay.' });
+    expect(approve.merges).toBeUndefined();
+    expect(ronins.merges).toBe(true);
+    expect(refusalOf('merge', pr(theirs), TEAM, ready)).toBe('El pull request es de otra persona: lo mergea quien lo abrió.');
+    expect(refusalOf('merge', pr(theirs), PERSONAL, ready)).toBe('El pull request es de otra persona: lo mergea quien lo abrió.');
+    expect(refusalOf('merge', pr(), TEAM, ready)).toBeNull();
+    expect(refusalOf('merge', pr({ author: '', authorRef: null }), TEAM, ready)).toBeNull();
+  });
+
   it("offers no verdict on one's own, but approving it where ronin writes with the same account (#658)", () => {
     expect(ids({ authorRef: PERSON })).toEqual(['close-pr', 'to-draft', 'edit-pr']);
     expect(ids({ authorRef: PERSON }, PERSONAL)).toEqual(['approve', 'close-pr', 'to-draft', 'edit-pr']);

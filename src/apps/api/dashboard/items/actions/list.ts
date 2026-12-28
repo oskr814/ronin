@@ -4,7 +4,7 @@ import { appsTouched } from '@domains/runtime/manifest.js';
 import { getDb } from '@platform/db/db.js';
 import { install } from '@platform/config/reach.js';
 import type { ActionDraft, ActionId, ActionView, IssueView, ItemDetail, ItemRef, ListedAction, RepoGithub } from '../types.js';
-import { decideActions, type ActionPerson } from './decide.js';
+import { decideActions, isSomeoneElses, type ActionPerson } from './decide.js';
 import {
   appChoice,
   blockedSpec,
@@ -150,8 +150,11 @@ const CONFIRM: Record<ActionId, boolean> = {
 export function listActions(ctx: ListContext): ActionView[] {
   if (!ctx.person.can) return [];
 
+  // Another person's pull request: when it merges is up to them. Turning it off stays, to stop one.
+  const pr = ctx.detail?.pr;
+  const theirs = pr !== undefined && isSomeoneElses(pr, ctx.person);
   const listed = [
-    ...withSpec(baseActions(ctx), ctx.ref, ctx.gh),
+    ...withSpec(baseActions(ctx), ctx.ref, ctx.gh).filter((a) => !(theirs && a.id === 'auto-merge-on')),
     ...decideActions(ctx.detail?.pr, ctx.person, ctx.merge),
     ...commentAction(ctx.detail),
     ...editIssueAction(ctx.detail),
