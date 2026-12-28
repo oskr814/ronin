@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph.js';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -67,7 +68,9 @@ export function Compare({ pairs, start, close }: { pairs: Pair[]; start: number;
             {k === 'both' ? 'Lado a lado' : LABEL[k]}
           </button>
         ))}
-        <button onClick={close}>Cerrar ✕</button>
+        <button onClick={close}>
+          Cerrar <Glyph name="close" />
+        </button>
       </div>
       <div className={`cmp-stage ${sides.length === 1 ? 'one' : ''}`}>
         {sides.map((k) => (

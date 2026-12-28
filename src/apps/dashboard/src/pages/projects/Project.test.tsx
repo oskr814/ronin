@@ -221,6 +221,6 @@ describe('Project', () => {
 
     // Assert
     expect(screen.getByText('Cobrar con tarjeta.')).toBeTruthy();
-    expect(screen.getByText('SAN-20 en JIRA ↗')).toBeTruthy();
+    expect(screen.getByText('SAN-20 en JIRA')).toBeTruthy();
   });
 });

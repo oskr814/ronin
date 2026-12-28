@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { imagePath } from '@apps/dashboard/src/pages/requests/model.js';
@@ -17,7 +18,7 @@ export function Lightbox({ n, file, close }: { n: number; file: string; close: (
         <b>P-{n}</b>
         <span className="m">{file}</span>
         <button id="lb-x" onClick={close}>
-          Cerrar ✕
+          Cerrar <Glyph name="close" />
         </button>
       </div>
       <div className="lb">

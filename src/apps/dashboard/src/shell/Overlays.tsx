@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { MOD } from '@ui/components/keys.js';
 import { Suspense } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,7 +25,7 @@ export function Toast() {
     <div key={t.id} className={`toast${t.leaving ? ' leaving' : ''}`} role={done ? 'status' : 'alert'}>
       {done && (
         <span className="tick" aria-hidden="true">
-          ✓
+          <Glyph name="check" />
         </span>
       )}
       {t.message}
@@ -32,7 +33,7 @@ export function Toast() {
         <>
           {' '}
           <a href={t.url} target="_blank" rel="noopener">
-            Ver ↗
+            Ver <Glyph name="out" />
           </a>
         </>
       ) : null}

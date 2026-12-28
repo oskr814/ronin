@@ -96,11 +96,11 @@ Los iconos de una barra de herramientas (← →, comentar un archivo) y los enl
 
 Un icono es siempre un SVG, nunca un carácter que se le parece (▾, ▸, ✓, ✕, ✎, ⚠, ↗) ni un emoji: cada fuente lo dibuja distinto, o no lo tiene. Lo mismo en el `content` de una regla de CSS.
 
-- **Primero, los que ya hay:** `Chevron` (`src/ui/components/`) para todo lo que se despliega, y los de `src/apps/dashboard/src/lib/icons.tsx`. Uno nuevo se dibuja con el mismo trazo: `viewBox="0 0 24 24"`, sin relleno y con el color del texto.
+- **Primero, los que ya hay:** `Chevron` (`src/ui/components/`) para todo lo que se despliega, `Glyph` (en la misma carpeta) para el que va dentro de un texto (✓, ✕, ↗), y los de `src/apps/dashboard/src/lib/icons.tsx`. Uno nuevo se dibuja con el mismo trazo: `viewBox="0 0 24 24"`, sin relleno y con el color del texto.
 - **Con su texto o su nombre:** si el icono dice algo que no está escrito al lado, lleva `aria-label`; si no, `aria-hidden`.
 - **Lo que sí se escribe:** la flecha de un recorrido dentro de un texto («Ajustes → Workspaces», `main ← feat/cupones`) y las teclas de un atajo.
 
-`test/style/icons.test.ts` lo prueba. Los archivos que ya usaban caracteres están en `test/style/icons-baseline.json`: no pueden sumar más, y salen de la lista al dibujarlos. Si el carácter es un dato y no un icono, lleva en la línea de antes `// icon: keep` con el motivo.
+`test/style/icons.test.ts` lo prueba. Si el carácter es un dato y no un icono, lleva en la línea de antes `// icon: keep` con el motivo.
 
 ## También en el teléfono
 

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { Fragment, useState, type ReactNode } from 'react';
 import { type SnapshotItem, useSession } from '@apps/dashboard/src/shell/hooks.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
@@ -169,7 +170,7 @@ function AppPrototypeCard({ p, session }: { p: SpecPrototype; session: SpecSessi
       {pairs.length > 0 && <Pairs pairs={pairs} />}
       {p.patchUrl && (
         <a className="link" href={`/api/spec/${encodeURIComponent(session.id)}/prototypes/${p.n}/patch`} target="_blank" rel="noopener">
-          Ver el cambio en borrador ↗
+          Ver el cambio en borrador <Glyph name="out" />
         </a>
       )}
     </Card>

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { keptLayout, showLayout, toParent, type Layout, type Pick } from '../frame.js';
 import { readChat, type LiveChatView } from './api.js';
@@ -66,7 +67,7 @@ export function LiveChat() {
       link={
         live.dashboard && (
           <a className="ib" href={live.dashboard} target="_blank" rel="noopener" title="Abrir en el tablero" aria-label="Abrir en el tablero">
-            ↗
+            <Glyph name="out" />
           </a>
         )
       }

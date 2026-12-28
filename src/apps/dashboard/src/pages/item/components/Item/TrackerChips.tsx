@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { type ItemDetail, type SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
 import { shortKey } from '@apps/dashboard/src/lib/projects.js';
 import { ChipMenu } from './ChipMenu.js';
@@ -7,7 +8,7 @@ import { ChipMenu } from './ChipMenu.js';
 
 const LinkChip = ({ label, href, title }: { label: string; href: string; title?: string }) => (
   <a className="chip plain" href={href} title={title} target="_blank" rel="noopener">
-    {label} ↗
+    {label} <Glyph name="out" />
   </a>
 );
 

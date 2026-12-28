@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -195,7 +196,9 @@ export function DeployDialog({
           ) : tagProblem ? (
             <small className="bad">{tagProblem}</small>
           ) : current ? (
-            <small className="ok">✓ Tag nuevo: se crea al publicar.</small>
+            <small className="ok">
+              <Glyph name="check" /> Tag nuevo: se crea al publicar.
+            </small>
           ) : (
             <small>Revisando…</small>
           )}
@@ -278,11 +281,13 @@ export function DeployDialog({
           sel.size > 0 &&
           (conflicts.size ? (
             <p className="dep-probe bad">
-              ✕ Se probó: {[...conflicts.keys()].map((n) => (n ? `#${n}` : 'un commit')).join(', ')} no se aplica limpio sobre {current.base ?? ''}.
+              <Glyph name="close" /> Se probó: {[...conflicts.keys()].map((n) => (n ? `#${n}` : 'un commit')).join(', ')} no se aplica limpio sobre{' '}
+              {current.base ?? ''}.
             </p>
           ) : current.target ? (
             <p className="dep-probe ok">
-              ✓ Se probó: {current.changes.length === 1 ? 'se aplica' : `los ${current.changes.length} se aplican`} limpio sobre {current.base ?? ''}.
+              <Glyph name="check" /> Se probó: {current.changes.length === 1 ? 'se aplica' : `los ${current.changes.length} se aplican`} limpio sobre{' '}
+              {current.base ?? ''}.
             </p>
           ) : null)}
         {current && current.apps.length > 0 && (

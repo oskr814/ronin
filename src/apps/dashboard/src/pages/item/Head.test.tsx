@@ -74,8 +74,8 @@ describe("the chips of the head's state", () => {
     const { container } = show({ doc: 'issue' });
 
     // Assert
-    expect(chips(container)).not.toContain('GitHub ↗');
-    expect(screen.getByRole('link', { name: 'Issue #41 ↗' }).getAttribute('href')).toBe('https://github.com/acme/tienda/issues/41');
+    expect(chips(container)).not.toContain('GitHub');
+    expect(screen.getByRole('link', { name: 'Issue #41' }).getAttribute('href')).toBe('https://github.com/acme/tienda/issues/41');
   });
 
   it('links a GitHub issue to Linear, with its state and who has it in the dropdown, and its project as a chip, not its cycle', () => {
@@ -89,7 +89,7 @@ describe("the chips of the head's state", () => {
     };
 
     const { container } = show({ item: { linear } as ItemRead['item'] });
-    const link = screen.getByRole('link', { name: 'Linear TND-12 ↗' });
+    const link = screen.getByRole('link', { name: 'Linear TND-12' });
     const before = screen.queryByRole('dialog');
     fireEvent.click(screen.getByRole('button', { name: 'Estado en Linear' }));
     const shown = facts(screen.getByRole('dialog', { name: 'Estado en Linear' }));
@@ -118,7 +118,7 @@ describe("the chips of the head's state", () => {
     const { container } = show({ item: { number: undefined, key: 'APP-30' }, detail: detail({ issue: undefined, work } as never), doc: 'issue' });
 
     expect(chips(container).join()).not.toContain('APP-30');
-    expect(screen.getByRole('link', { name: /APP-30 en JIRA ↗/ }).getAttribute('href')).toBe(work.url);
+    expect(screen.getByRole('link', { name: /APP-30 en JIRA/ }).getAttribute('href')).toBe(work.url);
     expect(container.querySelector('.page .meta')?.textContent).toBe('En revisión');
   });
 
@@ -165,7 +165,7 @@ describe("the chips of the head's state", () => {
     fireEvent.click(screen.getByTitle('Checks de #42'));
     const links = [...screen.getByRole('dialog').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]);
 
-    expect(links).toEqual([['test ↗', 'https://ci.example.com/jobs/1', '_blank']]);
+    expect(links).toEqual([['test ', 'https://ci.example.com/jobs/1', '_blank']]);
   });
 
   it('says whether the checks are running', () => {
@@ -216,8 +216,8 @@ describe('the notices under the head', () => {
     const { container } = show({ item: { status: 'blocked', block } });
 
     const links = [...container.querySelectorAll('.blockbar a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]);
-    expect(links).toEqual([['test ↗', 'https://ci.example.com/jobs/1', '_blank']]);
-    expect(container.querySelector('.failing')?.textContent).toBe('Fallan:test ↗lintraro');
+    expect(links).toEqual([['test ', 'https://ci.example.com/jobs/1', '_blank']]);
+    expect(container.querySelector('.failing')?.textContent).toBe('Fallan:test lintraro');
   });
 
   describe('a run that stopped (#1189)', () => {
@@ -497,7 +497,7 @@ describe("an issue's slices", () => {
     const row = container.querySelectorAll('.sl-list li small')[1]!;
 
     // Assert
-    expect(row.textContent).toContain('preview lista ↗');
+    expect(row.textContent).toContain('preview lista ');
     expect(row.querySelector('a')!.getAttribute('href')).toBe('https://tienda-6.example.com');
     expect(container.querySelector('#pvchip')).toBeNull();
   });

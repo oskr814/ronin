@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import type { Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { SCOPE_NAME, type Facts } from './model.js';
 
@@ -25,7 +26,7 @@ export function Summary({ d, f }: { d: Detail; f: Facts }) {
           {scope && tests.length > 0 && <span className="sep">·</span>}
           {passed > 0 && (
             <span className="okc">
-              ✓ {passed} {passed === 1 ? 'prueba' : 'pruebas'}
+              <Glyph name="check" /> {passed} {passed === 1 ? 'prueba' : 'pruebas'}
             </span>
           )}
           {failed > 0 && <span className="warnc">! {failed} sin correr o en rojo</span>}

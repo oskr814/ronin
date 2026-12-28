@@ -25,7 +25,7 @@ Quedan fuera:
 
 ## Los iconos
 
-Un icono se dibuja en SVG; no se escribe con un carácter que se le parece (▾, ✓, ✕, ↗). Para lo que se despliega está `Chevron`, en `src/ui/components/`. `test/style/icons.test.ts` hace fallar el CI si aparece uno nuevo. Los archivos que ya los usaban están en `test/style/icons-baseline.json` con cuántos tienen: ninguno puede sumar más, y sale de la lista al dibujarlos.
+Un icono se dibuja en SVG; no se escribe con un carácter que se le parece (▾, ✓, ✕, ↗). En `src/ui/components/` están `Chevron`, para lo que se despliega, y `Glyph`, para el que va dentro de un texto. `test/style/icons.test.ts` hace fallar el CI si aparece un carácter en su lugar.
 
 ## Las páginas del tablero y del portal
 

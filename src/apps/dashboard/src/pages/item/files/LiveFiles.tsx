@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { useSession, useWords, type SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
 import { isMobile } from '@apps/dashboard/src/lib/format.js';
@@ -267,7 +268,9 @@ export function DraftFiles({
                     aria-label={fold ? 'Abrir' : 'Plegar'}
                     onClick={() => setFolded({ ...folded, [f.path]: !fold })}
                   >
-                    <span className="chev">▸</span>
+                    <span className="chev">
+                      <Glyph name="right" />
+                    </span>
                   </button>
                   <span className="p" title={f.path}>
                     <span>{parts.length ? `${parts.join('/')}/` : ''}</span>

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { Card } from '@ui/components/conversation/Card.js';
 import { post, Refused, type ChatActionView } from './api.js';
@@ -44,7 +45,7 @@ export function LiveCard({ card, here, dashboard, onAnswered }: { card: ChatActi
     if (card.status === 'pending' && card.canConfirm)
       return dashboard ? (
         <a className="tot" href={dashboard} target="_blank" rel="noopener">
-          Se confirma en el tablero ↗
+          Se confirma en el tablero <Glyph name="out" />
         </a>
       ) : (
         <span className="tot">Se confirma en el tablero</span>

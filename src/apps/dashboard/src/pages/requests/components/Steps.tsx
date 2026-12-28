@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useLayoutEffect, useRef } from 'react';
 
 // The phases a request goes through (phases.ts): whole in its page, and as a
@@ -37,7 +38,7 @@ export function Steps({ cur, tone, labels, busy = false }: StepsAt) {
         return [
           i ? <span key={`l${i}`} className={`ln ${i <= cur ? 'ok' : ''}`} /> : null,
           <span key={i} className={`st ${cls}${busy && i === cur ? ' working' : ''}`}>
-            <span className="b">{cls === 'ok' ? '✓' : i + 1}</span>
+            <span className="b">{cls === 'ok' ? <Glyph name="check" /> : i + 1}</span>
             {label}
           </span>,
         ];

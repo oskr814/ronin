@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import type { Ctx } from './ctx.js';
 
@@ -14,12 +15,12 @@ export function Result({ c, id }: { c: Ctx; id: string }) {
   const href = typeof r.url === 'string' && /^https:\/\/(github\.com|linear\.app)\//.test(r.url) ? r.url : null;
   return (
     <div className="reu-res ok">
-      ✓ {label}
+      <Glyph name="check" /> {label}
       {href && (
         <>
           {' '}
           <a href={href} target="_blank" rel="noopener">
-            abrir ↗
+            abrir <Glyph name="out" />
           </a>
         </>
       )}

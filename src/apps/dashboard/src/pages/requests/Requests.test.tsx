@@ -290,7 +290,7 @@ describe('Pedidos, in React', () => {
     expect(shown()).toHaveLength(15);
     fireEvent.click(container.querySelector('.pd-t tbody tr')!);
     expect(shell.openRequest).toHaveBeenCalledWith(39);
-    fireEvent.click(screen.getByRole('tab', { name: 'Usuarios ↗' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Usuarios' }));
     expect(shell.openPortalAccounts).toHaveBeenCalled();
   });
 
@@ -369,7 +369,7 @@ describe('Pedidos, in React', () => {
     expect(screen.getByText('Lo leyó como un reporte de error')).toBeTruthy();
 
     unfold(/^Reproducción/);
-    expect(screen.getByText('✓ Reproducido')).toBeTruthy();
+    expect(screen.getByText('Reproducido')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ver el diff' }));
     await waitFor(() => expect(container.querySelector('pre.diff')).not.toBeNull());
     expect([...container.querySelectorAll('pre.diff span')].map((s) => s.className)).toEqual(['f', 'h', 'd', 'a']);
@@ -399,7 +399,7 @@ describe('Pedidos, in React', () => {
     expect(screen.getByText('¿También en el PDF del pedido?')).toBeTruthy();
     // And what the person left without an answer (#1467).
     expect(screen.getByText('¿Quién lo ve?')).toBeTruthy();
-    expect(container.querySelector('.pd-dc-sum')?.textContent).toBe('backoffice2 archivos +7 −1·✓ 1 prueba! 1 sin correr o en rojo');
+    expect(container.querySelector('.pd-dc-sum')?.textContent).toBe('backoffice2 archivos +7 −1· 1 prueba! 1 sin correr o en rojo');
     // The scope the rules give what ronin plans to touch (#739).
     expect(container.querySelector('.pd-dc-scope')?.textContent).toBe('Alcance estimado: acotado · crea una pantalla, una ruta o un endpoint');
     unfold(/^Detalle técnico/);
