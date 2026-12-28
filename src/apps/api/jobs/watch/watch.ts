@@ -5,7 +5,7 @@ import { loadRepos } from '@platform/config/repos.js';
 import { publishQuietly, type LiveEvent } from '@platform/events/bus.js';
 import { callsOf } from '@platform/integrations/calls.js';
 import { GithubClient } from '@platform/integrations/github/client.js';
-import { probeChange, probeList, probeReleases, probeRuns } from '@platform/integrations/github/probe.js';
+import { probeChanges, probeCheckTimes, probeList, probeReleases, probeRuns } from '@platform/integrations/github/probe.js';
 import { identityOf } from '@platform/integrations/registry/identities.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
@@ -49,7 +49,8 @@ function githubWatch(db: Db): GithubWatch {
     waiting: async (repo) => (await workingIssues(db, repo)).size > 0,
     kind: async (repo) => ((await trackerNumbered(repo)) ? 'issues' : 'pulls'),
     list: (repo, last, kind) => probeList(clientOf(repo), repo, last, kind),
-    change: (repo, number, last, opts) => probeChange(clientOf(repo), repo, number, last, opts),
+    changesOf: (repo, last) => probeChanges(clientOf(repo), repo, last),
+    checkTimes: (repo, sha) => probeCheckTimes(clientOf(repo), repo, sha),
     typical: () => typicalChecks(db),
     learn: (repo, ms) => learnChecks(db, repo, ms),
     tell: (event: LiveEvent) => publishQuietly(db, event),

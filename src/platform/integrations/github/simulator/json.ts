@@ -81,12 +81,19 @@ function refJson(sim: GithubSimulator, item: SimItem, ref: string, sha: string) 
   return { label: `${repo.owner}:${ref}`, ref, sha, repo: { full_name: repo.fullName, name: repo.name, owner: { login: repo.owner } } };
 }
 
+function mergeStateOf(sim: GithubSimulator, item: SimItem & { pull: SimPull }): string {
+  if (item.state !== 'open') return 'unknown';
+  if (item.pull.draft) return 'draft';
+  if (sim.mergeableOf(item) === false) return 'dirty';
+
+  return sim.mergeBlocker(item) ? 'blocked' : 'clean';
+}
+
 // `full`: GET /pulls/{n} also says whether it merged and can be merged;
 // the list (GET /pulls) leaves those out, like GitHub.
 export function pullJson(sim: GithubSimulator, item: SimItem & { pull: SimPull }, api: string, full: boolean) {
   const { pull } = item;
   const repo = sim.repo(item.repo);
-  const blocker = item.state === 'open' ? sim.mergeBlocker(item) : null;
   const mergeable = sim.mergeableOf(item);
 
   return {
@@ -119,7 +126,7 @@ export function pullJson(sim: GithubSimulator, item: SimItem & { pull: SimPull }
           merged: pull.merged,
           merged_by: pull.mergedBy ? userJson(pull.mergedBy) : null,
           mergeable: item.state === 'open' ? mergeable : null,
-          mergeable_state: item.state !== 'open' ? 'unknown' : pull.draft ? 'draft' : mergeable === false ? 'dirty' : blocker ? 'blocked' : 'clean',
+          mergeable_state: mergeStateOf(sim, item),
           comments: item.comments.length,
           review_comments: pull.reviewComments.length,
         }
@@ -394,6 +401,35 @@ const reviewNode = (r: SimReview) => ({
   submittedAt: iso(r.submittedAt),
   commit: { oid: r.commitId },
 });
+
+// How many of a commit's checks are in each state, as GitHub counts them:
+// every state, also the ones with none.
+function countsOf(states: string[], all: string[]) {
+  return all.map((state) => ({ state, count: states.filter((s) => s === state).length }));
+}
+
+// What the periodic queries ask of a pull request (probe.ts).
+export function watchedNode(sim: GithubSimulator, item: SimItem & { pull: SimPull }) {
+  const { headSha } = item.pull;
+  const repo = sim.repo(item.repo);
+  const runs = (repo.checkRuns.get(headSha) ?? []).map((r) => (r.status === 'completed' ? (r.conclusion ?? 'completed') : r.status).toUpperCase());
+  const statuses = sim.latestStatuses(repo, headSha).map((s) => s.state.toUpperCase());
+  const contexts = {
+    checkRunCountsByState: countsOf(runs, ['CANCELLED', 'COMPLETED', 'FAILURE', 'IN_PROGRESS', 'NEUTRAL', 'QUEUED', 'SKIPPED', 'SUCCESS', 'TIMED_OUT']),
+    statusContextCountsByState: countsOf(statuses, ['EXPECTED', 'ERROR', 'FAILURE', 'PENDING', 'SUCCESS']),
+  };
+
+  return {
+    state: item.pull.merged ? 'MERGED' : item.state.toUpperCase(),
+    isDraft: item.pull.draft,
+    title: item.title,
+    updatedAt: iso(item.updatedAt),
+    mergeStateStatus: mergeStateOf(sim, item).toUpperCase(),
+    baseRefName: item.pull.base,
+    headRefOid: headSha,
+    commits: { nodes: [{ commit: { statusCheckRollup: runs.length || statuses.length ? { contexts } : null } }] },
+  };
+}
 
 export function pullNode(sim: GithubSimulator, item: SimItem & { pull: SimPull }) {
   const { pull } = item;
