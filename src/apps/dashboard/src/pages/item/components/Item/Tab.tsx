@@ -8,15 +8,11 @@ import { DocPage } from '@apps/dashboard/src/pages/item/Doc.js';
 import type { FichaKeys } from '@apps/dashboard/src/pages/item/Fichas.js';
 import type { FichaAsked } from '@apps/dashboard/src/pages/item/findingCards.js';
 import type { FilesKeys } from '@apps/dashboard/src/pages/item/files/Files.js';
-import { LiveFiles } from '@apps/dashboard/src/pages/item/files/LiveFiles.js';
-import { RunFiles } from '@apps/dashboard/src/pages/item/files/RunFiles.js';
 import { chooseRun, forgetRun, settleRun, useRunSource } from '@apps/dashboard/src/pages/item/files/run-source.js';
 import { useFilesSource } from '@apps/dashboard/src/pages/item/files/SourceSwitch.js';
 import { reloadFiles, type FilesRead } from '@apps/dashboard/src/pages/item/files/model.js';
-import { SpecFiles } from '@apps/dashboard/src/pages/item/files/SpecFiles.js';
 import { Slices } from '@apps/dashboard/src/pages/item/components/Doc/Slices.js';
 import { SpecDraft } from '@apps/dashboard/src/pages/item/SpecDraft.js';
-import { CommitFiles } from '@apps/dashboard/src/pages/item/files/CommitFiles.js';
 import { takeAddressCommit, useChosenCommit, useCommits } from '@apps/dashboard/src/pages/item/files/commits.js';
 import type { Action, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { History } from '@apps/dashboard/src/pages/item/components/Runs/History.js';
@@ -29,6 +25,10 @@ import { ClosedLinked, LinkedPrList, LinkedPrTab } from './LinkedPrs.js';
 
 // Archivos, the fichas and an exploration's tabs, each when it's first shown (#504).
 const Files = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/Files.js'), 'Files');
+const LiveFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/LiveFiles.js'), 'LiveFiles');
+const RunFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/RunFiles.js'), 'RunFiles');
+const SpecFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/SpecFiles.js'), 'SpecFiles');
+const CommitFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/CommitFiles.js'), 'CommitFiles');
 const Fichas = lazyNamed(() => import('@apps/dashboard/src/pages/item/Fichas.js'), 'Fichas');
 const ExplorationInventory = lazyNamed(() => import('@apps/dashboard/src/pages/explorations/Inventory.js'), 'ExplorationInventory');
 const ExplorationRuns = lazyNamed(() => import('@apps/dashboard/src/pages/explorations/Runs.js'), 'ExplorationRuns');
@@ -168,7 +168,7 @@ export function Tab({
   return (
     <>
       <DocBar v={v} />
-      {body}
+      <Suspense fallback={loading}>{body}</Suspense>
     </>
   );
 }
