@@ -1,4 +1,5 @@
 import type { ChangedFile } from '@platform/integrations/contract/code-content.js';
+import type { Strays } from '@platform/git/workshop-strays.js';
 import type { StoredChange } from './changes-store.js';
 
 // What the companion is told (#898, part 2): who it is, on its first
@@ -110,6 +111,61 @@ export function hookText(output: string): string {
       'Responde en una frase qué corregiste. Si no tiene arreglo dentro del pedido, no cambies nada y explica por qué.',
     ].join(' '),
   ].join('\n\n');
+}
+
+// The files its commands changed (#1561), which ronin can't tell from a
+// build's: the agent says which are its change. A build may leave thousands.
+const MAX_STRAYS = 50;
+
+export function strayText({ changed, created }: Strays): string {
+  const list = (files: string[]) => [
+    ...files.slice(0, MAX_STRAYS).map((f) => `- ${f}`),
+    ...(files.length > MAX_STRAYS ? [`- … y ${files.length - MAX_STRAYS} más`] : []),
+  ];
+
+  return [
+    'Antes del commit: durante tu turno cambiaron estos archivos sin que los escribieras con tus herramientas de edición. Puede ser un comando tuyo, o la aplicación de la preview.',
+    changed.length ? `Archivos del repositorio que cambiaron o se borraron:\n${list(changed).join('\n')}` : '',
+    created.length ? `Archivos nuevos:\n${list(created).join('\n')}` : '',
+    [
+      'Por cada uno, responde una línea con su ruta tal como está arriba: `Incluir: <ruta>` si es parte del cambio que te pidieron, o `Descartar: <ruta>` si no lo es (lo que deja un build, una prueba o la aplicación).',
+      'ronin incluye o deshace cada archivo según lo que respondas: no los cambies ni hagas el commit. Responde solo con esas líneas.',
+    ].join(' '),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+// What it said of each of `paths`; one it doesn't name, or names both ways, is in neither.
+export function strayAnswer(reply: string, paths: string[]): { include: string[]; discard: string[] } {
+  const said = { incluir: new Set<string>(), descartar: new Set<string>() };
+  for (const line of reply.split('\n')) {
+    const [, verb, path] = line.match(/^[\s*-]*`?(incluir|descartar):\s*`?(.+?)`?\s*$/i) ?? [];
+    if (verb && path) said[verb.toLowerCase() as keyof typeof said].add(path);
+  }
+
+  return {
+    include: paths.filter((p) => said.incluir.has(p) && !said.descartar.has(p)),
+    discard: paths.filter((p) => said.descartar.has(p) && !said.incluir.has(p)),
+  };
+}
+
+const NOTED = 5;
+const named = (files: string[]) =>
+  `${files
+    .slice(0, NOTED)
+    .map((f) => `\`${f}\``)
+    .join(', ')}${files.length > NOTED ? ` y ${files.length - NOTED} más` : ''}`;
+
+// What the person reads of them after the answer: nothing of the ones the agent said are its change.
+export function strayNote(told: { taken: string[]; left: string[]; undone: string[] }): string | null {
+  const lines = [
+    told.taken.length ? `El commit incluye lo que un comando cambió en ${named(told.taken)}: conviene revisarlo.` : '',
+    told.undone.length ? `Se deshizo lo que un comando cambió en ${named(told.undone)}, que no era parte del cambio.` : '',
+    told.left.length ? `Quedó fuera del commit lo que un comando creó: ${named(told.left)}. Se borra al volver a preparar la rama.` : '',
+  ].filter(Boolean);
+
+  return lines.length ? lines.join(' ') : null;
 }
 
 // The reply, without its last «Commit:» line, and that subject: the reply's

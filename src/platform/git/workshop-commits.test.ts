@@ -174,6 +174,27 @@ describe('the commits of changes asked of a PR', () => {
     expect(t.git(t.origin, 'show', 'feature:app.css')).toBe('.a { color: orange; font-weight: bold; }');
   });
 
+  it('sends them on top of a head someone pushed though the app changed a tracked file, which stays as it is (#1561)', async () => {
+    // Arrange
+    writeFileSync(join(t.dir, 'app.css'), '.a { color: orange; }\n');
+    await commitChange(t.c, { paths: ['app.css'], subject: 'Naranja', body: '', branch: 'feature' });
+    writeFileSync(join(t.dir, 'list.ts'), '// the dev server\n');
+    t.git(t.repo, 'checkout', '--quiet', '-b', 'other', t.base);
+    writeFileSync(join(t.repo, 'new.ts'), 'export {};\n');
+    t.git(t.repo, 'add', '-A');
+    t.git(t.repo, 'commit', '--quiet', '-m', 'Otro');
+    const head = t.git(t.repo, 'rev-parse', 'HEAD');
+    t.git(t.repo, 'push', '--quiet', 'origin', 'other:feature');
+
+    // Act
+    const sha = await sendCommits(t.c, { base: t.base, head, headRef: 'feature', squash: null });
+
+    // Assert
+    expect(t.git(t.origin, 'rev-parse', 'feature')).toBe(sha);
+    expect(t.git(t.origin, 'log', '--format=%s', 'feature')).toBe('Naranja\nOtro\nFiltro por fecha');
+    expect(readFileSync(join(t.dir, 'list.ts'), 'utf8')).toBe('// the dev server\n');
+  });
+
   it('sends them as one commit for a hook that refuses a detached HEAD', async () => {
     // Arrange
     hook(t, 'pre-commit', '[ "$(git rev-parse --abbrev-ref HEAD)" = feature ] || exit 1');

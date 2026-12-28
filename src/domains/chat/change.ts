@@ -25,10 +25,10 @@ export interface ChangeOps {
 export interface ChangeWork {
   // Each file the agent writes.
   onEdit(path: string): void;
-  // The commit of what it wrote, the hooks' refusals back to it through
-  // `fix`: the answer's text, and a line about the commit (null when it
-  // wrote nothing).
-  commit(reply: string, fix: (text: string) => Promise<TurnResult>): Promise<{ text: string; line: string | null }>;
+  // The commit of what it wrote, with the agent asked again through `ask`
+  // (the hooks' refusals, what its commands changed): the answer's text, and
+  // a line about the commit (null when there's nothing to say of it).
+  commit(reply: string, ask: (text: string) => Promise<TurnResult>): Promise<{ text: string; line: string | null }>;
   // What it wrote, thrown away: the answer was stopped or failed.
   drop(why: string): Promise<void>;
 }

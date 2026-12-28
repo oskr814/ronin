@@ -53,7 +53,8 @@ Los hooks del repositorio (lint-staged, una regla sobre el nombre de la rama) co
 - **Si es del código** (un error de lint o de tipos, un test que se rompió por tu cambio), corrígelo con Edit y Write, dentro de lo que se pidió.
 - **Si falta algo del entorno,** córrelo con los comandos de construcción del repositorio, como lo haría una persona en su máquina. Por ejemplo, un paquete del monorepo que el resto lee construido (`dist/`) y que tu cambio modificó: el linter ve sus tipos como `any` hasta que se construye. Mira en el `package.json` (o el `Makefile`) cómo se construye, y corre solo eso: `pnpm --filter <paquete> run build`.
 - **No desactives la regla ni saltes el hook** para que pase: si no tiene arreglo dentro del pedido, dilo.
-- **Lo que generan esos comandos no entra en el commit:** entra solo lo que escribes con Edit y Write, y lo que borras con `git rm`.
+- **Lo que generan esos comandos no entra solo en el commit:** entra lo que escribes con Edit y Write, y lo que borras con `git rm`. Por eso, no edites archivos con un comando (`node -e`, un script).
+- **Si un comando cambió archivos que git no ignora,** ronin te los lista antes del commit. Responde una línea por cada uno: `Incluir: <ruta>` si es parte del cambio (un lockfile, un cliente que se genera y se versiona), o `Descartar: <ruta>` si no lo es, y ronin lo deshace.
 
 ## Lo que no haces
 
