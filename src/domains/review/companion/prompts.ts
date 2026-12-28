@@ -84,7 +84,7 @@ export function changeText(c: StoredChange, file: ChangedFile | undefined, undon
     [
       'Esta vez sí cambias archivos: haz el cambio en el clon, con tus herramientas de edición (Edit y Write, o apply_patch), lo justo para lo que se pide y siguiendo cómo está escrito el resto del código.',
       'Si el cambio toca comportamiento, agrega o actualiza sus pruebas donde el repositorio ya prueba eso, y córrelas antes de terminar: solo las que tocan lo que cambiaste, una corrida, con el comando de pruebas del repositorio (`pnpm test <archivo>` o el que diga su `package.json`). Si fallan por tu cambio, corrígelo.',
-      'No edites con un comando (`node -e`, `python -c`, un script que reescriba archivos), aunque sean muchos o el cambio se repita: los comandos son para probar, construir o generar lo que el repositorio genera con ellos.',
+      'No uses un comando (`node -e`, `python -c`) para una edición suelta. Si el mismo cambio se repite en muchos archivos, sí conviene uno: un codemod, el `--fix` del linter o un script. Al terminar, ronin te pregunta qué archivos de los que cambió son parte del cambio.',
       'Para borrar un archivo, corre `git rm <ruta>`. Corre cada comando solo, sin encadenarle otros: se permiten `git rm` y los de construcción y pruebas del repositorio, y los demás (`sed`, `cat`) se rechazan. Que se rechace uno no quiere decir que los demás no estén permitidos.',
       'No haces commits: ronin hace un commit con los archivos que escribas, sin subirlo, y la preview de la rama, si está arriba, lo muestra al recargarse.',
       'Si lo que se pide es un dato de la preview (un registro, un estado, un flag en la base), ajústalo en su base con `ronin-act app.exec`, como dice la skill.',
@@ -106,7 +106,7 @@ export function hookText(output: string): string {
     'Usa la skill ronin:live-edit. ronin intentó hacer el commit de tu cambio y los hooks del repositorio lo rechazaron. Esto es lo que imprimieron:',
     `\`\`\`\n${output}\n\`\`\``,
     [
-      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con tus herramientas de edición, no con un comando;',
+      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con tus herramientas de edición, o con el `--fix` del linter si son muchos;',
       'si falta algo del entorno (un paquete del monorepo sin construir, dependencias sin instalar), córrelo con los comandos de la skill.',
       'No hagas el commit: ronin lo vuelve a intentar cuando respondas.',
       'Responde en una frase qué corregiste. Si no tiene arreglo dentro del pedido, no cambies nada y explica por qué.',
@@ -117,6 +117,7 @@ export function hookText(output: string): string {
 // The files its commands changed (#1561), which ronin can't tell from a
 // build's: the agent says which are its change. A build may leave thousands.
 const MAX_STRAYS = 50;
+const ALL = 'todos';
 
 export function strayText({ changed, created }: Strays): string {
   const list = (files: string[]) => [
@@ -130,15 +131,16 @@ export function strayText({ changed, created }: Strays): string {
     created.length ? `Archivos nuevos:\n${list(created).join('\n')}` : '',
     [
       'Por cada uno, responde una línea con su ruta tal como está arriba: `Incluir: <ruta>` si es parte del cambio que te pidieron, o `Descartar: <ruta>` si no lo es (lo que deja un build, una prueba o la aplicación).',
+      'Si son muchos, `Incluir: todos` o `Descartar: todos` vale para la lista entera, también los que no se ven arriba, y debajo pones solo las excepciones, una por línea.',
       'ronin incluye o deshace cada archivo según lo que respondas: no los cambies ni hagas el commit. Responde solo con esas líneas.',
-      'Para lo que edites después, usa tus herramientas de edición, no un comando.',
     ].join(' '),
   ]
     .filter(Boolean)
     .join('\n\n');
 }
 
-// What it said of each of `paths`; one it doesn't name, or names both ways, is in neither.
+// What it said of each of `paths`, or of all: naming one wins over `todos`.
+// One it says nothing of, or says both of, is in neither.
 export function strayAnswer(reply: string, paths: string[]): { include: string[]; discard: string[] } {
   const said = { incluir: new Set<string>(), descartar: new Set<string>() };
   for (const line of reply.split('\n')) {
@@ -146,10 +148,10 @@ export function strayAnswer(reply: string, paths: string[]): { include: string[]
     if (verb && path) said[verb.toLowerCase() as keyof typeof said].add(path);
   }
 
-  return {
-    include: paths.filter((p) => said.incluir.has(p) && !said.descartar.has(p)),
-    discard: paths.filter((p) => said.descartar.has(p) && !said.incluir.has(p)),
-  };
+  const says = (one: Set<string>, other: Set<string>) =>
+    paths.filter((p) => (one.has(p) || other.has(p) ? one.has(p) && !other.has(p) : one.has(ALL) && !other.has(ALL)));
+
+  return { include: says(said.incluir, said.descartar), discard: says(said.descartar, said.incluir) };
 }
 
 const NOTED = 5;

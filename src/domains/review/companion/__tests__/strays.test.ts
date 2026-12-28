@@ -67,6 +67,22 @@ describe('the files a command of the agent changed', () => {
     expect(note).toBe('Se deshizo lo que un comando cambió en `routes.gen.ts`, que no era parte del cambio.');
   });
 
+  it('are answered all at once when one command changed many, but for the ones it names', async () => {
+    const turn = await startTurn(checkout());
+    for (let i = 0; i < 60; i++) write(`pantalla-${i}.ts`, 'después\n');
+    write('app.ts', 'después\n');
+    write('routes.gen.ts', 'generado\n');
+
+    const { note } = await commit(turn, 'Incluir: todos\nDescartar: routes.gen.ts');
+
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain('… y 10 más');
+    expect(committed()).toHaveLength(61);
+    expect(read('routes.gen.ts')).toBe('antes\n');
+    expect(git('status', '--porcelain')).toBe('');
+    expect(note).toBe('Se deshizo lo que un comando cambió en `routes.gen.ts`, que no era parte del cambio.');
+  });
+
   it('without an answer, go in the commit if they were in the repository, stay out if they are new, and the person is told', async () => {
     const turn = await startTurn(checkout());
     write('app.ts', 'después\n');
