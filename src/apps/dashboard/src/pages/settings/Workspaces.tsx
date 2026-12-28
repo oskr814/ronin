@@ -1,3 +1,4 @@
+import { useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { WorkspaceSkills } from './Skills.js';
 import { WorkspaceAutonomy } from './Autonomy.js';
 import { WorkspaceModels } from './WorkspaceModels.js';
@@ -108,7 +109,7 @@ export function WorkspaceList({ data }: { data: Data }) {
       </div>
 
       <TourTip step="workspace" title="Crea el workspace" closes>
-        Reúne los repositorios de un equipo. El nombre se puede cambiar después.
+        Reúne repositorios que comparten sus integraciones y su agente. El nombre se puede cambiar después.
       </TourTip>
       <Sec title="Nuevo workspace" lead="Empieza vacío: después se le agregan sus repositorios y se eligen sus integraciones.">
         <Row
@@ -119,12 +120,12 @@ export function WorkspaceList({ data }: { data: Data }) {
           }
         />
         <Row
-          label="Slug"
-          desc="Para las direcciones y la terminal (--workspace): minúsculas, números y guiones. No se cambia después."
+          label="Nombre corto"
+          desc="Para las direcciones y la terminal (--workspace). Sale del nombre: minúsculas, números y guiones."
           ctl={
             <input
               className="aj-in mono"
-              aria-label="Slug del workspace"
+              aria-label="Nombre corto del workspace"
               placeholder="contoso"
               value={finalSlug}
               onChange={(event) => {
@@ -161,11 +162,14 @@ export const TABS = [
   ['skills', 'Skills'],
   ['autonomia', 'Autonomía'],
 ] as const;
+// Who works in it and other machines: nothing to choose for one person on theirs.
+const TEAM_TABS: readonly string[] = ['acceso', 'runners'];
 const TAB_IDS: readonly string[] = [...TABS.map(([id]) => id), 'general'];
 
 // A workspace: its tabs; or, with `page`, one of its integrations (github, claude).
 export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; slug: string; page: string | null }) {
   const { shell, change, put } = useWorkspaces();
+  const onePerson = useOnePerson();
   const list = data.workspaces;
   const w = list?.workspaces.find((x) => x.slug === slug);
   // A slug it had before (#662): the page goes to the one it has now.
@@ -244,7 +248,7 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
       if (next === w.slug) return;
       const view = (await ok(client.api.settings.workspaces[':slug'].$post({ param, json: { slug: next } }))) as unknown as WorkspacesData & { slug: string };
       put(view);
-      shell.toast(`Guardado: el slug ahora es ${view.slug}. Los enlaces con ${w.slug} siguen llevando aquí.`);
+      shell.toast(`Guardado: el nombre corto ahora es ${view.slug}. Los enlaces con ${w.slug} siguen llevando aquí.`);
       shell.openSettings('workspaces', view.slug);
     });
   const remove = () =>
@@ -258,7 +262,7 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
   const x = data.integrations;
   const tabs = (
     <div className="aj-seg aj-tabs" role="tablist" aria-label={`Ajustes de ${w.name}`}>
-      {TABS.map(([id, label]) => (
+      {TABS.filter(([id]) => !onePerson || !TEAM_TABS.includes(id)).map(([id, label]) => (
         <button
           key={id || 'general'}
           role="tab"
@@ -310,9 +314,9 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
               ctl={<input className="aj-in" aria-label="Nombre del workspace" defaultValue={w.name} ref={onCommit((el) => void rename(el))} />}
             />
             <Row
-              label="Slug"
+              label="Nombre corto"
               desc="En las direcciones del tablero y en --workspace en la terminal. Minúsculas, números y guiones."
-              ctl={<input className="aj-in mono" aria-label="Slug del workspace" defaultValue={w.slug} ref={onCommit((el) => void reslug(el))} />}
+              ctl={<input className="aj-in mono" aria-label="Nombre corto del workspace" defaultValue={w.slug} ref={onCommit((el) => void reslug(el))} />}
             />
           </Sec>
           <Sec title="Borrar">

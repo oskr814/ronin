@@ -187,7 +187,7 @@ Comprimir 1,5 MB de JSON lleva unos 20 ms. El JS se comprime una vez por versió
 
 ### El JS del tablero, después
 
-Era un solo archivo con todo. Ahora el que abre el tablero (`assets/dashboard-<hash>.js`) trae el marco, Hoy y la página de un ítem. Despliegues, Reuniones, Métricas, Pedidos, Ajustes y, en un ítem, Archivos se cargan aparte, cada una cuando se abre. Para que abrirlas no espere, el navegador las pide en segundo plano cuando el tablero ya mostró el primer snapshot. Cada archivo lleva el hash de su contenido en el nombre y queda en la caché del navegador.
+Era un solo archivo con todo. Ahora el que abre el tablero (`assets/dashboard-<hash>.js`) trae el marco, Hoy y la página de un ítem. Despliegues, Reuniones, Métricas, Pedidos, Ajustes y, en un ítem, Archivos se cargan aparte, cada una cuando se abre; en Hoy, también los ciclos de Linear, solo si los hay. Para que abrirlas no espere, el navegador las pide en segundo plano cuando el tablero ya mostró el primer snapshot. Cada archivo lleva el hash de su contenido en el nombre y queda en la caché del navegador.
 
 | `pnpm perf --bundle` | Antes | Ahora |
 |---|---|---|

@@ -1,6 +1,7 @@
+import { useTokenCommand } from '@apps/dashboard/src/lib/install.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '@apps/dashboard/src/api.js';
-import { useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Row, useChange } from './parts.js';
 import { UsageRow } from './components/Accounts/Usage.js';
 import type { Account, Accounts as AccountsData } from './model.js';
@@ -43,8 +44,7 @@ export function AccountCards({ d, only, tokens = true }: { d: AccountsData | und
 export const PLANS_LEAD = ' El plan de cada una sale de su inicio de sesión y sirve para calcular en Métricas cuánto rinde.';
 
 function Card({ c, tokens }: { c: Account; tokens: boolean }) {
-  // One person on their machine (#503, #617): claude runs there, not in the container.
-  const personal = useSnapshot().install?.people === 'one';
+  const tokenCommand = useTokenCommand();
   const shell = useShell();
   const queryClient = useQueryClient();
   const change = useChange();
@@ -104,9 +104,7 @@ function Card({ c, tokens }: { c: Account; tokens: boolean }) {
             label="Token"
             desc={
               <>
-                Con el que corren sus agentes; dura un año. Sácalo con{' '}
-                <code>{personal ? 'claude setup-token' : 'docker compose exec ronin claude setup-token'}</code>
-                {personal ? ', en tu máquina,' : ''} y pégalo aquí. No se vuelve a mostrar.
+                Con el que corren sus agentes; dura un año. Sácalo en la terminal con <code>{tokenCommand}</code> y pégalo aquí. No se vuelve a mostrar.
               </>
             }
             ctl={c.tokenSet ? null : <TokenField label={`Token de ${a}`} placeholder="sk-ant-oat…" data-ajtoken={a} onSave={(el) => void setToken(el)} />}

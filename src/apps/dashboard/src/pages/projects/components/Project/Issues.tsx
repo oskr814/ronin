@@ -1,3 +1,4 @@
+import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { useRef } from 'react';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { useSession, useShellVersion, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
@@ -134,7 +135,7 @@ export function Issues({
                   <Person issue={issue} />
                 </td>
                 <td className="st">
-                  <span className={`chip ${stateTone(issue, item)}`}>{issue.state}</span>
+                  <span className={`chip ${stateTone(issue, item)}`}>{stateWord(issue.state)}</span>
                   <span className="only-m">
                     <Person issue={issue} />
                   </span>

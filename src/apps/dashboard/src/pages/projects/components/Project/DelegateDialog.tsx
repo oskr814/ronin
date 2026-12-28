@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSession, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
@@ -175,7 +176,7 @@ export function DelegateDialog({
         ) : null}
         <div className="foot-d">
           <span className="kbd-hint">
-            <kbd>Ctrl</kbd> <kbd>Enter</kbd> para delegar
+            <kbd>{MOD}</kbd> <kbd>Enter</kbd> para delegar
           </span>
           <button className="btn-s primary" disabled={!ready} onClick={() => void send()}>
             {sending ? 'Delegando…' : check.isPending ? 'Comprobando…' : 'Delegar'}

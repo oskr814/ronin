@@ -1,11 +1,21 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { setProject, useProject, useProjectColor } from '@apps/dashboard/src/shell/hooks.js';
 import { DAY_MS, repoShort } from '@apps/dashboard/src/lib/format.js';
 import { LinearIcon } from '@apps/dashboard/src/lib/github.js';
 import { BUCKETS, BURN, burnGeometry, cycleName, dayMonth, endDay, type Cycle } from './model.js';
 
+// Each repo's cycle, with its breakdown.
+export function Cycles({ cycles, now }: { cycles: Cycle[]; now: number }) {
+  return cycles.map((c) => (
+    <Fragment key={`${c.repo}-${c.number}`}>
+      <CycleCard c={c} several={cycles.length > 1} now={now} />
+      <Breakdown c={c} />
+    </Fragment>
+  ));
+}
+
 // A repo's current Linear cycle: its issues by where they stand, and its burn-up.
-export function CycleCard({ c, several, now }: { c: Cycle; several: boolean; now: number }) {
+function CycleCard({ c, several, now }: { c: Cycle; several: boolean; now: number }) {
   const left = Math.ceil((Date.parse(c.endsAt) - now) / DAY_MS);
   const counts = BUCKETS.map(([k, label, color]) => [k, label, color, c.issues.filter((i) => i.bucket === k).length] as const).filter(([, , , n]) => n);
   const total = c.issues.length || 1;
@@ -153,7 +163,7 @@ function Burn({ c, now }: { c: Cycle; now: number }) {
 
 // The cycle by project (a project's row filters the sidebar by it) and by
 // who has what's left.
-export function Breakdown({ c }: { c: Cycle }) {
+function Breakdown({ c }: { c: Cycle }) {
   const projectColor = useProjectColor();
   const project = useProject();
   const swatch = (color: string) => <i style={{ background: color }} />;

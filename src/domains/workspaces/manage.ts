@@ -19,11 +19,13 @@ import {
 import { cloneIfMissing } from '@platform/git/clone.js';
 import { claudeAccountToken, normalizeClaudeToken, removeClaudeAccountToken, setClaudeAccountToken, validClaudeToken } from '@platform/claude/claude-tokens.js';
 import { claudeConnectionOf } from '@platform/integrations/registry/credentials.js';
+import { workspacesChanged } from '@platform/integrations/registry/workspace-changes.js';
 import { GATEWAY_KIND } from '@platform/integrations/claude/gateway.js';
 import { log } from '@platform/logger.js';
 import { accountName } from '@platform/claude/claude-usage.js';
 import { notifyChange } from '@platform/events/changes.js';
 import { forgetWorkspaces } from '../access/workspace-scope.js';
+import { mustBeAccepted } from './claude-accounts.js';
 import { workedSlugs } from './first-steps.js';
 import { branchForNewRepo, withoutRemote } from './repo-branch.js';
 import { record, SettingsError } from './settings.js';
@@ -166,7 +168,7 @@ export async function addRepoTo(login: string, slug: string, body: Record<string
   if (!path.startsWith('/')) throw new SettingsError('falta dónde clonarlo: una ruta absoluta');
   const { branch, main, chosen } = await branchForNewRepo(slug, repo, body.branch);
   const added = await run(() => addRepo(db, repo, slug, path, login, branch ? { ref: `origin/${branch}`, chosen } : undefined));
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   await record({ login, what: `${WHAT} · ${repo}`, from: added.back ? 'quitado' : 'no estaba', to: `en ${slug}` });
   void cloneIfMissing(repo, added.path).catch((error) => log.error(`repositorios: no se pudo clonar ${repo} en ${added.path}`, error));
   return {
@@ -182,7 +184,7 @@ export async function removeRepoFrom(login: string, body: Record<string, unknown
   const repo = typeof body.repo === 'string' ? body.repo.trim() : '';
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new SettingsError('el repositorio va como owner/nombre');
   await run(() => removeRepo(db, repo, login));
-  notifyChange({ type: 'workspaces' });
+  await workspacesChanged();
   await record({ login, what: `${WHAT} · ${repo}`, from: 'en ronin', to: 'quitado' });
   return workspacesView();
 }
@@ -221,6 +223,7 @@ export async function connectWorkspaceClaude(login: string, slug: string, body: 
   requireProgram('claude');
   if (current?.account && (await claudeAccountToken(current.account)))
     throw new SettingsError(`${w.name} ya tiene su cuenta de Claude (${current.account}) con su token: quítala antes de conectar otra`, { status: 409 });
+  await mustBeAccepted(token);
   let account = current?.account ?? null;
   if (!account) {
     account = (await freeInstallationClaude(db)) ?? slug;

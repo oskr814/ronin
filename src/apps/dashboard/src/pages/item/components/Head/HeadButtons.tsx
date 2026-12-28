@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useSession, useShellVersion, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { deciding } from '@apps/dashboard/src/pages/item/Decide.js';
 import type { ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { reviewLabel } from '@apps/dashboard/src/pages/item/Review.js';
@@ -10,9 +10,11 @@ import type { HeadAction } from './next.js';
 // rest. What each one does is the page's (Item.tsx).
 
 // The actions the list doesn't have, since they aren't asked of the server:
-// finishing a review.
+// finishing a review, or importing the issue.
 export function useOwnActions(v: ItemPage | null): HeadAction[] {
   const w = useWords()(v?.item.repo ?? '');
+  const session = useSession();
+  const { install } = useSnapshot();
   if (!v) return [];
   const own: HeadAction[] = [];
   const pending = v.files.pending.length;
@@ -23,6 +25,12 @@ export function useOwnActions(v: ItemPage | null): HeadAction[] {
       label: pending ? `Terminar revisión (${pending})` : reviewLabel(v, w),
       help: pending ? 'Manda tus comentarios, con tu decisión.' : 'Con un resumen y, si quieres, tu decisión.',
     });
+
+  // Where it only takes what's delegated, Delegar brings the issue in by
+  // itself: importing it first is for one whose pull request is already open.
+  const data = v.detail?.data;
+  if (install?.takes === 'delegated' && data?.importable && !v.item.pr && data.actions?.some((a) => a.id === 'assign') && session.can(v.item.repo, 'acciones'))
+    own.push({ id: 'import', label: 'Importar', help: 'Lo trae al tablero sin empezar nada.' });
 
   return own;
 }
@@ -76,10 +84,11 @@ export function HeadButtons({
   );
 }
 
-// Which page action a review's button asks for.
-export function usePageAction(open: { review: () => void }) {
+// Which page action a review's or an import's button asks for.
+export function usePageAction(open: { review: () => void; bringIn: () => void }) {
   return (id: string): boolean => {
     if (id === 'review' || id === 'start-review') open.review();
+    else if (id === 'import') open.bringIn();
     else return false;
 
     return true;

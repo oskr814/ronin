@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useEffect, useRef, useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { reread, type SnapshotItem, useSession, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
@@ -73,7 +74,7 @@ export function Composer({ item, tab, number }: { item: SnapshotItem; tab: 'issu
           Comentas como {session.me} en {(tab === 'pr' ? w.change : w.issue).ref(number)}. Se lee con el resto al trabajar en él. Para pedir algo, usa Acciones.
         </span>
         <span className="kbd-hint">
-          <kbd>Ctrl</kbd> <kbd>Enter</kbd>
+          <kbd>{MOD}</kbd> <kbd>Enter</kbd>
         </span>
         <button className="btn-s primary" id="dcomment-send" disabled={!text.trim()} onClick={() => void send()}>
           Comentar

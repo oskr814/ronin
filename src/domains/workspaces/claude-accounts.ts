@@ -7,7 +7,7 @@ import { accountName, listUsage, type AccountUsage } from '@platform/claude/clau
 import { listQuotas } from '@platform/quotas/quotas.js';
 import { claudeQuotaKey, type ClaudeQuota } from '@platform/integrations/claude/quota.js';
 import { readAccountPlan, UNKNOWN_PLAN, type AccountPlan } from '@platform/claude/claude-plans.js';
-import { profilePlans } from '@platform/claude/claude-profile.js';
+import { profilePlans, tokenRefused } from '@platform/claude/claude-profile.js';
 import { claudeAccountToken, normalizeClaudeToken, removeClaudeAccountToken, setClaudeAccountToken, validClaudeToken } from '@platform/claude/claude-tokens.js';
 import { SettingsError, record } from './settings.js';
 import { launchModelsRead } from './agent-models.js';
@@ -96,6 +96,12 @@ export async function accountsView(entries: RepoEntry[], given?: AccountUsage[])
   return { cuentas: accounts };
 }
 
+// A token's format says nothing of whether it works: asked before it's
+// kept, so an account isn't shown as connected with one Claude refuses.
+export async function mustBeAccepted(token: string): Promise<void> {
+  if (await tokenRefused(token)) throw new SettingsError('Claude no acepta ese token: puede estar incompleto o vencido. Saca otro y pégalo entero.');
+}
+
 // POST /api/settings/accounts/<cuenta>/token. The value is never
 // written anywhere but its store, sealed: not in the record, nor in the log.
 export async function setAccountToken(login: string, account: string, body: Record<string, unknown>, entries: RepoEntry[]): Promise<{ cuenta: AccountView }> {
@@ -104,6 +110,7 @@ export async function setAccountToken(login: string, account: string, body: Reco
   const token = normalizeClaudeToken(body.token);
   if (!validClaudeToken(token)) throw new SettingsError('Ese no es un token de Claude: pega el que empieza con sk-ant-oat, el que da claude setup-token.');
   requireProgram('claude');
+  await mustBeAccepted(token);
   // Without its connection yet, or without RONIN_CONNECTIONS_KEY: said as it is.
   await setClaudeAccountToken(account, token, login).catch((error: unknown) => {
     throw new SettingsError((error as Error).message, { status: 409 });

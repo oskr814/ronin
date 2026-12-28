@@ -3,13 +3,21 @@ import { AJ_SECTIONS, goHome, openSettings, repoColor, repoShort, S } from '../s
 
 const OWN = ['perfil', 'notificaciones'];
 
+// What a person on their own has no use for: there's no mail to choose, and
+// nobody else to let in.
+function unused(sec: string): boolean {
+  return (sec === 'notificaciones' || sec === 'usuarios') && S.snap?.install?.people === 'one';
+}
+
 // Ajustes' sections the person sees, in order. Without workspaces (no
 // database), the repos' settings are a section of their own (#611).
 export function ajSections(): string[] {
   const snap = S.snap!;
-  if (!snap.access.admin) return OWN;
+  const all = snap.access.admin
+    ? [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'previews', 'instalacion', 'registro']
+    : OWN;
 
-  return [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'previews', 'instalacion', 'registro'];
+  return all.filter((sec) => !unused(sec));
 }
 
 // Ajustes' own: Tu cuenta, and Administración for admins.
@@ -26,7 +34,8 @@ export function AjNav() {
       {AJ_SECTIONS[sec].name}
     </button>
   );
-  const admin = ajSections().filter((sec) => !OWN.includes(sec));
+  const sections = ajSections();
+  const admin = sections.filter((sec) => !OWN.includes(sec));
 
   return (
     <div className="quick" id="quick">
@@ -39,7 +48,7 @@ export function AjNav() {
       <div className="aj-grp">
         Tu cuenta <span>{snap.me}</span>
       </div>
-      {OWN.map(button)}
+      {sections.filter((sec) => OWN.includes(sec)).map(button)}
       {admin.length > 0 && <div className="aj-grp">Administración</div>}
       {admin.map((sec) => (
         <Fragment key={sec}>

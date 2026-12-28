@@ -655,6 +655,7 @@ Una página para ver qué está haciendo ronin sin recorrer GitHub issue por iss
 
 - **Barra lateral: solo issues (#100).** Arriba, _Hoy_, _Corriendo ahora_, _En cola_ y las páginas propias, entre ellas _Despliegues_ (§18), solo para admins, que dice _en curso_ mientras corre el workflow de un release. Después, cada repo de ronin con:
   - **Sin buscar,** el trabajo pendiente: los trabajos de ronin del modelo (#501, B5; `items/works.ts`), aunque no haya corrido un agente, y los issues sobre los que ronin trabajó en los últimos 3 días (un pedido, una review del PR de una persona) mientras sigan abiertos. Uno cerrado (completado o no planeado, según `listRecentlyClosed`) sale de la lista salvo que sea el que está abierto en la ficha; se encuentra buscándolo por su número.
+  - **Donde solo se toma lo delegado** (`install.takes`, el modo personal), debajo del trabajo de cada repositorio va _Sin delegar en GitHub_ (`shell/sidebar/OpenIssues.tsx`): sus issues abiertos que no son de ronin, los 5 más nuevos y _Ver los N_. Salen de la misma lectura del repositorio; con el tracker en Linear o JIRA no aparecen, porque ahí se listan los de ese tracker.
   - **Buscando** (título, número, `ENG-n` o el número de un PR), o filtrando por un ciclo o un proyecto de Linear (15.13), todos los issues abiertos del repo (`listOpenIssues`, en la misma lectura cacheada).
 
   **Un trabajo se nombra por su clave** en el tablero: en GitHub Issues es `owner/repo#552`, así que su URL y sus corridas siguen como antes; en otro tracker lleva el workspace delante (`<workspace>/ENG-12`), porque dos workspaces pueden tener cada uno un ENG-12.
@@ -1033,7 +1034,7 @@ Cada repo de la barra lateral tiene un botón **+** que abre _Nuevo issue_: tít
 - **Desde el chat de un ítem (#1086):** como el **+** está en cada página, el chat de un ítem ofrece `issues.create` (`new-issue`) a quien tiene `acciones` en su repo (`offeredFor`). Es la tarjeta del chat del workspace (`issuesCard`), en el repo del ítem, y el servidor antepone «Sale de» con el ítem del chat (`checkItemIssue` en `chat/actions/workspace.ts`). Con `spec: true`, al crearlo empieza su spec y la tarjeta deja **Seguir en #N →**; el chat sigue siendo el del ítem. ronin lo propone solo cuando puede escribir «Lo que se busca».
 
 - **Cómo se crea:** en GitHub, a nombre de quien entró y con su cuenta de «Mis cuentas» (`createAs` del contrato de issues, como las acciones de 15.11). No pasa por Linear: con la sincronización bidireccional aparece allá solo, y el botón sigue andando si se deja Linear.
-- **Después de crearlo**, una de cuatro:
+- **Después de crearlo**, una de cuatro (en modo personal, _Delegar_, que viene elegida, o _Solo crearlo_):
   - **Solo crearlo.**
   - **Delegar:** el issue se crea y se delega como con la acción _Delegar_ (`delegateIssue`, en todos los modos desde B5c).
   - **Pedir `/spike <app>`** o **`/spec <app>`:** un comentario a nombre de la persona, con una de las apps del `ronin.app.json` del repo (`repoApps`, que el snapshot manda en `apps`; sin manifiesto, los dos van sin app) y una instrucción opcional. Le llega a ronin por su webhook, como uno escrito en GitHub.
@@ -1179,7 +1180,7 @@ Lo que agrupa issues en un tracker es un tipo propio, `project`, que no sabe de 
 
 #### 15.19 Importar del tracker (#1292)
 
-Lo que está en el tracker y no en ronin (un issue suelto o un proyecto entero) entra al modelo desde su página, con **Importar**, después de una revisión que confirma la persona. Nada se delega.
+Lo que está en el tracker y no en ronin (un issue suelto o un proyecto entero) entra al modelo desde su página, con **Importar**, después de una revisión que confirma la persona. Nada se delega. En modo personal, la cabecera de un issue ofrece _Delegar_, que lo adopta por sí mismo (`delegateIssue`), e _Importar_ queda en _Acciones_; con un pull request ya abierto, _Importar_ sigue siendo el primer paso (`useOwnActions`).
 
 - **El contrato:** `ProjectsRead.works(ref)` da todos los issues de un proyecto, enteros y por páginas (`get` da solo los primeros, sin su descripción). `ChangeContent.changeTexts(project, { first, since, state })` da lo que dice de sí mismo cada pull request, en cualquier estado o solo los abiertos, sin sus checks ni sus reviews.
 - **De qué issue es un pull request** (`domains/model/imports/match.ts`): la clave en la rama, no seguida de otro dígito, o en una línea que dice qué cierra (en inglés o en español; no cuentan una negación, un comentario HTML ni un bloque de código). En GitHub cuenta también lo que GitHub da como cierre, y en la rama solo `issue-12`. En otro lugar es una mención. Si nombra a varios, decide la rama y después el cierre; si ninguno alcanza, queda por decidir.
@@ -1817,6 +1818,7 @@ El engranaje junto a _ronin_, arriba de la barra lateral, abre `/ajustes/<secci�
 
 - **Tu cuenta**, para todos: _Perfil_ (nombre, correo, quién eres en el equipo de Linear y en el proyecto de JIRA de cada workspace, tema: `GET /api/settings` dice solo en qué workspaces se elige, con lo que hay en la base (`trackerPlaces` en `domains/workspaces/tracker-people.ts`), y las personas se piden aparte, por workspace, en `GET /api/settings/profile/people`: la lista del equipo, o las que encuentra la búsqueda en un proyecto de JIRA sin equipo. Guardado en `users.linear` y `users.jira` por slug; en Linear, o por repo donde el workspace no eligió equipo; lo elegido antes por repo vale hasta que se elige en el workspace, #713) y _Notificaciones_ (19.5).
 - **Administración**, solo admins: _General_, _Workspaces_ (19.14), con sus integraciones (19.13) y una entrada por workspace, _Usuarios_ (19.3, 19.4), _Repos_ (19.6) con una entrada por repo, _Previews_, _Instalación_ (19.7) y _Registro_ (19.8). Las direcciones de las secciones de antes (`integraciones`, `cuentas`, `agentes`, `conexiones`) llevan a la que las tiene ahora.
+- **Lo que es de un equipo** no aparece en una instalación de una persona (`install.people` en `one`): _Notificaciones_, _Usuarios_, el portal en _General_ y en _Instalación_, y las pestañas _Acceso_ y _Runners_ de un workspace. El secreto de los webhooks falta donde no se usan (`ajSections`, `lib/install.ts`).
 
 Cada campo se guarda al salir de él. Lo que ronin necesita del servidor (secretos, rutas, puertos, `RUNNER_ID`, `PREVIEW_PORT_RANGE`) solo se ve.
 

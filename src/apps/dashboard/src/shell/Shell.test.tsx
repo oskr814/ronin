@@ -407,6 +407,61 @@ describe('the shell, in React', () => {
     expect(page()).toBe('item');
   });
 
+  describe('where it only takes what is delegated', () => {
+    const issue = (number: number) => ({
+      id: `acme/web#${number}`,
+      repo: 'acme/web',
+      number,
+      kind: 'issue',
+      title: `Pendiente ${number}`,
+      status: 'open',
+      github: 'open',
+      runs: 0,
+      listed: false,
+    });
+    const personal = (items: unknown[]) => ({ ...SNAP, linear: [], install: { takes: 'delegated', people: 'one' }, items });
+    const listed = () => [...document.querySelectorAll('.tree .item[data-id]')].map((b) => b.getAttribute('data-id'));
+
+    it("lists GitHub's open issues under each repo's work, the newest first, and all of them when asked", async () => {
+      // Arrange
+      const closed = { ...issue(18), github: 'completed', runs: 1 };
+      snap = personal([...ITEMS, closed, ...[11, 12, 13, 14, 15, 16, 17].map(issue)]);
+
+      // Act
+      await open('/');
+      const few = listed();
+      fireEvent.click(screen.getByRole('button', { name: 'Ver los 7' }));
+      const all = listed();
+
+      // Assert
+      expect(few).toEqual(['acme/tienda#1', 'acme/tienda#2', 'acme/web#3', ...[17, 16, 15, 14, 13].map((n) => `acme/web#${n}`)]);
+      expect(all.slice(-2)).toEqual(['acme/web#12', 'acme/web#11']);
+      expect(screen.getByRole('button', { name: 'Ver menos' })).toBeTruthy();
+    });
+
+    it('keeps the one that is open among them, and says when a repo has none', async () => {
+      // Arrange
+      snap = personal([issue(11), issue(12)]);
+
+      // Act
+      await open('/');
+      fireEvent.click(screen.getByText('Pendiente 11'));
+
+      // Assert
+      await waitFor(() => expect(document.querySelector('.item[data-id="acme/web#11"]')?.getAttribute('aria-current')).toBe('true'));
+      expect(listed()).toEqual(['acme/web#12', 'acme/web#11']);
+      expect(document.querySelector('.tree .grp-empty')?.textContent).toBe('Ningún issue abierto.');
+    });
+  });
+
+  it('does not list them for a team: there they are assigned, and searched', async () => {
+    snap = { ...SNAP, items: [...ITEMS, { ...ITEMS[2], id: 'acme/web#9', number: 9, title: 'De otra persona', listed: false }] };
+
+    await open('/');
+
+    expect(screen.queryByText('De otra persona')).toBeNull();
+  });
+
   it('says no agent is working in Corriendo ahora when nothing runs, as En cola says it (#1237)', async () => {
     snap = { ...SNAP, items: ITEMS.map((item) => ({ ...item, status: item.status === 'running' ? 'open' : item.status })) };
     const { container } = await open('/');
@@ -836,13 +891,13 @@ describe('the shell, in React', () => {
     fireEvent.change(container.ownerDocument.getElementById('ni-title')!, { target: { value: 'El cupón no se aplica' } });
 
     const offered = [...container.ownerDocument.querySelectorAll<HTMLInputElement>('[name="ni-after"]')].map((input) => input.value);
-    fireEvent.click(container.ownerDocument.querySelector('[name="ni-after"][value="assign"]')!);
     const button = container.ownerDocument.getElementById('ni-yes')?.textContent;
     await act(async () => {
       fireEvent.click(container.ownerDocument.getElementById('ni-yes')!);
     });
 
-    expect(offered).toEqual(['none', 'assign']);
+    // Delegating it is chosen already.
+    expect(offered).toEqual(['assign', 'none']);
     expect(button).toBe('Crear y delegar');
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(JSON.parse(posts[0].body!)).toMatchObject({ after: 'assign' });

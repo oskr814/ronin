@@ -1,6 +1,7 @@
+import { ENV_FILE, useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useState } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
-import { useCommonWords, useShell } from '@apps/dashboard/src/shell/hooks.js';
+import { useCommonWords, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { Row, Sec, SectionLink, Source, useChange } from './parts.js';
 import { Backup } from './components/Backup.js';
 import { Version } from './components/Version/Version.js';
@@ -14,6 +15,9 @@ import type { Data } from './Settings.js';
 export function Installation({ data }: { data: Data }) {
   const shell = useShell();
   const change = useChange();
+  const onePerson = useOnePerson();
+  // Without webhooks nothing signs them: their secret isn't missing.
+  const webhooks = useSnapshot().install?.webhooks !== false;
   const [busy, setBusy] = useState(false);
   const c = data.connections;
   const testMail = async () => {
@@ -39,61 +43,70 @@ export function Installation({ data }: { data: Data }) {
     <>
       <h1>Instalación</h1>
       <p className="lead">
-        La versión instalada y lo que necesita de <code>.env</code> del servidor: aquí solo se ve si está. Con qué trabaja cada equipo (GitHub, Claude) está en
-        su <SectionLink to="workspaces">workspace</SectionLink>.
+        La versión instalada y lo que necesita de <code>{onePerson ? ENV_FILE.one : ENV_FILE.many}</code>
+        {onePerson ? '' : ' del servidor'}: aquí solo se ve si está. Con qué trabaja cada {onePerson ? 'workspace' : 'equipo'} (GitHub, Claude) está en{' '}
+        {onePerson ? 'su página, en ' : 'su '}
+        <SectionLink to="workspaces">{onePerson ? 'Workspaces' : 'workspace'}</SectionLink>.
       </p>
       <Version />
       <Backup />
       <Sec title="Credenciales">
         <Row
           label="Clave de las integraciones"
-          desc="Cifra las credenciales de las integraciones en la base. Perderla es volver a conectarlas todas: va en el respaldo de .env."
+          desc={`Cifra las credenciales de las integraciones en la base. Perderla es volver a conectarlas todas: va en el respaldo de ${onePerson ? ENV_FILE.one : ENV_FILE.many}.`}
           ctl={st(c.connectionsKey)}
           src={<Source name="RONIN_CONNECTIONS_KEY" />}
         />
       </Sec>
-      <Sec title="GitHub">
-        <Row label="Secreto de los webhooks" ctl={st(c.webhookSecret)} src={<Source name="WEBHOOK_SECRET" />} />
-      </Sec>
-      <Sec
-        title="Avisos"
-        lead="Opcional: el remitente de todos los correos, al equipo y al portal, en todos los workspaces. Sin él, los bloqueos se ven solo en el tablero."
-      >
-        <Row
-          label="Gmail"
-          desc="La cuenta con la que salen los correos."
-          ctl={<span className="aj-ro">{c.mail?.user || 'Sin configurar'}</span>}
-          src={
-            <>
-              {c.mail?.user && !c.mail.password ? <span className="bad">○ Falta la contraseña de aplicación</span> : null}
-              <Source name="GMAIL_USER / GMAIL_APP_PASSWORD" />
-            </>
-          }
-        />
-        {c.mail?.user ? (
+      {webhooks ? (
+        <Sec title="GitHub">
+          <Row label="Secreto de los webhooks" ctl={st(c.webhookSecret)} src={<Source name="WEBHOOK_SECRET" />} />
+        </Sec>
+      ) : null}
+      {onePerson ? null : (
+        <Sec
+          title="Avisos"
+          lead="Opcional: el remitente de todos los correos, al equipo y al portal, en todos los workspaces. Sin él, los bloqueos se ven solo en el tablero."
+        >
           <Row
-            label="Probar"
-            desc="Te manda un correo de prueba a ti, al de tu Perfil."
-            ctl={
-              <button className="btn-s" data-ajtestmail disabled={busy} onClick={() => void testMail()}>
-                {busy ? 'Mandando…' : 'Mandar prueba'}
-              </button>
+            label="Gmail"
+            desc="La cuenta con la que salen los correos."
+            ctl={<span className="aj-ro">{c.mail?.user || 'Sin configurar'}</span>}
+            src={
+              <>
+                {c.mail?.user && !c.mail.password ? <span className="bad">○ Falta la contraseña de aplicación</span> : null}
+                <Source name="GMAIL_USER / GMAIL_APP_PASSWORD" />
+              </>
             }
           />
-        ) : null}
-      </Sec>
+          {c.mail?.user ? (
+            <Row
+              label="Probar"
+              desc="Te manda un correo de prueba a ti, al de tu Perfil."
+              ctl={
+                <button className="btn-s" data-ajtestmail disabled={busy} onClick={() => void testMail()}>
+                  {busy ? 'Mandando…' : 'Mandar prueba'}
+                </button>
+              }
+            />
+          ) : null}
+        </Sec>
+      )}
       <Sec title="Sesiones">
         <Row
           label="Firma del tablero"
           desc="Cambiarla cierra todas las sesiones."
           ctl={st(c.sessions.dashboard)}
-          src={<Source name="DASHBOARD_SESSION_SECRET" />}
+          // One person's is made on the first start, and kept with the data.
+          src={onePerson ? undefined : <Source name="DASHBOARD_SESSION_SECRET" />}
         />
-        <Row
-          label="Firma del portal"
-          ctl={st(c.sessions.portal, 'Configurado', 'Falta: el portal está apagado')}
-          src={<Source name="PORTAL_SESSION_SECRET" />}
-        />
+        {onePerson ? null : (
+          <Row
+            label="Firma del portal"
+            ctl={st(c.sessions.portal, 'Configurado', 'Falta: el portal está apagado')}
+            src={<Source name="PORTAL_SESSION_SECRET" />}
+          />
+        )}
       </Sec>
     </>
   );

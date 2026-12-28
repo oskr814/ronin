@@ -9,6 +9,8 @@ El menú del workspace, arriba a la izquierda del tablero, abre **Ajustes** (`/a
 
 Cada ajuste vale lo que se guardó en el tablero o, si nadie lo cambió, el de por defecto de ronin: dice *Por defecto*, o *Cambiado en el tablero* con el de por defecto al lado y *Volver al de por defecto*. Estos ajustes ya no se leen de `.env`. Los secretos, rutas y puertos solo se ven: se cambian en `.env`.
 
+En [modo personal](/ronin/operar/modo-personal/) no aparece lo que es de un equipo: *Notificaciones*, *Usuarios*, el portal, los webhooks, ni las pestañas *Acceso* y *Runners* de cada workspace.
+
 ## Tu cuenta
 
 Para todos:
@@ -119,7 +121,7 @@ Si la versión nueva no arranca, la instalación vuelve sola a la anterior. Si l
 Una instalación puede atender a varios equipos, cada uno con su fuente de issues: por ejemplo, uno con JIRA y otro con Linear. Cada workspace tiene sus repositorios y elige sus [integraciones](#integraciones), también su GitHub ([#688](https://github.com/Oskr814/ronin/issues/688)): su propia GitHub App o su token, así un workspace puede atender los repositorios de una organización y otro los de otra. También en [modo personal](/ronin/operar/modo-personal/).
 
 - **La lista** tiene una tarjeta por workspace, con sus repositorios y si toma trabajo o qué le falta. Uno sin repositorios no tiene en qué trabajar. *Configurar ›* abre su página.
-- **Nuevo workspace:** un nombre y un slug, que sale del nombre y se usa en las direcciones y en la terminal (`--workspace`). Empieza vacío, con su GitHub sin configurar: hasta darle una App o un token, no toma trabajo.
+- **Nuevo workspace:** un nombre y un nombre corto (el *slug*), que sale del nombre y se usa en las direcciones y en la terminal (`--workspace`). Empieza vacío, con su GitHub sin configurar: hasta darle una App o un token, no toma trabajo.
 - **Mientras se conecta** un workspace que todavía no tuvo trabajos, *Hoy* dice qué paso sigue y lleva ahí con un recorrido por estas páginas. Sin el recorrido, una barra arriba de *Ajustes* dice qué falta y permite retomarlo. El aviso rojo «No se toma trabajo» es solo para uno que ya funcionaba y perdió una conexión.
 - **Los workspaces de antes** usan el GitHub del principal hasta que alguien configura el suyo. Su página lo dice, y al quitar o cambiar ahí la App o el token pasan a tener el suyo, sin tocar el del principal. Cambiar el GitHub del principal cambia el de los que todavía lo usan.
 - **Su página** (`/ajustes/workspaces/<slug>`) tiene seis pestañas:
@@ -240,7 +242,7 @@ Las credenciales son de la instalación: el token de GitHub o el de una cuenta d
 
 Después están las **conexiones** de Claude del workspace, cada una con su credencial. *Agregar una conexión* agrega una:
 
-- **Token de la suscripción:** la cuenta del workspace, con el token que da `docker compose exec ronin claude setup-token`. Hay una por workspace. Con una cuenta sin token (al actualizar una instalación), se pega el suyo. *Quitar* la saca del workspace y borra su token si ningún otro workspace la usa: para cambiar el token, se quita y se pega el nuevo. Ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
+- **Token de la suscripción:** la cuenta del workspace, con el token que da `docker compose exec ronin claude setup-token` (en modo personal, `scripts/local.sh claude-token`). Al pegarlo, ronin le pregunta a Claude si lo acepta: uno incompleto o vencido no se guarda. Hay una por workspace. Con una cuenta sin token (al actualizar una instalación), se pega el suyo. *Quitar* la saca del workspace y borra su token si ningún otro workspace la usa: para cambiar el token, se quita y se pega el nuevo. Ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
 - **Gateway:** un proxy compatible con la API de Anthropic, como LiteLLM, con su URL y su clave. Se pueden agregar varios, y en cada uno se elige cuáles de sus modelos se usan. Ver [Un gateway](/ronin/operar/gateway/).
 
 Cada conexión dice si es *Suscripción* o *Gateway*, y cuál es *Por defecto*. **Agente por defecto** elige la conexión que corre las tareas cuando nadie elige otra (ver Codex, abajo). Debajo, los **niveles** de cada conexión: qué modelo y esfuerzo es cada nivel, igual que en [Agente y modelos](#agente-y-modelos). Después, el plan y el uso de la cuenta (ver abajo).
