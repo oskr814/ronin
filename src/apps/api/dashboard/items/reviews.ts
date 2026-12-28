@@ -17,7 +17,7 @@ const SAID = { approved: 'approved', changes_requested: 'changes', commented: 'c
 type Said = Pick<ExternalChange, 'createdAt' | 'changedFiles' | 'reviews'>;
 
 const saidOf = (change: Said): PrReview['said'] =>
-  change.reviews.flatMap((r) => (r.author.login ? [{ name: r.author.login, state: SAID[r.state], at: r.at.toISOString() }] : []));
+  change.reviews.flatMap((r) => (r.author.login ? [{ name: r.author.login, state: SAID[r.state], at: r.at.toISOString(), sha: r.commitSha }] : []));
 
 export function prReviewOf(change: Said & Pick<ListedChange, 'reviewRequests'>): PrReview {
   return {
@@ -38,6 +38,23 @@ export function reviewAfter(listed: PrReview, change: Said): PrReview {
   return { createdAt: listed.createdAt, files: change.changedFiles, asked: listed.asked.filter((ask) => !answered(ask)), said };
 }
 
+// Asked again whoever asked for changes, before it's read again (optimistic.ts).
+export function reviewAskedAgain(review: PrReview, by: string, at: string): PrReview {
+  const waits = (name: string) => review.asked.some((a) => a.name !== null && sameLogin(a.name, name));
+  const again = review.said.filter((s) => s.state === 'changes' && !sameLogin(s.name, by) && !waits(s.name));
+
+  return { ...review, asked: [...review.asked, ...again.map((s) => ({ name: s.name, at }))] };
+}
+
+// Someone's review just sent, before it's read again.
+export function reviewSent(review: PrReview, by: string, state: 'approved' | 'changes', at: string, sha?: string): PrReview {
+  return {
+    ...review,
+    asked: review.asked.filter((a) => a.name === null || !sameLogin(a.name, by)),
+    said: [...review.said.filter((s) => !sameLogin(s.name, by)), { name: by, state, at, ...(sha ? { sha } : {}) }],
+  };
+}
+
 interface Row {
   // The dashboard's id of the pull request.
   id: string;
@@ -51,8 +68,10 @@ interface Row {
 export interface AskedReview extends Row {
   author: string;
   files: number;
-  // They had already reviewed it, and were asked again.
+  // They had already reviewed it, and were asked again; `moved`, with other
+  // commits since that review.
   again?: true;
+  moved?: true;
 }
 
 export interface OwnReview extends Row {
@@ -60,6 +79,8 @@ export interface OwnReview extends Row {
   state: 'changes' | 'waiting' | 'approved' | 'stale' | 'unasked';
   // Who asked for changes, whom it waits for or who approved it.
   who: string[];
+  // Whether it got other commits since they asked for changes.
+  moved?: boolean;
   // It waits for a team too, which a list doesn't name.
   team?: true;
 }
@@ -93,13 +114,17 @@ const rowOf = (repo: string, pr: Reviewed, since: string): Row => ({ id: `${repo
 
 const askedAt = (pr: Reviewed, ask: PrReview['asked'][number]) => ask.at ?? pr.review.createdAt;
 
+// Its head isn't the one they reviewed. A read kept from before doesn't say which.
+const movedSince = (pr: Reviewed, said: PrReview['said'][number]) => Boolean(said.sha && pr.headRefOid && said.sha !== pr.headRefOid);
+
 function askedOf(login: string, repo: string, pr: Reviewed): AskedReview[] {
   const ask = pr.review.asked.find((a) => a.name !== null && sameLogin(a.name, login));
   if (!ask) return [];
 
-  const again = pr.review.said.some((s) => sameLogin(s.name, login));
+  const mine = pr.review.said.find((s) => sameLogin(s.name, login));
+  const again = mine ? { again: true as const, ...(movedSince(pr, mine) ? { moved: true as const } : {}) } : {};
 
-  return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...(again ? { again: true as const } : {}) }];
+  return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...again }];
 }
 
 function ownOf(repo: string, pr: Reviewed): OwnReview {
@@ -117,7 +142,7 @@ function ownOf(repo: string, pr: Reviewed): OwnReview {
     );
 
   const changes = stands('changes');
-  if (changes.length) return by('changes', changes, earliest);
+  if (changes.length) return { ...by('changes', changes, earliest), moved: changes.every((s) => movedSince(pr, s)) };
 
   const approved = stands('approved');
   // As the rest of the dashboard says it: one approval may not be enough,

@@ -5,6 +5,7 @@ import type { Session } from '@domains/access/types.js';
 import { sameIdentity, type ExternalRef, type IdentityRef } from '@platform/integrations/contract/common.js';
 import type { DiffSpot, ReviewVerdict } from '@platform/integrations/contract/code-review.js';
 import { codeOf, personIdentity, type RepoCode } from '@platform/integrations/registry/code-of.js';
+import { justReminded, remindText, toRemind } from './remind.js';
 import { toAskAgain } from './reviewers.js';
 import type { Discussion, PrFiles, Wake } from './types.js';
 import { DomainError } from '@platform/errors.js';
@@ -49,8 +50,9 @@ export class DecisionError extends DomainError {}
 // `merge`: merged now, as the person (#1081), on the head they saw
 // (`headSha`; without it, the one last read).
 // `ask-again`: the review of whoever asked for changes, asked again as the person.
+// `remind`: a comment to whoever it still waits for, as the person.
 // `draft`, `ready`: back to a draft or out of it (#1198), as the person.
-export type Decision = 'approve' | 'merge' | 'adjust-line' | 'close' | 'notes' | 'ask-again' | 'draft' | 'ready';
+export type Decision = 'approve' | 'merge' | 'adjust-line' | 'close' | 'notes' | 'ask-again' | 'remind' | 'draft' | 'ready';
 
 export type NoteKind = 'comment' | 'change' | 'ask';
 interface Note {
@@ -255,6 +257,7 @@ export async function runDecision(
   if (!decidable(pr)) throw new DecisionError('esto es solo para los pull requests abiertos que no son borrador');
   if (body.decision === 'merge') return merge();
   if (body.decision === 'ask-again') return askAgain();
+  if (body.decision === 'remind') return remind();
   // Only approving, closing and the notes write as the person; the rest never reads their review.
   if (!PENDING_DECISIONS.includes(String(body.decision))) return decide(null, null, (write) => write);
   const code = await codeOf(repo);
@@ -285,6 +288,22 @@ export async function runDecision(
     log.info(`tablero: ${session.login} volvió a pedir la review de ${repo}#${prNumber} a ${people.join(', ')}`);
 
     return { url: pr.url };
+  }
+
+  async function remind(): Promise<{ url?: string }> {
+    const code = await codeOf(repo);
+    const as = await personIdentity(session.login, code);
+    const people = toRemind(pr, as.login);
+    if (!people.length) throw new DecisionError('ya no espera la review de nadie');
+
+    // Read now, not from the page that was kept: someone else may have just sent it.
+    const { comments } = await code.code.discussion(code.change(prNumber));
+    if (justReminded(comments, people)) throw new DecisionError('ya se envió un recordatorio en las últimas 24 horas');
+
+    const comment = await code.code.commentAs(code.change(prNumber), as, remindText(people));
+    log.info(`tablero: ${session.login} recordó la review de ${repo}#${prNumber} a ${people.join(', ')}`);
+
+    return comment.url ? { url: comment.url } : {};
   }
 
   // Their pending review stays as it was: merging doesn't send it.

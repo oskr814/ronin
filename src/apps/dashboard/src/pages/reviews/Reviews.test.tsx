@@ -28,7 +28,7 @@ const REVIEWS: ReviewsData = {
 };
 
 const show = (reviews: ReviewsData, me = 'ana', repos = [REPO]) =>
-  showPage(<Reviews />, { snap: { me, repos, items: [], previews: [], reviews } as unknown as Snapshot });
+  showPage(<Reviews />, { snap: { me, access: { admin: true, repos: [] }, repos, items: [], previews: [], reviews } as unknown as Snapshot });
 
 beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
 afterEach(() => {

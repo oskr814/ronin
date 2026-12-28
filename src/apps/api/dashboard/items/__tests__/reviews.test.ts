@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
-import { prReviewOf, reviewAfter, reviewsOf } from '../reviews.js';
+import { prReviewOf, reviewAfter, reviewAskedAgain, reviewSent, reviewsOf } from '../reviews.js';
 import { withSince } from '../reviewers.js';
 import type { OpenPr, PrReview, Reviewer } from '../types.js';
 
@@ -82,6 +82,55 @@ describe('whom their own wait for', () => {
     expect(oneMore).toMatchObject({ state: 'waiting', who: ['carla'] });
     expect(approved).toMatchObject({ state: 'approved', who: ['luis'] });
     expect(unasked).toMatchObject({ state: 'unasked', who: [] });
+  });
+});
+
+describe('commits since a review', () => {
+  const said = (state: 'changes' | 'commented', sha: string, name = 'luis'): PrReview['said'] => [{ name, state, at: ago(1), sha }];
+
+  it('says whether their own moved since the changes were asked for', () => {
+    const own = (sha: string) => read([pr(1, { said: said('changes', sha) }, { author: 'ana', headRefOid: 'nuevo' })]).own[0];
+
+    expect(own('viejo')).toMatchObject({ state: 'changes', moved: true });
+    expect(own('nuevo')).toMatchObject({ state: 'changes', moved: false });
+  });
+
+  it('says it to who was asked again too', () => {
+    const asked = (sha: string) =>
+      read([pr(1, { asked: [{ name: 'ana', at: ago(0) }], said: said('commented', sha, 'ana') }, { headRefOid: 'nuevo' })]).asked[0];
+
+    expect(asked('viejo')).toMatchObject({ again: true, moved: true });
+    expect(asked('nuevo')?.moved).toBeUndefined();
+  });
+});
+
+describe('what was just done, before it is read again', () => {
+  const changes: PrReview['said'] = [{ name: 'luis', state: 'changes', at: ago(1), sha: 'a' }];
+
+  it('waits for whoever was asked again, once', () => {
+    const { review } = pr(1, { said: changes });
+
+    const once = reviewAskedAgain(review!, 'ana', ago(0));
+    const twice = reviewAskedAgain(once, 'ana', ago(0));
+
+    expect(once.asked).toEqual([{ name: 'luis', at: ago(0) }]);
+    expect(twice.asked).toHaveLength(1);
+    expect(read([pr(1, once, { author: 'ana' })]).own[0]).toMatchObject({ state: 'waiting', who: ['luis'] });
+  });
+
+  it('takes a review off who sent it', () => {
+    const { review } = pr(1, {
+      asked: [
+        { name: 'ana', at: ago(2) },
+        { name: null, at: null },
+      ],
+    });
+
+    const sent = reviewSent(review!, 'Ana', 'approved', ago(0), 'b');
+
+    expect(sent.asked).toEqual([{ name: null, at: null }]);
+    expect(sent.said).toEqual([{ name: 'Ana', state: 'approved', at: ago(0), sha: 'b' }]);
+    expect(read([pr(1, sent)]).asked).toEqual([]);
   });
 });
 

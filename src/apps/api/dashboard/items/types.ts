@@ -246,7 +246,7 @@ export interface PrReview {
   // `name`: null for a team.
   asked: Array<{ name: string | null; at: string | null }>;
   // The latest of each person.
-  said: Array<{ name: string; state: 'approved' | 'changes' | 'commented'; at: string }>;
+  said: Array<{ name: string; state: 'approved' | 'changes' | 'commented'; at: string; sha?: string }>;
 }
 
 export interface OpenIssue {

@@ -1,3 +1,4 @@
+import type { Icon, Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import type { Snapshot } from '@apps/dashboard/src/api.js';
 
 export type Reviews = NonNullable<Snapshot['reviews']>;
@@ -14,17 +15,23 @@ export function names(who: string[]): string {
 
 const people = (r: OwnReview) => names([...r.who, ...(r.team ? ['un equipo'] : [])]);
 
-// Where one's own pull request stands, and the dot it takes.
-export const OWN: Record<OwnReview['state'], { dot: string; text: (r: OwnReview) => string }> = {
-  changes: { dot: 'crit', text: (r) => `${people(r)} ${r.who.length > 1 ? 'solicitaron' : 'solicitó'} cambios` },
-  waiting: { dot: 'warn', text: (r) => `espera a ${people(r)}` },
-  approved: { dot: 'ok', text: (r) => (r.who.length ? `con la aprobación de ${people(r)}, falta el merge` : 'aprobado, falta el merge') },
-  stale: { dot: 'warn', text: () => 'falta aprobar los commits nuevos' },
-  unasked: { dot: '', text: () => 'sin review pedida' },
+// Where one's own pull request stands, and the mark it takes.
+export const OWN: Record<OwnReview['state'], { icon: Icon; tone: Tone; text: (r: OwnReview) => string }> = {
+  changes: {
+    icon: 'changes',
+    tone: 'crit',
+    text: (r) => `${people(r)} ${r.who.length > 1 ? 'solicitaron' : 'solicitó'} cambios${r.moved ? ' · con commits nuevos desde entonces' : ''}`,
+  },
+  waiting: { icon: 'waiting', tone: 'warn', text: (r) => `espera a ${people(r)}` },
+  approved: { icon: 'done', tone: 'ok', text: (r) => (r.who.length ? `con la aprobación de ${people(r)}, falta el merge` : 'aprobado, falta el merge') },
+  stale: { icon: 'waiting', tone: 'warn', text: () => 'falta aprobar los commits nuevos' },
+  unasked: { icon: 'waiting', tone: 'idle', text: () => 'sin review pedida' },
 };
 
 export const askedText = (r: AskedReview) =>
-  [`de ${r.author}`, r.again ? 'te la volvió a pedir' : '', `${r.files} ${r.files === 1 ? 'archivo' : 'archivos'}`].filter(Boolean).join(' · ');
+  [`de ${r.author}`, r.again ? `te la volvió a pedir${r.moved ? ', con commits nuevos' : ''}` : '', `${r.files} ${r.files === 1 ? 'archivo' : 'archivos'}`]
+    .filter(Boolean)
+    .join(' · ');
 
 // How many have waited more than a day: «1 lleva más de un día».
 export function lateText(asked: AskedReview[], now: number): string {

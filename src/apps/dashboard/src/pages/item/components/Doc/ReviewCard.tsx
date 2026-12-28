@@ -3,30 +3,16 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { CheckName } from '@apps/dashboard/src/lib/CheckName.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
+import { Mark, type Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import { ago, useNow } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
-import { CHECKED, checksOf, SAID, standingOf, type Icon, type Reviewer, type Tone } from './review-card.js';
+import { CHECKED, checksOf, SAID, standingOf, type Reviewer } from './review-card.js';
 
 // A pull request's review on its tab: where it stands with the step that
 // comes next, and under it its checks and its reviewers, one mark each. Open,
 // it names them all.
-
-const PATHS: Record<Icon, string> = {
-  changes: 'M6 3h9l4 4v14H6zM12.5 8v6M9.5 11h6M9.5 17.5h6',
-  waiting: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2',
-  done: 'M20 6 9 17l-5-5',
-  failed: 'M6 6l12 12M18 6 6 18',
-  commented: 'M4 5h16v11H10l-5 4v-4H4z',
-  run: 'M8 5l10 7-10 7z',
-};
-
-const Mark = ({ icon, tone }: { icon: Icon; tone: Tone }) => (
-  <svg className={`rv-mark ${tone}`} viewBox="0 0 24 24" aria-hidden="true">
-    <path d={PATHS[icon]} />
-  </svg>
-);
 
 const Face = ({ r }: { r: Reviewer }) =>
   r.team ? (

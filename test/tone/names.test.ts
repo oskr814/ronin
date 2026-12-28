@@ -10,6 +10,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 
 const WRITERS = [
   'src/apps/api/dashboard/items/new-issue.ts',
+  'src/apps/api/dashboard/items/remind.ts',
   'src/apps/api/tick/steps/approved-specs.ts',
   'src/domains/develop/auto-merge.ts',
   'src/domains/develop/autonomy/changes.ts',
