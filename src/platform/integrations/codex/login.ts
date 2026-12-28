@@ -2,6 +2,7 @@ import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
+import { callbackUrl, CodexCallbackError, deliverCallback, parseBrowserAuth } from './login-browser.js';
 import { codexEnv, spawnCodexProcess, type CodexProcessHandle } from './process.js';
 
 // A Codex account's login from Ajustes (#1019): `codex login --device-auth`
@@ -17,11 +18,18 @@ import { codexEnv, spawnCodexProcess, type CodexProcessHandle } from './process.
 //      https://auth.openai.com/codex/device
 //   2. Enter this one-time code (expires in 15 minutes)
 //      ABCD-EFGH1
+//
+// An organization can have those codes turned off: the other method is
+// `codex login`, whose answer the person pastes (login-browser.ts).
 
 export type CodexLoginStep = 'waiting' | 'done' | 'failed' | 'expired' | 'cancelled';
 
+// With a one-time code (--device-auth), or only the browser.
+export type CodexLoginMethod = 'code' | 'browser';
+
 export interface CodexLoginState {
   account: string;
+  method: CodexLoginMethod;
   step: CodexLoginStep;
   url?: string;
   code?: string;
@@ -91,6 +99,49 @@ export function cancelCodexLogin(account: string): CodexLoginState | null {
   return session.state;
 }
 
+// The address the browser ended at (method browser), given to codex: it ends
+// by itself after it, and the page sees how. Throws CodexCallbackError when
+// it can be pasted again.
+export async function answerCodexLogin(account: string, pasted: string): Promise<CodexLoginState | null> {
+  const session = sessions.get(account);
+  const { state } = session ?? {};
+  if (!session || !state || state.method !== 'browser') return null;
+  if (state.step !== 'waiting' || !state.url) return state;
+
+  const url = callbackUrl(state.url, pasted);
+  try {
+    await deliverCallback(url);
+  } catch (error) {
+    // codex may end before it answers: how it ended says more.
+    if (session.state.step === 'waiting' && session.child?.exitCode === null)
+      throw new CodexCallbackError(`No se pudo terminar el inicio de sesión: ${(error as Error).message}`);
+  }
+  return session.state;
+}
+
+// codex listens on one port of the machine, and a second login with the
+// browser takes it from the first: one account at a time.
+function refuseSecondBrowser(account: string): void {
+  const other = [...sessions.values()].find((s) => s.state.account !== account && s.state.method === 'browser' && s.state.step === 'waiting');
+  if (other) throw new Error(`hay otro inicio de sesión con el navegador en curso, el de la cuenta ${other.state.account}: termínalo o espera a que venza`);
+}
+
+// What codex said when it ended badly: its error, or its last lines.
+function lastWords(output: string): string {
+  const said = output.replace(ANSI, '').trim().split('\n');
+  const errors = said.filter((line) => /^error\b/i.test(line));
+
+  return (errors.length ? errors.slice(-1) : said.slice(-3)).join(' ').slice(0, 300);
+}
+
+// What the page shows, once codex printed it.
+function readAuth(method: CodexLoginMethod, output: string): { url: string; code?: string; expiresInMs: number } | null {
+  if (method === 'code') return parseDeviceAuth(output);
+
+  const url = parseBrowserAuth(output.replace(ANSI, ''));
+  return url ? { url, expiresInMs: DEFAULT_EXPIRY_MS } : null;
+}
+
 // The account's folder, as codex needs it: only its user reads it, and its
 // login goes to a file (the container has no keyring), as local.sh does.
 async function prepareHome(home: string): Promise<void> {
@@ -103,6 +154,8 @@ async function prepareHome(home: string): Promise<void> {
 export interface StartCodexLogin {
   command: string;
   account: string;
+  // 'code' unless it says otherwise.
+  method?: CodexLoginMethod;
   // The account's CODEX_HOME, where its auth.json goes.
   home: string;
   // Once codex wrote the login: the account connected where it was asked.
@@ -112,15 +165,18 @@ export interface StartCodexLogin {
   now?: () => Date;
 }
 
-// Starts it, or gives the one under way: answers once codex printed the
-// link and the code. Rejects when codex ends or says nothing before.
+// Starts it, or gives the one under way (with another method, that one is
+// cancelled): answers once codex printed the link, and the code. Rejects when codex ends or says nothing before.
 export async function startCodexLogin(opts: StartCodexLogin): Promise<CodexLoginState> {
+  const method = opts.method ?? 'code';
   const running = sessions.get(opts.account);
-  if (running?.state.step === 'waiting') return running.state;
+  if (running?.state.step === 'waiting' && running.state.method === method) return running.state;
+  if (method === 'browser') refuseSecondBrowser(opts.account);
+  cancelCodexLogin(opts.account);
 
   // Taken before anything is awaited: a second click finds it under way.
   const now = opts.now ?? (() => new Date());
-  const session: Session = { state: { account: opts.account, step: 'waiting', startedAt: now().toISOString() }, child: null, timer: null };
+  const session: Session = { state: { account: opts.account, method, step: 'waiting', startedAt: now().toISOString() }, child: null, timer: null };
   sessions.set(opts.account, session);
   try {
     await prepareHome(opts.home);
@@ -131,7 +187,12 @@ export async function startCodexLogin(opts: StartCodexLogin): Promise<CodexLogin
   if (session.state.step !== 'waiting') return session.state;
 
   const env = codexEnv(opts.baseEnv ?? process.env, { CODEX_HOME: opts.home }, true);
-  const child = spawnCodexProcess(opts.command, ['login', '--device-auth'], { cwd: opts.home, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const child = spawnCodexProcess(opts.command, method === 'code' ? ['login', '--device-auth'] : ['login'], {
+    cwd: opts.home,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true,
+  });
   session.child = child;
 
   return new Promise((resolve, reject) => {
@@ -144,19 +205,19 @@ export async function startCodexLogin(opts: StartCodexLogin): Promise<CodexLogin
     const startTimer = setTimeout(() => {
       if (shown) return;
       stop(session);
-      fail('codex no dio el código para iniciar sesión');
+      fail(method === 'code' ? 'codex no dio el código para iniciar sesión' : 'codex no dio el enlace para iniciar sesión');
     }, opts.startTimeoutMs ?? START_TIMEOUT_MS);
     const read = (chunk: Buffer) => {
       output += chunk.toString();
       if (shown) return;
 
-      const auth = parseDeviceAuth(output);
+      const auth = readAuth(method, output);
       if (!auth) return;
 
       shown = true;
       clearTimeout(startTimer);
       const expiresAt = new Date(now().getTime() + auth.expiresInMs);
-      session.state = { ...session.state, url: auth.url, code: auth.code, expiresAt: expiresAt.toISOString() };
+      session.state = { ...session.state, url: auth.url, ...(auth.code ? { code: auth.code } : {}), expiresAt: expiresAt.toISOString() };
       session.timer = setTimeout(() => {
         if (session.state.step !== 'waiting') return;
         session.state = { ...session.state, step: 'expired' };
@@ -177,7 +238,7 @@ export async function startCodexLogin(opts: StartCodexLogin): Promise<CodexLogin
       if (session.state.step !== 'waiting') return;
 
       if (code !== 0) {
-        const said = output.replace(ANSI, '').trim().split('\n').slice(-3).join(' ').slice(0, 300);
+        const said = lastWords(output);
         return fail(`codex terminó sin iniciar sesión (código ${code ?? '?'})${said ? `: ${said}` : ''}`);
       }
       void host()

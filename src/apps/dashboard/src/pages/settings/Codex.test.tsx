@@ -97,7 +97,7 @@ beforeEach(() => {
       if (path === '/api/settings/integrations') return json(INTEGRATIONS);
       if (path === '/api/settings/codex') return json({ accounts });
       if (path === '/api/settings/workspaces/default/codex/login') return json(login);
-      if (/^\/api\/settings\/codex\/[^/]+\/login(\/cancel)?$/.test(path)) return json(login);
+      if (/^\/api\/settings\/codex\/[^/]+\/login(\/cancel|\/callback)?$/.test(path)) return json(login);
       if (path === '/api/settings/codex/equipo/quota') return json({ accounts });
       if (path === '/api/settings/models') return json(models);
       if (path === '/api/settings/workspaces/default/models')
@@ -224,7 +224,34 @@ describe('Ajustes → a workspace → Codex (#1019)', () => {
     expect(link).toBe('https://auth.openai.com/codex/device');
     expect(expiry).toMatch(/Esperando… vence en 1[45]:\d\d/);
     await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Guardado: la cuenta default de Codex queda conectada a Northwind.'));
-    expect(calls[0]).toEqual({ path: '/api/settings/workspaces/default/codex/login', body: { account: 'default' } });
+    expect(calls[0]).toEqual({ path: '/api/settings/workspaces/default/codex/login', body: { account: 'default', method: 'code' } });
+  });
+
+  it('signs an account in without a code, with the address the browser ended at', async () => {
+    // Arrange
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const url = 'https://auth.openai.com/oauth/authorize?state=x';
+    const landed = 'http://127.0.0.1:1455/auth/callback?code=ac_ejemplo&state=x';
+    login = { account: 'default', method: 'browser', step: 'waiting', url, expiresAt: later(0.25), startedAt: '' };
+    const shell = show({ integration: 'codex' });
+
+    // Act
+    fireEvent.change(await screen.findByLabelText('Cómo iniciar sesión en Codex'), { target: { value: 'browser' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+    const link = (await screen.findByRole('link', { name: 'el inicio de sesión de OpenAI' })).getAttribute('href');
+    fireEvent.change(screen.getByLabelText('Dirección a la que llegó el navegador'), { target: { value: ` ${landed} ` } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    login = { ...login, step: 'done' };
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    // Assert
+    expect(link).toBe(url);
+    expect(calls).toEqual([
+      { path: '/api/settings/workspaces/default/codex/login', body: { account: 'default', method: 'browser' } },
+      { path: '/api/settings/codex/default/login/callback', body: { url: landed } },
+    ]);
+    await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Guardado: la cuenta default de Codex queda conectada a Northwind.'));
   });
 
   it('cancels a login under way', async () => {

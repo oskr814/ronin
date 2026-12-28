@@ -7,7 +7,8 @@ import { loginBack } from '@platform/agents/agent-login.js';
 import { quotaFor, quotaRecord } from '@platform/quotas/quotas.js';
 import { accountHome, CodexLoginMissingError } from '@platform/integrations/codex/home.js';
 import { codexPlanName, newAccountHome, readCodexAccount, readCodexAuth } from '@platform/integrations/codex/account.js';
-import { cancelCodexLogin, codexLogin, startCodexLogin, type CodexLoginState } from '@platform/integrations/codex/login.js';
+import { answerCodexLogin, cancelCodexLogin, codexLogin, startCodexLogin, type CodexLoginState } from '@platform/integrations/codex/login.js';
+import { CodexCallbackError } from '@platform/integrations/codex/login-browser.js';
 import { codexQuotaKey, recordCodexUsage, type CodexWindow } from '@platform/integrations/codex/quota.js';
 import { listWorkspaces, setWorkspaceAgent } from './workspaces.js';
 import { useCodexAgent } from './connections.js';
@@ -18,8 +19,10 @@ import { recordAgentModels } from '@platform/agents/agent-models.js';
 
 // Ajustes → a workspace → Codex (#1019), admins only:
 //   GET  /api/settings/codex                          the installation's Codex accounts: login, plan, windows
-//   POST /api/settings/workspaces/<slug>/codex/login  { account }: `codex login --device-auth` for it, into the workspace
+//   POST /api/settings/workspaces/<slug>/codex/login  { account, method? }: `codex login --device-auth` for it, into the workspace;
+//                                                     with method 'browser', `codex login`, for who can't use a code
 //   GET  /api/settings/codex/<account>/login          how that login is going
+//   POST /api/settings/codex/<account>/login/callback { url }: where the browser ended, with method 'browser'
 //   POST /api/settings/codex/<account>/login/cancel   stops it
 //   POST /api/settings/workspaces/<slug>/codex        { account }: an account already signed in, into the workspace
 //   POST /api/settings/workspaces/<slug>/codex/remove the workspace's Codex out: its other agent runs its tasks
@@ -143,10 +146,12 @@ async function refuseAnother(slug: string, account: string): Promise<void> {
     throw new SettingsError(`${w.name} ya tiene su cuenta de Codex (${current.account}): quítala antes de conectar otra`, { status: 409 });
 }
 
-// POST /workspaces/<slug>/codex/login: the link and the code, for the page to show.
+// POST /workspaces/<slug>/codex/login: the link, and the code, for the page to show.
 export async function startWorkspaceCodexLogin(login: string, slug: string, body: Record<string, unknown>): Promise<CodexLoginState> {
   const account = typeof body.account === 'string' ? body.account.trim() : '';
   if (!ACCOUNT.test(account)) throw new SettingsError(BAD_ACCOUNT);
+  const method = body.method ?? 'code';
+  if (method !== 'code' && method !== 'browser') throw new SettingsError('la forma de iniciar sesión es code o browser');
   requireProgram('codex');
   await refuseAnother(slug, account);
 
@@ -155,6 +160,7 @@ export async function startWorkspaceCodexLogin(login: string, slug: string, body
   const state = await startCodexLogin({
     command: config.codexCommand,
     account,
+    method,
     home: accountHome(codexHome),
     onDone: async () => {
       await intoWorkspace(login, slug, account, codexHome);
@@ -175,6 +181,21 @@ export async function startWorkspaceCodexLogin(login: string, slug: string, body
 export function codexLoginState(account: string): CodexLoginState {
   const state = codexLogin(account);
   if (!state) throw new SettingsError(`No hay un inicio de sesión de ${account} en curso.`, { status: 404 });
+
+  return state;
+}
+
+// POST /codex/<account>/login/callback: what was pasted has the login's
+// answer, so it's never logged nor kept.
+export async function answerWorkspaceCodexLogin(login: string, account: string, body: Record<string, unknown>): Promise<CodexLoginState> {
+  const pasted = typeof body.url === 'string' ? body.url.trim() : '';
+  if (!pasted) throw new SettingsError('Falta la dirección a la que llegó el navegador.');
+
+  const state = await answerCodexLogin(account, pasted).catch((error: Error) => {
+    throw error instanceof CodexCallbackError ? new SettingsError(error.message) : error;
+  });
+  if (!state) throw new SettingsError(`No hay un inicio de sesión de ${account} con el navegador en curso.`, { status: 404 });
+  log.info(`ajustes: ${login} pegó la dirección del inicio de sesión de la cuenta de Codex ${account}`);
 
   return state;
 }

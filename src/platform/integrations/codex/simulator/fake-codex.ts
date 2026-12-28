@@ -40,7 +40,9 @@ export interface FakeCodexScenario {
   rateLimits?: unknown;
   // login --device-auth: what it prints, how long it waits for the browser,
   // and how it ends; with code 0 it leaves `auth` as the account's auth.json.
-  login?: { stdout: string[]; waitMs?: number; exitCode?: number; auth?: unknown };
+  // `browser`: as `codex login`, it waits for the browser on a port of its own
+  // instead, and ends as the real one: once /success is asked for.
+  login?: { stdout: string[]; waitMs?: number; exitCode?: number; auth?: unknown; browser?: boolean };
 }
 
 export interface FakeCodexCall {
@@ -126,6 +128,28 @@ if (process.argv[2] === 'app-server') {
 } else if (process.argv[2] === 'login') {
   record('');
   const login = scenario.login ?? { stdout: [] };
+  if (login.browser) {
+    const state = 'estado-' + process.pid;
+    const server = require('node:http').createServer((req, res) => {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      const answer = (status, headers, then) => { res.writeHead(status, { connection: 'close', ...headers }); res.end('', then); };
+      if (url.pathname === '/success') return answer(200, {}, () => process.exit(0));
+      if (url.pathname !== '/auth/callback') return answer(404, {});
+      if (url.searchParams.get('state') !== state) return answer(400, {});
+      if (!url.searchParams.get('code')) {
+        process.stderr.write('Error logging in: Sign-in failed: ' + url.searchParams.get('error_description') + '\\n');
+        return answer(200, {}, () => process.exit(1));
+      }
+      fs.writeFileSync(path.join(home, 'auth.json'), JSON.stringify(login.auth ?? {}));
+      answer(302, { location: 'http://127.0.0.1:' + server.address().port + '/success?id_token=x' });
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const back = 'http://127.0.0.1:' + server.address().port + '/auth/callback';
+      process.stderr.write('Starting local login server on http://localhost:' + server.address().port + '.\\nIf your browser did not open, navigate to this URL to authenticate:\\n\\n');
+      process.stderr.write('https://auth.openai.com/oauth/authorize?response_type=code&redirect_uri=' + encodeURIComponent(back) + '&state=' + state + '\\n\\nOn a remote or headless machine? Use codex login --device-auth instead.\\n');
+    });
+    return;
+  }
   for (const line of login.stdout) process.stdout.write(line + '\\n');
   setTimeout(() => {
     const code = login.exitCode ?? 0;

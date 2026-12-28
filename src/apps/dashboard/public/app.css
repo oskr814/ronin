@@ -15507,6 +15507,11 @@ select.cv-pill {
   flex-wrap: wrap;
   margin-top: var(--s-2);
 }
+.cx-code .cx-url {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
+}
 .cx-code b.mono {
   font:
     600 22px 'JetBrains Mono',
