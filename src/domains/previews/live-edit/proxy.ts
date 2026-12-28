@@ -5,6 +5,7 @@ import { connect } from 'node:net';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { log } from '@platform/logger.js';
+import { answerWorker, asksForWorker } from './no-service-worker.js';
 import type { LiveRole } from './types.js';
 
 // The proxy in front of a preview's dev server (#752), with the chat over
@@ -18,6 +19,7 @@ import type { LiveRole } from './types.js';
 //                       leaves a cookie of the chat and goes to the app.
 //   /__ronin/…          the chat (its page, built by Vite into
 //                       dist/public/live) and its API, only with that cookie.
+//   a service worker    never the app's: one that removes itself.
 //
 // With the cookie, the app's HTML pages get one script (loader.js), which
 // puts the chat in an iframe over the page and lets the person point at an
@@ -111,6 +113,10 @@ export function createLiveProxy(opts: LiveProxyOptions): Server {
       const url = new URL(req.url ?? '/', 'http://preview');
       if (url.pathname.startsWith(PREFIX)) {
         await ours(req, res, url);
+        return;
+      }
+      if (asksForWorker(req)) {
+        answerWorker(res);
         return;
       }
       forward(req, res, viewerOf(req) !== null);

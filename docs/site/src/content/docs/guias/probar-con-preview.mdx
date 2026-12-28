@@ -159,6 +159,7 @@ Lo que conviene saber:
 - **Un pedido cuenta como uso:** la hora de la preview vuelve a correr desde ahí, así que no se pausa mientras alguien trabaja en ella. Cuando se pausa o se baja, el chat se va con ella, y vuelve cuando se reanuda.
 - **El agente es el del chat,** con su modelo y su esfuerzo (la tarea `chat` en [Ajustes](/ronin/operar/ajustes/)), y ronin hace el commit de cada pedido.
 - **Los cambios esperan** a que su dueño los envíe o los descarte, sin límite de tiempo. Si una corrida de ronin necesita el pull request, pasan a una rama aparte, la del pull request con `-vivo` al final, y su dueño los trae de vuelta o los descarta después.
+- **La aplicación no instala su service worker** en la preview: guardaría páginas viejas y taparía el chat. Lo que depende de él, como abrirla sin conexión o las notificaciones push, no se puede probar aquí.
 - **Los pull requests que vienen de un fork** no tienen chat: su código no corre aquí.
 - **Cambios que quedaron de una sesión en vivo anterior** (de antes de que el chat pasara al compañero) siguen en el panel de la preview hasta que su dueño los aplica al pull request o los descarta.
 - **Necesita la base de datos de ronin.** Con un dev server que recarga solo cuando cambian los archivos (Vite, Next.js y casi todos lo hacen), los cambios se ven sin reiniciar.
