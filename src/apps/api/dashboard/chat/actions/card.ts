@@ -36,7 +36,6 @@ const VERBS: Record<string, string> = {
   'close-issue': 'Cerrar',
   spike: 'Investigar',
   prototype: 'Prototipar',
-  explore: 'Explorar con el foco en',
 };
 
 // The ones done to the issue, not to its change.
@@ -52,7 +51,6 @@ const ON_ISSUE = new Set([
   'close-issue',
   'spike',
   'prototype',
-  'explore',
   'edit-issue',
 ]);
 
@@ -72,7 +70,6 @@ const TEXTS: Record<string, { field: string; label: string }> = {
   'close-issue': { field: 'reason', label: 'Motivo' },
   spike: { field: 'text', label: 'Qué investigar' },
   prototype: { field: 'text', label: 'Qué mostrar' },
-  explore: { field: 'text', label: 'En qué fijarse' },
 };
 
 // What the button says when it isn't the page's: a comment is published as is (#959).

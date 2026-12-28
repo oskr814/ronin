@@ -97,7 +97,7 @@ describe('buildItems — issues only (#100)', () => {
     expect(items.some((i) => i.id === 'acme/product#920')).toBe(false);
   });
 
-  it('keeps the exploration PR pinned, a PR without an issue unlisted and an issue ronin worked on listed while GitHub could not be read', () => {
+  it('keeps a PR without an issue unlisted and an issue ronin worked on listed while GitHub could not be read', () => {
     const items = buildItems(
       [REPO],
       [run({ runId: 'a', taskType: 'external-review', prNumber: 722 }), run({ runId: 'b', taskType: 'spike', issueNumber: 300 })],
@@ -105,14 +105,13 @@ describe('buildItems — issues only (#100)', () => {
         github({
           fetchedAt: '',
           error: 'GitHub no respondió',
-          prs: [pr({ number: 911, headRefName: 'ronin/exploration/2026-10-16' }), pr({ number: 722, headRefName: 'feat/scanner', author: 'oskr' })],
+          prs: [pr({ number: 722, headRefName: 'feat/scanner', author: 'oskr' })],
         }),
       ],
     );
-    expect(Object.fromEntries(items.map((i) => [i.id, [i.kind, i.listed, i.pinned ?? false]]))).toEqual({
-      'acme/product#911': ['pr', true, true],
-      'acme/product#722': ['pr', false, false],
-      'acme/product#300': ['issue', true, false],
+    expect(Object.fromEntries(items.map((i) => [i.id, [i.kind, i.listed]]))).toEqual({
+      'acme/product#722': ['pr', false],
+      'acme/product#300': ['issue', true],
     });
   });
 
@@ -426,11 +425,6 @@ describe('buildItems', () => {
       [2, 'blocked'],
       [1, 'waiting'],
     ]);
-  });
-
-  it('includes the open exploration PR', () => {
-    const [item] = buildItems([REPO], [], [github({ prs: [pr({ number: 878, title: 'Exploración', headRefName: 'ronin/exploration/2026-W42' })] })]);
-    expect(item).toMatchObject({ id: 'acme/product#878', kind: 'pr', status: 'waiting', note: 'pull request de exploración abierto' });
   });
 });
 

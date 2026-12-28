@@ -59,7 +59,7 @@ describe('Ajustes in personal mode', () => {
     show('perfil', TEAM);
     const team = ajSections();
 
-    expect(team.filter((sec) => !one.includes(sec))).toEqual(['notificaciones', 'usuarios', 'exploracion']);
+    expect(team.filter((sec) => !one.includes(sec))).toEqual(['notificaciones', 'usuarios']);
   });
 
   it('says in Perfil that approving works without another token, and nothing of a mail', async () => {

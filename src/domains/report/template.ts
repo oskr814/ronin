@@ -24,7 +24,6 @@ export const PAGES: Record<ReportPage, string> = {
   meetings: 'Reuniones',
   deploys: 'Despliegues',
   metrics: 'Métricas',
-  explorations: 'Exploraciones',
   settings: 'Ajustes',
   project: 'Proyecto',
 };

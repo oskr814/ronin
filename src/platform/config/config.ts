@@ -208,23 +208,9 @@ export const config = {
   // plus its workers, and three at once exhausted the account's session
   // limit (docs/DESIGN.md §4.1).
   externalReviewConcurrency: 2,
-  // Exploration (docs/DESIGN.md §11): how many functions one run tests, and
-  // how much of what it finds gets published — findings most severe first,
-  // ideas never in a finding's place. Their screenshots go to the product
-  // repo's evidence branch.
-  exploreFunctionsPerRun: 3,
-  exploreFindingsPerRun: 8,
-  exploreIdeasPerRun: 2,
-  explorePublishEvidence: true,
-  // Exploration's clock (timezone.ts): the night window, a run's date and
-  // its week. Logs and the rest of ronin keep the server's time.
-  exploreTimezone: 'America/Tegucigalpa' as string,
-  // When nightly exploration runs, in exploreTimezone ("HH:MM-HH:MM",
-  // may cross midnight). No new function starts after its end; one already
-  // running finishes. The quota it uses is the account's weekly limit too,
-  // so it's capped by exploreFunctionsPerNight, not "use everything".
-  exploreNightWindow: '01:00-06:00' as string,
-  exploreFunctionsPerNight: 3 as number,
+  // The team's clock (timezone.ts): the day a request, a tag or a quota
+  // counts in. Logs and the rest of ronin keep the server's time.
+  timezone: 'America/Tegucigalpa' as string,
   // /preview: after the base seeds, an agent prepares the data the PR needs
   // to be tried out (preview.ts). Off = just the app with its seeds.
   previewPrepareData: true as boolean,
@@ -246,7 +232,7 @@ export const config = {
   // up is paused.
   previewMaxPerWorkspace: 2 as number,
   // Apps up at once in the installation (#898, part 4): previews,
-  // prototypes, reproductions and explorations (domains/runtime/budget.ts).
+  // prototypes and reproductions (domains/runtime/budget.ts).
   // A preview pauses the oldest in its way; the rest wait their turn.
   appsMaxUp: 4 as number,
   // Sessions of the chat with ronin up at once in the installation (#1079,

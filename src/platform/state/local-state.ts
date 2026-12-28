@@ -193,18 +193,6 @@ export async function pruneInternalReviewedSha(openPrNumbers: number[]): Promise
   });
 }
 
-export async function getNightlyExploration(): Promise<Record<string, string>> {
-  return (await readLocalState()).nightlyExploration;
-}
-
-export async function setNightlyExploration(appName: string, night: string): Promise<void> {
-  return withLocalStateLock(async () => {
-    const state = await readLocalState();
-    state.nightlyExploration[appName] = night;
-    await writeLocalState(state);
-  });
-}
-
 export async function getAutoDeploy(): Promise<AutoDeployState | undefined> {
   return (await readLocalState()).autoDeploy;
 }

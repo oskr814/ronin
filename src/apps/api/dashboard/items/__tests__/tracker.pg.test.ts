@@ -14,9 +14,7 @@ vi.mock('@platform/integrations/registry/registry.js', () => ({
 }));
 
 const { workContext } = await import('@domains/model/work-context.js');
-const { delegateTrackerIssue, exploreTrackerIssue, forgetOpen, pageRepo, pendingRepo, pendingTrackerIssue, runPendingAction, trackerQueues } =
-  await import('../tracker.js');
-const { findWorkExplores } = await import('@domains/develop/spike.js');
+const { delegateTrackerIssue, forgetOpen, pageRepo, pendingRepo, pendingTrackerIssue, runPendingAction, trackerQueues } = await import('../tracker.js');
 const { adoptTrackerWork } = await import('@domains/model/tracker-work.js');
 const { saveProject } = await import('@domains/model/projects/store.js');
 const { placeWork } = await import('@domains/model/projects/links.js');
@@ -329,28 +327,5 @@ describe.skipIf(!TEST_DATABASE_URL)("a Linear team's issues in the dashboard", (
     expect(closed).toMatch(/ENG-1 está cerrado/);
     expect(other).toMatch(/no es de ese workspace/);
     expect(await db.selectFrom('works').select('id').execute()).toEqual([]);
-  });
-
-  // #501, B7e: an /explore with one of the team's issues as its focus.
-  it('asks to explore an app with an issue as its focus: its work, not delegated, and the candidate the tick launches, once', async () => {
-    const total = sim.createIssue(team, { title: 'El total', description: 'Que sume el IVA' });
-
-    const asked = await exploreTrackerIssue(entry, 'default', total.id, 'ana', { app: 'tienda', text: 'Sobre todo en el teléfono' });
-    const again = await exploreTrackerIssue(entry, 'default', total.id, 'ana', { app: 'tienda' });
-    const explores = await findWorkExplores(REPO);
-
-    expect(asked).toMatchObject({ key: 'ENG-1', existing: false });
-    expect(again.command.id).toBe(asked.command.id);
-    expect(await db.selectFrom('works').select(['origin', 'state']).executeTakeFirstOrThrow()).toEqual({ origin: 'assigned', state: 'new' });
-    expect(asked.command).toMatchObject({ repo: REPO, number: null, workId: asked.workId, kind: 'explore', status: 'queued' });
-    expect(explores).toEqual([
-      {
-        issueNumber: null,
-        work: { key: 'ENG-1', ref: { connectionId: conn, kind: 'work', id: total.id }, text: 'Sobre todo en el teléfono' },
-        appName: 'tienda',
-        trigger: [expect.objectContaining({ id: Number(asked.command.id), kind: 'command', authorLogin: 'ana' })],
-      },
-    ]);
-    expect(await findWorkExplores('contoso/contoso')).toEqual([]);
   });
 });

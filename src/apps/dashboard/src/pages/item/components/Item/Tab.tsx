@@ -5,8 +5,6 @@ import { Skeleton } from '@apps/dashboard/src/lib/runs.js';
 import { wholeOf } from '@apps/dashboard/src/shell/state.js';
 import { lazyNamed } from '@apps/dashboard/src/shell/lazy.js';
 import { DocPage } from '@apps/dashboard/src/pages/item/Doc.js';
-import type { FichaKeys } from '@apps/dashboard/src/pages/item/Fichas.js';
-import type { FichaAsked } from '@apps/dashboard/src/pages/item/findingCards.js';
 import type { FilesKeys } from '@apps/dashboard/src/pages/item/files/Files.js';
 import { chooseRun, forgetRun, settleRun, useRunSource } from '@apps/dashboard/src/pages/item/files/run-source.js';
 import { useFilesSource } from '@apps/dashboard/src/pages/item/files/SourceSwitch.js';
@@ -23,15 +21,12 @@ import { showsReviewCard } from '../Doc/review-card.js';
 import { DocBar } from './DocBar.js';
 import { ClosedLinked, LinkedPrList, LinkedPrTab } from './LinkedPrs.js';
 
-// Archivos, the fichas and an exploration's tabs, each when it's first shown (#504).
+// Archivos, when it's first shown (#504).
 const Files = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/Files.js'), 'Files');
 const LiveFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/LiveFiles.js'), 'LiveFiles');
 const RunFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/RunFiles.js'), 'RunFiles');
 const SpecFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/SpecFiles.js'), 'SpecFiles');
 const CommitFiles = lazyNamed(() => import('@apps/dashboard/src/pages/item/files/CommitFiles.js'), 'CommitFiles');
-const Fichas = lazyNamed(() => import('@apps/dashboard/src/pages/item/Fichas.js'), 'Fichas');
-const ExplorationInventory = lazyNamed(() => import('@apps/dashboard/src/pages/explorations/Inventory.js'), 'ExplorationInventory');
-const ExplorationRuns = lazyNamed(() => import('@apps/dashboard/src/pages/explorations/Runs.js'), 'ExplorationRuns');
 
 // The tab shown, under its row.
 export function Tab({
@@ -39,8 +34,6 @@ export function Tab({
   files,
   review,
   keys,
-  ask,
-  fichaKeys,
   cancel,
   pick,
   headNext,
@@ -49,8 +42,6 @@ export function Tab({
   files: UseQueryResult<FilesRead>;
   review: Review;
   keys: MutableRefObject<FilesKeys | null>;
-  ask: (asked: FichaAsked) => void;
-  fichaKeys: FichaKeys;
   // Cancelar la corrida, in Corridas (#1192).
   cancel?: Action;
   pick: (action: Action) => void;
@@ -119,32 +110,14 @@ export function Tab({
   else if (cur === 'files' && source === 'live') body = <LiveFiles item={v.item} prCount={v.files.data?.count ?? d.pr?.changedFiles ?? null} />;
   else if (cur === 'files' && commit && commits.data) body = <CommitFiles item={v.item} view={commits.data} refName={commit} />;
   else if (cur === 'files') body = changes;
-  else if (cur === 'fichas')
-    body = (
-      <Suspense key={cur} fallback={loading}>
-        <Fichas v={v} ask={ask} keys={fichaKeys} />
-      </Suspense>
-    );
-  else if (cur === 'corridas' && !v.exploration && v.view === 'tx') body = <Transcript v={v} tab cancel={cancel} pick={pick} />;
-  else if (cur === 'corridas' && !v.exploration)
+  else if (cur === 'corridas' && v.view === 'tx') body = <Transcript v={v} tab cancel={cancel} pick={pick} />;
+  else if (cur === 'corridas')
     body = (
       <div className="doc" id="doc" key={cur}>
         <History v={v} tab />
       </div>
     );
-  else if ((cur === 'corridas' || cur === 'inventario') && v.exploration) {
-    const { repo, app } = v.exploration;
-    body = (
-      <div className="doc" id="doc" key={cur}>
-        {cur === 'corridas' && v.runs?.length ? <History v={v} tab /> : null}
-        <div className="xpl-doc">
-          <Suspense fallback={<Skeleton kind="list" />}>
-            {cur === 'corridas' ? <ExplorationRuns repo={repo} app={app} /> : <ExplorationInventory repo={repo} app={app} />}
-          </Suspense>
-        </div>
-      </div>
-    );
-  } else if (cur === 'prs' || cur.startsWith('pr:')) {
+  else if (cur === 'prs' || cur.startsWith('pr:')) {
     // The changes linked by hand (#956): one in its tab, or the list of them.
     const linked = d.linked ?? [];
     const one = linked.find((p) => `pr:${p.number}` === cur);

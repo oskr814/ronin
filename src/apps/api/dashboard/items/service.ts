@@ -6,11 +6,9 @@
 //
 // By what it reads: service/snapshot.ts (the sidebar, the status bar and
 // Hoy), service/context.ts (an item by its id, with what GitHub and ronin
-// have on it), service/detail.ts (its page) and service/exploration.ts (an
-// exploration PR's findings).
+// have on it) and service/detail.ts (its page).
 
 export { forgetReadiness, snapshot, todayWithCycles, visibleQuotas, warmDashboard } from './service/snapshot.js';
 export { filesContext, issueOfItem, itemContext, itemRef, prOfItem, warmFiles, workRef } from './service/context.js';
 export { actionsOf, detail, mustOffer, offeredTo, type Viewer } from './service/detail.js';
 export { lookAt } from './service/look.js';
-export { exploration, explorationContext, explorationPedidos } from './service/exploration.js';

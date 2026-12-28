@@ -82,8 +82,6 @@ describe('values', () => {
       'metrics.enabled',
       'requests.inDashboard',
       'explore.timezone',
-      'explore.nightWindow',
-      'explore.functionsPerNight',
       'preview.prepareData',
       'preview.prepareDataAlways',
       'preview.ttlMinutes',

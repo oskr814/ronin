@@ -185,7 +185,7 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
       async (c) => {
         const request = c.get('request');
         const { decision, text, priority: given } = c.req.valid('json');
-        const priority = decision === 'aprobar' ? parsePriority(given, dayIn(new Date(), appConfig.exploreTimezone)) : undefined;
+        const priority = decision === 'aprobar' ? parsePriority(given, dayIn(new Date(), appConfig.timezone)) : undefined;
         if (priority) {
           const limit = config.priorityDailyLimit;
           if (limit <= 0) throw new RequestError('Marcar pedidos como prioritarios no está habilitado.');

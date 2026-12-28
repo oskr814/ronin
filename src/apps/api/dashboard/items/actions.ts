@@ -14,8 +14,8 @@
 // ready in the model, which the tick starts (discoverDelegatedIssues) and,
 // if what's asked isn't clear, asks on the issue before touching code
 // (B5c: in every mode, as personal mode did since #503). Or a /spike first,
-// on one of the repo's apps, a /spec that turns it into a spec in a draft
-// PR, or an /explore with the issue as its focus (#376). A work of ronin's
+// on one of the repo's apps, or a /spec that turns it into a spec in a draft
+// PR. A work of ronin's
 // is closed in the model, as done or discarded, and the tracker reflects
 // it; any other open issue, on GitHub as the person, as not planned. Either
 // with its reason as a comment first, where the dashboard comments.

@@ -2568,17 +2568,6 @@ select,
 .conv .kcur {
   scroll-margin-top: 12px;
 }
-.cm {
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--panel);
-  min-width: 0;
-}
-.cm.bot {
-  border-color: color-mix(in srgb, var(--hanko) 35%, var(--rule));
-}
-/* What was asked of ronin, among the comments (#659): ronin's color, and
-   the request's row as in the history. */
 /* A tab's conversation as a timeline (pages/item/Timeline.tsx): a node on
    a rail, the line of who did what, and what there is to read in one box,
    the same for every entry. One tone; only what needs someone (failed,
@@ -2777,109 +2766,13 @@ details.ev-box .tc {
 .ev.pending .ev-box {
   opacity: 0.75;
 }
-.cm header {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-3);
-  border-bottom: 1px solid var(--rule);
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.cm header b {
-  color: var(--ink);
-  font-weight: 600;
-}
-.cm header a {
-  color: var(--muted);
-  text-decoration: none;
-}
-.cm header a:hover {
-  text-decoration: underline;
-}
-.cm .md {
-  padding: var(--s-2) var(--s-3);
-}
-.cm header .chip {
-  margin-left: 2px;
-}
-.cm .md.clip {
-  max-height: 320px;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(#000 75%, transparent);
-  mask-image: linear-gradient(#000 75%, transparent);
-}
-.cm .more {
-  margin: 0 var(--s-3) var(--s-3);
-}
 /* Written here and on its way to GitHub (#368): in its place at once, quieter until GitHub has it. */
-.cm.pending {
-  border-style: dashed;
-  animation: rise-in 0.16s var(--ease-out) both;
-}
-.cm.pending .md,
-.cm.pending > p {
-  opacity: 0.75;
-}
-.cm.pending.note > p {
-  margin: 0;
-  padding: var(--s-2) var(--s-3);
-  font-size: 13px;
-  color: var(--ink-2);
-}
 .tc.sending {
   opacity: 0.75;
 }
 .head .decided.pending {
   border-style: dashed;
   color: var(--muted);
-}
-.cm.thread summary {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-2) var(--s-3);
-  cursor: pointer;
-  font-size: 12.5px;
-  color: var(--muted);
-  list-style: none;
-}
-.cm.thread summary::-webkit-details-marker {
-  display: none;
-}
-.cm.thread summary::before {
-  content: '▸';
-  color: var(--faint);
-}
-.cm.thread[open] summary::before {
-  content: '▾';
-}
-.cm.thread[open] summary {
-  border-bottom: 1px solid var(--rule);
-}
-.cm.thread .path {
-  font:
-    12px 'JetBrains Mono',
-    monospace;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.cm.thread .n {
-  margin-left: auto;
-  white-space: nowrap;
-}
-.cm.thread .who {
-  white-space: nowrap;
-}
-.cm .tc.reply {
-  border-top: 1px dashed var(--rule);
-}
-.cm .tc header {
-  border-bottom: 0;
-  padding-bottom: 0;
 }
 .back-ficha {
   color: var(--ink);
@@ -4566,9 +4459,6 @@ button.ghs:disabled {
   bottom: 40px;
 }
 
-/* reviewing an exploration PR (#93) */
-/* A page that takes the right column (Fichas, Archivos) leaves the chat
-   hidden (shell/state/chat.ts): shown, it goes over the page. */
 kbd {
   font:
     11px 'JetBrains Mono',
@@ -4595,13 +4485,6 @@ kbd {
   grid-template-columns: 300px minmax(0, 1fr);
   overflow: hidden;
 }
-.flist {
-  border-right: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--side);
-}
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -4611,22 +4494,6 @@ kbd {
 .filters .gap {
   width: 6px;
 }
-.fchip {
-  font-size: 12px;
-  padding: 2px var(--s-2);
-  border-radius: 999px;
-  border: 1px solid var(--rule);
-  color: var(--muted);
-}
-.fchip:hover {
-  color: var(--ink-2);
-}
-.fchip[aria-pressed='true'] {
-  background: var(--raise);
-  color: var(--ink);
-  border-color: var(--faint);
-}
-/* A finding that changes group moves its row (pages/item/Fichas.tsx): the list stays where it was, as when it was drawn again from scratch. */
 .frows {
   overflow: auto;
   flex: 1;
@@ -4637,134 +4504,6 @@ kbd {
   color: var(--muted);
   padding: var(--s-3);
   margin: 0;
-}
-.fgrp {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--s-3) var(--s-2) var(--s-1);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--faint);
-}
-.frow {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
-  gap: 2px var(--s-2);
-  width: 100%;
-  padding: var(--s-2) var(--s-2);
-  border-radius: 6px;
-  align-items: start;
-}
-.frow:hover {
-  background: var(--hover);
-}
-.frow[aria-current='true'] {
-  background: var(--raise);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.frow .tl {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-weight: 500;
-  line-height: 1.35;
-}
-.frow .sub {
-  grid-column: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: 11.5px;
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.frow .id {
-  font-family: 'JetBrains Mono', monospace;
-  color: var(--ink-2);
-}
-.frow.rej {
-  opacity: 0.7;
-}
-.vp {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-}
-.fruns {
-  padding: var(--s-2) var(--s-3);
-  border-top: 1px solid var(--rule);
-  font-size: 12px;
-  color: var(--muted);
-}
-.fruns a {
-  color: var(--run);
-  text-decoration: none;
-}
-.sev {
-  font:
-    10.5px/1.5 'JetBrains Mono',
-    monospace;
-  padding: 0 var(--s-1);
-  border-radius: 4px;
-  background: var(--hover);
-  color: var(--ink-2);
-}
-.sev.bug,
-.sev.bloquea {
-  background: var(--crit-bg);
-  color: var(--crit);
-}
-.sev.lenta,
-.sev.inconsistencia {
-  background: var(--warn-bg);
-  color: var(--warn);
-}
-.sev.pulido {
-  background: var(--hover);
-  color: var(--muted);
-}
-.fdetail {
-  overflow: auto;
-  min-height: 0;
-  overflow-anchor: none;
-}
-.fprog {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-3) 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.fprog-bar {
-  width: 90px;
-  height: 5px;
-  border-radius: 99px;
-  background: var(--raise);
-  overflow: hidden;
-}
-.fprog-bar i {
-  display: block;
-  height: 100%;
-  background: var(--ok);
-}
-.fnav .decide {
-  display: flex;
-  flex: none;
-  gap: var(--s-2);
-  align-items: center;
-  margin-right: auto;
-}
-.fnav .actions {
-  position: relative;
-}
-.fnav .menu.fmenu {
-  left: 0;
-  right: auto;
 }
 .only-m,
 .menu button.only-m {
@@ -4826,12 +4565,6 @@ kbd {
 .composer .cf .kbd-hint + .btn-s {
   margin-left: 0;
 }
-.dlg .quick-r {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  margin: calc(var(--s-1) * -1) 0 var(--s-3);
-}
 .dlg .check {
   display: flex;
   gap: var(--s-2);
@@ -4847,17 +4580,6 @@ kbd {
   display: block;
   color: var(--muted);
   font-size: 12px;
-}
-.dlg .xn-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-3);
-}
-@media (max-width: 760px) {
-  .dlg .xn-row {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
 }
 .dlg .sum {
   margin: 0 0 var(--s-3);
@@ -4920,120 +4642,8 @@ kbd {
   color: var(--muted);
   align-self: center;
 }
-.fwrap {
-  max-width: 1040px;
-  padding: var(--s-3) var(--s-6) var(--s-7);
-}
-.fnav {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  justify-content: flex-end;
-}
-.fnav .m {
-  font-size: 12px;
-  white-space: nowrap;
-  color: var(--muted);
-  margin-right: 2px;
-}
-.fnav .pill:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-.fnav .fback {
-  display: none;
-  margin-right: auto;
-}
-.fmeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-2) var(--s-3);
-  margin-top: var(--s-2);
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.fmeta .id {
-  font:
-    500 12.5px 'JetBrains Mono',
-    monospace;
-  color: var(--ink-2);
-}
-.fmeta .fgh {
-  margin-left: auto;
-}
-.ftitle {
-  margin: var(--s-2) 0 0;
-  font-size: 20px;
-  line-height: 1.3;
-  font-weight: 600;
-  max-width: 64ch;
-  overflow-wrap: anywhere;
-}
-.banner {
-  margin-top: var(--s-4);
-  border-radius: 8px;
-  padding: var(--s-2) var(--s-3);
-  font-size: 13px;
-  display: flex;
-  gap: var(--s-3);
-  align-items: flex-start;
-}
-.banner p {
-  margin: 2px 0 0;
-  color: var(--ink-2);
-}
-.banner a {
-  color: var(--run);
-}
-.banner.crit {
-  background: var(--crit-bg);
-}
-.banner.ok {
-  background: var(--ok-bg);
-}
-.banner.run {
-  background: var(--run-bg);
-}
-.fwrap h3 {
-  margin: 0 0 var(--s-1);
-  font-size: 11.5px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--faint);
-}
-.obs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-3);
-  margin-top: var(--s-4);
-}
-.obs > div {
-  background: var(--panel);
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: var(--s-3) var(--s-3);
-}
-.obs .exp {
-  border-color: color-mix(in srgb, var(--ok) 35%, var(--rule));
-}
 .compare {
   margin-top: var(--s-4);
-}
-.compare .ctop {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  margin-bottom: var(--s-2);
-}
-.compare .ctop h3 {
-  margin: 0;
-}
-.thumbs {
-  display: flex;
-  gap: var(--s-2);
-  margin-left: auto;
 }
 .thumb {
   width: 44px;
@@ -5131,24 +4741,6 @@ kbd {
   border-top: 1px solid var(--rule);
   line-height: 1.45;
 }
-.nodesp {
-  margin: var(--s-2) 0 0;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.prop {
-  margin-top: var(--s-4);
-  border-left: 3px solid var(--ok);
-  background: var(--panel);
-  border-radius: 0 8px 8px 0;
-  padding: var(--s-3) var(--s-4);
-}
-.prop h3 {
-  color: var(--ok);
-}
-.prop .md {
-  color: var(--ink);
-}
 details.sec {
   margin-top: var(--s-3);
   border: 1px solid var(--rule);
@@ -5195,26 +4787,6 @@ details.sec ol.in {
 details.sec li {
   margin: var(--s-1) 0;
 }
-.ev-row {
-  display: flex;
-  gap: var(--s-2);
-  margin: var(--s-2) 0;
-}
-.ev-row .k {
-  font:
-    11px/1.8 'JetBrains Mono',
-    monospace;
-  color: var(--muted);
-  flex: none;
-  width: 64px;
-}
-.ev-row .v {
-  font:
-    12px/1.6 'JetBrains Mono',
-    monospace;
-  color: var(--ink-2);
-  overflow-wrap: anywhere;
-}
 .diff {
   margin: 0;
   font:
@@ -5245,33 +4817,6 @@ details.sec li {
 .diff .f {
   color: var(--ink);
   font-weight: 500;
-}
-.fthread {
-  margin-top: var(--s-5);
-}
-.fthread h3 .m {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  color: var(--muted);
-  font-size: 12px;
-  margin-left: var(--s-2);
-}
-.fthread .cms {
-  display: grid;
-  gap: var(--s-3);
-  margin-top: var(--s-2);
-}
-.fthread .cm.reply {
-  margin-left: var(--s-6);
-}
-.fthread .note {
-  font-size: 12.5px;
-  color: var(--muted);
-  margin: var(--s-3) 0 0;
-}
-.fthread .note a {
-  color: var(--run);
 }
 .lightbox {
   position: fixed;
@@ -7046,15 +6591,7 @@ table.fdiff td.asked {
     display: block;
     overflow: visible;
   }
-  .doc.review.open .flist,
-  .doc.review:not(.open) .fdetail {
-    display: none;
-  }
-  .flist {
-    border-right: 0;
-  }
-  .frows,
-  .fdetail {
+  .frows {
     overflow: visible;
   }
   .doc.files {
@@ -7119,39 +6656,7 @@ table.fdiff td.asked {
   .dfoot > span.m {
     display: none;
   }
-  .fwrap {
-    padding: var(--s-3) var(--s-4) var(--s-6);
-  }
-  .fnav .fback {
-    display: flex;
-  }
-  .fnav {
-    flex-wrap: wrap;
-  }
-  .fnav .decide {
-    order: 3;
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-  }
-  /* On a phone (#446): approve, reject and the rest under ⋯, without the keys. */
-  .fnav .decide > .btn-s {
-    flex: 1;
-    justify-content: center;
-  }
-  .fnav .decide .hide-m,
-  .fnav .decide kbd {
-    display: none;
-  }
-  .fnav .decide .only-m {
-    display: inline;
-  }
-  .fnav .menu.fmenu {
-    left: auto;
-    right: 0;
-  }
-  .fnav .menu.fmenu button.only-m {
-    display: grid;
-  }
+  /* On a phone (#446): the head's buttons, without the keys. */
   .head .row .hide-m {
     display: none;
   }
@@ -7218,7 +6723,6 @@ table.fdiff td.asked {
   .composer .cf .kbd-hint {
     display: none;
   }
-  .obs,
   .pair {
     grid-template-columns: 1fr;
   }
@@ -7671,19 +7175,6 @@ button.brow:hover {
 }
 
 /* Sidebar of issues (#100) */
-.pin-ico {
-  width: 13px;
-  height: 13px;
-  margin-top: var(--s-1);
-  flex: none;
-  fill: none;
-  stroke: var(--run);
-  stroke-width: 1.8;
-  stroke-linejoin: round;
-}
-.item.pinned .t {
-  color: var(--ink);
-}
 .kid.hit {
   background: var(--run-bg);
   color: var(--ink);
@@ -7910,9 +7401,6 @@ button.brow:hover {
 @media (max-width: 760px) {
   .padm-t .hide-m {
     display: none;
-  }
-  .xpl-doc {
-    padding: var(--s-3) var(--s-4) var(--s-6);
   }
 }
 
@@ -9507,188 +8995,6 @@ button.brow:hover {
   border-radius: 10px;
   background: var(--panel);
   padding: var(--s-3) var(--s-3);
-}
-.xpl-empty {
-  max-width: 640px;
-}
-.xpl-empty + .xr-list,
-.xpl-empty + .pd-runview,
-.xpl-empty + .note,
-.xpl-empty + .empty,
-.xpl-empty + .xi-lead {
-  margin-top: var(--s-4);
-}
-.xpl-doc {
-  padding: var(--s-4) var(--s-5) var(--s-7);
-  max-width: 1100px;
-}
-.xr-list {
-  display: grid;
-  gap: var(--s-2);
-}
-.xr {
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--panel);
-  padding: var(--s-3) var(--s-3);
-  display: grid;
-  gap: var(--s-2);
-}
-.xr-h {
-  display: flex;
-  gap: var(--s-2);
-  align-items: center;
-  flex-wrap: wrap;
-}
-.xr-h .dot {
-  margin: 0;
-}
-.xr-h b {
-  font-weight: 600;
-}
-.xr-h .tag {
-  font-size: 11.5px;
-  padding: 0 var(--s-2);
-  border-radius: 4px;
-  background: var(--raise);
-  color: var(--ink-2);
-}
-.xr-h .m {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.xr-h .st {
-  margin-left: auto;
-  font:
-    12px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.xr-fns,
-.xr-ags {
-  display: flex;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-}
-.xr-fn {
-  font-size: 12px;
-  padding: 2px var(--s-2);
-  border-radius: 999px;
-  background: var(--raise);
-  color: var(--ink-2);
-}
-.xr-fn .m {
-  color: var(--muted);
-}
-.xr-fn.bad {
-  background: var(--crit-bg);
-  color: var(--crit);
-}
-.xr-fn.off {
-  color: var(--faint);
-}
-.xr-err {
-  font:
-    12px 'JetBrains Mono',
-    ui-monospace,
-    monospace;
-  color: var(--crit);
-}
-.xr-focus {
-  font-size: 12.5px;
-  color: var(--ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.xr-f {
-  display: flex;
-  gap: var(--s-1) var(--s-4);
-  flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-.xr-ag {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  font-size: 12px;
-  padding: 2px var(--s-2);
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  color: var(--ink-2);
-}
-.xr-ag .dot {
-  margin: 0;
-}
-.xr-ag .m {
-  color: var(--muted);
-}
-.xr-ag:hover {
-  background: var(--hover);
-}
-.xr-ag.cur {
-  border-color: var(--run);
-}
-.xi-lead {
-  margin: 0 0 var(--s-3);
-  color: var(--muted);
-  font-size: 12.5px;
-  max-width: 760px;
-}
-.xi-t tbody tr {
-  cursor: default;
-}
-.xi-t tr.dim td {
-  opacity: 0.55;
-}
-.xi-p {
-  font-size: 11px;
-  padding: 0 var(--s-2);
-  border-radius: 4px;
-  background: var(--raise);
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-.xi-p.hi {
-  background: var(--crit-bg);
-  color: var(--crit);
-}
-.xi-p.new {
-  background: var(--run-bg);
-  color: var(--run);
-}
-.xi-p.off {
-  color: var(--faint);
-}
-.xi-mx {
-  display: inline-flex;
-  gap: 2px;
-  margin-right: var(--s-2);
-  vertical-align: -1px;
-}
-.xi-mx i {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  background: var(--raise);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-.xi-mx i.on {
-  background: var(--ok);
-  box-shadow: none;
-}
-.xi-t .m {
-  color: var(--muted);
-  font-size: 12px;
-}
-.xpl-empty p {
-  margin: 0;
-  color: var(--ink-2);
 }
 .pd-card h3 {
   margin: 0 0 var(--s-2);
@@ -12289,22 +11595,6 @@ select.aj-in {
 }
 .pqs-sent a {
   color: var(--run);
-}
-
-.xn-fns {
-  max-height: 240px;
-  overflow: auto;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-  padding: var(--s-2) var(--s-3) 0;
-  margin: 0 0 var(--s-3);
-  background: var(--panel);
-}
-.xn-fns .check {
-  margin-bottom: var(--s-2);
-}
-.xn-fns code {
-  font-size: 11.5px;
 }
 /* What was asked of ronin from the tablero (#446, pages/item/Commands.tsx). */
 .cmds {
@@ -17116,19 +16406,16 @@ table.fdiff tr.inctx.flash td {
 /* Acciones on a phone: its menu opens at the whole width of the row it's in. */
 @media (max-width: 760px) {
   .aj-row,
-  .pd-now .acts,
-  .fnav {
+  .pd-now .acts {
     position: relative;
   }
   .aj-row .actions,
-  .pd-now .acts .actions,
-  .fnav .actions {
+  .pd-now .acts .actions {
     position: static;
   }
   .hbtns .actions .menu,
   .aj-row .actions .menu,
-  .pd-now .acts .actions .menu,
-  .fnav .menu.fmenu {
+  .pd-now .acts .actions .menu {
     left: 0;
     right: 0;
     width: auto;
@@ -17156,9 +16443,6 @@ table.fdiff tr.inctx.flash td {
   .gwm-foot,
   .dc-card .row {
     flex-wrap: wrap;
-  }
-  .quick-r .pill {
-    white-space: normal;
   }
   .gwm-foot .tot,
   .dthread .treply {

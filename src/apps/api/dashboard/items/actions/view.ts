@@ -44,7 +44,7 @@ export const READ_ONLY_ISSUE = 'Ese issue es de GitHub y no del tracker de este 
 // /preview parser reads the lines after the command too). The answer that
 // unblocks an issue is just the answer, and so is the context that goes
 // with an assignment: a mention there would also be read as a request. A
-// /spike, /spec or /explore takes its app and instruction on one line, as
+// /spike or a /spec takes its app and instruction on one line, as
 // "Nuevo issue" writes them.
 export function actionComment(action: Pick<ActionView, 'id' | 'command'>, text?: string, app?: string): string {
   if (['unblock', 'assign', 'close-issue', 'finish-work', 'discard-work'].includes(action.id)) return text ?? '';

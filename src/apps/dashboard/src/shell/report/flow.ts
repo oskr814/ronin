@@ -20,8 +20,6 @@ const PAGE: Partial<Record<NonNullable<Page>, ReportPage>> = {
   reunion: 'meetings',
   despliegues: 'deploys',
   metricas: 'metrics',
-  exploraciones: 'explorations',
-  exploracion: 'explorations',
   ajustes: 'settings',
   proyecto: 'project',
 };

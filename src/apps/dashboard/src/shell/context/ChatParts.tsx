@@ -4,7 +4,7 @@ import type { ChatPartRead, ChatPartView, ChatThreadView } from '@apps/api/dashb
 import { partKey, readChatPart } from '@apps/dashboard/src/lib/chat/api.js';
 import { Md } from '@apps/dashboard/src/lib/markdown.js';
 import { useKnownItem, useShell, useWords } from '../hooks.js';
-import { itemPath } from '../state/explorations.js';
+import { itemPath } from '../state/paths.js';
 import { PartIcon, refOf } from './Where.js';
 
 // The spec and its parts that closed, at the start of its chat (#1209), and

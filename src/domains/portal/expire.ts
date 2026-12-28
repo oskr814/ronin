@@ -82,7 +82,7 @@ async function remind(n: number, seen: Expiry, now: Date): Promise<void> {
   if (!reminded) return;
   const user = await getUser(reminded.userId);
   log.info(`portal: recordatorio a la persona del pedido P-${n}`);
-  if (user) await sendPortalMails(reminded, [reminderMail(reminded, user, config.portal.url, expiry(reminded, now)!.expiresAt, config.exploreTimezone)]);
+  if (user) await sendPortalMails(reminded, [reminderMail(reminded, user, config.portal.url, expiry(reminded, now)!.expiresAt, config.timezone)]);
 }
 
 async function expire(n: number, seen: Expiry, now: Date): Promise<void> {

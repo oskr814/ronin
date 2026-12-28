@@ -1,7 +1,4 @@
 {
-  "notes": [
-    "Sin exploración: en src/domains/explorations/ no hay una función que cree una sin agente (una exploración es el pull request que abre su corrida)."
-  ],
   "repo": {
     "fullName": "northwind/shoppingcart",
     "requiredApprovals": 1,

@@ -7,7 +7,6 @@ import { workspaceRef, workspaceRefs } from '@domains/workspaces/manage.js';
 import { accessRoutes } from '@domains/access/routes.js';
 import { autonomyRoutes } from '@domains/develop/autonomy/routes.js';
 import { deployRoutes } from '@domains/deploys/routes.js';
-import { explorationRoutes } from '@apps/api/dashboard/explorations.js';
 import { boardRoutes, itemsRoutes } from '@apps/api/dashboard/items/routes.js';
 import { meetingsRoutes } from '@domains/meetings/routes.js';
 import { metricsRoutes } from '@domains/metrics/routes.js';
@@ -49,7 +48,6 @@ export const dashboardApp = new Hono<DashboardEnv>()
   .route('/api/meetings', meetingsRoutes())
   .route('/api/deploys', deployRoutes())
   .route('/api/metrics', metricsRoutes())
-  .route('/api/explorations', explorationRoutes())
   .route('/api/settings', runnersRoutes())
   .route('/api/settings', settingsRoutes())
   .route('/api/settings', autonomyRoutes())

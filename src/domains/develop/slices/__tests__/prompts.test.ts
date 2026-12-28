@@ -315,7 +315,6 @@ describe('sliceTask — implementing with the skill (#257)', () => {
     expect(task.prompt).toContain('status "done"');
     expect(task.prompt).toContain('waitingFor "answer"');
     expect(task.prompt).toContain('Nunca comentes en el issue');
-    expect(task.prompt).toContain('"ronin-ficha:"');
     expect(task.prompt).toContain('/antes-<n>.<ext>');
   });
 

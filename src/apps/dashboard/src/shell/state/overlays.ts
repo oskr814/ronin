@@ -136,17 +136,3 @@ export async function sendNewIssue() {
     changed();
   }
 }
-
-// Explorar ahora (pages/explorations/ExploreNow.tsx), open on its own: the
-// app's page and its exploration PR's head open it.
-export function openExploreNow(repo: string, app: string) {
-  if (S.xnow) return;
-  S.xnow = { repo, app };
-  changed();
-}
-
-export function closeExploreNow() {
-  if (!S.xnow) return;
-  S.xnow = null;
-  changed();
-}

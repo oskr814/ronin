@@ -19,7 +19,6 @@ import { forgetWorkspaces } from '@domains/access/workspace-scope.js';
 import { firstSteps, workedSlugs, type FirstSteps } from '@domains/workspaces/first-steps.js';
 import { readiness, workspacesReadiness, type Readiness, type WorkspaceReadiness } from '@platform/integrations/registry/credentials.js';
 import { hostLoad, readTickInfo } from '@platform/agents/runs.js';
-import { explorationRows, liveRuns, prsOf } from '@domains/explorations/board.js';
 import { isOpen } from '@domains/portal/board.js';
 import { can } from '@domains/access/team.js';
 import { visibleRepos, visibleRuns } from '@domains/access/visible.js';
@@ -203,8 +202,6 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
     despliegues: entries.some((entry) => entry.deploy && can(access, entry.productRepo, 'desplegar')),
     // Métricas, experimental: whether it's turned on (Ajustes → General), for an admin.
     metrics: access.admin && config.metricsEnabled,
-    // Each app a repo explores, with its exploration PR and whether it runs now (#155).
-    exploraciones: explorationRows(entries, prsOf(entries, github), runs, await liveRuns(entries)),
     // The ones up: a paused one is only seen on its item (#898).
     previews: github.flatMap((gh) => (gh ? gh.previews.filter((p) => !p.paused).map((p) => ({ ...p, repo: gh.repo })) : [])),
     github: github.map((gh, i) => ({ repo: repos[i], fetchedAt: gh?.fetchedAt ?? null, ...(gh?.error ? { error: gh.error } : {}) })),

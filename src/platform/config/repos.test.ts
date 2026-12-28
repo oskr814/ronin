@@ -47,12 +47,14 @@ describe('loadRepos', () => {
     expect(repos[0].worktreeBaseRef).toBe('origin/develop');
   });
 
-  it('loads the apps to explore every night, and rejects anything but a list of names', async () => {
-    writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', explore: ['backoffice'] }]));
-    expect((await loadRepos())[0].explore).toEqual(['backoffice']);
+  it('still loads a repo saved with the explorations, taken out in #961, without what it had of them', async () => {
+    const saved = { explore: ['backoffice'], exploreNightlyOff: ['backoffice'], linear: { apiKeyEnv: 'K', explorationProject: { backoffice: 'Mejoras' } } };
+    writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', ...saved }]));
 
-    writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', explore: 'backoffice' }]));
-    await expect(loadRepos()).rejects.toThrow('explore');
+    const [repo] = await loadRepos();
+
+    expect(repo).toMatchObject({ productRepo: 'a/b', linear: { apiKeyEnv: 'K' } });
+    expect(repo.linear).not.toHaveProperty('explorationProject');
   });
 
   it('loads the bitácora’s switches, and rejects anything but lists of app names (#437)', async () => {
@@ -207,15 +209,6 @@ describe('loadRepos', () => {
 
     writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', linear: { apiKeyEnv: 'lin_api_secreto' } }]));
     await expect(loadRepos()).rejects.toThrow(/linear\.apiKeyEnv/);
-
-    const linear = { apiKeyEnv: 'K', explorationProject: { backoffice: 'Mejoras de backoffice' } };
-    writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', linear }]));
-    expect((await loadRepos())[0].linear).toEqual(linear);
-    writeFile(
-      reposConfigPath,
-      JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', linear: { apiKeyEnv: 'K', explorationProject: { backoffice: '' } } }]),
-    );
-    await expect(loadRepos()).rejects.toThrow(/explorationProject/);
   });
 
   it('keeps a valid portal block (#114) and rejects a malformed one', async () => {

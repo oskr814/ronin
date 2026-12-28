@@ -103,7 +103,6 @@ async function run(person: Person, row: ChatAction, wake?: Wake, app?: string): 
       return itemActionFor(person, item, { action: row.action, ...(str(input.reason) ? { text: input.reason } : {}) }, wake);
     case 'spike':
     case 'prototype':
-    case 'explore':
       return itemActionFor(person, item, { action: row.action, ...(appOf ? { app: appOf } : {}), ...(str(input.text) ? { text: input.text } : {}) }, wake);
     case 'link-pr':
       return itemActionFor(person, item, { action: 'link-pr', pr: Number(input.pr) }, wake);

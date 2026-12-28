@@ -230,7 +230,7 @@ export function Jira({ x }: { x: IntegrationsData }) {
         <Sec title="Tipo de incidencia" lead={`Los tipos que el proyecto deja crear: ${types.map((t) => t.name).join(', ')}. Sin épicas ni subtareas.`}>
           <Row
             label="Tipo por defecto"
-            desc="El de las incidencias que crea ronin: un pedido del portal, un hallazgo de una exploración, lo que pide una reunión. Al crear una en el tablero se puede elegir otro."
+            desc="El de las incidencias que crea ronin: un pedido del portal, lo que pide una reunión. Al crear una en el tablero se puede elegir otro."
             ctl={
               <select
                 className="aj-in"

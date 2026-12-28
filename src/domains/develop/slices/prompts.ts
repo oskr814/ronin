@@ -218,9 +218,6 @@ async function buildSliceTask(task: SliceTask): Promise<PreparedTask> {
       });
     }
 
-    // An issue opened from an approved exploration finding carries its key
-    // (domains/explorations/pr.ts's findingIssueKey) and the finding's work: the
-    // agent starts from it instead of investigating again.
     case 'fix-issue': {
       // A directly-assigned issue gets exactly one task
       // (ModelWrites.seedTask), or one more each time it's taken up again

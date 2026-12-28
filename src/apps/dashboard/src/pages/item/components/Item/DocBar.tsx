@@ -4,7 +4,6 @@ import { useSpec } from '@apps/dashboard/src/lib/spec.js';
 import { showDoc, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { since } from '@ui/time.js';
 import { workDoc } from '@apps/dashboard/src/pages/item/Doc.js';
-import { useExploration } from '@apps/dashboard/src/pages/item/findingCards.js';
 import { useRunSource } from '@apps/dashboard/src/pages/item/files/run-source.js';
 import { runEntries, runsOf, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { keptCount, unsentCount, usePrChanges } from '@apps/dashboard/src/pages/item/files/changes.js';
@@ -15,7 +14,6 @@ export function DocBar({ v }: { v: ItemPage }) {
   const shell = useShell();
   const session = useSession();
   const d = v.detail!.data!;
-  const fichas = useExploration(v.item.id, Boolean(d.exploration)).data?.fichas.length ?? null;
   const { data: spec } = useSpec(v.item.id, Boolean(v.item.spec) || isLocalSpec(d));
   const cur = v.doc;
   // ronin's commits not sent yet, or kept apart (#1028): on Archivos, as git marks them.
@@ -26,7 +24,7 @@ export function DocBar({ v }: { v: ItemPage }) {
     const doc = k === 'issue' ? (d.issue ?? workDoc(d.work)) : k === 'pr' ? d.pr : undefined;
     return doc ? doc.comments.length + (doc.reviews?.length ?? 0) + (doc.threads?.length ?? 0) : 0;
   };
-  // The conversation's size, how many runs, findings or files (the PR says
+  // The conversation's size, how many runs or files (the PR says
   // how many before they're read).
   const run = useRunSource(v);
   const counter = (k: string) => {
@@ -36,12 +34,11 @@ export function DocBar({ v }: { v: ItemPage }) {
           {v.runFiles!.files.length}
         </span>
       );
-    if (k === 'corridas' && !v.exploration) {
+    if (k === 'corridas') {
       const runs = runEntries(runsOf(v)).length;
       return runs ? <span className="c">{runs}</span> : null;
     }
-    const n =
-      k === 'issue' || k === 'pr' ? count(k) || null : k === 'fichas' ? fichas : k === 'files' ? (v.files.data?.count ?? d.pr?.changedFiles ?? null) : null;
+    const n = k === 'issue' || k === 'pr' ? count(k) || null : k === 'files' ? (v.files.data?.count ?? d.pr?.changedFiles ?? null) : null;
     // What a live edit session has unsaved (#752), next to the PR's.
     const live = k === 'files' ? v.item.preview?.live?.files : undefined;
     // A spec's draft (#772): its files aren't in a pull request yet. One in ronin (#1141) never is: approved, it isn't a draft.
@@ -69,11 +66,7 @@ export function DocBar({ v }: { v: ItemPage }) {
     );
   };
   const hint =
-    cur === 'files' && run.shown ? null : cur === 'fichas' ? (
-      <>
-        <kbd>j</kbd> <kbd>k</kbd> otra ficha
-      </>
-    ) : cur === 'files' && ((v.item.spec && !d.pr) || specOwnFiles(v.item, d)) ? (
+    cur === 'files' && run.shown ? null : cur === 'files' && ((v.item.spec && !d.pr) || specOwnFiles(v.item, d)) ? (
       <>
         <kbd>j</kbd> <kbd>k</kbd> otro archivo
       </>

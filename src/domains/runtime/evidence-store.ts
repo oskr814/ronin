@@ -6,8 +6,7 @@ import { withResourceLock } from '@platform/locks/locks.js';
 import type { EvidenceFile } from './types.js';
 import { githubWeb } from '@platform/integrations/github/web.js';
 
-// Screenshots for the team — the exploration's before/after, a prototype's,
-// a spec's prototype's diff — live in an orphan branch of the product repo, never merged: only
+// Screenshots for the team — a prototype's, a spec's prototype's diff — live in an orphan branch of the product repo, never merged: only
 // whoever can read the repo sees them, nothing outside GitHub is involved,
 // and main's history stays free of images. See docs/DESIGN.md §11.5.
 //

@@ -72,16 +72,14 @@ describe('findIssuesNeedingSpike', () => {
 });
 
 describe('findIssueCommands', () => {
-  it('finds each kind with its arguments, the function count of an exploration too', async () => {
-    unmanaged.mockReturnValue([500, 501, 502]);
+  it('finds each kind with its arguments', async () => {
+    unmanaged.mockReturnValue([500, 502]);
     await ask(500, 'spike', { app: 'backoffice' });
-    await ask(501, 'explore', { app: 'backoffice', text: '2' });
     await ask(502, 'prototype', { app: 'webapp', text: 'el modal más ancho' });
 
-    const { spikes, explores, prototypes, specs } = await findIssueCommands();
+    const { spikes, prototypes, specs } = await findIssueCommands();
 
     expect(spikes.map((s) => s.issueNumber)).toEqual([500]);
-    expect(explores).toEqual([expect.objectContaining({ issueNumber: 501, appName: 'backoffice', maxFunctions: 2 })]);
     expect(prototypes).toEqual([expect.objectContaining({ issueNumber: 502, appName: 'webapp', instruction: 'el modal más ancho' })]);
     expect(specs).toEqual([]);
   });

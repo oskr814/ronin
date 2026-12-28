@@ -86,11 +86,10 @@ export async function listWithTalksOf(userId: string): Promise<PortalRequest[]> 
   return kept(await store.listWhere('user_id', userId)).reverse();
 }
 
-// Requests the person started today, by the team's clock (the same as
-// exploration's, exploreTimezone).
+// Requests the person started today, by the team's clock.
 export async function startedToday(userId: string, now = new Date()): Promise<number> {
-  const today = dayIn(now, config.exploreTimezone);
-  return (await listRequestsOf(userId)).filter((r) => dayIn(new Date(r.createdAt), config.exploreTimezone) === today).length;
+  const today = dayIn(now, config.timezone);
+  return (await listRequestsOf(userId)).filter((r) => dayIn(new Date(r.createdAt), config.timezone) === today).length;
 }
 
 // Theirs that ronin is at now: the ones waiting for them or for the team don't count.
@@ -99,16 +98,15 @@ export const workingNow = async (userId: string): Promise<number> => (await list
 // Requests the person marked prioritario today, even if the team took it
 // away: they count against portal.priorityDailyLimit.
 export async function prioritizedToday(userId: string, now = new Date()): Promise<number> {
-  const today = dayIn(now, config.exploreTimezone);
-  return (await listRequestsOf(userId)).filter((r) => r.priority && dayIn(new Date(r.priority.at), config.exploreTimezone) === today).length;
+  const today = dayIn(now, config.timezone);
+  return (await listRequestsOf(userId)).filter((r) => r.priority && dayIn(new Date(r.priority.at), config.timezone) === today).length;
 }
 
 // The same for everyone at once, by user id (the dashboard's accounts).
 export async function startedTodayByUser(now = new Date()): Promise<Map<string, number>> {
-  const today = dayIn(now, config.exploreTimezone);
+  const today = dayIn(now, config.timezone);
   const counts = new Map<string, number>();
-  for (const r of await listRequests())
-    if (dayIn(new Date(r.createdAt), config.exploreTimezone) === today) counts.set(r.userId, (counts.get(r.userId) ?? 0) + 1);
+  for (const r of await listRequests()) if (dayIn(new Date(r.createdAt), config.timezone) === today) counts.set(r.userId, (counts.get(r.userId) ?? 0) + 1);
   return counts;
 }
 

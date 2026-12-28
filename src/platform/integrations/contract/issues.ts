@@ -149,7 +149,7 @@ export interface TaskView {
 }
 
 // A work ronin creates in the tracker (#501, B7): a request from the
-// portal, an exploration's finding, what a meeting asked for, a spec's.
+// portal, what a meeting asked for, a spec's.
 export interface NewWork {
   title: string;
   body: string;

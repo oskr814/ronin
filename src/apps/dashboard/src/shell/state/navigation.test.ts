@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { itemPath } from './explorations.js';
+import { itemPath } from './paths.js';
 import { select } from './navigation.js';
 import { S } from './store.js';
 

@@ -8,7 +8,10 @@ export default defineConfig({
   site: 'https://oskr814.github.io',
   base: '/ronin',
   // The page's address before «slice» was «parte» (#1208).
-  redirects: { '/como-funciona/slices': '/ronin/como-funciona/partes/' },
+  redirects: {
+    '/como-funciona/slices': '/ronin/como-funciona/partes/',
+    '/guias/explorar-una-app': '/ronin/empezar/que-es/',
+  },
   integrations: [
     starlight({
       title: 'ronin',
@@ -30,7 +33,6 @@ export default defineConfig({
             'guias/revisar-un-pr',
             'guias/probar-con-preview',
             'guias/pedidos-del-portal',
-            'guias/explorar-una-app',
             'guias/reuniones',
             'guias/desplegar',
             'guias/metricas',

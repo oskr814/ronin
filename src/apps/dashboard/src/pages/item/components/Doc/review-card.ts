@@ -16,11 +16,11 @@ interface Said {
   text: string;
 }
 
-// On its PR's tab, while it's open. A spec's page tells of its parts, and an exploration has its own approval.
+// On its PR's tab, while it's open. A spec's page tells of its parts.
 export function showsReviewCard(v: ItemPage): boolean {
   const d = v.detail?.data;
 
-  return v.doc === 'pr' && d?.pr?.state === 'OPEN' && !v.exploration && !d.exploration;
+  return v.doc === 'pr' && d?.pr?.state === 'OPEN';
 }
 
 export const CHECKED: Record<Check['outcome'], Said> = {

@@ -1,5 +1,5 @@
 {
-  "src/apps/dashboard/public/app.css": 6,
+  "src/apps/dashboard/public/app.css": 4,
   "src/apps/dashboard/src/lib/CheckName.tsx": 1,
   "src/apps/dashboard/src/lib/CopyButton.tsx": 1,
   "src/apps/dashboard/src/lib/runs.tsx": 1,
@@ -10,8 +10,6 @@
   "src/apps/dashboard/src/pages/item/Questions.tsx": 1,
   "src/apps/dashboard/src/pages/item/SpecThread.tsx": 1,
   "src/apps/dashboard/src/pages/item/components/Doc/Slices.tsx": 2,
-  "src/apps/dashboard/src/pages/item/components/Fichas/Ficha.tsx": 1,
-  "src/apps/dashboard/src/pages/item/components/Fichas/Lightbox.tsx": 1,
   "src/apps/dashboard/src/pages/item/components/Item/ChipMenu.tsx": 1,
   "src/apps/dashboard/src/pages/item/components/Item/LinkedPrs.tsx": 2,
   "src/apps/dashboard/src/pages/item/components/Item/TrackerChips.tsx": 1,

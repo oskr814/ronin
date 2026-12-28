@@ -25,7 +25,7 @@ import { installOf, onGithub, versionOf } from '@domains/report/template.js';
 //   POST /api/report/issue          { draft, place }: created, or the address of the form filled in
 
 const MAX_BODY = 200_000;
-const pages = ['today', 'item', 'requests', 'meetings', 'deploys', 'metrics', 'explorations', 'settings', 'project'] as const;
+const pages = ['today', 'item', 'requests', 'meetings', 'deploys', 'metrics', 'settings', 'project'] as const;
 const browsers = ['Chrome', 'Edge', 'Firefox', 'Safari', 'Otro navegador'] as const;
 
 const text = z.string({ error: 'Falta contar qué pasa.' }).trim().min(1, 'Falta contar qué pasa.').max(10_000, 'El texto es demasiado largo.');

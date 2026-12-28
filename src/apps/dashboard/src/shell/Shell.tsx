@@ -9,7 +9,7 @@ import { Context } from './context/Context.js';
 import { chatClass, hideChat, setWideShown, toggleChat } from './state/chat.js';
 import { chatItem } from './state/chat-item.js';
 import { tickClocks } from './Live.js';
-import { ExploreNowLayer, KeysHelp, NewIssueLayer, Relogin, Toast } from './Overlays.js';
+import { KeysHelp, NewIssueLayer, Relogin, Toast } from './Overlays.js';
 import { Login } from './Login.js';
 import { ShellContext, useShellVersion } from './hooks.js';
 import { Sidebar } from './sidebar/Sidebar.js';
@@ -18,12 +18,10 @@ import {
   boot,
   changed,
   closeNewIssue,
-  EXPLORATIONS_KEY,
   followPath,
   movePr,
   queryClient,
   railKey,
-  readExplorations,
   readSnapshot,
   S,
   SNAPSHOT_EVERY_MS,
@@ -31,9 +29,6 @@ import {
   toggleKeysHelp,
   undoRailKey,
   watchFocus,
-  XPL_EVERY_MS,
-  XPL_PAGE_EVERY_MS,
-  xplRows,
 } from './state.js';
 import { watchFresh } from '@apps/dashboard/src/lib/fresh.js';
 import { keepOpen } from './state/kept.js';
@@ -84,9 +79,9 @@ function onKey(event: KeyboardEvent) {
     toggleKeysHelp();
     return;
   }
-  if (!typing && !S.newIssue && !S.xnow && nextPrKey(event)) return;
+  if (!typing && !S.newIssue && nextPrKey(event)) return;
   // . shows or hides the chat (#1078).
-  if (event.key === '.' && !typing && !S.newIssue && !S.xnow && !S.keysHelp && S.snap) {
+  if (event.key === '.' && !typing && !S.newIssue && !S.keysHelp && S.snap) {
     event.preventDefault();
     toggleChat(route().wide);
     return;
@@ -133,22 +128,13 @@ function Announcer() {
 }
 
 // The queries whose answers the shell shows.
-const SHOWN = new Set(['deploys', 'today', 'explorations', 'item']);
+const SHOWN = new Set(['deploys', 'today', 'item']);
 
 export function Shell() {
   useShellVersion();
   const live = S.booted && !S.login;
   // The snapshot, again every SNAPSHOT_EVERY_MS while the page is seen.
   useQuery({ queryKey: SNAPSHOT_KEY, queryFn: readSnapshot, refetchInterval: SNAPSHOT_EVERY_MS, refetchOnMount: false, enabled: live });
-  // The apps' findings, more often while their pages are open: the sidebar counts them too.
-  const xplPage = S.page === 'exploraciones' || S.page === 'exploracion';
-  useQuery({
-    queryKey: EXPLORATIONS_KEY,
-    queryFn: readExplorations,
-    refetchInterval: xplPage ? XPL_PAGE_EVERY_MS : XPL_EVERY_MS,
-    staleTime: xplPage ? XPL_PAGE_EVERY_MS : XPL_EVERY_MS,
-    enabled: live && xplRows().length > 0,
-  });
   // The pages that don't come with it (#504), once it shows what it read:
   // before, they'd compete with the snapshot.
   const shown = Boolean(S.snap);
@@ -167,7 +153,7 @@ export function Shell() {
     narrow?.addEventListener?.('change', changed);
     const clocks = setInterval(tickClocks, 1000);
     // What the pages read that the shell shows: a deploy going, the projects
-    // of the cycles (the sidebar), the apps' findings, an item's tabs (the
+    // of the cycles (the sidebar), an item's tabs (the
     // center's width) and its runs.
     const stop = queryClient.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey[0] as string;
@@ -217,7 +203,6 @@ export function Shell() {
         <>
           <NewIssueLayer />
           <KeysHelp />
-          <ExploreNowLayer />
         </>
       ) : null}
       <Toast />

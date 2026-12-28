@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what is asked in words from the tablero, as
     expect(said).not.toContain('Ahora el test');
   });
 
-  it('writes a /spike, /spec or /explore asked from the tablero as the command it would be on the issue, and answers it there', async () => {
+  it('writes a /spike or a /spec asked from the tablero as the command it would be on the issue, and answers it there', async () => {
     const { command } = await createCommand(db, {
       repo: 'acme/web',
       number: 901,
@@ -101,7 +101,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what is asked in words from the tablero, as
       args: { app: 'webapp', text: 'cómo se calcula el total' },
       requestedBy: 'ana-dev',
     });
-    await createCommand(db, { repo: 'acme/web', number: 902, kind: 'explore', args: { app: 'backoffice' }, requestedBy: 'ana-dev' });
+    await createCommand(db, { repo: 'acme/web', number: 902, kind: 'spec', args: { app: 'backoffice' }, requestedBy: 'ana-dev' });
     expect(await tableroIssueCommands('acme/web', 901, 'ronin-bot')).toEqual([
       expect.objectContaining({ id: Number(command.id), kind: 'command', body: '@ronin-bot /spike webapp cómo se calcula el total' }),
     ]);

@@ -320,11 +320,8 @@ export interface RepoApp {
   portal: boolean;
   name?: string;
   description?: string;
-  explore: boolean;
-  nightly: boolean;
   knowledgePortal: boolean;
   knowledgePreviews: boolean;
-  project?: string;
 }
 export interface Repo {
   repo: string;

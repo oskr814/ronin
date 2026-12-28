@@ -328,7 +328,7 @@ function fixIssueBody(
 // only, #409) and the person's own, where the team sees them: on the
 // evidence branch (the product repo is private: only the team sees them),
 // or uploaded to the tracker when it keeps images of its own (Linear, #501
-// B7d). Named like an exploration finding's, so the 'fix-issue' run shows
+// B7d). Named antes-<n> and despues-<n>, so the 'fix-issue' run shows
 // the afters in the PR and leaves the befores out: the person's images are
 // befores too.
 async function publishShots(request: PortalRequest, tracker?: IssuesIntegration): Promise<IssueShots> {

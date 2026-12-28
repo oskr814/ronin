@@ -130,7 +130,7 @@ export async function runningOf(db: Db, of: RunningOf, now = new Date()): Promis
 }
 
 // What the dashboard calls an item: the issue or PR a run was about, or —
-// for runs about neither (a release's entry in Novedades, an exploration) — its task and
+// for runs about neither (a release's entry in Novedades) — its task and
 // label.
 export function itemKey(run: Pick<RunSummary, 'repo' | 'issueNumber' | 'prNumber' | 'taskType' | 'label' | 'workId'>): string {
   const number = run.issueNumber ?? run.prNumber;

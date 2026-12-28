@@ -4,12 +4,9 @@ import { AJ_SECTIONS, goHome, openSettings, repoColor, repoShort, S } from '../s
 const OWN = ['perfil', 'notificaciones'];
 
 // What a person on their own has no use for: there's no mail to choose, and
-// nobody else to let in. Without explorations, neither their hours.
+// nobody else to let in.
 function unused(sec: string): boolean {
-  const install = S.snap?.install;
-  if (sec === 'notificaciones' || sec === 'usuarios') return install?.people === 'one';
-
-  return sec === 'exploracion' && install?.takes === 'delegated';
+  return (sec === 'notificaciones' || sec === 'usuarios') && S.snap?.install?.people === 'one';
 }
 
 // Ajustes' sections the person sees, in order. Without workspaces (no
@@ -17,7 +14,7 @@ function unused(sec: string): boolean {
 export function ajSections(): string[] {
   const snap = S.snap!;
   const all = snap.access.admin
-    ? [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'exploracion', 'previews', 'instalacion', 'registro']
+    ? [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'previews', 'instalacion', 'registro']
     : OWN;
 
   return all.filter((sec) => !unused(sec));

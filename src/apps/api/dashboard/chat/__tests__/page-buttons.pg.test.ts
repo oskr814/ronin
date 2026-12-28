@@ -64,7 +64,6 @@ const LABELS: Record<string, string> = {
   'close-issue': 'Cerrar el issue',
   spike: 'Investigar (spike)',
   prototype: 'Prototipar',
-  explore: 'Explorar',
   'link-pr': 'Vincular un pull request',
 };
 const listed = (id: string, over: Partial<ActionView> = {}) => ({
@@ -106,7 +105,6 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
       listed('close-issue', { text: WHY }),
       listed('spike', { text: WHY }),
       listed('prototype', { text: WHY, apps: ['web'] }),
-      listed('explore', { text: WHY, apps: ['web', 'backoffice'] }),
       listed('link-pr', { prs: [OPEN_PR] }),
     ];
     n++;
@@ -135,7 +133,6 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
     ['issue.close', {}, 'Cerrar el issue #12', 'Cerrar el issue'],
     ['issue.spike', {}, 'Investigar el issue #12', 'Investigar (spike)'],
     ['issue.prototype', {}, 'Prototipar el issue #12', 'Prototipar'],
-    ['issue.explore', { app: 'web' }, 'Explorar con el foco en el issue #12', 'Explorar'],
   ] as Array<[ChatActionName, Record<string, unknown>, string, string]>)(
     'does %s at once as who asked, and leaves its card: «%s»',
     async (name, input, title, button) => {
@@ -176,18 +173,16 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
       await asked('work.pause', { reason: 'Espera un cambio a mano' }),
       await asked('run.cancel', { reason: 'Va por otro camino' }),
       await asked('issue.prototype', { text: 'En el teléfono' }),
-      await asked('issue.explore', { app: 'backoffice' }),
     ];
 
     // Assert
     expect(cards.map((c) => c.status)).toEqual(cards.map(() => 'done'));
-    expect(cards).toHaveLength(5);
+    expect(cards).toHaveLength(4);
     expect(acts.itemActionFor.mock.calls.map((call) => (call as unknown[])[2])).toEqual([
       { action: 'resolve-conflicts' },
       { action: 'pause-work', text: 'Espera un cambio a mano' },
       { action: 'cancel-run', text: 'Va por otro camino' },
       { action: 'prototype', app: 'web', text: 'En el teléfono' },
-      { action: 'explore', app: 'backoffice' },
     ]);
   });
 
@@ -199,9 +194,12 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
     expect(row).toMatchObject({ status: 'refused', error: 'Aquí no lleva un motivo: se hace sin él.' });
   });
 
-  it('refuses exploring without the app when the repository has several', async () => {
+  it('refuses a prototype without the app when the repository has several', async () => {
+    // Arrange
+    page.actions = [listed('prototype', { text: WHY, apps: ['web', 'backoffice'] })];
+
     // Act
-    const row = await asked('issue.explore');
+    const row = await asked('issue.prototype');
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'Falta la aplicación: una de web, backoffice.' });
