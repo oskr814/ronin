@@ -2,7 +2,7 @@ import { config } from '@platform/config/config.js';
 import { isIntegrationError } from '@platform/integrations/contract/errors.js';
 import type { IssuesIntegration, Planning } from '@platform/integrations/contract/issues.js';
 import type { PlannedWork, TrackerCycle } from '@platform/integrations/contract/planned.js';
-import { issuesOf } from '@platform/integrations/registry/issues-of.js';
+import { issuesOf, trackerOf } from '@platform/integrations/registry/issues-of.js';
 import { log } from '@platform/logger.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import type { RepoGithub } from './types.js';
@@ -32,10 +32,11 @@ type Planned = IssuesIntegration & Required<Pick<IssuesIntegration, 'planning' |
 const plans = (issues: IssuesIntegration): issues is Planned =>
   issues.capabilities.planning && Boolean(issues.planning && issues.currentCycle && issues.plannedWorks);
 
-// The repo's tracker, if it plans its issues; null also without a tracker.
+// The repo's tracker, if it plans its issues; null also without a tracker, and
+// with GitHub's, even when GitHub doesn't answer: its own read says that.
 async function planningOf(repo: string): Promise<Planned | null> {
-  const found = await issuesOf(repo).catch((error: unknown) => {
-    if (isIntegrationError(error, 'not_found')) return null;
+  const found = await issuesOf(repo).catch(async (error: unknown) => {
+    if (isIntegrationError(error, 'not_found') || (await trackerOf(repo)) === 'github') return null;
     throw error;
   });
 
