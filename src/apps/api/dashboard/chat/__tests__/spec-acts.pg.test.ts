@@ -129,6 +129,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Aprobar el spec from the spec’s conversat
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    // One that a test left held would be approved in the next one, whose listener looks at all of them.
+    await db!.deleteFrom('chat_actions').execute();
     page.offers = new Set(['approve-spec']);
     page.acting = new Set([ANA, 'otra']);
     session = await createSession(db!, newSession({ item: ISSUE, issue: String(Date.now()), issueNumber: 12, issueKey: ISSUE }));
