@@ -170,14 +170,20 @@ export function stepName(step: AppStep): string | undefined {
 // shell would read.
 const SERVICE_RE = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
+function parseServices(raw: unknown, where: string): string[] {
+  if (!Array.isArray(raw) || raw.length === 0) throw new Error(`${where} debe ser una lista no vacía`);
+  const services = raw.map((s, i) => str(s, `${where}[${i}]`));
+  const bad = services.find((s) => !SERVICE_RE.test(s));
+  if (bad) throw new Error(`${where}: "${bad}" no es un nombre de servicio de compose`);
+
+  return services;
+}
+
 function parseSnapshot(raw: unknown, steps: AppStep[], where: string): AppSnapshot {
   if (!isObject(raw)) throw new Error(`${where} no es un objeto`);
 
   const after = str(raw.after, `${where}.after`);
-  if (!Array.isArray(raw.services) || raw.services.length === 0) throw new Error(`${where}.services debe ser una lista no vacía`);
-  const services = raw.services.map((s, i) => str(s, `${where}.services[${i}]`));
-  const bad = services.find((s) => !SERVICE_RE.test(s));
-  if (bad) throw new Error(`${where}.services: "${bad}" no es un nombre de servicio de compose`);
+  const services = parseServices(raw.services, `${where}.services`);
 
   const compose = steps.findIndex((s) => 'compose' in s);
   const index = steps.findIndex((s) => stepName(s) === after);
@@ -228,7 +234,8 @@ function parseApp(raw: unknown, where: string): AppDefinition {
       throw new Error(`${where}.compose.files debe ser una lista no vacía`);
     }
     const env = parseComposeEnv(raw.compose.env, `${where}.compose.env`);
-    compose = { files: raw.compose.files.map((f, i) => str(f, `${where}.compose.files[${i}]`)), ...(env ? { env } : {}) };
+    const services = raw.compose.services === undefined ? undefined : parseServices(raw.compose.services, `${where}.compose.services`);
+    compose = { files: raw.compose.files.map((f, i) => str(f, `${where}.compose.files[${i}]`)), ...(services ? { services } : {}), ...(env ? { env } : {}) };
   }
   if (!Array.isArray(raw.steps) || raw.steps.length === 0) throw new Error(`${where}.steps debe ser una lista no vacía`);
   const steps = raw.steps.map((s, i) => parseStep(s, `${where}.steps[${i}]`));

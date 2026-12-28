@@ -1,4 +1,5 @@
 import type { ChangedFile } from '@platform/integrations/contract/code-content.js';
+import type { Strays } from '@platform/git/workshop-strays.js';
 import type { StoredChange } from './changes-store.js';
 
 // What the companion is told (#898, part 2): who it is, on its first
@@ -81,8 +82,9 @@ export function changeText(c: StoredChange, file: ChangedFile | undefined, undon
     file?.patch ? `El diff de ese archivo en el pull request:\n\`\`\`diff\n${clip(file.patch, MAX_PATCH)}\n\`\`\`` : '',
     `El pedido: ${c.request}`,
     [
-      'Esta vez sí cambias archivos: haz el cambio en el clon, con Edit y Write, lo justo para lo que se pide y siguiendo cómo está escrito el resto del código.',
+      'Esta vez sí cambias archivos: haz el cambio en el clon, con tus herramientas de edición (Edit y Write, o apply_patch), lo justo para lo que se pide y siguiendo cómo está escrito el resto del código.',
       'Si el cambio toca comportamiento, agrega o actualiza sus pruebas donde el repositorio ya prueba eso, y córrelas antes de terminar: solo las que tocan lo que cambiaste, una corrida, con el comando de pruebas del repositorio (`pnpm test <archivo>` o el que diga su `package.json`). Si fallan por tu cambio, corrígelo.',
+      'No uses un comando (`node -e`, `python -c`) para una edición suelta. Si el mismo cambio se repite en muchos archivos, sí conviene uno: un codemod, el `--fix` del linter o un script. Al terminar, ronin te pregunta qué archivos de los que cambió son parte del cambio.',
       'Para borrar un archivo, corre `git rm <ruta>`. Corre cada comando solo, sin encadenarle otros: se permiten `git rm` y los de construcción y pruebas del repositorio, y los demás (`sed`, `cat`) se rechazan. Que se rechace uno no quiere decir que los demás no estén permitidos.',
       'No haces commits: ronin hace un commit con los archivos que escribas, sin subirlo, y la preview de la rama, si está arriba, lo muestra al recargarse.',
       'Si lo que se pide es un dato de la preview (un registro, un estado, un flag en la base), ajústalo en su base con `ronin-act app.exec`, como dice la skill.',
@@ -104,12 +106,70 @@ export function hookText(output: string): string {
     'Usa la skill ronin:live-edit. ronin intentó hacer el commit de tu cambio y los hooks del repositorio lo rechazaron. Esto es lo que imprimieron:',
     `\`\`\`\n${output}\n\`\`\``,
     [
-      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con Edit y Write;',
+      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con tus herramientas de edición, o con el `--fix` del linter si son muchos;',
       'si falta algo del entorno (un paquete del monorepo sin construir, dependencias sin instalar), córrelo con los comandos de la skill.',
       'No hagas el commit: ronin lo vuelve a intentar cuando respondas.',
       'Responde en una frase qué corregiste. Si no tiene arreglo dentro del pedido, no cambies nada y explica por qué.',
     ].join(' '),
   ].join('\n\n');
+}
+
+// The files its commands changed (#1561), which ronin can't tell from a
+// build's: the agent says which are its change. A build may leave thousands.
+const MAX_STRAYS = 50;
+const ALL = 'todos';
+
+export function strayText({ changed, created }: Strays): string {
+  const list = (files: string[]) => [
+    ...files.slice(0, MAX_STRAYS).map((f) => `- ${f}`),
+    ...(files.length > MAX_STRAYS ? [`- … y ${files.length - MAX_STRAYS} más`] : []),
+  ];
+
+  return [
+    'Antes del commit: durante tu turno cambiaron estos archivos sin que los escribieras con tus herramientas de edición. Puede ser un comando tuyo, o la aplicación de la preview.',
+    changed.length ? `Archivos del repositorio que cambiaron o se borraron:\n${list(changed).join('\n')}` : '',
+    created.length ? `Archivos nuevos:\n${list(created).join('\n')}` : '',
+    [
+      'Por cada uno, responde una línea con su ruta tal como está arriba: `Incluir: <ruta>` si es parte del cambio que te pidieron, o `Descartar: <ruta>` si no lo es (lo que deja un build, una prueba o la aplicación).',
+      'Si son muchos, `Incluir: todos` o `Descartar: todos` vale para la lista entera, también los que no se ven arriba, y debajo pones solo las excepciones, una por línea.',
+      'ronin incluye o deshace cada archivo según lo que respondas: no los cambies ni hagas el commit. Responde solo con esas líneas.',
+    ].join(' '),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+// What it said of each of `paths`, or of all: naming one wins over `todos`.
+// One it says nothing of, or says both of, is in neither.
+export function strayAnswer(reply: string, paths: string[]): { include: string[]; discard: string[] } {
+  const said = { incluir: new Set<string>(), descartar: new Set<string>() };
+  for (const line of reply.split('\n')) {
+    const [, verb, path] = line.match(/^[\s*-]*`?(incluir|descartar):\s*`?(.+?)`?\s*$/i) ?? [];
+    if (verb && path) said[verb.toLowerCase() as keyof typeof said].add(path);
+  }
+
+  const says = (one: Set<string>, other: Set<string>) =>
+    paths.filter((p) => (one.has(p) || other.has(p) ? one.has(p) && !other.has(p) : one.has(ALL) && !other.has(ALL)));
+
+  return { include: says(said.incluir, said.descartar), discard: says(said.descartar, said.incluir) };
+}
+
+const NOTED = 5;
+const named = (files: string[]) =>
+  `${files
+    .slice(0, NOTED)
+    .map((f) => `\`${f}\``)
+    .join(', ')}${files.length > NOTED ? ` y ${files.length - NOTED} más` : ''}`;
+
+// What the person reads of them after the answer: nothing of the ones the agent said are its change.
+export function strayNote(told: { taken: string[]; left: string[]; undone: string[] }): string | null {
+  const lines = [
+    told.taken.length ? `El commit incluye lo que un comando cambió en ${named(told.taken)}: conviene revisarlo.` : '',
+    told.undone.length ? `Se deshizo lo que un comando cambió en ${named(told.undone)}, que no era parte del cambio.` : '',
+    told.left.length ? `Quedó fuera del commit lo que un comando creó: ${named(told.left)}. Se borra al volver a preparar la rama.` : '',
+  ].filter(Boolean);
+
+  return lines.length ? lines.join(' ') : null;
 }
 
 // The reply, without its last «Commit:» line, and that subject: the reply's

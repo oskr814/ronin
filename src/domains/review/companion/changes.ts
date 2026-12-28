@@ -5,11 +5,11 @@ import { host } from '@platform/host/host.js';
 import { markWorkshopChanges, whileWorkshopFree, workshopChanges, type Reading } from '@platform/agents/workshop.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { LiveCheckout } from '@platform/git/live-checkout.js';
-import { bringCommits, discardCommits, dropBranch, dropEdits, keepCommits, SendRefused, sendCommits, undoCommit } from '@platform/git/workshop-commits.js';
+import { bringCommits, discardCommits, dropBranch, keepCommits, SendRefused, sendCommits, undoCommit } from '@platform/git/workshop-commits.js';
 import { log } from '@platform/logger.js';
-import { commitAsked, markChanges, settleChanges } from './commit.js';
+import { commitAsked, dropTurn, markChanges, settleChanges, startTurn } from './commit.js';
 import { branchSubjects, subjectRule } from '@platform/git/commit-style.js';
-import { changeReply, changeText, hookText } from './prompts.js';
+import { changeReply, changeText } from './prompts.js';
 import {
   broughtBack,
   closeChanges,
@@ -64,7 +64,7 @@ export function changeHandlers(deps: ChangeDeps) {
     const free = await whileWorkshopFree(reading.dir, async () => {
       await markChanges(checkout, { owner: c.askedBy, pr });
 
-      const edited = new Set<string>();
+      const turn = await startTurn(checkout);
       try {
         const prFiles = c.path ? await deps.filesAt(c.headSha) : [];
         const result = await deps.ask(
@@ -74,11 +74,11 @@ export function changeHandlers(deps: ChangeDeps) {
             undone,
             subjectRule(await branchSubjects(reading.dir, branch)),
           ),
-          (path) => edited.add(path),
+          (path) => turn.edited.add(path),
         );
         undone = [];
         if (!result.ok) {
-          await dropEdits(checkout, [...edited]);
+          await dropTurn(checkout, turn);
           await finishChange(db, c.id, { status: 'failed', error: result.reply.split('\n')[0] || 'el agente no respondió' });
           return;
         }
@@ -86,24 +86,25 @@ export function changeHandlers(deps: ChangeDeps) {
         const { text, subject } = changeReply(result.reply);
         // Without who asked or that it was ronin: a commit in the team's repository says neither.
         const body = '';
-        const made = await commitAsked(checkout, {
-          edited,
+        const { made, note } = await commitAsked(checkout, {
+          turn,
           subject,
           body,
           branch,
           label: `compañero ${repo}#${pr}`,
-          fix: (output) => deps.ask(hookText(output), (path) => edited.add(path)),
+          ask: (said) => deps.ask(said, (path) => turn.edited.add(path)),
         });
+        const answer = note ? `${text}\n\n${note}` : text;
         if (!made) {
-          await finishChange(db, c.id, { status: 'nothing', reply: text });
+          await finishChange(db, c.id, { status: 'nothing', reply: answer });
           return;
         }
 
-        await finishChange(db, c.id, { status: 'done', reply: text, subject, commitSha: made.sha, files: made.files });
+        await finishChange(db, c.id, { status: 'done', reply: answer, subject, commitSha: made.sha, files: made.files });
         log.info(`compañero ${repo}#${pr}: cambio ${made.sha.slice(0, 7)} de ${c.askedBy} (${made.files.length} archivos), sin subir`);
       } catch (error) {
         log.error(`compañero ${repo}#${pr}: el cambio de ${c.askedBy} falló`, error);
-        await dropEdits(checkout, [...edited]).catch(() => {});
+        await dropTurn(checkout, turn).catch(() => {});
         await finishChange(db, c.id, { status: 'failed', error: firstLine(error) });
       } finally {
         await settle().catch(() => {});

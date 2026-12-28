@@ -6,6 +6,7 @@ vi.mock('@platform/agents/repo-context.js', () => ({
 }));
 
 import { appEnv, appProjectName, rewriteComposeConfig } from '@domains/runtime/app.js';
+import { onlyServices } from '../app/env.js';
 
 const resolved = {
   name: 'app-probe',
@@ -24,6 +25,23 @@ const resolved = {
   },
   volumes: { data: { name: 'app-probe_data' } },
 };
+
+describe('onlyServices', () => {
+  it('keeps what they need at any depth, the image they are built from too, and ends on a cycle', () => {
+    const services = {
+      web: { depends_on: { api: {} } },
+      api: { build: { additional_contexts: { base: 'service:base', docs: './docs' } }, depends_on: { db: {} } },
+      base: {},
+      db: { depends_on: { api: {} } },
+      mail: {},
+    };
+
+    const { services: kept, volumes } = onlyServices({ services, volumes: { datos: {} } }, ['web']);
+
+    expect(Object.keys(kept)).toEqual(['web', 'api', 'base', 'db']);
+    expect(volumes).toEqual({ datos: {} });
+  });
+});
 
 describe('rewriteComposeConfig', () => {
   it('remaps every published port to a free one on localhost and reports it', async () => {

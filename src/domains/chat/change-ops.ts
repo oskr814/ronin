@@ -3,15 +3,14 @@ import { readyHeldWorkshop, whileWorkshopFree } from '@platform/agents/workshop.
 import type { AgentUser } from '@platform/agents/agent-user.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { headSha, type LiveCheckout } from '@platform/git/live-checkout.js';
-import { dropEdits } from '@platform/git/workshop-commits.js';
 import { branchSubjects, subjectRule } from '@platform/git/commit-style.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import { openChangeOfBranch } from '@domains/model/open-changes.js';
 import { changeRefusal, finishChange } from '@domains/review/companion/changes-store.js';
 import { changeUnderWay, startChatChange } from '@domains/review/companion/chat-changes.js';
-import { commitAsked, markChanges, settleChanges } from '@domains/review/companion/commit.js';
-import { changeReply, hookText } from '@domains/review/companion/prompts.js';
+import { commitAsked, dropTurn, markChanges, settleChanges, startTurn, type TurnEdits } from '@domains/review/companion/commit.js';
+import { changeReply } from '@domains/review/companion/prompts.js';
 import type { ChangeOps, ChangeWork } from './change.js';
 
 // The workshop of the item's branch for a session in Cambiar (#1079): held
@@ -88,40 +87,38 @@ export function changeOps(at: ChangeAt): ChangeOps {
       await markChanges(checkout, { owner: login, pr: number });
       const id = await startChatChange(db, { repo, pr: number, headSha: await headSha(checkout), request, by: login, conversation: at.conversation, n });
 
-      return work(id, login);
+      return work(id, login, await startTurn(checkout));
     },
   };
 
-  function work(id: string, login: string): ChangeWork {
-    const edited = new Set<string>();
-
+  function work(id: string, login: string, turn: TurnEdits): ChangeWork {
     return {
-      onEdit: (path) => void edited.add(path),
-      commit: async (reply, fix) => {
+      onEdit: (path) => void turn.edited.add(path),
+      commit: async (reply, ask) => {
         const { text, subject } = changeReply(reply);
         try {
-          const made = await commitAsked(checkout, {
-            edited,
+          const { made, note } = await commitAsked(checkout, {
+            turn,
             subject,
             // Without who asked or that it was ronin: a commit in the team's repository says neither.
             body: '',
             branch,
             label: `${at.label}, cambio de ${login}`,
-            fix: (output) => fix(hookText(output)),
+            ask,
           });
           if (!made) {
             await finishChange(db, id, { status: 'nothing', reply: text });
 
-            return { text, line: null };
+            return { text, line: note };
           }
 
           await finishChange(db, id, { status: 'done', reply: text, subject, commitSha: made.sha, files: made.files });
           log.info(`${at.label}: cambio ${made.sha.slice(0, 7)} de ${login} (${made.files.length} archivos), sin enviar`);
 
-          return { text, line: `Quedó en el commit \`${made.sha.slice(0, 7)}\`, sin enviar: «${subject}».` };
+          return { text, line: `Quedó en el commit \`${made.sha.slice(0, 7)}\`, sin enviar: «${subject}».${note ? ` ${note}` : ''}` };
         } catch (error) {
           log.error(`${at.label}: no se pudo hacer el commit del cambio de ${login}`, error);
-          await dropEdits(checkout, [...edited]).catch(() => {});
+          await dropTurn(checkout, turn).catch(() => {});
           await finishChange(db, id, { status: 'failed', error: firstLine(error) });
 
           return { text, line: `No se pudo hacer el commit: ${firstLine(error)}. Lo que cambió ronin se descartó.` };
@@ -130,7 +127,7 @@ export function changeOps(at: ChangeAt): ChangeOps {
         }
       },
       drop: async (why) => {
-        await dropEdits(checkout, [...edited]).catch((error: unknown) => log.error(`${at.label}: no se pudo descartar lo que escribió`, error));
+        await dropTurn(checkout, turn).catch((error: unknown) => log.error(`${at.label}: no se pudo descartar lo que escribió`, error));
         await finishChange(db, id, { status: 'failed', error: why });
         await settleChanges(checkout).catch(() => {});
       },

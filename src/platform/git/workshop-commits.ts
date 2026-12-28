@@ -169,7 +169,8 @@ export async function sendCommits(c: LiveCheckout, opts: SendOptions): Promise<s
     }
     if (opts.head !== opts.base) {
       try {
-        await git(c, ['rebase', '--quiet', opts.head]);
+        // Not stopped by what the app changed in a tracked file, which isn't in any commit (#1561).
+        await git(c, ['rebase', '--quiet', '--autostash', opts.head]);
       } catch {
         await git(c, ['rebase', '--abort']).catch(() => {});
         throw new SendRefused('los cambios chocan con un commit nuevo del pull request: no se subió nada');
@@ -208,7 +209,17 @@ async function foldInto(c: LiveCheckout, into: string, head: string): Promise<vo
     () => null,
   );
   try {
-    await git(c, ['-c', 'sequence.editor=true', 'rebase', '--quiet', '--interactive', '--autosquash', '--rebase-merges', ...(parent ? [parent] : ['--root'])]);
+    await git(c, [
+      '-c',
+      'sequence.editor=true',
+      'rebase',
+      '--quiet',
+      '--autostash',
+      '--interactive',
+      '--autosquash',
+      '--rebase-merges',
+      ...(parent ? [parent] : ['--root']),
+    ]);
   } catch {
     await git(c, ['rebase', '--abort']).catch(() => {});
     throw new SendRefused('al meter los cambios en ese commit, chocan con los que vienen después: no se subió nada');

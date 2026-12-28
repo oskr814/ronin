@@ -36,6 +36,16 @@ describe('parseAppManifest', () => {
     expect(() => parseAppManifest(manifest({ compose: undefined }))).toThrow(/falta compose.files/);
   });
 
+  it('takes the services of the compose it needs, a list of names (#1565)', () => {
+    const files = ['docker-compose.dev.yml'];
+
+    const { apps } = parseAppManifest(manifest({ compose: { files, services: ['api', 'db'] } }));
+
+    expect(apps.backoffice.compose).toEqual({ files, services: ['api', 'db'] });
+    expect(() => parseAppManifest(manifest({ compose: { files, services: [] } }))).toThrow(/compose.services debe ser una lista no vacía/);
+    expect(() => parseAppManifest(manifest({ compose: { files, services: ['db; rm'] } }))).toThrow(/no es un nombre de servicio/);
+  });
+
   it('rejects an unknown step', () => {
     expect(() => parseAppManifest(manifest({ steps: [{ deploy: 'prod' }] }))).toThrow(/no es un paso conocido/);
   });

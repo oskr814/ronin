@@ -131,7 +131,44 @@ describe("a compose service's variables from the manifest", () => {
   it('refuses a service the compose does not have', async () => {
     const text = withEnv({}).replace('"web":{}', '"otro":{"A":"b"}');
 
-    await expect(appUp(dir, 'tienda', { manifest: text, as: agent })).rejects.toThrow(/no tiene el servicio "otro"/);
+    await expect(appUp(dir, 'tienda', { manifest: text, as: agent })).rejects.toThrow(/no levanta el servicio "otro"/);
+  });
+});
+
+describe('the services the manifest asks for (#1565)', () => {
+  const withServices = (services: string[]) => {
+    const parsed = JSON.parse(manifest);
+    parsed.apps.tienda.compose.services = services;
+
+    return JSON.stringify(parsed);
+  };
+  const written = async () =>
+    Object.keys(JSON.parse(await fsp.readFile(join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3', 'compose.json'), 'utf8')).services);
+
+  beforeEach(() => {
+    const services = {
+      db: { image: 'postgres' },
+      api: { build: { context: dir }, depends_on: { db: { condition: 'service_healthy' } } },
+      web: { build: { context: dir }, depends_on: { api: { condition: 'service_started' } } },
+      mail: { image: 'mailpit' },
+    };
+    exec.mockResolvedValue({ stdout: JSON.stringify({ services }), stderr: '' });
+  });
+
+  it('are the only ones in the file it runs, with what they depend on', async () => {
+    await appUp(dir, 'tienda', { manifest: withServices(['api']), as: agent });
+
+    expect(await written()).toEqual(['db', 'api']);
+  });
+
+  it('are all of them when it says nothing', async () => {
+    await appUp(dir, 'tienda', { manifest, as: agent });
+
+    expect(await written()).toEqual(['db', 'api', 'web', 'mail']);
+  });
+
+  it('must be in the compose', async () => {
+    await expect(appUp(dir, 'tienda', { manifest: withServices(['cola']), as: agent })).rejects.toThrow(/no tiene el servicio "cola"; tiene: db, api/);
   });
 });
 
