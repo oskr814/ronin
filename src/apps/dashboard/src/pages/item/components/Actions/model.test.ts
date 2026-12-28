@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { saidText } from './model.js';
+import { confirmLabel, hintVerb, saidText } from './model.js';
 
 // What approving a spec says it leaves in its tracker (#1141): what groups its parts, with the spec in it.
 describe('approving a spec', () => {
@@ -17,6 +17,25 @@ describe('approving a spec', () => {
     );
     expect(texts[1]).toContain('crea en JIRA el épico de sus partes, con el spec en su descripción');
     expect(texts[2]).toContain('El spec queda al final del issue y sus partes se arman en GitHub');
+  });
+});
+
+describe("a spec's dialogs", () => {
+  const dialog = (opens: string, label: string) => ({ id: opens === 'spec' ? 'spec' : 'approve-spec', opens, label, target: 41 }) as never;
+
+  it('say what they do, not that they comment', () => {
+    // Arrange
+    const actions = [dialog('spec-approve', 'Aprobar el spec'), dialog('spec', 'Pedir un spec'), dialog('spec', 'Convertir en spec')];
+
+    // Act
+    const said = actions.map((a) => [confirmLabel(a), hintVerb(a)]);
+
+    // Assert
+    expect(said).toEqual([
+      ['Aprobar el spec', 'aprobar'],
+      ['Pedir un spec', 'pedir'],
+      ['Convertir en spec', 'pedir'],
+    ]);
   });
 });
 

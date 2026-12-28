@@ -62,7 +62,7 @@ export async function approveLocalSpec(db: Db, session: SpecSession, by: string)
 
 // Whether ronin is answering or has messages to answer: an answer would
 // write after the spec is fixed.
-async function answering(db: Db, id: string): Promise<boolean> {
+export async function answering(db: Db, id: string): Promise<boolean> {
   return (await listMessages(db, id)).some((m) =>
     m.author === RONIN ? m.status === 'working' : m.status === 'queued' || m.status === 'told' || m.status === 'taken',
   );

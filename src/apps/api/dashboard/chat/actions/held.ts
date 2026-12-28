@@ -3,6 +3,7 @@ import { log } from '@platform/logger.js';
 import { heldActions, moveChatAction, type ChatAction } from '@domains/chat/actions/store.js';
 import { fateOfChanges } from '@domains/review/companion/chat-changes.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
+import { isApproveSpec, settleApproval } from './approve-spec.js';
 import { takeChatAction } from './take.js';
 
 // The answers to comments that wait for the changes of their conversation
@@ -12,10 +13,18 @@ import { takeChatAction } from './take.js';
 // with the commit sent and taken as when it was asked: into the person's
 // pending review, or published at once with its card (#1334). When they're discarded, it's
 // cancelled. The API looks on each notice of a PR's changes, and on starting.
+// Aprobar el spec waits here too, for the answer that asked for it to end
+// (approve-spec.ts): looked at on each notice of a spec.
 
 export const DROPPED = 'Los cambios no se enviaron: la respuesta no salió.';
 
 async function settle(db: Db, row: ChatAction, wake?: Wake): Promise<void> {
+  if (isApproveSpec(row)) {
+    if (await settleApproval(db, row)) await takeChatAction(row.id, { wake });
+
+    return;
+  }
+
   const pr = Number(row.result?.pr);
   const changes = Array.isArray(row.result?.changes) ? (row.result.changes as string[]) : [];
   const fate = await fateOfChanges(db, changes, row.repo, pr, row.createdAt);
@@ -30,7 +39,7 @@ async function settle(db: Db, row: ChatAction, wake?: Wake): Promise<void> {
   if (asked) await takeChatAction(row.id, { wake });
 }
 
-// The held ones of a repo (or all): each one whose changes went, out or away.
+// The held ones of a repo (or all): each one whose changes went, out or away, or whose spec stopped answering.
 export async function releaseHeld(repo?: string, { wake }: { wake?: Wake } = {}): Promise<void> {
   const db = getDb();
   for (const row of await heldActions(db, repo)) {

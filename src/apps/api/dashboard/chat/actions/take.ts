@@ -19,6 +19,7 @@ import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js
 import { isPlanChange, isPlanRead, planChangeCard, readPlan, runPlanChange } from './plan-change.js';
 import { isVars, varsCard } from './vars.js';
 import { READ_PREVIEW, readPreview } from './preview-read.js';
+import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
 import { runChatAction } from './execute.js';
 import { isReadAction, readFor } from './reads.js';
 import { allPending, repliesText } from './replies.js';
@@ -193,6 +194,15 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
 
     return atOnce(db, row, own(runPlanChange, person), { card: asked.card, headSha: asked.mark });
+  }
+
+  // The spec's own session asks for it while it answers: done when that answer ends.
+  if (isApproveSpec(row)) {
+    const asked = await approveSpecCard(db, row, person);
+    if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
+    if (asked.waits !== null) return holdApproval(db, row, asked.card, asked.waits);
+
+    return atOnce(db, row, (running) => runChatAction(person, running, { wake }), { card: asked.card });
   }
 
   const checked = await checkChatAction(row, person);

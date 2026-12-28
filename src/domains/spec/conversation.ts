@@ -227,7 +227,6 @@ export class SpecConversation {
         { listen: true },
       );
       for (let by = taken.at(-1)!.author; ;) {
-        if (turn.outcome === 'answered' && turn.wrote) await this.commit(turn.answer!);
         if (turn.outcome === 'answered' && turn.answer?.prototype) await this.prototype(turn.answer.prototype, by);
         if (!turn.follow?.length) return turn.outcome;
         // What it didn't read while it answered, it answers now (#931).
@@ -297,7 +296,7 @@ export class SpecConversation {
     prompt: ((files: Map<string, string>) => Promise<string>) | null,
     firstSteps: string[] = [],
     opts: { listen?: boolean } = {},
-  ): Promise<{ outcome: TurnOutcome; answer?: ReadAnswer; wrote?: boolean; follow?: SpecMessage[] }> {
+  ): Promise<{ outcome: TurnOutcome; answer?: ReadAnswer; follow?: SpecMessage[] }> {
     const { db, session, agent, ops } = this.init;
     this.turns++;
     if (prompt && (agent.starting ?? this.turns === 1)) {
@@ -380,6 +379,8 @@ export class SpecConversation {
     // Stopped by someone: what it had written stays, said so.
     const stoppedBy = result.interrupted ? this.stoppedBy : null;
     const answer = stoppedBy ? { text: this.live.text, suggestions: [], changed: [] } : readAnswer(result.reply);
+    // Before it's shown as done: approved from then on, the spec has what this answer wrote.
+    if (inside.length) await this.commit(answer);
     await updateMessage(db, session, n, {
       text: answer.text,
       status: 'done',
@@ -389,7 +390,6 @@ export class SpecConversation {
       later: answer.later ?? 0,
       changed: inside.length ? answer.changed : [],
     });
-    await this.settle(answered);
     if (stoppedBy) await this.notice(`${stoppedBy} detuvo la respuesta.`);
     this.agentMs += result.durationMs;
     await updateSession(db, session.id, {
@@ -398,6 +398,8 @@ export class SpecConversation {
       ...(agent.sessionId ? { agentSession: agent.sessionId } : {}),
       active: true,
     });
+    // Last: until then it's still answering, and an approval held for this answer waits (chat/actions/approve-spec.ts).
+    await this.settle(answered);
     // The agent answers what it didn't read on its own; one that can't, or that was stopped, in the next turn.
     const follows = unheard.length > 0 && agent.follow !== undefined && !result.interrupted;
     if (unheard.length && !follows)
@@ -407,7 +409,7 @@ export class SpecConversation {
         unheard.map((m) => m.n),
       );
 
-    return { outcome: 'answered', answer, wrote: inside.length > 0, ...(follows ? { follow: unheard } : {}) };
+    return { outcome: 'answered', answer, ...(follows ? { follow: unheard } : {}) };
   }
 
   // An answer that changed a spec of the specs git (#1141): a commit on its

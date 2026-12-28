@@ -133,6 +133,8 @@ export function baseText(base: { name: string; root: string; valid: boolean }, p
 export function hintVerb(action: Action): string {
   if (cancelling(action)) return 'cancelar la corrida';
   if (PAUSES.has(action.id)) return pausing(action) ? 'pausar' : 'reanudar';
+  if (action.opens) return action.opens === 'spec-approve' ? 'aprobar' : 'pedir';
+
   return action.id === 'assign'
     ? verbs(action).to
     : action.id === 'link-pr'
@@ -154,6 +156,9 @@ export function hintVerb(action: Action): string {
 export function confirmLabel(action: Action): string {
   if (cancelling(action)) return 'Cancelar la corrida';
   if (PAUSES.has(action.id)) return pausing(action) ? 'Pausar' : 'Reanudar';
+  // A spec asked for or approved leaves no comment: the button says what it does.
+  if (action.opens) return action.label;
+
   return action.id === 'assign'
     ? action.label
     : action.id === 'link-pr'

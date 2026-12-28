@@ -11,7 +11,9 @@ import { log } from '@platform/logger.js';
 //           ├─> running ─> done | failed               at once
 //           ├─> failed                                 the API didn't take it in time
 //           ├─> held ─┬─> asking                       an answer that waits for the changes
-//           │         └─> cancelled                    to be sent, with the commit (#1080)
+//           │         ├─> cancelled                    to be sent, with the commit (#1080),
+//           │         ├─> stale                        or Aprobar el spec, for the answer that
+//           │         └─> done                         asked for it to end
 //           └─> pending ─┬─> running ─> done | failed  confirmed
 //                        ├─> cancelled                 Cancelar
 //                        ├─> replaced                  another one took its place
