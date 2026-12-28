@@ -13,4 +13,4 @@ export interface ConflictsWorkerRequest {
   landed?: { branch: string; fork?: string };
 }
 
-export type { ExploreCandidate, PrototypeCandidate, SpecCandidate, SpikeCandidate } from '@platform/commands/candidates.js';
+export type { PrototypeCandidate, SpecCandidate, SpikeCandidate } from '@platform/commands/candidates.js';

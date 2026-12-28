@@ -18,8 +18,7 @@ import {
 import { Unauthorized, api, showLogin } from './api.js';
 import { itemById, runsRead } from './items.js';
 import { withSentReviews } from './review.js';
-import { xplOfItem, xplRow0, itemPath, itemUrl } from './explorations.js';
-import { select } from './navigation.js';
+import { itemPath, itemUrl } from './paths.js';
 
 // ---------- reading
 // What an item's page reads (hooks.ts), as queries: the page's own, the
@@ -47,7 +46,7 @@ async function readDetail(id: string): Promise<ItemDetail> {
     Object.assign(extra, { kind: ref!.kind, title: doc.title, url: doc.url, status: doc.state === 'OPEN' ? 'open' : 'ok' });
     // Opened as an issue and it's a PR, or the other way round: its path.
     const path = itemPath(id);
-    if (S.sel === id && location.pathname !== path && !path.startsWith('/exploraciones/')) history.replaceState(null, '', `${path}${location.search}`);
+    if (S.sel === id && location.pathname !== path) history.replaceState(null, '', `${path}${location.search}`);
   }
   // Another tracker's work known by its key (a part's page, #1237): its title, for the tab and Volver.
   if (extra && !doc && d.work?.title) extra.title = d.work.title;
@@ -155,9 +154,8 @@ function readAfter(key: readonly unknown[], read: () => Promise<void>): Promise<
 export const detailChanged = (id: string) => readAfter(detailKey(id), () => loadDetail(id));
 export const runsChanged = (id: string) => readAfter(runsKey(id), () => loadRuns(id));
 
-// A release's entry has no tabs, and an exploration PR's Corridas are its
-// app's: their runs are a view apart.
-const hasRunsTab = (key: string) => itemById(key)?.kind !== 'other' && !xplOfItem(key);
+// A release's entry has no tabs: its runs are a view apart.
+const hasRunsTab = (key: string) => itemById(key)?.kind !== 'other';
 
 // A run's transcript is inside the Corridas tab, where there's one.
 export function showRun(key: string, index: number, view: ItemViewMode) {
@@ -188,16 +186,6 @@ export function showRuns(key: string) {
   showDoc(key, 'corridas');
 }
 
-// The finding an exploration PR's Fichas shows (pages/item/Fichas.tsx), kept
-// here for the address (?f=).
-export function showFicha(key: string, ficha: string | null, open: boolean) {
-  S.fichaOpen[key] = open;
-  if (ficha === null) return;
-  S.ficha[key] = ficha;
-  const url = itemUrl(key);
-  if (location.pathname + location.search !== url) history.replaceState(null, '', url);
-}
-
 // Something was written on GitHub from the page: the item is read again,
 // and so is the snapshot.
 // What's read again after writing on an item; done once both are back.
@@ -219,9 +207,6 @@ export async function readSnapshot(): Promise<Snapshot> {
   queryClient.setQueryData(SNAPSHOT_KEY, snap);
   await followNewRun();
   changed();
-  // An app's page with no PR goes on to it once ronin opens one.
-  const xr = S.page === 'exploracion' && !S.sel && xplRow0(S.xpl.repo, S.xpl.app);
-  if (xr && xr.pr) void select(xr.pr.id);
   return snap;
 }
 

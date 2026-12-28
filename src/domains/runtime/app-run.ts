@@ -26,7 +26,7 @@ import { host } from '@platform/host/host.js';
 // Outside it (no agent users), ronin's worktree, as before.
 
 // Its own directory name (prototype-portal-p-<n>, prototype-portal-r-<n>), so
-// neither sweepOrphanedWorktrees (ronin-<n>-…) nor exploration (app-<name>)
+// neither sweepOrphanedWorktrees (ronin-<n>-…) nor the CLI's (app-<name>)
 // nor the preview sweep (preview-pr-<n>) ever touches it.
 export function prototypeDir(key: string): string {
   return join(activeRepo().worktreeBasePath, `prototype-${key}`);

@@ -17,7 +17,7 @@ import { EFFORTS, MODELS } from '@platform/config/settings.js';
 
 // Ajustes → Repos (#174, stage 5), admins only:
 //   GET  /api/settings/repos                  each repo, with what can be changed from here
-//   POST /api/settings/repos/<owner>/<repo>   one change: { baseRef } | { portalName } | { app: { id, portal?, name?, description?, explore?, nightly?, project? } }
+//   POST /api/settings/repos/<owner>/<repo>   one change: { baseRef } | { portalName } | { app: { id, portal?, name?, description? } }
 //                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { egressHosts } | { notifyTo }
 //                                            | { appManifest: text | null, why? } | { appManifestRevert: at }   the manifest ronin keeps (#925, repo-manifest.ts)
 //
@@ -66,7 +66,7 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
     repos: await Promise.all(
       entries.map(async (entry) => {
         const [manifest, own] = await Promise.all([repoApps(entry), repoOwnManifest(entry)]);
-        const ids = [...new Set([...manifest, ...Object.keys(entry.portal?.apps ?? {}), ...(entry.explore ?? [])])];
+        const ids = [...new Set([...manifest, ...Object.keys(entry.portal?.apps ?? {})])];
         return {
           repo: entry.productRepo,
           productRepoPath: entry.productRepoPath,
@@ -80,11 +80,8 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
             ...(entry.portal?.apps[id]
               ? { name: entry.portal.apps[id].name, ...(entry.portal.apps[id].description ? { description: entry.portal.apps[id].description } : {}) }
               : {}),
-            explore: (entry.explore ?? []).includes(id),
-            nightly: (entry.explore ?? []).includes(id) && !(entry.exploreNightlyOff ?? []).includes(id),
             knowledgePortal: !(entry.knowledge?.portalOff ?? []).includes(id),
             knowledgePreviews: (entry.knowledge?.previews ?? []).includes(id),
-            ...(entry.linear?.explorationProject?.[id] ? { project: entry.linear.explorationProject[id] } : {}),
           })),
           // The tracker's projects, where it plans its issues (Linear).
           linear: await trackerProjects(entry.productRepo).then((projects) => projects && { projects }),
@@ -108,13 +105,6 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
       }),
     ),
   };
-}
-
-function setNightlyOff(raw: Raw, id: string, off: boolean): void {
-  const list = ((raw.exploreNightlyOff as string[] | undefined) ?? []).filter((a) => a !== id);
-  if (off) list.push(id);
-  if (list.length) raw.exploreNightlyOff = list;
-  else delete raw.exploreNightlyOff;
 }
 
 // The bitácora's switches (#437): each a list of apps in `knowledge`, gone
@@ -181,7 +171,7 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
     const app = (body.app ?? {}) as Record<string, unknown>;
     const id = str(app.id);
     if (!id) throw new SettingsError('Falta la aplicación.');
-    const known = manifest.includes(id) || Boolean(portal?.apps[id]) || ((raw.explore as string[] | undefined) ?? []).includes(id);
+    const known = manifest.includes(id) || Boolean(portal?.apps[id]);
     if (!known) throw new SettingsError(`${id} no está en el ronin.app.json del repositorio.`);
     if (app.portal !== undefined) {
       const on = app.portal === true;
@@ -209,25 +199,6 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
       if (before !== value)
         changes.push({ what: `${id} · ${field === 'name' ? 'nombre en el portal' : 'descripción'}`, from: before || '—', to: value || '—' });
     }
-    if (app.explore !== undefined) {
-      const list = ((raw.explore as string[] | undefined) ?? []).filter((a) => a !== id);
-      const was = ((raw.explore as string[] | undefined) ?? []).includes(id);
-      if (app.explore === true) list.push(id);
-      if (list.length) raw.explore = list;
-      else delete raw.explore;
-      if (was !== (app.explore === true)) changes.push({ what: `${id} · exploración`, from: yesNo(was), to: yesNo(app.explore) });
-      // Out of the exploration, it's out of what skips the night too.
-      if (app.explore !== true) setNightlyOff(raw, id, false);
-    }
-    // The nightly exploration of an app ronin explores (#426): off, it stays
-    // in Exploraciones and is explored on demand only.
-    if (app.nightly !== undefined) {
-      if (typeof app.nightly !== 'boolean') throw new SettingsError('Exploración nocturna: es sí o no.');
-      if (!((raw.explore as string[] | undefined) ?? []).includes(id)) throw new SettingsError(`${id} no se explora: primero prende su exploración.`);
-      const was = !((raw.exploreNightlyOff as string[] | undefined) ?? []).includes(id);
-      setNightlyOff(raw, id, !app.nightly);
-      if (was !== app.nightly) changes.push({ what: `${id} · exploración nocturna`, from: yesNo(was), to: yesNo(app.nightly) });
-    }
     // The app's bitácora (#437): its portal runs use it unless turned off,
     // its previews only once turned on.
     for (const [field, key, what] of [
@@ -240,19 +211,6 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
       const was = key === 'portalOff' ? !listed : listed;
       setKnowledgeList(raw, key, id, key === 'portalOff' ? !app[field] : (app[field] as boolean));
       if (was !== app[field]) changes.push({ what: `${id} · ${what}`, from: yesNo(was), to: yesNo(app[field]) });
-    }
-    if (app.project !== undefined) {
-      const linear = raw.linear as { apiKeyEnv?: string; explorationProject?: Record<string, string> } | undefined;
-      const project = app.project === null ? '' : (str(app.project) ?? '');
-      const before = linear?.explorationProject?.[id] ?? '';
-      const map = { ...(linear?.explorationProject ?? {}) };
-      if (project) map[id] = project;
-      else delete map[id];
-      const { explorationProject: _was, ...rest } = linear ?? {};
-      const next = Object.keys(map).length ? { ...rest, explorationProject: map } : rest;
-      if (Object.keys(next).length) raw.linear = next;
-      else delete raw.linear;
-      if (before !== project) changes.push({ what: `${id} · proyecto del tracker`, from: before || 'ninguno', to: project || 'ninguno' });
     }
   }
 

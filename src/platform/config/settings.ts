@@ -35,8 +35,6 @@ const validTimezone = (value: string) => {
     return 'Esa zona horaria no existe (p. ej. America/Tegucigalpa).';
   }
 };
-const validWindow = (value: string) =>
-  /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/.test(value) ? null : 'Tiene que ser HH:MM-HH:MM (p. ej. 01:00-06:00).';
 
 const int = (key: string, path: string[], def: number, min: number, max: number): SettingDef => ({ key, path, type: 'int', default: def, min, max });
 
@@ -55,10 +53,8 @@ export const SETTINGS: SettingDef[] = [
   int('chat.maxLive', ['chatMaxLive'], 6, 1, 20),
   { key: 'metrics.enabled', path: ['metricsEnabled'], type: 'bool', default: false },
   { key: 'requests.inDashboard', path: ['requestsInDashboard'], type: 'bool', default: false },
-  // Exploración
-  { key: 'explore.timezone', path: ['exploreTimezone'], type: 'text', default: 'America/Tegucigalpa', check: validTimezone },
-  { key: 'explore.nightWindow', path: ['exploreNightWindow'], type: 'text', default: '01:00-06:00', check: validWindow },
-  int('explore.functionsPerNight', ['exploreFunctionsPerNight'], 3, 0, 20),
+  // The team's clock; its key is from when only the explorations used it (#961).
+  { key: 'explore.timezone', path: ['timezone'], type: 'text', default: 'America/Tegucigalpa', check: validTimezone },
   // Previews: past its time or the limits, one is paused, not taken down (#898)
   { key: 'preview.prepareData', path: ['previewPrepareData'], type: 'bool', default: true },
   { key: 'preview.prepareDataAlways', path: ['previewPrepareDataAlways'], type: 'bool', default: false },
@@ -82,12 +78,6 @@ export const TASK_TYPES = [
   'spike',
   'write-spec',
   'write-update',
-  'explore-inventory',
-  'explore-focus',
-  'explore-function',
-  'explore-evaluate',
-  'explore-redo-after',
-  'explore-feedback',
   'prepare-preview-data',
   'preview-seed-catalog',
   'preview-data-delta',

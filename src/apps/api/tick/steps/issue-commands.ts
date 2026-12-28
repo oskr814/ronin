@@ -1,25 +1,23 @@
-// Commands on issues (/spike, /spec, /explore, /prototype), exploration PRs
-// and the entries in Novedades.
+// Commands on issues (/spike, /spec, /prototype) and the entries in Novedades.
 import { markProcessed } from '@platform/state/processed-comments.js';
 import { claimTableroMentions, isTableroMention, releaseTableroMentions, settleTableroMention } from '@platform/commands/mentions.js';
 import { runJobs } from '@platform/workers/concurrency.js';
 import { byPriority } from '@platform/workers/priority.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
 import { commandTask } from '@domains/develop/prompts.js';
-import { findIssueCommands, findWorkExplores } from '@domains/develop/spike.js';
+import { findIssueCommands } from '@domains/develop/spike.js';
 import { launchPrototypeWorker } from '@domains/spec/issue-prototype.js';
-import type { ExploreCandidate, PrototypeCandidate, SpecCandidate, SpikeCandidate } from '@domains/develop/types.js';
+import type { PrototypeCandidate, SpecCandidate, SpikeCandidate } from '@domains/develop/types.js';
 import { isQuotaWait, logQuotaWait } from '@platform/quotas/gate.js';
-import { spikeBranch, branchIdOf } from '@domains/model/stack.js';
+import { spikeBranch } from '@domains/model/stack.js';
 import { answerSpecCandidate, answerWorkSpecs } from '@domains/spec/spec-flow.js';
 import { removeBranchCheckout } from '@platform/agents/branch-checkout.js';
-import { explorationPrs, exploreWorkerBusy, launchExploreWorker, processExplorationPr } from '@domains/explorations/flow.js';
 import type { DeployRecord } from '@domains/deploys/types.js';
 import { updatesToWrite, writeUpdate } from '@domains/deploys/novedades/write.js';
 import { concurrencyFor } from '@platform/config/config.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { log } from '@platform/logger.js';
-import { JOB_CAPS, type TickJob, prJob, issueJob } from '../jobs.js';
+import { JOB_CAPS, type TickJob, issueJob } from '../jobs.js';
 
 // A /spike is fully independent of every other flow this tick runs — a
 // failure here must never reach tick()'s outer catch (which would mark an
@@ -69,11 +67,10 @@ export async function processSpikeCandidate(candidate: SpikeCandidate): Promise<
 // this tick.
 export async function spikeJobs(only?: number[]): Promise<TickJob[]> {
   let candidates: SpikeCandidate[];
-  let explores: ExploreCandidate[];
   let specs: SpecCandidate[];
   let prototypes: PrototypeCandidate[];
   try {
-    ({ spikes: candidates, explores, specs, prototypes } = await findIssueCommands(only));
+    ({ spikes: candidates, specs, prototypes } = await findIssueCommands(only));
   } catch (error) {
     log.info(`tick: findIssueCommands falló, reintentando en el próximo tick: ${(error as Error).message}`);
     return [];
@@ -82,17 +79,10 @@ export async function spikeJobs(only?: number[]): Promise<TickJob[]> {
   await answerWorkSpecs(activeRepo().productRepo).catch((error: unknown) =>
     log.info(`tick: no se pudieron responder los spec pedidos en trabajos, reintentando en el próximo tick: ${(error as Error).message}`),
   );
-  const workExplores = await findWorkExplores(activeRepo().productRepo).catch((error: unknown) => {
-    log.info(`tick: no se pudieron leer los /explore pedidos en trabajos, reintentando en el próximo tick: ${(error as Error).message}`);
-    return [];
-  });
   return [
     ...candidates.map((c) => issueJob('spike', c.issueNumber, () => processSpikeCandidate(c))),
     // A /spec on GitHub (#772): it's a conversation in the tablero now, and the comment says so.
     ...specs.map((c) => issueJob('spec', c.issueNumber, () => answerSpecCandidate(c))),
-    ...[...explores, ...workExplores]
-      .slice(0, 1)
-      .map((c) => issueJob('explore-launch', c.work ? branchIdOf(c.work.key) : c.issueNumber!, () => launchExploreCandidate(c), c.work?.key)),
     ...prototypes.map((c) => issueJob('prototype-launch', c.issueNumber, () => launchPrototypeCandidate(c))),
   ];
 }
@@ -121,49 +111,6 @@ export async function launchPrototypeCandidate(candidate: PrototypeCandidate): P
     log.error(`issue #${candidate.issueNumber}: no se pudo lanzar el prototipo`, error);
     await releaseTableroMentions(commands);
   }
-}
-
-// An /explore never runs inside the tick: it can take an hour, and the tick
-// is single-flight. It starts a separate worker process (see
-// domains/explorations/flow.ts) — one per repo at a time; while one runs, the next
-// command waits for a later tick (not marked done, so it's picked up again).
-export async function launchExploreCandidate(candidate: ExploreCandidate): Promise<void> {
-  if (await exploreWorkerBusy()) {
-    log.info(`issue ${candidate.work?.key ?? `#${candidate.issueNumber}`}: /explore esperando, ya hay una exploración corriendo en este repositorio`);
-    return;
-  }
-  // Asked from the tablero (#446): taken here, answered there by the worker.
-  const trigger = await claimTableroMentions(candidate.trigger);
-  if (!trigger.length) return;
-  const commands = trigger.filter(isTableroMention).map((c) => c.id);
-  launchExploreWorker({
-    repo: activeRepo().productRepo,
-    appName: candidate.appName,
-    ...(candidate.maxFunctions ? { maxFunctions: candidate.maxFunctions } : {}),
-    trigger: {
-      issueNumber: candidate.issueNumber,
-      ...(candidate.work ? { work: candidate.work } : {}),
-      commentIds: trigger.filter((c) => !isTableroMention(c)).map((c) => c.id),
-      ...(commands.length ? { commands } : {}),
-    },
-  });
-}
-
-// The open exploration PR: reviewers' comments on findings applied (and
-// after images redone by the worker), merged into issues once approved — see
-// domains/explorations/flow.ts's processExplorationPr. Each PR isolated like every
-// other flow here.
-export async function explorationPrJobs(): Promise<TickJob[]> {
-  let prs;
-  try {
-    prs = await explorationPrs();
-  } catch (error) {
-    log.info(`tick: explorationPrs falló, reintentando en el próximo tick: ${(error as Error).message}`);
-    return [];
-  }
-  return prs.map((pr) =>
-    prJob('exploration-pr', pr.number, () => processExplorationPr(pr).catch((error) => log.error(`exploración: el pull request #${pr.number} falló`, error))),
-  );
 }
 
 export async function runSpikes(): Promise<void> {

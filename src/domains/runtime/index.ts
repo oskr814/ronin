@@ -5,7 +5,7 @@
 
 export { appPathOf, designGuide } from './design-guide.js';
 export { runOnApp, runningApp } from './app-run.js';
-export { takeAppTurn, withAppTurn, type AppTurn } from './budget.js';
+export { takeAppTurn } from './budget.js';
 export { parseTeamNotes } from './team-notes.js';
 export {
   VAR_NAME,
@@ -16,9 +16,7 @@ export {
   appUp,
   checkoutAgent,
   crashedServices,
-  ensureAppWorktree,
   filledByRonin,
-  isAgentCheckout,
   maskVars,
   pruneSnapshots,
   removeAppCheckout,
@@ -33,7 +31,6 @@ export {
   type CrashedService,
 } from './app.js';
 export { checkInBrowser, type BrowserFindings } from './browser-check.js';
-export { loginAllUsers, renderHtmlToPng } from './browser.js';
 export { EVIDENCE_BRANCH, evidenceUrl, publishEvidence } from './evidence-store.js';
 export { readEvidence } from './evidence.js';
 export { confineSteps } from './confine.js';
@@ -42,7 +39,6 @@ export type { AppManifest } from './manifest.js';
 export {
   APP_MANIFEST_FILE,
   appsTouched,
-  loadAppDefinition,
   manifestAt,
   manifestIn,
   parseAppManifest,
@@ -69,7 +65,6 @@ export {
 } from './preview-vars.js';
 export { PrototypeDeclined, distinctPairs, makePrototype } from './prototype.js';
 export { seedEntries, type TreeEntry } from './seed-files.js';
-export { ensureCleanCheckout, loginIn, mcpServer, originsOf } from './run-browser.js';
 export { appStack, runServices } from './services.js';
 export { composeServices } from './compose-services.js';
 export type {
@@ -78,7 +73,6 @@ export type {
   AppSession,
   AppStep,
   AppUser,
-  EvidenceFile,
   PrototypeBrowser,
   PrototypeDraft,
   PrototypeTaskBase,

@@ -1,7 +1,6 @@
 import { host } from '../host/host.js';
 
-// Commits and PR titles ronin writes itself (exploration memory, its PR)
-// follow the product repo's own convention, read off its base branch — a
+// Commits and PR titles ronin writes itself follow the product repo's own convention, read off its base branch — a
 // squash-merged PR title lands on main as a commit like any other. Agents
 // get the same rule in their prompts (prompts.ts's COMMIT_STYLE_RULE).
 
@@ -50,31 +49,6 @@ export async function repoCommitConvention(dir: string, ref: string): Promise<Co
     .catch(() => ({ stdout: '' }));
   const subjects = stdout.split('\n').filter((s) => s.trim());
   return { style: styleOf(subjects), language: languageOf(subjects), examples: subjects.slice(0, 15) };
-}
-
-// What a supervisor commit changed, for writing its subject: a description
-// of the change for the writer (any language), and a ready subject text per
-// language for when no writer answers.
-export interface CommitChange {
-  description: string;
-  fallback: Record<CommitLanguage, string>;
-}
-
-const MAX_SUBJECT = 100;
-
-// Whether a subject someone wrote for us is usable: one line, the expected
-// prefix, short, with something after the prefix.
-export function acceptSubject(raw: string, prefix: string): string | undefined {
-  const line =
-    raw
-      .trim()
-      .replace(/^["'`]+|["'`]+$/g, '')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .pop() ?? '';
-  if (!line.startsWith(prefix) || line.length > MAX_SUBJECT || line.length <= prefix.length + 3) return undefined;
-  return line;
 }
 
 // The subjects of a branch's last commits, for an agent that writes the

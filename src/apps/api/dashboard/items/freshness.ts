@@ -1,4 +1,3 @@
-import { expireExploration } from '@domains/explorations/review.js';
 import { distrustDetails, expireDetails, expireWorkDetails } from './detail.js';
 import { expireFiles, expireReviewsOf } from './files.js';
 import { expireCommits } from './commits.js';
@@ -67,7 +66,6 @@ export function applyGithubChange(change: GithubChange): void {
     if (change.files) {
       expireFiles(change.repo, n);
       expireCommits(change.repo, n);
-      expireExploration(change.repo, n);
     }
     if (change.reviews) expireReviewsOf(change.repo, n);
   }
@@ -134,7 +132,6 @@ export function applyLiveEvent(event: LiveEvent): void {
   if (event.type === 'github' && event.merged === true) mergedOnGithub(repo, numbers);
   expireGithub(repo);
   expireItem(repo, numbers);
-  for (const n of numbers) expireExploration(repo, n, { wait: true });
 }
 
 // What another domain changed, on the caches of the tablero (#832): the

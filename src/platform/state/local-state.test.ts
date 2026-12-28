@@ -260,7 +260,6 @@ describe('toEntries / fromEntries', () => {
       internalReviewFailed: { 33: 'fed' },
       internalReviewUnfixed: { 32: 'def' },
       internalReviewSeeded: true,
-      nightlyExploration: { web: '2026-10-20' },
       processedComments: { 'issue-1': '2026-10-20T00:00:00Z' },
       blocks: { 4: { reason: 'r', url: 'u', at: '2026-10-20T00:00:00Z' } },
       ownApprovals: { 34: { sha: 'aaa', by: 'ana-dev', at: '2026-11-18T00:00:00Z' } },

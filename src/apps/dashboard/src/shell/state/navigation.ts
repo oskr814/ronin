@@ -2,7 +2,7 @@ import { isMobile } from '@apps/dashboard/src/lib/format.js';
 import { type Item, type MetricsTab, METRICS_PATH, type Page, S, changed } from './store.js';
 import { requestOf } from './chat-item.js';
 import { itemById, knowItem } from './items.js';
-import { xplRow0, xplPath, xplOfItem, itemPath, itemUrl, loadExplorations } from './explorations.js';
+import { itemPath, itemUrl } from './paths.js';
 import { look } from './look.js';
 import { loadRuns, refresh } from './reading.js';
 
@@ -62,33 +62,6 @@ export function openLost() {
   toPage('perdida');
   changed();
   shown();
-}
-
-export function openExplorations() {
-  toPage('exploraciones');
-  go('/exploraciones');
-  changed();
-  shown();
-  void loadExplorations();
-}
-
-// `ficha`: the finding to open, from the URL (?f=).
-export function openExploration(repo: string, app: string, ficha?: string | null) {
-  Object.assign(S.xpl, { repo, app });
-  const r = xplRow0(repo, app);
-  if (r?.pr) {
-    if (ficha) {
-      S.ficha[r.pr.id] = ficha;
-      S.fichaOpen[r.pr.id] = true;
-    }
-    void select(r.pr.id);
-    return;
-  }
-  toPage('exploracion');
-  go(xplPath(repo, app));
-  changed();
-  shown();
-  void loadExplorations();
 }
 
 export function openRequests() {
@@ -171,7 +144,6 @@ export const AJ_SECTIONS: Record<string, { name: string; icon: string; admin?: b
   },
   workspaces: { name: 'Workspaces', icon: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>', admin: true },
   repos: { name: 'Repositorios', icon: '<path d="M5 4h11l3 3v13H5zM9 9h6M9 13h6"/>', admin: true },
-  exploracion: { name: 'Exploración', icon: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5M14 8l-2 4-4 2 2-4z"/>', admin: true },
   previews: { name: 'Previews', icon: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', admin: true },
   instalacion: {
     name: 'Instalación',
@@ -185,8 +157,8 @@ export const AJ_SECTIONS: Record<string, { name: string; icon: string; admin?: b
   },
   registro: { name: 'Registro', icon: '<path d="M4 6h16M4 12h16M4 18h10"/>', admin: true },
 };
-// Sections that moved (#501): their old addresses still arrive.
-const AJ_MOVED: Record<string, string> = { conexiones: 'instalacion' };
+// Sections that moved or are gone (#501, #961): their old addresses still arrive.
+const AJ_MOVED: Record<string, string> = { conexiones: 'instalacion', exploracion: 'general' };
 const ajAllowed = (sec: string) => AJ_SECTIONS[sec] && (!AJ_SECTIONS[sec].admin || S.snap?.access.admin);
 
 // `login`: one of the team (for Repos, the repo: owner/name; for
@@ -343,10 +315,7 @@ export async function select(id: string, kind: 'issue' | 'pr' = 'issue') {
   const home = workspaceOfItem(id);
   if (home && home.slug !== S.snap?.workspaces?.current) await enterWorkspace(home.slug, { stay: true });
   knowItem(id, host ? 'issue' : kind);
-  // An exploration PR is its app's page (#155).
-  const xr = xplOfItem(id);
-  if (xr) Object.assign(S.xpl, { repo: xr.repo, app: xr.app });
-  S.page = xr ? 'exploracion' : null;
+  S.page = null;
   S.runIdx[id] = 0;
   delete S.view[id];
   if (!S.open.includes(id)) {

@@ -8,7 +8,7 @@ import type { AppUser, LoginStep, Viewport } from './types.js';
 
 // The browser side of running an app: log each manifest user in once and
 // keep the session (cookies + localStorage) as a Playwright storage state,
-// so whoever uses the app next — the smoke check below, or the exploration
+// so whoever uses the app next — the smoke check below, or an
 // agent's browser — starts already logged in as that role. See
 // docs/DESIGN.md §11.2.
 
@@ -57,7 +57,7 @@ export async function runLoginStep(page: Page, baseUrl: string, step: LoginStep,
 // Logs every manifest user in and writes one storage state per role.
 // Returns role → storage state path. Throws naming the role whose login
 // failed: a manifest with wrong credentials or selectors must say so, not
-// leave exploration wandering around a login page.
+// leave an agent wandering around a login page.
 export async function loginAllUsers(session: AppSession): Promise<Record<string, string>> {
   const browser = await launch();
   try {
@@ -90,7 +90,7 @@ export interface SmokeShot {
   consoleErrors: string[];
 }
 
-// The proof that the app is usable the way exploration will use it: every
+// The proof that the app is usable the way an agent will use it: every
 // role, logged in, on its home path, at each viewport — a screenshot and
 // whatever the console complained about.
 export async function smokeScreenshots(session: AppSession, authStates: Record<string, string>, outDir: string): Promise<SmokeShot[]> {
@@ -121,7 +121,7 @@ export async function smokeScreenshots(session: AppSession, authStates: Record<s
   }
 }
 
-// A self-contained HTML the explorer drew (an "after" it couldn't make on
+// A self-contained HTML an agent drew (an "after" it couldn't make on
 // the real app) as a PNG at the app's viewport. It only loads local files:
 // whatever else it asks for is blocked.
 export async function renderHtmlToPng(htmlPath: string, pngPath: string, viewport: Viewport): Promise<void> {

@@ -41,11 +41,9 @@ La configuración de cada repositorio se guarda como un objeto JSON, con estos c
 | `egressBlock` | `true` para bloquear los sitios que no están permitidos. Sin esto, solo se anotan. Un repositorio nuevo empieza en `true`. |
 | `autoMerge` | `false` para que los pull requests de las partes salgan sin auto-merge y los mergee una persona. |
 | `mergeAsAdmin` | `true` para que un pull request aprobado en ronin (uno propio, en el [modo personal](/ronin/operar/modo-personal/#cómo-trabaja)) se mergee como administrador, cuando la rama exige una aprobación en GitHub. Solo funciona si la cuenta administra el repositorio. Apagado por defecto. |
-| `explore` | Las aplicaciones de `ronin.app.json` que se [exploran](/ronin/guias/explorar-una-app/): aparecen en Exploraciones, con «Explorar ahora», y se exploran de noche. |
-| `exploreNightlyOff` | Las aplicaciones de `explore` que no se exploran de noche. Siguen en Exploraciones y se exploran solo a mano. |
 | `knowledge` | La [bitácora](/ronin/guias/pedidos-del-portal/#la-bitácora-de-cada-aplicación) de cada aplicación. `portalOff`: las aplicaciones cuyos pedidos no la usan (sin esto, la usan todas). `previews`: las aplicaciones cuyas previews la usan (sin esto, ninguna). `code`: `true` para que la usen las [corridas que cambian código](/ronin/guias/pedidos-del-portal/#en-las-corridas-que-cambian-código), con la bitácora del repositorio (sin esto, no la usan). |
 | `agent` | `reviewWorkerModel`: el modelo de los agentes que revisan cada dimensión de una review (sonnet de entrada). El modelo y el esfuerzo de cada tarea ya no van aquí: salen de los niveles de la cuenta de su agente, en [Agente y modelos](/ronin/operar/ajustes/#agente-y-modelos). Al actualizar, los `model`, `effort`, `models` y `efforts` que tenía pasan ahí. |
-| `linear` | `explorationProject`: aplicación → proyecto de Linear donde van los issues de su exploración. `apiKeyEnv`: solo para una configuración anterior, el nombre de la variable de `.env` con la key, que pasa una vez a la conexión del workspace. Ver [Linear](/ronin/operar/linear/). |
+| `linear` | `apiKeyEnv`: solo para una configuración anterior, el nombre de la variable de `.env` con la key, que pasa una vez a la conexión del workspace. Ver [Linear](/ronin/operar/linear/). |
 | `portal` | El repositorio en el [portal de pedidos](/ronin/operar/portal/): `name` (como lo ve la gente), `apps` (las claves son las de `ronin.app.json`, con `name` y `description`) y `notifyTo` (correos de respaldo del equipo). |
 | `deploy` | Que se pueda [desplegar](/ronin/guias/desplegar/) desde el tablero: `prerelease`, `selective` y `auto` (los pedidos del portal se despliegan solos, con el patrón de su tag: `{ "tag": "v{major}.{minor}.{patch+1}" }`). |
 | `appManifest` | El [manifiesto de aplicaciones](/ronin/referencia/app-json/#lo-mantiene-ronin) que ronin guarda para el repositorio, el que se usa en todas las ramas aunque el repositorio tenga un `ronin.app.json`: `text` (el manifiesto), `by` (`ronin` o el login de una persona), `at` (cuándo), `why` (por qué, en una línea) y `history` (las 20 versiones anteriores, con los mismos campos). Lo escribe y lo repara el agente de ronin; se ve, se vuelve a una versión y se edita en Ajustes, en la página del repositorio. |
@@ -65,7 +63,7 @@ Una configuración que todavía lo tiene carga igual: ronin lo ignora y avisa un
 
 ronin decide con un modelo suyo, en su base de datos ([#501](https://github.com/Oskr814/ronin/issues/501)), y no con los labels de GitHub. En cada repositorio:
 
-- **Entra al modelo al crearse:** un issue que ronin abre para sí (un pedido del portal, un spec, el hallazgo de una exploración) y uno que alguien le delega desde el tablero. Lo que no entra así, ronin no lo trabaja.
+- **Entra al modelo al crearse:** un issue que ronin abre para sí (un pedido del portal, un spec) y uno que alguien le delega desde el tablero. Lo que no entra así, ronin no lo trabaja.
 - **El tick escribe el modelo** a medida que decide, y solo el modelo.
 - **Decide el planificador:** el camino viejo del tick, que decidía con los labels, ya no existe.
 - **El tracker es el reflejo del modelo:** en GitHub, el issue abierto o cerrado; en Linear y JIRA, también su estado y su bloqueo. ronin no usa los labels de GitHub ([Labels](/ronin/referencia/labels/)).
@@ -81,7 +79,6 @@ El reflejo sale del modelo **por la cola de escrituras**: unos segundos después
 `"commentOrders"` ya no hace nada: desde [#831](https://github.com/Oskr814/ronin/issues/831) ronin no lee órdenes en los comentarios de GitHub de ningún repositorio. Todo se pide desde el tablero, con las [acciones](/ronin/referencia/acciones/) de cada ficha. Una configuración que todavía la tiene carga como antes. Sigue atendiendo:
 
 - las reviews que piden cambios en sus pull requests;
-- los comentarios en las fichas del pull request de una exploración, que son su revisión;
 - en Linear y JIRA, sacar o poner la etiqueta `ronin:blocked`, que destraba o bloquea el trabajo: es su estado, no una orden.
 
 Lo que ronin escribe en un repositorio o en un tracker no lo nombra ni manda al tablero: lo que necesita para reconocer lo suyo va en marcas ocultas (`<!-- ronin:… -->`). Se ven el check `ronin/review`, sus ramas `ronin/…`, el enlace al spec aprobado de un issue y, en el [modo personal](/ronin/operar/modo-personal/), la firma de lo que escribe con la cuenta de una persona.

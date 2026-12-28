@@ -222,7 +222,7 @@ export function resumedInstead(before: ActionDraft[], ended: ClosedWorkView, tar
 }
 
 // An issue of another tracker that ronin doesn't have yet (#699), as a
-// GitHub issue nobody took: delegated, or a spec or an exploration asked,
+// GitHub issue nobody took: delegated, or a spec asked,
 // in the model and without a comment. `repos`: its workspace's, where it'd
 // be delegated; `repo`, the one it's known to be of; `apps`, its page's.
 export function pendingActions(repos: string[], tracker: string, apps: string[], repo?: string): Array<ActionDraft> {
@@ -249,16 +249,6 @@ export function pendingActions(repos: string[], tracker: string, apps: string[],
     help: `Lo convierte en un spec: investiga, pregunta en ${tracker} lo que falte y abre un pull request con el spec. Lo implementa cuando apruebas el pull request.`,
     text: { required: false, label: 'Qué tener en cuenta (opcional)', placeholder: 'Por ejemplo: que se pueda hacer en varias entregas' },
   });
-  if (apps.length) {
-    actions.push({
-      id: 'explore',
-      label: 'Explorar',
-      command: '/explore',
-      apps,
-      help: 'Usa la aplicación como cada rol con lo que pide el issue como foco, y deja fichas con el antes y el después en el pull request de exploración. No lo toma ni cambia el código.',
-      text: { required: false, label: 'En qué fijarse, además de lo que dice el issue (opcional)', placeholder: 'Por ejemplo: sobre todo en el teléfono' },
-    });
-  }
   return actions;
 }
 

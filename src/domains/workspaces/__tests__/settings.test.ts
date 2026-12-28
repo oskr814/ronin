@@ -190,12 +190,11 @@ describe('saveNotifications', () => {
 describe('setValue of other kinds', () => {
   it('takes a switch and a text, and checks each', async () => {
     await setValue('admin1', { key: 'preview.prepareData', value: false });
-    await setValue('admin1', { key: 'explore.nightWindow', value: ' 02:00-05:00 ' });
+    await setValue('admin1', { key: 'explore.timezone', value: ' America/Bogota ' });
 
-    expect(config).toMatchObject({ previewPrepareData: false, exploreNightWindow: '02:00-05:00' });
-    await expect(setValue('admin1', { key: 'explore.nightWindow', value: 'de noche' })).rejects.toThrow(/HH:MM/);
+    expect(config).toMatchObject({ previewPrepareData: false, timezone: 'America/Bogota' });
     await expect(setValue('admin1', { key: 'explore.timezone', value: 'Marte/Olympus' })).rejects.toThrow(/zona horaria/);
-    expect((await readSettingsLog())[0]).toMatchObject({ what: 'Exploración · explore.nightWindow', to: '02:00-05:00' });
+    expect((await readSettingsLog())[0]).toMatchObject({ what: 'General · explore.timezone', to: 'America/Bogota' });
   });
 
   it('refuses what went back to the code (#840)', async () => {

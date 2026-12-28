@@ -53,7 +53,7 @@ beforeEach(async () => {
   await rm(config.portal.dataDir, { recursive: true, force: true });
   portal.remindHours = 12;
   portal.expireHours = 24;
-  (config as { exploreTimezone: string }).exploreTimezone = 'America/Tegucigalpa';
+  (config as { timezone: string }).timezone = 'America/Tegucigalpa';
   sendMail.mockClear();
 });
 

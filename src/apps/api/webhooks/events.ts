@@ -26,7 +26,7 @@ import { roninBranchOf } from '@platform/git/ronin-branch.js';
 // The flows each event/action can move — tick.ts runs only those, and only
 // for the event's issue or PR (see Scope). Everything else (push, label,
 // etc.) is noise nothing reacts to.
-const PR_ACTIVITY: Flow[] = ['issues', 'review', 'exploration'];
+const PR_ACTIVITY: Flow[] = ['issues', 'review'];
 const FLOWS: Record<string, Record<string, Flow[]>> = {
   // An issue closing ends its work in the model, which tells a portal
   // request's person (#838, portal/progress.ts). Assigning one to ronin's
@@ -40,10 +40,10 @@ const FLOWS: Record<string, Record<string, Flow[]>> = {
     ready_for_review: ['assign', 'issues', 'review'],
     // Ronin's own slice PR gets auto-merge right away
     // (auto-merge.ts's autoMergeNewSlicePrs).
-    opened: ['issues', 'review', 'exploration', 'auto-merge'],
+    opened: ['issues', 'review', 'auto-merge'],
     // A new commit also moves the PR's /preview to it.
-    synchronize: ['previews', 'issues', 'review', 'exploration'],
-    reopened: ['issues', 'review', 'exploration'],
+    synchronize: ['previews', 'issues', 'review'],
+    reopened: ['issues', 'review'],
     // A merge too: the merged slice is checked off, its stack retargeted,
     // its worktree and /preview taken down, and a PR stacked on it can
     // auto-merge now. A spec ronin wrote, merged by hand, starts its work
@@ -52,7 +52,7 @@ const FLOWS: Record<string, Record<string, Flow[]>> = {
   },
   issue_comment: { created: PR_ACTIVITY },
   pull_request_review_comment: { created: PR_ACTIVITY },
-  // An approval (an exploration PR merges on it, so does an auto-merge one,
+  // An approval (an auto-merge PR merges on it,
   // and a spec ronin wrote starts on it) or a request for changes with no
   // inline comment.
   pull_request_review: { submitted: ['auto-merge', 'assign', ...PR_ACTIVITY] },

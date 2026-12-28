@@ -18,13 +18,11 @@ const loginKey = (login: string | null | undefined) =>
     .replace(/\[bot\]$/, '');
 export const sameLogin = (a: string | null | undefined, b: string | null | undefined) => loginKey(a) !== '' && loginKey(a) === loginKey(b);
 
-// The page's tabs ([key, label]). `app`: an exploration PR that's its app's
-// page (#155), with the app's runs and inventory; any other has its own
-// runs in Corridas (#1078). Its preview is a chip of the head (#1082), not
-// a tab. `w`: the words of the item's repo, for its change's tab (#611).
+// The page's tabs ([key, label]). Its preview is a chip of the head
+// (#1082), not a tab. `w`: the words of the item's repo, for its change's tab (#611).
 // `run`: a run going on has files to show (#1345), so there's Archivos too.
-export function docTabsOf(item: Item, d: ItemDetail | undefined, app: boolean, w: Words = wordsOf(undefined), run = false): Array<[string, string]> {
-  const tabs = ownTabs(item, d, app, w);
+export function docTabsOf(item: Item, d: ItemDetail | undefined, w: Words = wordsOf(undefined), run = false): Array<[string, string]> {
+  const tabs = ownTabs(item, d, w);
   if (!run || tabs.some(([k]) => k === 'files')) return tabs;
 
   const at = tabs.findIndex(([k]) => k === 'corridas');
@@ -32,8 +30,8 @@ export function docTabsOf(item: Item, d: ItemDetail | undefined, app: boolean, w
   return at < 0 ? tabs : [...tabs.slice(0, at), ['files', 'Archivos'], ...tabs.slice(at)];
 }
 
-function ownTabs(item: Item, d: ItemDetail | undefined, app: boolean, w: Words): Array<[string, string]> {
-  const last: Array<[string, string]> = d?.exploration && app ? [] : [['corridas', 'Corridas']];
+function ownTabs(item: Item, d: ItemDetail | undefined, w: Words): Array<[string, string]> {
+  const last: Array<[string, string]> = [['corridas', 'Corridas']];
   // Archivos: the PR's "Files changed" (#111), an issue's moving PR's.
   // An issue with a PR opens on the PR, what it delivers.
   // Without an issue or a work to show (a change of a work of a tracker the
@@ -62,22 +60,7 @@ function ownTabs(item: Item, d: ItemDetail | undefined, app: boolean, w: Words):
         ? // A spec being talked over (#772): its draft, before it has a pull request.
           [...spec, ['issue', 'Issue'], ['files', 'Archivos'], ...last]
         : [...spec, ['issue', 'Issue'], ...last];
-  // An exploration PR opens on its findings, to review them (#93).
-  const xpl: Array<[string, string]> =
-    d?.exploration && app
-      ? [
-          ['corridas', 'Corridas'],
-          ['inventario', 'Inventario'],
-        ]
-      : [];
-  return [
-    ...(d?.exploration ? [['fichas', 'Fichas'] as [string, string]] : []),
-    ...xpl,
-    ['pr', 'Descripción'],
-    ...(d?.issue ? [['issue', `Issue #${d.issue.number}`] as [string, string]] : []),
-    ['files', 'Archivos'],
-    ...last,
-  ];
+  return [['pr', 'Descripción'], ...(d?.issue ? [['issue', `Issue #${d.issue.number}`] as [string, string]] : []), ['files', 'Archivos'], ...last];
 }
 
 // Its changes' tabs: the one it opens on (`pr`), then one per change
@@ -139,7 +122,5 @@ export const headActions = (d: ItemDetail | null | undefined): ItemAction[] =>
 export const specHeadActions = (d: ItemDetail | null | undefined): ItemAction[] => (d?.actions ?? []).filter((a) => a.place === 'head' && specHead(a));
 
 // A draft, which the list doesn't decide: its page keeps the review panel
-// (#111), on a PR's page and on its issue's. An exploration PR has its own
-// approval (#93).
-export const reviewsDraft = (item: Item, d: ItemDetail) =>
-  (item.kind === 'pr' || item.kind === 'issue') && !d.exploration && d.pr?.state === 'OPEN' && d.pr.isDraft === true;
+// (#111), on a PR's page and on its issue's.
+export const reviewsDraft = (item: Item, d: ItemDetail) => (item.kind === 'pr' || item.kind === 'issue') && d.pr?.state === 'OPEN' && d.pr.isDraft === true;

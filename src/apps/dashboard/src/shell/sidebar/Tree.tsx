@@ -17,7 +17,6 @@ import {
   select,
   TRACKER_KEY,
   trackerItemId,
-  xplRows,
 } from '../state.js';
 import { Following } from './Following.js';
 import { itemRef } from './itemText.js';
@@ -26,7 +25,6 @@ import { GroupHead } from './Rows.js';
 import { isListed, listedProjects } from './listed.js';
 import { listsOpenIssues, OpenIssues, openIssuesOf } from './OpenIssues.js';
 import { projectItems } from '@apps/dashboard/src/lib/projects.js';
-import { XplRow } from './XplRow.js';
 import { issueMatches, ProjectRow } from './ProjectRow.js';
 import { TrackerResults, useTrackerSearch } from './TrackerSearch.js';
 
@@ -82,7 +80,7 @@ export function Tree() {
   const matchQ = (item: Item) =>
     `${item.title} ${itemRef(item, words(item.repo))} ${item.number ?? ''} ${item.linear?.id ?? ''}`.toLowerCase().includes(q) || prHit(item) !== null;
   // Without searching, the listed ones (ronin's issues, the ones it worked
-  // on that are still open, the exploration PR) and the one open on the
+  // on that are still open) and the one open on the
   // page; searching, or filtering by a Linear cycle or project, every open
   // issue (#100). A closed one shows only while open or searched. A PR
   // without an issue or a release's entry in Novedades shows only while it runs.
@@ -103,10 +101,6 @@ export function Tree() {
           .filter((item): item is Item => Boolean(item) && !snap.items.some((had) => had.id === item!.id) && (!q || matchQ(item!)));
   // Offered only when nothing has that number, as an issue or one of its PRs.
   const found = num && snap.items.some((item) => item.number === Number(num) || prHit(item) !== null);
-  // The apps ronin explores (#155), whose exploration PR is no longer pinned in its repo: searched by the app or the PR's number.
-  const xpls = xplRows().filter(
-    (r) => (S.filter !== 'running' || r.running) && (!q || r.app.toLowerCase().includes(q) || (num && r.pr?.number === Number(num))),
-  );
   // The trackers' projects (#954), in their repo, with their issues under
   // them: an issue of one isn't a row of its own. A finished one is only in
   // Siguiendo (#1352). Not while filtering.
@@ -121,7 +115,7 @@ export function Tree() {
     ...projects.flatMap((p) => [p.id, ...projectItems(p)]),
   ]);
   // Corriendo ahora with nothing running (#1237): said as En cola says it, not as a search that found nothing.
-  if (S.filter === 'running' && !q && !xpls.length && !snap.items.some(shown))
+  if (S.filter === 'running' && !q && !snap.items.some(shown))
     return (
       <div className="tree" id="tree">
         <div className="grp">
@@ -135,17 +129,6 @@ export function Tree() {
   return (
     <div className="tree" id="tree">
       {S.filter !== 'running' && <Following q={q} />}
-      {xpls.length ? (
-        <>
-          <div className="grp">
-            <span>Exploraciones</span>
-            <span className="n">{xpls.length}</span>
-          </div>
-          {xpls.map((r) => (
-            <XplRow key={`${r.repo}|${r.app}`} r={r} />
-          ))}
-        </>
-      ) : null}
       {snap.repos.map((repo, index) => {
         // A blocked one in its place, with its red dot: no group of its own.
         const open = openIssuesOf(repo).filter((item) => !inProject.has(item.id));

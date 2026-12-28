@@ -22,12 +22,6 @@ export const TASK_SKILL: Record<string, string> = {
   'issue-prototype': 'prototype',
   'spec-prototype': 'spec-prototype',
   'resolve-conflicts': 'resolve-conflicts',
-  'explore-inventory': 'explore',
-  'explore-focus': 'explore',
-  'explore-function': 'explore',
-  'explore-evaluate': 'explore',
-  'explore-feedback': 'explore',
-  'explore-redo-after': 'explore',
   'prepare-preview-data': 'prepare-data',
   'preview-seed-catalog': 'prepare-data',
   'preview-data-delta': 'prepare-data',
@@ -58,7 +52,7 @@ export const SKILL_FLOWS: Array<[string, string[]]> = [
   ['Pedidos del portal', ['read-request', 'prototype', 'reproduce-error']],
   ['Issues', ['order-issues', 'plan-slices', 'implement', 'write-spec', 'spec-prototype', 'spike', 'fix-ci', 'resolve-conflicts', 'open-issue']],
   ['Reviews', ['review-pr', 'fix-findings', 'present-pr']],
-  ['Previews y exploración', ['prepare-data', 'app-manifest', 'live-edit', 'explore']],
+  ['Previews', ['prepare-data', 'app-manifest', 'live-edit']],
   ['Lo demás', ['write-update', 'read-meeting', 'code-knowledge', 'improve']],
 ];
 

@@ -41,15 +41,10 @@ export function RepoList({ data }: { data: Data }) {
               <th className="hide-m">Portal</th>
               <th className="hide-m">Linear</th>
               <th className="hide-m">Despliegues</th>
-              <th className="hide-m">Exploración</th>
             </tr>
           </thead>
           <tbody>
             {d.repos.map((r) => {
-              const explored = r.apps
-                .filter((a) => a.explore)
-                .map((a) => (a.nightly ? a.id : `${a.id} (a mano)`))
-                .join(', ');
               return (
                 <tr
                   key={r.repo}
@@ -81,7 +76,6 @@ export function RepoList({ data }: { data: Data }) {
                   <td className="hide-m">
                     {r.deploy ? `${r.deploy.prerelease ? 'QA y producción' : 'release'}${r.deploy.auto ? ', automático' : ''}` : <span className="m">—</span>}
                   </td>
-                  <td className="hide-m">{explored || <span className="m">—</span>}</td>
                 </tr>
               );
             })}
@@ -194,7 +188,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
         <p className="aj-d">Las que declara el manifiesto, cada una con sus ajustes.</p>
         <ManifestCard r={r} />
         {r.apps.map((a) => (
-          <AppCard key={a.id} a={a} r={r} w={w} save={save} />
+          <AppCard key={a.id} a={a} r={r} save={save} />
         ))}
       </section>
       {r.portal?.notifyTo.length ? (

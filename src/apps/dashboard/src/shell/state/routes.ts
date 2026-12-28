@@ -1,10 +1,8 @@
 import { wholeFromQuery } from './whole.js';
 import { queryClient, S, changed } from './store.js';
 import { api, showLogin } from './api.js';
-import { itemPath } from './explorations.js';
+import { itemPath } from './paths.js';
 import {
-  openExplorations,
-  openExploration,
   openLost,
   openRequests,
   openRequest,
@@ -16,6 +14,7 @@ import {
   openMeeting,
   openSettings,
   select,
+  toHome,
 } from './navigation.js';
 import { detailChanged, refresh, runsChanged } from './reading.js';
 import { itemById } from './items.js';
@@ -25,15 +24,13 @@ import { restoreOpen } from './kept.js';
 
 // ---------- routes
 // /pedidos, /pedidos/<n> (#132), /proyectos/<n> (#954), /portal (the accounts, admins only),
-// /reviews, /reuniones and /reuniones/<n> (#62), /exploraciones and
-// /exploraciones/<owner>/<repo>/<app> (#155), /despliegues (#158, admins
+// /reviews, /reuniones and /reuniones/<n> (#62), /despliegues (#158, admins
 // only), /metricas[/suscripcion] (#222, admins only, once turned on), /ajustes/… (#174):
 // false for any other path.
 export function openPortalPath(): boolean {
   const n = /^\/pedidos\/(\d+)$/.exec(location.pathname)?.[1];
   const r = /^\/reuniones\/(\d+)$/.exec(location.pathname)?.[1];
   const proj = /^\/proyectos\/(\d+)$/.exec(location.pathname)?.[1];
-  const x = /^\/exploraciones\/([\w.-]+\/[\w.-]+)\/([^/]+)$/.exec(location.pathname);
   const aj = /^\/ajustes(?:\/(\w+))?(?:\/([\w-]+))?(?:\/([\w.-]+))?(?:\/([\w.-]+))?$/.exec(location.pathname);
   if (aj && aj[1] === 'usuarios' && aj[2] === 'cuenta' && aj[3]) openSettings('usuarios', null, null, aj[3]);
   else if (aj && aj[1] === 'repos' && aj[3]) openSettings('repos', `${aj[2]}/${aj[3]}`);
@@ -41,8 +38,7 @@ export function openPortalPath(): boolean {
   else if (aj && aj[1] === 'workspaces' && aj[4]) openSettings('workspaces', `${aj[2]}/${aj[3]}/${aj[4]}`);
   else if (aj && aj[1] === 'workspaces' && aj[3]) openSettings('workspaces', `${aj[2]}/${aj[3]}`);
   else if (aj) openSettings(aj[1] ?? 'perfil', aj[2] ?? null);
-  else if (x) openExploration(x[1], decodeURIComponent(x[2]), new URLSearchParams(location.search).get('f'));
-  else if (location.pathname === '/exploraciones') openExplorations();
+  else if (/^\/exploraciones(\/|$)/.test(location.pathname)) openGone();
   else if (location.pathname === '/despliegues' && S.snap!.despliegues) openDeploys();
   else if (/^\/metricas(\/(suscripcion|pedidos|autonomia))?$/.test(location.pathname) && S.snap!.metrics)
     openMetrics(location.pathname.split('/')[2] ?? 'trabajo');
@@ -55,6 +51,13 @@ export function openPortalPath(): boolean {
   else if (location.pathname === '/portal' && S.snap!.portalAdmin) openSettings('usuarios', null, 'portal');
   else return false;
   return true;
+}
+
+// Exploraciones had pages here (#155) until it was taken out (#961): a link
+// kept of one arrives on Hoy, without leaving its address for Back.
+function openGone() {
+  history.replaceState(null, '', '/');
+  toHome();
 }
 
 // The item a path opens, and its kind when the path says it. /i/<id> was the
@@ -153,11 +156,6 @@ export async function boot() {
   }
   void import('../workspace.js').then(({ followRenamedWorkspace }) => followRenamedWorkspace());
   if (fromPath) tabFromPath(fromPath);
-  const ficha = new URLSearchParams(location.search).get('f');
-  if (fromPath && ficha) {
-    S.ficha[fromPath] = ficha;
-    S.fichaOpen[fromPath] = true;
-  }
   if (from) await select(from.id, from.kind);
   else if (!openPortalPath()) openOther();
   listenLive();
@@ -167,7 +165,7 @@ export async function boot() {
 // the page shows of it is read again. A command on the repo of the item
 // open: its runs and commands; one that ended: the snapshot and the item
 // open too (a preview up or down, the conflicts it solved). What the probe
-// saw change (personal mode): the item open. A finding decided: the exploration PR's findings. Back from a cut: everything open. Without a
+// saw change (personal mode): the item open. Back from a cut: everything open. Without a
 // database the stream isn't there, and the pages go on polling.
 let live: EventSource | null = null;
 // Cut, the page reads what's open again once it's back (#1184): also when
@@ -199,7 +197,6 @@ function listenLive() {
   live = stream;
   const again = () => {
     if (S.sel) void runsChanged(S.sel);
-    if (S.sel) void queryClient.invalidateQueries({ queryKey: ['exploration', S.sel] });
     // An answer that ended while the stream was cut (#1184).
     void queryClient.invalidateQueries({ queryKey: ['chat'] });
     void refresh();
@@ -207,9 +204,6 @@ function listenLive() {
   stream.addEventListener('command', (event) => {
     const command = JSON.parse((event as MessageEvent<string>).data) as { repo?: string; status?: string };
     if (openIn(command.repo)) void runsChanged(S.sel!);
-    // On an exploration PR: what was asked on its findings, and their state.
-    if (S.sel && S.sel === `${command.repo}#${(command as { number?: number }).number}`)
-      void queryClient.invalidateQueries({ queryKey: ['exploration', S.sel] });
     // One that ended: what it left (the conflicts it solved), on the item open too (#641).
     if (command.status === 'done' || command.status === 'failed') {
       void refresh();
@@ -242,11 +236,6 @@ function listenLive() {
     const change = JSON.parse((event as MessageEvent<string>).data) as { items?: string[] };
     if (S.sel && change.items?.includes(S.sel)) reloadItem(S.sel);
     void queryClient.invalidateQueries({ queryKey: ['project'] });
-  });
-  // A finding decided by someone (#446): the open exploration PR's findings.
-  stream.addEventListener('ficha', (event) => {
-    const ficha = JSON.parse((event as MessageEvent<string>).data) as { repo?: string; number?: number };
-    if (S.sel && ficha.repo && S.sel === `${ficha.repo}#${ficha.number}`) void queryClient.invalidateQueries({ queryKey: ['exploration', S.sel] });
   });
   // A spec's conversation changed (#772): the one open reads itself again, and the sidebar its state, now and then.
   let specRefresh = 0;

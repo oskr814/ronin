@@ -17,8 +17,6 @@ import { back, closeTab, togglePin, itemById, queryClient, S, select } from './s
 // Hoy and an item's page come with the dashboard; the rest, each when it's
 // first shown (lazy.ts, #504).
 const Deploys = lazyNamed(() => import('../pages/deploys/Deploys.js'), 'Deploys');
-const Exploration = lazyNamed(() => import('../pages/explorations/Exploration.js'), 'Exploration');
-const Explorations = lazyNamed(() => import('../pages/explorations/Explorations.js'), 'Explorations');
 const Meeting = lazyNamed(() => import('../pages/meetings/Meeting.js'), 'Meeting');
 const Meetings = lazyNamed(() => import('../pages/meetings/Meetings.js'), 'Meetings');
 const Subscription = lazyNamed(() => import('../pages/metrics/Subscription.js'), 'Subscription');
@@ -33,8 +31,6 @@ const Settings = lazyNamed(() => import('../pages/settings/Settings.js'), 'Setti
 
 export const PAGES: Record<string, ComponentType<any>> = {
   deploys: Deploys,
-  explorations: Explorations,
-  exploration: Exploration,
   item: Item,
   lost: NotFound,
   meetings: Meetings,
@@ -94,16 +90,11 @@ export function route(): Route {
       title: 'Métricas',
       wide: true,
     };
-  if (!item && (S.page === 'exploraciones' || S.page === 'exploracion')) {
-    return S.page === 'exploracion'
-      ? { page: 'exploration', props: { repo: S.xpl.repo, app: S.xpl.app }, title: S.xpl.app ?? '', wide: false }
-      : { page: 'explorations', props: {}, title: 'Exploraciones', wide: false };
-  }
   // Mounted again on each visit: the page reads what to show, and reads it again.
   if (!item && S.page === 'ajustes') return { page: 'settings', props: {}, key: `settings-${S.aj.visits}`, title: 'Ajustes', wide: true };
   if (!item && S.page === 'perdida') return { page: 'lost', props: {}, title: 'Página no encontrada', wide: false };
   if (!item) return { page: 'today', props: {}, title: 'Hoy', tabs: true, wide: false };
-  // Findings and a diff leave the chat beside them, as the other pages
+  // A diff leaves the chat beside them, as the other pages
   // (their file tree starts hidden, and the chat hides with `.`).
   return { page: 'item', props: { id: item.id }, title: item.title, tabs: true, wide: false };
 }

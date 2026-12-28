@@ -13,7 +13,6 @@ import { canLaunch, githubWait } from '@platform/quotas/gate.js';
 import { pruneInternalReviewedSha } from '@platform/state/local-state.js';
 import { sweepOrphanedWorktrees } from '@platform/git/worktree.js';
 import { sweepWorkshops } from '@platform/agents/workshop.js';
-import { maybeLaunchNightlyExploration } from '@domains/explorations/schedule.js';
 import { sweepPreviews } from '@domains/previews/preview.js';
 import { sweepSpecs } from '@domains/spec/lifecycle.js';
 import { sweepChatDirs, sweepChatFiles } from '@domains/chat/cleanup.js';
@@ -45,7 +44,7 @@ import { branchOf } from './work.js';
 import { startApprovedSpecs } from './steps/approved-specs.js';
 import { discoverDelegatedIssues } from './steps/assign.js';
 import { externalReviewJobs, askedExternalJobs } from './steps/review.js';
-import { spikeJobs, explorationPrJobs, updateJobs } from './steps/issue-commands.js';
+import { spikeJobs, updateJobs } from './steps/issue-commands.js';
 import { JOB_CAPS, guarded } from './jobs.js';
 import { issueJobs, ingestOutside, inProgressIssues, finishClosedIssues, finishMergedWorks, cycleFirst } from './steps/issues.js';
 import { followLinkedPrs, linkImportedPrs } from './steps/linked.js';
@@ -62,15 +61,7 @@ export { agentTaskFor, discoverDelegatedIssues, needsMoreInfo } from './steps/as
 export { askedExternalJobs, externalReviewJobs, processExternalReviewCandidate, processTrustedFixCandidate, runExternalReviews } from './steps/review.js';
 export { branchOf, nameOf, targetOf, trackingIssueOf } from './work.js';
 export { cycleFirst, finishClosedIssues, finishMergedWorks } from './steps/issues.js';
-export {
-  explorationPrJobs,
-  launchExploreCandidate,
-  launchPrototypeCandidate,
-  processSpikeCandidate,
-  runSpikes,
-  spikeJobs,
-  updateJobs,
-} from './steps/issue-commands.js';
+export { launchPrototypeCandidate, processSpikeCandidate, runSpikes, spikeJobs, updateJobs } from './steps/issue-commands.js';
 export { planIssue, runIssueStep, specPathsOfIssue } from './steps/plan-issue.js';
 
 // Best-effort — prints "unknown" rather than throwing if this checkout ever
@@ -116,8 +107,8 @@ async function integrationsReady(): Promise<boolean> {
 }
 
 // What personal mode doesn't run (#503): reviews of other people's PRs and
-// of spec PRs, explorations, and the entries in Novedades of the deploys.
-const PERSONAL_OFF: ReadonlySet<Flow> = new Set<Flow>(['review', 'exploration', 'updates']);
+// of spec PRs, and the entries in Novedades of the deploys.
+const PERSONAL_OFF: ReadonlySet<Flow> = new Set<Flow>(['review', 'updates']);
 
 // ronin's open pull requests as the sweeps read them, with the numbers the
 // model had open then.
@@ -149,7 +140,7 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
   const steps: Record<string, number> = {};
   resetTickMetrics();
   // Taking only what's delegated (#503, #617), ronin works only on what the
-  // dev delegated: no review of other people's PRs, no specs, explorations,
+  // dev delegated: no review of other people's PRs, no specs,
   // portal or deploys.
   const personal = install().takes === 'delegated';
   const runs = (flow: Flow) => (!scope || scope.flows.includes(flow)) && !(personal && PERSONAL_OFF.has(flow));
@@ -308,16 +299,6 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
         log.info(`no se pudieron leer los pull requests abiertos de ronin, reintentando en la próxima corrida: ${(error as Error).message}`);
       }
     }
-    // Only starts a separate process (see domains/explorations/schedule.ts), so it
-    // never holds this tick up; a failure here is logged, never escalated.
-    if (!personal)
-      await repoStep(
-        scope,
-        'nightly',
-        () => maybeLaunchNightlyExploration().catch((error) => log.error('exploración nocturna: no se pudo lanzar', error)),
-        steps,
-      );
-
     // Every flow's discovery at once, then all of their work in one pool:
     // a long external review no longer holds back an issue's quick fix, a
     // /spike or a release's entry in Novedades, and nothing waits for a whole other flow
@@ -330,7 +311,6 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
       runs('review') ? part('review', () => externalReviewJobs(prs)) : asksPersonal('review') ? part('review', () => askedExternalJobs(prs)) : [],
       runs('issue-commands') ? part('issueCommands', () => spikeJobs(issues)) : [],
       runs('updates') ? part('updates', () => updateJobs()) : [],
-      runs('exploration') ? part('exploration', () => explorationPrJobs()) : [],
     ]);
     const jobs = discovered.flat().filter((job) => !resources || job.resources.some((r) => resources.includes(r)));
     discoveryMs = Math.round(performance.now() - discoveryStart);
@@ -373,7 +353,7 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
 // Entry point invoked once per cron run (see index.ts): the reconciliation
 // pass, over every flow and everything in them — it picks up whatever no
 // event handler did (a webhook that never arrived, a runner that was down)
-// and the periodic work no event starts (sweeps, nightly exploration).
+// and the periodic work no event starts (sweeps).
 // Every repo at once, each in its own withActiveRepo (an AsyncLocalStorage,
 // so they never see each other's), with its own queue of agent slots
 // (locks.ts): a repo with a lot of work never holds another's back. A repo

@@ -52,7 +52,7 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 ## Opcional
 
 - **Reaccionar al instante y el tablero:** el [servidor de ronin](/ronin/operar/servidor/), con [el tablero](/ronin/operar/tablero/) y el [portal](/ronin/operar/portal/).
-- **Previews, prototipos y exploración:** el [manifiesto de aplicaciones](/ronin/referencia/app-json/), que el agente de ronin escribe en la primera preview si el repositorio no trae un `ronin.app.json`, y `pnpm browsers:install` una vez. Las previews necesitan además Tailscale en el runner.
+- **Previews y prototipos:** el [manifiesto de aplicaciones](/ronin/referencia/app-json/), que el agente de ronin escribe en la primera preview si el repositorio no trae un `ronin.app.json`, y `pnpm browsers:install` una vez. Las previews necesitan además Tailscale en el runner.
 - **Un token de solo lectura para los runners de otra máquina:** una GitHub App de ronin, para no enviarles el token de la cuenta. Si ronin ya trabaja como una GitHub App, no hace falta otra. Ver [abajo](#el-token-de-los-runners-de-otra-máquina).
 - **Memoria entre corridas:** en el repositorio del producto, un `docs/agent-notes/INDEX.md` vacío y una sección en su `CLAUDE.md` que apunte a él. Ahí dejan los agentes lo que aprenden. Sin esto la convención queda inerte, sin error.
 
@@ -90,7 +90,7 @@ Si algo falla en el camino, la página dice qué. Una App creada y sin instalar 
 Volver a una cuenta de servicio es guardar su token: `… | pnpm connections set-github-token`, o en [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), quitando la App y conectando el token.
 
 <Aside type="caution" title="Una App no se puede asignar">
-GitHub no deja asignarle un issue a una App. El trabajo se le da a ronin desde el tablero, con **Delegar**, como con cualquier cuenta. Lo que ronin abre para sí mismo (los pedidos aprobados del portal, los issues de las exploraciones, un issue que se le pide en un comentario) queda delegado solo. Sus pull requests de spec se aprueban como siempre: los tiene en su base desde que los abre. Un spec escrito por una persona, en cambio, no tiene cómo pasárselo todavía, con ninguna cuenta.
+GitHub no deja asignarle un issue a una App. El trabajo se le da a ronin desde el tablero, con **Delegar**, como con cualquier cuenta. Lo que ronin abre para sí mismo (los pedidos aprobados del portal, un issue que se le pide en un comentario) queda delegado solo. Sus pull requests de spec se aprueban como siempre: los tiene en su base desde que los abre. Un spec escrito por una persona, en cambio, no tiene cómo pasárselo todavía, con ninguna cuenta.
 </Aside>
 
 ## Qué lee un agente de GitHub

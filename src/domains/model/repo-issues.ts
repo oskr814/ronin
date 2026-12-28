@@ -75,7 +75,7 @@ export async function openRepoIssue(input: { title: string; body: string }, key:
 }
 
 // Of these issues of the active repo, the open ones ronin isn't carrying:
-// what a /spike, an /explore or a /spec asked from the tablero can still
+// what a /spike or a /spec asked from the tablero can still
 // take. ronin carries one whose work it was handed (ready, in progress or
 // in review); before #970 that was the `ronin` label.
 export async function openUnmanagedIssues(numbers: number[]): Promise<Set<number>> {

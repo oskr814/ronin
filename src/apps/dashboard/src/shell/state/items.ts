@@ -7,7 +7,6 @@ import type { CodeCapabilities } from '@platform/integrations/contract/code.js';
 import { type Item, queryClient, detailKey, runsKey, commandsKey, S, changed } from './store.js';
 import { hasRunFiles, runFilesOf } from '@apps/dashboard/src/lib/run-files.js';
 import { api } from './api.js';
-import { xplOfItem } from './explorations.js';
 
 // ---------- items
 
@@ -170,7 +169,7 @@ export const viewOf = (item: Item) => S.view[item.id] ?? (item.kind === 'other' 
 // The tab its page shows, once its detail is read.
 export function docOf(item: Item): string | null {
   const d = detailOf(item.id);
-  return d ? docShown(docTabsOf(item, d, Boolean(xplOfItem(item.id)), wordsOfRepo(item.repo), hasRunFiles(runFilesOf(item.id))), S.doc[item.id]) : null;
+  return d ? docShown(docTabsOf(item, d, wordsOfRepo(item.repo), hasRunFiles(runFilesOf(item.id))), S.doc[item.id]) : null;
 }
 
 // How a repo's integrations name a change and an issue (#611), from the

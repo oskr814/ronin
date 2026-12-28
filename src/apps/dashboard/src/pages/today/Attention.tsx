@@ -33,7 +33,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
     </button>
   );
   const none = <div className="none">Ninguno.</div>;
-  const total = a.asked.length + a.blocked.length + a.failing.length + a.review.length + a.exploration.length + a.previews.length;
+  const total = a.asked.length + a.blocked.length + a.failing.length + a.review.length + a.previews.length;
   const shownReview = all ? a.review : a.review.slice(0, 4);
   return (
     <div className="card">
@@ -90,18 +90,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
             {all ? 'Ver menos' : `Ver los ${a.review.length} →`}
           </button>
         )}
-        {a.exploration.length || a.previews.length ? <div className="ag">Exploración y previews</div> : null}
-        {a.exploration.map((i) =>
-          row(
-            i.id,
-            'run',
-            i.title,
-            `${change(i.repo, i.number)} · ${repoShort(i.repo)} · fichas para revisar`,
-            i.lastRun ? since(now - Date.parse(i.lastRun.endedAt ?? i.lastRun.startedAt)) : '',
-            i.id,
-            <GhIcon kind="pr" state={i.github} repo={i.repo} />,
-          ),
-        )}
+        {a.previews.length ? <div className="ag">Previews</div> : null}
         {a.previews.map((p) => {
           const left = p.expiresAt ? Date.parse(p.expiresAt) - now : null;
           const item = snap.items.find((i) => i.repo === p.repo && (i.number === p.prNumber || i.slices?.some((sl) => sl.prNumber === p.prNumber)));

@@ -96,7 +96,7 @@ export async function tableroConversation(repo: string, numbers: number[], excep
 
 // The issue commands that can be asked from the tablero (#446), each as the
 // command it would be on GitHub, so the flows that read those parse it.
-export const TABLERO_ISSUE_KINDS = ['spike', 'spec', 'explore', 'prototype'];
+export const TABLERO_ISSUE_KINDS = ['spike', 'spec', 'prototype'];
 
 // With its arguments as they were asked: without an app, the body alone
 // can't tell the instruction's first word from one.
@@ -139,39 +139,4 @@ export async function issuesWithTableroCommands(repo: () => string): Promise<num
 export async function replyToAsker(number: number, comment: Pick<Comment, 'id' | 'kind'>, body: string): Promise<void> {
   if (isTableroMention(comment)) await answerTableroMention(comment.id, body);
   else await replyAsRonin(number, comment, body);
-}
-
-// What's asked on an exploration PR's findings from the tablero (#446): a
-// `ficha` command is one more comment on the finding's file (its path, and
-// the words the comment would have), an `explore-general` one a general
-// comment that mentions ronin. The flows that read those take them as such.
-export const TABLERO_FICHA_KIND = 'ficha';
-export const TABLERO_GENERAL_KIND = 'explore-general';
-
-export interface TableroFileComment {
-  id: number;
-  kind: 'command';
-  path: string;
-  body: string;
-  authorLogin: string;
-  reactionsEyes: number;
-  createdAt: string;
-}
-
-export async function tableroFichaComments(repo: string, prNumber: number): Promise<TableroFileComment[]> {
-  const db = getDb();
-  return (await waitingCommands(db, repo, prNumber, [TABLERO_FICHA_KIND])).map((c) => ({
-    id: Number(c.id),
-    kind: 'command',
-    path: String(c.args.path ?? ''),
-    body: String(c.args.body ?? ''),
-    authorLogin: c.requestedBy,
-    reactionsEyes: 0,
-    createdAt: c.createdAt,
-  }));
-}
-
-export async function tableroGeneralComments(repo: string, prNumber: number, login: string): Promise<Comment[]> {
-  const db = getDb();
-  return (await waitingCommands(db, repo, prNumber, [TABLERO_GENERAL_KIND])).map((c) => ({ ...asMention(c), body: `@${login} ${String(c.args.text ?? '')}` }));
 }

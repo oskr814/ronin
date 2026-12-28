@@ -86,7 +86,6 @@ const SNAP = {
   items: ITEMS,
   despliegues: true,
   metrics: true,
-  exploraciones: [{ repo: 'acme/web', app: 'backoffice', pr: null, running: null }],
   previews: [],
   github: [
     { repo: 'acme/tienda', fetchedAt: iso(1) },
@@ -218,8 +217,10 @@ describe('the shell, in React', () => {
       ['/metricas', 'metrics', '/metricas'],
       ['/metricas/pedidos', 'requestMetrics', '/metricas/pedidos'],
       ['/metricas/suscripcion', 'subscription', '/metricas/suscripcion'],
-      ['/exploraciones', 'explorations', '/exploraciones'],
-      ['/exploraciones/acme/web/backoffice', 'exploration', '/exploraciones/acme/web/backoffice'],
+      // Exploraciones was taken out (#961): what's left of its links arrives on Hoy.
+      ['/exploraciones', 'today', '/'],
+      ['/exploraciones/acme/web/backoffice', 'today', '/'],
+      ['/ajustes/exploracion', 'settings', '/ajustes/general'],
       ['/ajustes', 'settings', '/ajustes/perfil'],
       ['/ajustes/repos/acme/web', 'settings', '/ajustes/repos/acme/web'],
       ['/portal', 'settings', '/ajustes/usuarios'],

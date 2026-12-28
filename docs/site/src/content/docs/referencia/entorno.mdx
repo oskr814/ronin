@@ -8,7 +8,7 @@ import { Aside } from '@astrojs/starlight/components';
 Van en `.env`, en la raíz de ronin. [`.env.example`](https://github.com/Oskr814/ronin/blob/main/.env.example) las trae todas comentadas.
 
 <Aside type="tip" title="Lo demás se cambia en el tablero">
-Los ajustes que antes eran variables (la sesión, el portal, el tick, la exploración de noche, las previews) se cambian en [Ajustes](/ronin/operar/ajustes/) → General, Exploración y Previews, y el resto quedó fijo en el código. `.env` ya no los cambia. Los secretos, rutas y puertos solo se cambian aquí.
+Los ajustes que antes eran variables (la sesión, el portal, el tick, las previews) se cambian en [Ajustes](/ronin/operar/ajustes/) → General y Previews, y el resto quedó fijo en el código. `.env` ya no los cambia. Los secretos, rutas y puertos solo se cambian aquí.
 </Aside>
 
 ## Lo básico
@@ -35,7 +35,7 @@ Cada preajuste completa estos ajustes. Cada uno se puede cambiar en `.env` sin c
 |---|---|---|---|
 | `RONIN_PEOPLE` | `one` | `many` | Quién lo usa: una persona, que entra con el enlace de `local.sh open`, o un equipo, cada uno con su login. |
 | `RONIN_OWN_ACCOUNT` | `true` | `false` | Si la cuenta de ronin en GitHub es la de una persona (un token suyo): lo que escribe sale a su nombre, ella es la responsable de cada trabajo y no hay auto-merge. |
-| `RONIN_TAKES` | `delegated` | `everything` | Qué toma: solo lo delegado desde el tablero, o también lo que se le da en GitHub (órdenes en comentarios, reviews de pull requests de otros, specs, exploraciones, portal, despliegues). |
+| `RONIN_TAKES` | `delegated` | `everything` | Qué toma: solo lo delegado desde el tablero, o también lo que se le da en GitHub (órdenes en comentarios, reviews de pull requests de otros, specs, portal, despliegues). |
 | `RONIN_WEBHOOKS` | `false` | `true` | Si recibe webhooks, en un listener público (que también sirve el portal). |
 | `RONIN_PROBE` | `true` | `true` | Si pregunta a GitHub cada 1 a 10 minutos qué cambió en cada repositorio. Con webhooks es una red de seguridad: un webhook que GitHub no entregó espera 10 minutos como mucho, no hasta la pasada siguiente. Un cambio que ya trajo un webhook no pide otra pasada. |
 | `RONIN_PREVIEWS` | `local` | `tailnet` | Dónde se abren las previews: en esta máquina (`preview.localhost`) o en la tailnet. |
@@ -53,7 +53,7 @@ Con `RONIN_PRESET=personal` ronin trabaja para una persona, con el token o la Gi
 - **El tablero**, sin cuentas: en `http://ronin.localhost:<SERVER_TAILNET_PORT>`, con un enlace de un solo uso ([Entrar en modo personal](/ronin/operar/tablero/#en-modo-personal)).
 
 - **Solo lo que delegaste:** ronin no toma issues por asignado ni lee órdenes en comentarios. Se delega desde el tablero ([Acciones en modo personal](/ronin/referencia/acciones/#en-modo-personal)), y tú eres el responsable de cada trabajo.
-- **Sin** reviews de pull requests de otros, specs, prototipos, exploraciones, portal ni despliegues. Los issues pueden venir de Linear o de JIRA.
+- **Sin** reviews de pull requests de otros, specs, prototipos, portal ni despliegues. Los issues pueden venir de Linear o de JIRA.
 - **Las previews, en `127.0.0.1`:** ronin publica cada una con un proxy propio en vez de `tailscale serve`, en `http://preview.localhost:<puerto>`. `compose.local.yml` fija `PREVIEW_PORT_RANGE` en el rango que publica (`RONIN_PREVIEW_PORTS`, `20000-20009`). Cuántas arriba a la vez, por workspace y en total, lo dicen los ajustes de [Ajustes → Previews](/ronin/operar/ajustes/#administración) (2 y 4 si no se cambian). `TAILSCALE_PREVIEWS_SOCKET` no se usa ([Previews en modo personal](/ronin/operar/modo-personal/#previews)).
 - **Con un token tuyo, lo que escribe ronin sale de tu cuenta** y no lleva firma. Cada commit de un agente termina con la línea `Ronin-Run: <id>`.
 

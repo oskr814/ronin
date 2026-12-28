@@ -38,7 +38,6 @@ const STARTS: Record<ReportPage, string> = {
   meetings: 'src/apps/dashboard/src/pages y src/domains/meetings',
   deploys: 'src/apps/dashboard/src/pages y src/domains/deploys',
   metrics: 'src/apps/dashboard/src/pages y src/domains/metrics',
-  explorations: 'src/apps/dashboard/src/pages y src/domains/explorations',
   settings: 'src/apps/dashboard/src/pages y src/domains/workspaces',
   project: 'src/apps/dashboard/src/pages y src/apps/api/dashboard/projects',
 };

@@ -11,7 +11,7 @@ ronin no usa los labels de GitHub ([#970](https://github.com/Oskr814/ronin/issue
 
 Un issue o un pull request que tiene un `ronin:*` de antes lo conserva: ronin no lo saca, y se puede sacar a mano. Ponerlo o sacarlo no cambia nada.
 
-La primera vez que ronin corre después de actualizarse, trae a su modelo, una sola vez por repositorio, lo que decidían dos de ellos en lo que está abierto: `ronin:auto-merge` en un pull request y `ronin:propuesta` en el issue de una ficha de exploración. Los demás ya estaban en el modelo.
+La primera vez que ronin corre después de actualizarse, trae a su modelo, una sola vez por repositorio, lo que decidía uno de ellos en lo que está abierto: `ronin:auto-merge` en un pull request. Los demás ya estaban en el modelo.
 
 | Label | Dónde está ahora |
 |---|---|
@@ -22,7 +22,7 @@ La primera vez que ronin corre después de actualizarse, trae a su modelo, una s
 | `ronin:auto-merge` | El auto-merge del pull request, que se activa y se desactiva desde el tablero. Ver [Auto-merge](/ronin/referencia/acciones/#auto-merge). |
 | `ronin:issue-fix` | Si el trabajo es un issue asignado directamente o el de un spec: de dónde salió el trabajo. |
 | `ronin:portal` | Que salió de un pedido del [portal](/ronin/guias/pedidos-del-portal/): el pedido lo sabe. |
-| `ronin:propuesta`, `ronin:idea` | Qué issue abrió cada ficha de exploración, y si era una idea: lo guarda la ficha. |
+| `ronin:propuesta`, `ronin:idea` | Qué issue abrió cada ficha de una exploración, y si era una idea. Las exploraciones ya no están ([#961](https://github.com/Oskr814/ronin/issues/961)). |
 | `ronin:attempts-<n>`, `ronin:runner-<id>` | Los intentos y qué runner tiene cada trabajo. |
 
 <Aside>

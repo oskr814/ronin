@@ -206,7 +206,7 @@ export async function commentFor(person: Person, id: string, on: unknown, text: 
 // about with its reason; and the ones that change the sidebar's list.
 const CLOSING = new Set(['close-issue', 'finish-work', 'discard-work']);
 const CHANGES_LIST = new Set(['assign', 'close-issue', 'finish-work', 'discard-work', 'unblock', 'rerun-checks', 'pause-work', 'resume-work', 'cancel-run']);
-const PENDING_ACTIONS = new Set(['assign', 'explore']);
+const PENDING_ACTIONS = new Set(['assign']);
 // How each one leaves a GitHub issue, shown before GitHub answers (#1293).
 const CLOSED_AS = new Map<string, 'completed' | 'not_planned'>([
   ['finish-work', 'completed'],
@@ -287,7 +287,7 @@ export async function itemActionFor(person: Person, id: string, asked: AskedActi
     return done;
   }
   if (ctx.ref.kind === 'work' && ctx.ref.pending) return await askPending(person, ctx, { action, text, app, repo, base, run }, wake);
-  // One the model has that nobody delegated: delegated, a spec or an exploration asked, the same way, in its repo.
+  // One the model has that nobody delegated: delegated, or a spec asked, the same way, in its repo.
   if (ctx.ref.kind === 'work' && PENDING_ACTIONS.has(action) && actions.some((a) => a.id === action)) {
     const pending = { workspace: ctx.ref.id.split('/')[0], repos: [own] };
     return await askPending(person, { ...ctx, ref: { ...ctx.ref, pending } }, { action, text, app, base, run }, wake);

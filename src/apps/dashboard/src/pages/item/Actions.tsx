@@ -145,7 +145,7 @@ export function ActionDialog({
     const d = v.detail?.data;
     if (d) showDoc(asked.item, d.pr?.number === action.target ? 'pr' : 'issue');
     try {
-      // A refusal makes the client's type of the answer {} (Explorar ahora's too): it's written here.
+      // A refusal makes the client's type of the answer {}: it's written here.
       const { url } = (await ok(
         client.api.items[':id'].actions.$post({ param: itemParam(asked.item), json: body }, { init: { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) } }),
       )) as { url?: string };
@@ -219,7 +219,7 @@ export function ActionDialog({
       const done = (await ok(
         client.api.items[':id'].actions.$post({ param: itemParam(asked.item), json: body }, { init: { signal: AbortSignal.timeout(ACTION_TIMEOUT_MS) } }),
       )) as { existing?: boolean };
-      shell.toast(modelDoneText(action, { pr: linked, old, tracker, change: pr, app, existing: done.existing, ref: change.ref }));
+      shell.toast(modelDoneText(action, { pr: linked, old, tracker, change: pr, existing: done.existing, ref: change.ref }));
       // It leaves the tracker's list: it's ronin's now, with the same page.
       if (FROM_TRACKER.has(action.id) || action.id === 'link-pr') void queryClient.invalidateQueries({ queryKey: TRACKER_KEY });
       shown(reread(asked.item));

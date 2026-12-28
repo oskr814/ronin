@@ -1,7 +1,7 @@
 import { log } from '../logger.js';
 
 // What the dashboard reads from GitHub, kept (#65, #368): a repo, an item's
-// page, a PR's files, an exploration's findings. One cache for all of them:
+// page, a PR's files. One cache for all of them:
 //
 // - A read is fresh for `ttlMs`, and stale once something it depends on
 //   changed after it (`changedSince`: a run of it started or ended). A stale

@@ -2,9 +2,8 @@ import { type ReactNode } from 'react';
 import { useProjectColor, useRepoColor, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
-import { XplHead } from '../explorations/model.js';
 import { DecidedNote, DecideDrop, type Decide } from './Decide.js';
-import { Avatar, Chips, entryRun, GhPill, itemRef, runEntries, runNames, runsOf, type Doc, type ItemPage } from './model.js';
+import { Avatar, Chips, entryRun, itemRef, runEntries, runNames, runsOf, type Doc, type ItemPage } from './model.js';
 import { ReviewPanel, type Review } from './Review.js';
 import { FollowButton } from '@apps/dashboard/src/lib/follows.js';
 import { groupSlices, sliceOfPage, slicesFact, workingSlice } from '@apps/dashboard/src/shell/sidebar/SliceMark.js';
@@ -17,8 +16,7 @@ import { PrBranches } from './components/Doc/PrBranches.js';
 import { showsReviewCard } from './components/Doc/review-card.js';
 
 // The head of an item's page (#85): what it is, its buttons (the next step
-// and Acciones, components/Head/HeadButtons.tsx), and where it stands. An
-// exploration PR's page is its app's (#155), headed as the app's.
+// and Acciones, components/Head/HeadButtons.tsx), and where it stands.
 
 // Its project in Linear (#101), when it has one. Its cycle, and that it has
 // none of them, are not said here: they are Linear's.
@@ -85,21 +83,6 @@ export function Head({
   const working = spec ? workingSlice(spec) : null;
   const other = working !== null && working !== slice?.index ? spec?.slices?.find((s) => s.index === working) : undefined;
   const d = v.detail?.data;
-  if (v.exploration) {
-    return (
-      <XplHead
-        r={v.exploration}
-        pill={
-          <>
-            <GhPill item={item} d={d} />
-            <ChecksChip item={item} />
-            <TrackerChip item={item} d={d} />
-          </>
-        }
-        buttons={actions}
-      />
-    );
-  }
   const prDoc = d?.pr;
   // A part's page (#1231): the list has the spec, not its parts, so its PR
   // is read from the page's own copy.

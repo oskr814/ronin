@@ -8,7 +8,7 @@ import { Notifications, Profile } from './Profile.js';
 import { Account } from './PortalAccount.js';
 import { Repo, RepoList } from './Repos.js';
 import { User, Users } from './Users.js';
-import { Exploration, General, Previews } from './Values.js';
+import { General, Previews } from './Values.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { ChangeContext, makeChange } from './parts.js';
 import { TourProvider } from './components/Tour/TourProvider.js';
@@ -231,8 +231,6 @@ function Section({ d, data }: { d: Page; data: Data }) {
     case 'workspaces':
       if (data.view.workspace && repo) return <Repo data={data} repo={repo} workspace={data.view.workspace} />;
       return data.view.workspace ? <WorkspacePage d={d} data={data} slug={data.view.workspace} page={data.view.integration} /> : <WorkspaceList data={data} />;
-    case 'exploracion':
-      return <Exploration d={d} />;
     case 'previews':
       return <Previews d={d} />;
     case 'instalacion':

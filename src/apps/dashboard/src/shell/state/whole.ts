@@ -1,5 +1,5 @@
 import { S, changed } from './store.js';
-import { itemUrl } from './explorations.js';
+import { itemUrl } from './paths.js';
 
 // The file an item's Archivos shows whole (#1146), at a commit, and the line
 // marked in it. It goes in the address (?file=&at=&line=): the link shows the

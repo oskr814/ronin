@@ -11,8 +11,8 @@ import type { PreviewView, RepoGithub, UnassignedView, WorkSlice } from './types
 // together from GitHub (the issues, ronin's slices, the open PRs and the
 // issue each one belongs to) and from this runner's own runs. A PR lives
 // inside its issue, and a run on it counts as the issue's. Listed without
-// searching: ronin's issues, the ones it worked on in the last days and the
-// exploration PR; the rest of the open issues are found by searching. A run
+// searching: ronin's issues, the ones it worked on in the last days; the
+// rest of the open issues are found by searching. A run
 // on something that's no issue (a PR without one, a release's entry in Novedades) is an
 // item too, shown only while it runs and in Hoy.
 
@@ -86,8 +86,6 @@ export interface Item {
   unassigned?: UnassignedView;
   // Shown in the sidebar without searching.
   listed: boolean;
-  // The exploration PR, fixed on top of its repo.
-  pinned?: boolean;
   // Every open PR of the issue, to find it by a PR's number.
   prs?: number[];
   // Where its tracker plans it: its project and cycle (added by the snapshot, #101).
@@ -289,31 +287,6 @@ export function buildItems(repos: string[], runs: RunSummary[], github: Array<Re
         ...(own?.unassigned ? { unassigned: own.unassigned } : {}),
         listed: own !== undefined || itemRuns.length > 0 || spec !== undefined,
         ...(linked.length ? { prs: linked } : {}),
-      });
-    }
-
-    // ronin's rolling exploration PR, whether or not it ran lately.
-    for (const pr of gh.prs) {
-      if (!pr.headRefName.startsWith('ronin/exploration/')) continue;
-      const id = `${repo}#${pr.number}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const itemRuns = runsByKey.get(id) ?? [];
-      items.push({
-        id,
-        repo,
-        number: pr.number,
-        kind: 'pr',
-        title: pr.title,
-        url: pr.url,
-        github: pr.isDraft ? 'draft' : 'open',
-        status: itemRuns.length ? runStatus(itemRuns) : 'waiting',
-        note: 'pull request de exploración abierto',
-        ...(itemRuns[0] ? { lastRun: itemRuns[0] } : {}),
-        runs: itemRuns.length,
-        pr: prView(pr),
-        listed: true,
-        pinned: true,
       });
     }
   }

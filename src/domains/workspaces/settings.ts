@@ -66,7 +66,6 @@ const SECTION: Record<string, string> = {
   dashboard: 'General',
   portal: 'General',
   tick: 'General',
-  explore: 'Exploración',
   preview: 'Previews',
 };
 const sectionOf = (key: string) => SECTION[key.split('.')[0]] ?? 'General';

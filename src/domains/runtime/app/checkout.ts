@@ -45,13 +45,12 @@ export async function removeAppCheckout(dir: string, label: string): Promise<voi
   await releaseCheckout(dir);
 }
 
-// The checkout an app runs from when nothing else provides one (the CLI,
-// exploration): detached at the base branch, refreshed each time. Its
+// The checkout an app runs from when nothing else provides one (the
+// CLI): detached at the base branch, refreshed each time. Its
 // directory name doesn't match sweepOrphanedWorktrees's ronin-<n>-…
 // pattern, so the sweep never touches it. In the image, a clone of a user
 // of its own (#257), moved by that user's git and kept between runs, like
-// the worktree, for its node_modules: an exploration edits the code with
-// the app running. ronin's worktree, or a clone no lease has, goes.
+// the worktree, for its node_modules. ronin's worktree, or a clone no lease has, goes.
 export function appWorktreeDirFor(appName: string): string {
   return join(activeRepo().worktreeBasePath, `app-${appName}`);
 }

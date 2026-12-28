@@ -7,7 +7,7 @@ import { Fixed, onCommit, Row, Sec, SectionLink, Switch, useChange } from './par
 import { word, type Page, type Setting, type Value } from './model.js';
 import { settings } from './value-words.js';
 
-// The sections made of settings (General, Exploración, Previews):
+// The sections made of settings (General, Previews):
 // each one's value is the dashboard's or the default (#840: .env doesn't set
 // them), and saving one takes effect right away, without restarting.
 
@@ -86,6 +86,7 @@ export function General({ d }: { d: Page }) {
         {onePerson ? 'El tablero y cómo se trabaja.' : 'El tablero y el portal de pedidos.'} Un cambio vale al momento, sin reiniciar, y queda en el{' '}
         <SectionLink to="registro">Registro</SectionLink>.
       </p>
+      <Sec title="Hora">{row('explore.timezone')}</Sec>
       <Sec title="Tablero">
         <Fixed label="Dirección" value={d.dashboard.url || '—'} env="DASHBOARD_URL" />
         {row('dashboard.sessionDays')}
@@ -123,24 +124,6 @@ export function General({ d }: { d: Page }) {
       <Sec title="Experimental" lead="En prueba: puede cambiar o desaparecer en una versión próxima.">
         {row('metrics.enabled')}
         {onePerson ? null : row('requests.inDashboard')}
-      </Sec>
-    </>
-  );
-}
-
-export function Exploration({ d }: { d: Page }) {
-  const row = settingOf(d);
-  return (
-    <>
-      <h1>Exploración</h1>
-      <p className="lead">
-        La exploración nocturna y <code>/explore</code>. Qué aplicaciones se exploran se elige en cada repositorio, en{' '}
-        <SectionLink to="repos">Repositorios</SectionLink>.
-      </p>
-      <Sec title="Noche">
-        {row('explore.timezone')}
-        {row('explore.nightWindow')}
-        {row('explore.functionsPerNight')}
       </Sec>
     </>
   );

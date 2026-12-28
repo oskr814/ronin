@@ -132,7 +132,7 @@ export function isQuotaWait(error: unknown): error is AgentQuotaError {
 export function resumeText(iso: string | undefined, now = new Date()): string {
   if (!iso) return 'cuando vuelva la cuota';
 
-  const tz = config.exploreTimezone;
+  const tz = config.timezone;
   const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: tz });
   const at = new Date(iso);
   const time = at.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });

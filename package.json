@@ -24,7 +24,6 @@
     "review:dry-run": "tsx scripts/review-dry-run.ts",
     "fix:replay": "tsx scripts/fix-replay.ts",
     "app": "tsx --env-file=.env scripts/app.ts",
-    "explore": "tsx --env-file=.env scripts/explore.ts",
     "browsers:install": "playwright install --no-shell chromium",
     "cron:setup": "bash scripts/setup-cron.sh",
     "cron:remove": "bash scripts/setup-cron.sh --remove",

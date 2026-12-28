@@ -87,7 +87,6 @@ Recorrerlo es de a una pantalla, unas 440, con una pausa de 50 ms entre cada una
 | `GET /api/items/:id/files` | 278 | ≤ 50 ms | ≤ 1 s | ≤ 2,5 s | 1,6 s | 90 ms |
 | `GET /api/items/:id/files/mine` | 278 | ≤ 100 ms | ≤ 2,5 s | ≤ 2,5 s | 2,0 s | 276 ms |
 | `GET /api/items/:id/files/presentation` | 40 | ≤ 1 s | ≤ 2,5 s | ≤ 2,5 s | 1,6 s | 441 ms |
-| `GET /api/explorations` | 4.552 | ≤ 25 ms | ≤ 100 ms | ≤ 2,5 s | 5,1 s | 11 ms |
 | `GET /api/deploys` | 1.780 | ≤ 500 ms | ≤ 500 ms | ≤ 5 s | 32,6 s | 426 ms |
 | `GET /api/requests` | 6.070 | ≤ 50 ms | ≤ 100 ms | ≤ 500 ms | 357 ms | 7 ms |
 | `GET /api/requests/:n` | 12.244 | ≤ 25 ms | ≤ 100 ms | ≤ 500 ms | 3,2 s | 24 ms |
@@ -188,7 +187,7 @@ Comprimir 1,5 MB de JSON lleva unos 20 ms. El JS se comprime una vez por versió
 
 ### El JS del tablero, después
 
-Era un solo archivo con todo. Ahora el que abre el tablero (`assets/dashboard-<hash>.js`) trae el marco, Hoy y la página de un ítem. Despliegues, Exploraciones, Reuniones, Métricas, Pedidos, Ajustes y, en un ítem, Archivos y las fichas se cargan aparte, cada una cuando se abre; en Hoy, también los ciclos de Linear, solo si los hay. Para que abrirlas no espere, el navegador las pide en segundo plano cuando el tablero ya mostró el primer snapshot. Cada archivo lleva el hash de su contenido en el nombre y queda en la caché del navegador.
+Era un solo archivo con todo. Ahora el que abre el tablero (`assets/dashboard-<hash>.js`) trae el marco, Hoy y la página de un ítem. Despliegues, Reuniones, Métricas, Pedidos, Ajustes y, en un ítem, Archivos se cargan aparte, cada una cuando se abre; en Hoy, también los ciclos de Linear, solo si los hay. Para que abrirlas no espere, el navegador las pide en segundo plano cuando el tablero ya mostró el primer snapshot. Cada archivo lleva el hash de su contenido en el nombre y queda en la caché del navegador.
 
 | `pnpm perf --bundle` | Antes | Ahora |
 |---|---|---|

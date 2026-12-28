@@ -58,7 +58,7 @@ describe('Hoy, in React', () => {
     expect([...container.querySelectorAll('.tile .v')].map((e) => e.textContent)).toEqual(['11', '80%', '16 min']);
     expect(container.querySelectorAll('.tile')[1].querySelector('.d')?.textContent).toBe('8 de 10 terminadas, 3 con error, 1 sin cuota');
     // Four of ronin's five PRs, the one that waits longest first.
-    expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 4 + 1 + 2);
+    expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 4 + 2);
     expect(container.querySelectorAll('.att .arow')[1].querySelector('.t')?.textContent).toBe('Cambio número 54 que espera una review');
     await waitFor(() => expect(container.querySelectorAll('.rcol .burn')).toHaveLength(2));
     expect(container.querySelectorAll('.lane')).toHaveLength(2);
@@ -112,7 +112,7 @@ describe('Hoy, in React', () => {
     fireEvent.click(screen.getByText('El pie de página se corta en el teléfono'));
     expect(shell.openItem).toHaveBeenCalledWith('acme/tienda#42');
     fireEvent.click(screen.getByText('Ver los 5 →'));
-    expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 5 + 1 + 2);
+    expect(container.querySelectorAll('.att .arow')).toHaveLength(1 + 5 + 2);
     fireEvent.click(container.querySelector('.bar.live')!);
     expect(shell.openRun).toHaveBeenCalledWith('acme/tienda#41', expect.stringMatching(/^r-acme\/tienda-41-/));
     fireEvent.click(await screen.findByRole('button', { name: /Checkout/ }));

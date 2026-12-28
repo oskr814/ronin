@@ -294,7 +294,8 @@ export interface CommandsTable {
   finished_at: MaybeStamp;
 }
 
-// The team's decision on a finding of an exploration PR (domains/knowledge/decisions.ts, #446).
+// The team's decision on a finding of an exploration PR (#446).
+// Nothing reads or writes it since the explorations were taken out (#961); what it had stays.
 export interface FindingDecisionsTable {
   repo: string;
   pr: number;
@@ -876,6 +877,7 @@ type Id = Generated<string>;
 type Created = ColumnType<Date, string | undefined, never>;
 
 export type WorkState = 'new' | 'ready' | 'in_progress' | 'in_review' | 'done' | 'discarded';
+// 'exploration': the works of before they were taken out (#961).
 export type WorkOrigin = 'assigned' | 'spec' | 'request' | 'exploration';
 export type TaskState = 'pending' | 'in_progress' | 'in_review' | 'merged' | 'discarded';
 export type ChangeState = 'open' | 'merged' | 'closed';
@@ -1427,7 +1429,8 @@ export interface BranchNamesTable {
   created_at: Stamp;
 }
 
-// The issue an exploration opened for a finding (#970, domains/explorations/finding-issues.ts).
+// The issue an exploration opened for a finding (#970).
+// Nothing reads or writes it since the explorations were taken out (#961); what it had stays.
 export interface FindingIssuesTable {
   repo: string;
   // `<app>/<id>`.

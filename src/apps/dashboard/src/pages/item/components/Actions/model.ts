@@ -14,7 +14,7 @@ export const ACTION_TIMEOUT_MS = 30_000;
 export const CLOSES = new Set(['close-issue', 'finish-work', 'discard-work']);
 export const SILENT = new Set(['assign', 'rerun-checks', ...CLOSES]);
 // What's done to an issue of another tracker ronin doesn't have yet (#699): no comment, to the model.
-export const FROM_TRACKER = new Set(['assign', 'spec', 'explore']);
+export const FROM_TRACKER = new Set(['assign', 'spec']);
 // Pausing or resuming a work (#973): to the model, on a work of any tracker, without a comment.
 // So is cancelling what runs for it, which pauses it (#1192).
 export const PAUSES = new Set(['pause-work', 'resume-work', 'cancel-run']);
@@ -201,10 +201,9 @@ export function modelDoneText(
     old,
     tracker,
     change,
-    app,
     existing,
     ref,
-  }: { pr: number | null; old: number | null; tracker: string; change: string; app: string; existing?: boolean; ref: (n: number) => string },
+  }: { pr: number | null; old: number | null; tracker: string; change: string; existing?: boolean; ref: (n: number) => string },
 ): string {
   const several = (action.linked?.length ?? 0) > 0;
   if (cancelling(action)) return 'Listo: la corrida se corta en unos segundos, y el trabajo queda pausado hasta Reanudar.';
@@ -227,7 +226,5 @@ export function modelDoneText(
                 ? delegatedText(action)
                 : existing
                   ? 'Ya estaba pedido: está en curso.'
-                  : action.id === 'spec'
-                    ? `Listo: el spec llega en un ${change}. Se implementa cuando apruebas el ${change}.`
-                    : `Listo: se explora ${app} con foco en lo que pide el issue. Las fichas quedan en el ${change} de exploración.`;
+                  : `Listo: el spec llega en un ${change}. Se implementa cuando apruebas el ${change}.`;
 }

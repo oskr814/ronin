@@ -85,13 +85,11 @@ export function detail(over: Partial<ItemDetail> = {}): ItemDetail {
     ronin: 'ronin-bot',
     roninBot: true,
     fetchedAt: iso(2),
-    exploration: false,
     pedido: null,
     issue: doc(),
     ...over,
     pr,
-    // An exploration's is approved from its findings.
-    actions: over.actions ?? (over.exploration ? [] : headsOf(pr as Doc | undefined)),
+    actions: over.actions ?? headsOf(pr as Doc | undefined),
   } as ItemDetail;
 }
 

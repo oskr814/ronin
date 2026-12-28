@@ -8,15 +8,11 @@ import type { ShownRun, Snapshot } from '@apps/dashboard/src/api.js';
 // state with a version: the shell's components redraw each time it changes
 // (useShellVersion), and so do the pages that read it (hooks.ts). What it
 // reads goes to TanStack Query's cache, which the pages read too: the
-// snapshot, an item's detail and runs, the run shown, the explorations'
-// list.
+// snapshot, an item's detail and runs, and the run shown.
 
 export const SNAPSHOT_EVERY_MS = 5000;
 // An item's detail, read again this often while it's shown.
 export const DETAIL_EVERY_MS = 30_000;
-// The explorations' list: more often while their pages are open.
-export const XPL_PAGE_EVERY_MS = 10_000;
-export const XPL_EVERY_MS = 60_000;
 const MIN = 60e3;
 
 export type Item = Snapshot['items'][number];
@@ -31,19 +27,7 @@ export const METRICS_PATH: Record<MetricsTab, string> = {
 
 export type Page =
   // 'perdida': an address that opens nothing.
-  | null
-  | 'perdida'
-  | 'pedidos'
-  | 'pedido'
-  | 'reuniones'
-  | 'reunion'
-  | 'reviews'
-  | 'despliegues'
-  | 'metricas'
-  | 'exploraciones'
-  | 'exploracion'
-  | 'ajustes'
-  | 'proyecto';
+  null | 'perdida' | 'pedidos' | 'pedido' | 'reuniones' | 'reunion' | 'reviews' | 'despliegues' | 'metricas' | 'ajustes' | 'proyecto';
 export interface NewIssue {
   repo: string;
   title: string;
@@ -68,15 +52,14 @@ export interface NewIssue {
 // snapshot is in it too (SNAPSHOT_KEY).
 export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 export const SNAPSHOT_KEY = ['snapshot'];
-// An item's issue and PR from GitHub, its runs, a run with its lines (as
-// they come while it goes), and what /api/explorations adds to the apps.
+// An item's issue and PR from GitHub, its runs, and a run with its lines (as
+// they come while it goes).
 export const detailKey = (id: string) => ['item', id, 'detail'];
 export const runsKey = (id: string) => ['item', id, 'runs'];
 export const commandsKey = (id: string) => ['item', id, 'commands'];
 // The workspace's conversation it was created from, when it's the person's (#1146).
 export const originKey = (id: string) => ['item', id, 'origin'];
 export const runKey = (runId: string) => ['run', runId];
-export const EXPLORATIONS_KEY = ['explorations'];
 // `from`: how many lines the run had when it was read, where its stream starts.
 export type ReadRun = ShownRun & { from: number };
 // What an item's page shows: its page, a run's transcript or its runs' history (#363).
@@ -113,8 +96,6 @@ export const S = {
   doc: {} as Record<string, string>,
   // The file each item's Archivos shows whole (whole.ts).
   whole: {} as Record<string, Whole>,
-  ficha: {} as Record<string, string>,
-  fichaOpen: {} as Record<string, boolean>,
   // The sidebar folded to icons (rail.ts).
   rail: false,
   // The projects folded in it, by id (folded.ts).
@@ -142,9 +123,6 @@ export const S = {
   reu: { n: null as number | null, run: null as string | null },
   // A tracker's project open (#954): its id, `project:12`.
   proj: null as string | null,
-  // The app open, and the apps launched from here, by repo, until the snapshot sees them.
-  xpl: { repo: null as string | null, app: null as string | null, launched: {} as Record<string, { app: string; at: number }> },
-  xnow: null as { repo: string; app: string } | null,
   mt: { tab: 'trabajo' as MetricsTab },
   aj: {
     sec: 'perfil',

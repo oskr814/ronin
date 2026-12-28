@@ -24,5 +24,5 @@ export { fixIssuePrompt, implementRules, issueText } from './slices/implement/pr
 export { githubTaskIssue, sliceTask } from './slices/prompts.js';
 export type { SpecText } from './slices/prompts.js';
 export type { TaskIssue } from './slices/types.js';
-export { findIssueCommands, findWorkExplores } from './spike.js';
-export type { ExploreCandidate, PrototypeCandidate, SpecCandidate, SpikeCandidate } from './types.js';
+export { findIssueCommands } from './spike.js';
+export type { PrototypeCandidate, SpecCandidate, SpikeCandidate } from './types.js';

@@ -10,18 +10,12 @@ function item(id: string, extra: Partial<AttentionItem> = {}): AttentionItem & {
 
 describe('attention', () => {
   it('sorts each item where it waits on a person', () => {
-    const items = [
-      item('blocked', { status: 'blocked', pr: null }),
-      item('review'),
-      item('exploration', { kind: 'pr', note: 'Pull request de exploración abierto' }),
-      item('working', { status: 'working' }),
-    ];
+    const items = [item('blocked', { status: 'blocked', pr: null }), item('review'), item('working', { status: 'working' })];
 
     const found = attention({ items, previews: ['preview'] }, NOW);
 
     expect(found.blocked.map((i) => i.id)).toEqual(['blocked']);
     expect(found.review.map((i) => i.id)).toEqual(['review']);
-    expect(found.exploration.map((i) => i.id)).toEqual(['exploration']);
     expect(found.previews).toEqual(['preview']);
   });
 

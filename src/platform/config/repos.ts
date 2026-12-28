@@ -69,8 +69,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     claudeConfigDir,
     codex,
     worktreeBaseRef,
-    explore,
-    exploreNightlyOff,
     knowledge,
     agent,
     linear,
@@ -106,15 +104,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
   }
   if (worktreeBaseRef !== undefined && typeof worktreeBaseRef !== 'string') {
     throw new Error(`${where}.worktreeBaseRef debe ser un string si está presente`);
-  }
-  if (explore !== undefined && (!Array.isArray(explore) || explore.some((a) => typeof a !== 'string' || a.length === 0))) {
-    throw new Error(`${where}.explore debe ser una lista de nombres de aplicaciones (de ronin.app.json)`);
-  }
-  if (
-    exploreNightlyOff !== undefined &&
-    (!Array.isArray(exploreNightlyOff) || exploreNightlyOff.some((a) => typeof a !== 'string' || !((explore as string[] | undefined) ?? []).includes(a)))
-  ) {
-    throw new Error(`${where}.exploreNightlyOff debe ser una lista de aplicaciones que están en explore`);
   }
   if (knowledge !== undefined) validateKnowledge(knowledge, `${where}.knowledge`);
   if (autoMerge !== undefined && typeof autoMerge !== 'boolean') {
@@ -156,8 +145,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     claudeConfigDir,
     ...(codex !== undefined ? { codex: codex as NonNullable<RepoEntry['codex']> } : {}),
     worktreeBaseRef,
-    ...(explore !== undefined ? { explore: explore as string[] } : {}),
-    ...(exploreNightlyOff !== undefined ? { exploreNightlyOff: exploreNightlyOff as string[] } : {}),
     ...(knowledge !== undefined ? { knowledge: knowledge as NonNullable<RepoEntry['knowledge']> } : {}),
     ...(agent !== undefined ? { agent: validateAgent(agent, `${where}.agent`) } : {}),
     ...(linear !== undefined ? { linear: validateLinear(linear, `${where}.linear`) } : {}),
@@ -248,18 +235,13 @@ function validatePortal(portal: unknown, where: string): PortalRepoConfig {
 
 function validateLinear(linear: unknown, where: string): NonNullable<RepoEntry['linear']> {
   if (typeof linear !== 'object' || linear === null || Array.isArray(linear)) throw new Error(`${where} debe ser un objeto`);
-  const { apiKeyEnv, explorationProject, ...rest } = linear as Record<string, unknown>;
+  // Where the explorations' issues went, before they were taken out (#961): one saved with it still loads.
+  const { apiKeyEnv, explorationProject: _gone, ...rest } = linear as Record<string, unknown>;
   const unknownKeys = Object.keys(rest);
-  if (unknownKeys.length > 0) throw new Error(`${where} tiene campos desconocidos: ${unknownKeys.join(', ')} (válidos: apiKeyEnv, explorationProject)`);
+  if (unknownKeys.length > 0) throw new Error(`${where} tiene campos desconocidos: ${unknownKeys.join(', ')} (válidos: apiKeyEnv)`);
   if (apiKeyEnv !== undefined && (typeof apiKeyEnv !== 'string' || !/^[A-Z_][A-Z0-9_]*$/.test(apiKeyEnv)))
     throw new Error(`${where}.apiKeyEnv debe ser el nombre de una variable de .env (p. ej. LINEAR_API_KEY_NORTHWIND)`);
-  if (explorationProject !== undefined && (!isStringMap(explorationProject) || Object.values(explorationProject).some((v) => !v.trim()))) {
-    throw new Error(`${where}.explorationProject debe ser un objeto aplicación → proyecto de Linear (nombre o id)`);
-  }
-  return {
-    ...(apiKeyEnv !== undefined ? { apiKeyEnv } : {}),
-    ...(explorationProject !== undefined ? { explorationProject: explorationProject as Record<string, string> } : {}),
-  };
+  return apiKeyEnv !== undefined ? { apiKeyEnv } : {};
 }
 
 // The API fallback (#421) is gone (#508): a repo's configuration that still has it
@@ -273,9 +255,6 @@ function warnApiFallback(repo: unknown): void {
   warnedApiFallback.add(name);
   log.info(`${name}: su configuración tiene apiFallback, que ya no existe: se ignora. Se puede borrar su ANTHROPIC_API_KEY_<REPO> de .env.`);
 }
-
-const isStringMap = (value: unknown): value is Record<string, string> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((v) => typeof v === 'string');
 
 // An entry's `agent` (#1137): its workspace's level, its exceptions and its
 // account's levels, put there from the database (repos-store.ts), and the

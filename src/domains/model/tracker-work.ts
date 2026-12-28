@@ -87,8 +87,8 @@ export async function adoptTrackerWork(
   });
 }
 
-// A work ronin creates (#501, B7): a request from the portal, an
-// exploration's finding, what a meeting or a spec asks for. It's created in
+// A work ronin creates (#501, B7): a request from the portal,
+// what a meeting or a spec asks for. It's created in
 // the tracker of `repo`'s workspace, whichever it is (GitHub Issues,
 // Linear), once per `key`, and made in the model right there, with its
 // origin: it doesn't wait for an import, which only reads GitHub. Delegating
@@ -167,7 +167,7 @@ export async function repoTracker(repo: string): Promise<RepoTracker | null> {
 }
 
 // The tracker of a repo's workspace when it isn't GitHub Issues, or null
-// (GitHub Issues, no workspace): the explorations, the meetings and the
+// (GitHub Issues, no workspace): the meetings and the
 // rest go on by the repo's numbered issues (#501, B7d, B7e). Null too with
 // its connection missing or disabled: there numberedIssues says so.
 export async function otherTracker(repo: string): Promise<RepoTracker | null> {

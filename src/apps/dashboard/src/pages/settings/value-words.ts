@@ -33,7 +33,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'tick.concurrency': [
     'Tareas por repositorio',
-    'Las que corren juntas en cada repositorio, de todos los flujos (issues, reviews, /spike, novedades, exploración). Cada repositorio tiene su propia cola, y puede tener su número en Repositorios.',
+    'Las que corren juntas en cada repositorio, de todos los flujos (issues, reviews, /spike, novedades). Cada repositorio tiene su propia cola, y puede tener su número en Repositorios.',
     'a la vez',
   ],
   'chat.maxLive': [
@@ -51,13 +51,8 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Quien pide puede entrar al tablero con el rol Pedidos, que se da en Usuarios: solo ve lo suyo. El portal sigue igual. Apagado, ese rol no se puede dar ni entra al tablero.',
     '',
   ],
-  'explore.timezone': ['Zona horaria', `La ventana nocturna, la fecha de cada corrida y la semana de su ${words.change.one}.`, ''],
-  'explore.nightWindow': ['Ventana nocturna', 'HH:MM-HH:MM; puede cruzar la medianoche. Pasado el fin no empieza ninguna función nueva.', ''],
-  'explore.functionsPerNight': [
-    'Funciones por noche',
-    'El presupuesto: usa el límite semanal de Claude de la cuenta, el mismo del trabajo de día.',
-    'funciones',
-  ],
+  // Its key is from when the nightly exploration had the only use of it.
+  'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: el portal, los despliegues, las reuniones y los avisos.', ''],
   'preview.prepareData': ['Preparar datos para probar', `Un agente lee ${words.change.the} y deja los datos para probarlo, además de los seeds.`, ''],
   'preview.prepareDataAlways': [
     'Preparar datos siempre',
@@ -72,7 +67,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   'preview.maxPerWorkspace': ['Previews a la vez', 'Por workspace; con el cupo lleno, se pausa la más vieja.', 'por workspace'],
   'apps.maxUp': [
     'Aplicaciones a la vez',
-    'En toda la instalación: previews, prototipos, reproducciones y exploraciones. Una preview pausa la más vieja; lo demás espera su turno.',
+    'En toda la instalación: previews, prototipos y reproducciones. Una preview pausa la más vieja; lo demás espera su turno.',
     'en total',
   ],
 });
