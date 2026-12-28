@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RateLimitReading } from './rate-limit-headers.js';
 import { expectIntegrationError } from '../contract-tests/common.js';
-import { GithubClient, nextPageOf, operationOf, rateLimitResetOf } from './client.js';
+import { GithubClient, nextPageOf, operationOf, rateLimitOf } from './client.js';
+import { SECONDARY_LIMIT_TEXT } from './secondary-limit.js';
 import { startGithubSimulator, type RunningSimulator } from './simulator/server.js';
 
 // The client against the simulated GitHub: what each answer becomes.
@@ -152,7 +153,8 @@ describe('GithubClient.rest', () => {
 
     const error = await expectIntegrationError(client.rest('GET', '/user'), 'rate_limited');
 
-    expect(error.message).toContain('secondary rate limit');
+    expect(error.message).toBe(SECONDARY_LIMIT_TEXT);
+    expect(error.cause).toContain('secondary rate limit');
     expect(error.resetAt?.getTime()).toBe(gh.sim.clock.now().getTime() + 60_000);
   });
 
@@ -284,27 +286,27 @@ describe('GithubClient.graphql', () => {
   });
 });
 
-describe('rateLimitResetOf', () => {
+describe('rateLimitOf', () => {
   const now = new Date('2026-01-05T12:00:00Z');
 
   it('sin reset conocido, el primario espera 15 minutos', () => {
     const headers = new Headers({ 'x-ratelimit-remaining': '0' });
 
-    const resetAt = rateLimitResetOf(403, headers, '', now);
+    const limit = rateLimitOf(403, headers, '', now);
 
-    expect(resetAt?.getTime()).toBe(now.getTime() + 15 * 60_000);
+    expect(limit).toEqual({ kind: 'primary', resetAt: new Date(now.getTime() + 15 * 60_000) });
   });
 
   it('reconoce el primario por sus palabras', () => {
-    const resetAt = rateLimitResetOf(403, new Headers(), 'API rate limit exceeded for user ID 1.', now);
+    const limit = rateLimitOf(403, new Headers(), 'API rate limit exceeded for user ID 1.', now);
 
-    expect(resetAt).not.toBeNull();
+    expect(limit?.kind).toBe('primary');
   });
 
   it('un 403 con llamadas de sobra no es un límite', () => {
     const headers = new Headers({ 'x-ratelimit-remaining': '4000' });
 
-    expect(rateLimitResetOf(403, headers, 'Resource not accessible by personal access token', now)).toBeNull();
+    expect(rateLimitOf(403, headers, 'Resource not accessible by personal access token', now)).toBeNull();
   });
 });
 

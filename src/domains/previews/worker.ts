@@ -39,7 +39,7 @@ import { getDb } from '@platform/db/db.js';
 import { createCommand, endStage, finishCommand, noteCommand, startCommand, startStage } from '@platform/commands/store.js';
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
-import { commentOnPreviewChange, readPreviewChange } from './preview/change.js';
+import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
 import { patchPreview } from './preview/state.js';
 
 const request = workerRequest<PreviewWorkerRequest>();
@@ -82,6 +82,12 @@ const stages = {
 };
 const notKept = (error: unknown) => log.error(`preview pull request #${request.prNumber}: no se pudo guardar cómo va`, error);
 
+// Its change, waiting for GitHub's limit. An update nobody asked for doesn't say it waits.
+const readChange = () =>
+  readPreviewChangeWaiting(request.prNumber, async () => {
+    if (request.action !== 'update') await reply('⏳ GitHub limitó las consultas por unos minutos. Esto sigue solo cuando vuelva a responder.');
+  });
+
 // A push that lands while an update runs finds the lock taken: once this one
 // is done, the PR's head is read again and one more pass catches up with
 // it. Bounded, so a PR pushed to nonstop leaves the rest to the sweep.
@@ -89,7 +95,7 @@ const MAX_UPDATE_PASSES = 3;
 
 async function update(): Promise<void> {
   for (let pass = 0; pass < MAX_UPDATE_PASSES; pass++) {
-    const pr = await readPreviewChange(request.prNumber);
+    const pr = await readChange();
     if (pr.state !== 'open' || pr.fromFork) return;
     let outcome;
     try {
@@ -144,7 +150,7 @@ async function restart(): Promise<void> {
 
 // What someone asks of its data (#1073), on the app as it is.
 async function adjustData(text: string): Promise<void> {
-  const adjusted = await adjustPreviewData(request.prNumber, await readPreviewChange(request.prNumber), text);
+  const adjusted = await adjustPreviewData(request.prNumber, await readChange(), text);
   if (!adjusted) {
     await reply('La preview ya no está arriba: sus datos se ajustan cuando vuelva a estarlo.', true);
     return;
@@ -174,7 +180,7 @@ async function run(): Promise<void> {
     await reply((await stopPreview(request.prNumber)) ? '🛑 Bajé la preview de este pull request.' : 'Este pull request no tiene una preview levantada.');
     return;
   }
-  const pr = await readPreviewChange(request.prNumber);
+  const pr = await readChange();
   if (pr.state !== 'open') {
     await reply('Este pull request ya no está abierto, no levanto una preview.', true);
     return;

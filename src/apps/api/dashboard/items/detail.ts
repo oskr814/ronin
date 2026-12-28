@@ -4,6 +4,7 @@ import { linearRefFrom } from '@platform/linear/linear.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { ReadCache } from '@platform/cache/read-cache.js';
 import { resolveIntegration } from '@platform/integrations/registry/registry.js';
+import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { WORKING_EVERY_MS } from '@apps/api/jobs/watch/cadence.js';
 import { WORKING_MS } from '@apps/api/jobs/watch/store.js';
@@ -228,6 +229,8 @@ const cache = new ReadCache<ItemDetail>({
   },
   label: (key) => key,
   ttlMs: reconcileMs,
+  // One that failed doesn't wait for the reconciliation.
+  retryMs: () => config.dashboard.githubTtlSeconds * 1000,
   reconciled: (key, before, after) => sayMissed(key, before.error || key.includes('#work:') ? [] : detailDiff(before, after)),
   forgetMs: WORKING_MS,
   // An integration that's slow doesn't keep a page from showing what there is.

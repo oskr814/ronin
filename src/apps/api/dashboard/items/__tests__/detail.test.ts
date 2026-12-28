@@ -348,6 +348,16 @@ describe('itemDetail', () => {
       expect(detail).toMatchObject({ error: 'HTTP 502', issue: { number: 844 } });
     });
   });
+
+  it('reads again a minute after a failure, without waiting for the reconciliation', async () => {
+    getDiscussion.mockRejectedValueOnce(new Error('HTTP 502'));
+    expect(await itemDetail(ENTRY, { kind: 'issue', number: 844 })).toMatchObject({ error: 'HTTP 502' });
+
+    const later = Date.now() + 61_000;
+    await itemDetail(ENTRY, { kind: 'issue', number: 844 }, 0, later);
+
+    await vi.waitFor(async () => expect((await itemDetail(ENTRY, { kind: 'issue', number: 844 }, 0, later)).error).toBeUndefined());
+  });
 });
 
 // #368: after a write, what it changed is read again instead of dropped.

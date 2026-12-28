@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { FakeCode } from '@platform/integrations/fakes/code.js';
 import { openFakeChange } from './fake-code.js';
 
@@ -14,7 +15,7 @@ vi.mock('@platform/integrations/registry/code-of.js', async () => {
   return { codeOf: async (repo: string) => fakeRepoCode(code, repo) };
 });
 
-const { commentOnPreviewChange, openChangeHeads, readPreviewChange } = await import('../preview/change.js');
+const { commentOnPreviewChange, openChangeHeads, readPreviewChange, readPreviewChangeWaiting } = await import('../preview/change.js');
 
 const comments = (pr: number) => code.world.comments(code.changeRef({ repo: REPO }, pr)).map((c) => c.body);
 
@@ -33,6 +34,41 @@ describe('readPreviewChange', () => {
 
     // Assert
     expect(pr).toMatchObject({ state: 'open', headSha: sha, branch: 'catalogos', base: 'main', fromFork: true, title: 'Cambio 818' });
+  });
+});
+
+describe('readPreviewChangeWaiting', () => {
+  const limited = (ms: number) => new IntegrationError('rate_limited', 'límite', { resetAt: new Date(Date.now() + ms) });
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('waits for the limit to be over, says so once and reads it', async () => {
+    // Arrange
+    const sha = await openFakeChange(code, REPO, 818);
+    vi.spyOn(code, 'getChange').mockRejectedValueOnce(limited(60_000)).mockRejectedValueOnce(limited(180_000));
+    const waiting = vi.fn(async () => {});
+
+    // Act
+    const reading = readPreviewChangeWaiting(818, waiting);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    // Assert
+    expect((await reading).headSha).toBe(sha);
+    expect(waiting).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails at once when the limit lasts longer than the wait, or it is something else', async () => {
+    // Arrange
+    const waiting = vi.fn(async () => {});
+    const get = vi.spyOn(code, 'getChange');
+
+    // Act and assert
+    get.mockRejectedValueOnce(limited(50 * 60_000));
+    await expect(readPreviewChangeWaiting(818, waiting)).rejects.toMatchObject({ code: 'rate_limited' });
+    get.mockRejectedValueOnce(new IntegrationError('not_found', 'no está'));
+    await expect(readPreviewChangeWaiting(818, waiting)).rejects.toMatchObject({ code: 'not_found' });
+    expect(waiting).not.toHaveBeenCalled();
   });
 });
 
