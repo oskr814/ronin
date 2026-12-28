@@ -295,7 +295,10 @@ export async function runDecision(
     const as = await personIdentity(session.login, code);
     const people = toRemind(pr, as.login);
     if (!people.length) throw new DecisionError('ya no espera la review de nadie');
-    if (justReminded(pr, people)) throw new DecisionError('ya se envió un recordatorio en las últimas 24 horas');
+
+    // Read now, not from the page that was kept: someone else may have just sent it.
+    const { comments } = await code.code.discussion(code.change(prNumber));
+    if (justReminded(comments, people)) throw new DecisionError('ya se envió un recordatorio en las últimas 24 horas');
 
     const comment = await code.code.commentAs(code.change(prNumber), as, remindText(people));
     log.info(`tablero: ${session.login} recordó la review de ${repo}#${prNumber} a ${people.join(', ')}`);

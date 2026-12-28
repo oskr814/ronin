@@ -1,9 +1,10 @@
 import { sameLogin } from '@platform/integrations/contract/login.js';
+import type { ChangeComment } from '@platform/integrations/contract/code-review.js';
 import type { Discussion } from './types.js';
 
 // Reminding whoever a pull request waits for: a comment of the person's that
 // names them, so the integration notifies them. Once a day at most: the
-// comment carries a mark, and the page's own read says if there's one.
+// comment carries a mark, looked for before sending another.
 
 const REMIND_MARKER = '<!-- ronin:remind -->';
 const AGAIN_MS = 24 * 60 * 60_000;
@@ -21,8 +22,8 @@ export function remindText(people: string[]): string {
 }
 
 // Whether everyone it would name was already reminded within the day.
-export function justReminded(pr: Pick<Discussion, 'comments'>, people: string[], now = Date.now()): boolean {
-  const recent = pr.comments.filter((c) => c.body.includes(REMIND_MARKER) && now - Date.parse(c.createdAt) < AGAIN_MS);
+export function justReminded(comments: Array<Pick<ChangeComment, 'body' | 'createdAt'>>, people: string[], now = Date.now()): boolean {
+  const recent = comments.filter((c) => c.body.includes(REMIND_MARKER) && now - c.createdAt.getTime() < AGAIN_MS);
   const named = new Set(recent.flatMap((c) => [...c.body.matchAll(/@([\w-]+)/g)].map((m) => m[1]!.toLowerCase())));
 
   return people.every((name) => named.has(name.toLowerCase()));

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExternalRef } from '@platform/integrations/contract/common.js';
 import type { RepoCode } from '@platform/integrations/registry/code-of.js';
+import { FakeClock } from '@platform/integrations/fakes/common.js';
 import type { Discussion } from '../types.js';
 
 // Reminding whoever a pull request waits for, as the person, on the fake code integration.
@@ -46,12 +47,10 @@ const remind = (pr: Partial<Discussion> = {}) =>
     'ronin-agent',
   );
 const written = async () => (await fake.discussion(ref)).comments;
-const reminded = (people: string[], hours: number): Discussion['comments'] => [
-  { author: 'ana-dev', body: remindText(people), createdAt: new Date(Date.now() - hours * 3_600_000).toISOString(), url: '' },
-];
+const reminded = (people: string[], hours: number) => [{ body: remindText(people), createdAt: new Date(Date.now() - hours * 3_600_000) }];
 
 beforeEach(async () => {
-  ({ fake, code: code.repo } = fakeRepoCode('acme/product'));
+  ({ fake, code: code.repo } = fakeRepoCode('acme/product', { clock: new FakeClock(new Date().toISOString()) }));
   ref = await openPr(fake, 'acme/product', 7, 'feat/cupones');
 });
 
@@ -66,16 +65,18 @@ describe('reminding a review', () => {
   });
 
   it('writes nothing twice in a day, nor when it waits for nobody', async () => {
-    await expect(remind({ comments: reminded(['luis', 'carla'], 3) })).rejects.toThrow('ya se envió un recordatorio en las últimas 24 horas');
+    await remind();
+
+    await expect(remind()).rejects.toThrow('ya se envió un recordatorio en las últimas 24 horas');
     await expect(remind({ reviewers: [{ name: 'eva', state: 'approved' }] })).rejects.toThrow('ya no espera la review de nadie');
     await expect(remind({ isDraft: true })).rejects.toThrow();
 
-    expect(await written()).toEqual([]);
+    expect(await written()).toHaveLength(1);
   });
 
   it('reminds again the next day, or when someone else was asked since', () => {
-    expect(justReminded({ comments: reminded(['luis'], 25) }, ['luis'])).toBe(false);
-    expect(justReminded({ comments: reminded(['luis'], 1) }, ['luis', 'carla'])).toBe(false);
-    expect(justReminded({ comments: reminded(['luis', 'carla'], 1) }, ['Luis'])).toBe(true);
+    expect(justReminded(reminded(['luis'], 25), ['luis'])).toBe(false);
+    expect(justReminded(reminded(['luis'], 1), ['luis', 'carla'])).toBe(false);
+    expect(justReminded(reminded(['luis', 'carla'], 1), ['Luis'])).toBe(true);
   });
 });
