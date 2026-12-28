@@ -76,13 +76,11 @@ export function Answer({ m, live, phrases, text }: Props) {
       )}
       {!working && <div className="bubble">{text(m.text)}</div>}
       {working && isAnswer(now.text) && <div className="bubble">{text(now.text)}</div>}
-      {working && !isAnswer(now.text) && !open && (
+      {working && now.text && !isAnswer(now.text) && !open && (
         <div className="bubble cv-saying">
-          {now.text && (
-            <div key={now.at} className="cv-phrase">
-              {text(now.text)}
-            </div>
-          )}
+          <div key={now.at} className="cv-phrase">
+            {text(now.text)}
+          </div>
         </div>
       )}
     </>
