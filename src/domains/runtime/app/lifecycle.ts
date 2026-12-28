@@ -5,7 +5,7 @@ import { host } from '@platform/host/host.js';
 import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains/runtime/manifest.js';
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
-import { appEnv, appProjectName, rewriteComposeConfig, withServiceEnv } from './env.js';
+import { appEnv, appProjectName, onlyServices, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
 import { appSnapshot } from './snapshot.js';
 import { reservePorts, runStep, stepLabel, waitForUrl } from './steps.js';
@@ -19,7 +19,7 @@ import { filledByRonin, hasVars, markerEnv, passVars, type AppVars } from './var
 async function writeCompose(dir: string, app: AppDefinition, state: AppState, names: string[], ctx: TemplateContext, options: AppUpOptions = {}) {
   const args = ['compose', ...app.compose!.files.flatMap((f) => ['-f', f]), 'config', '--format', 'json', '--no-env-resolution'];
   const { stdout } = await host().exec('docker', args, { cwd: dir, env: appEnv(markerEnv(names)), maxBuffer: 16 * 1024 * 1024 });
-  const resolved = passVars(JSON.parse(stdout), names);
+  const resolved = onlyServices(passVars(JSON.parse(stdout), names), app.compose!.services);
   if (state.as) confineCompose(resolved, dir);
   const { config, ports } = await rewriteComposeConfig(resolved, getFreePort, ctx.ports);
   ctx.ports = ports;

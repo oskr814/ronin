@@ -49,6 +49,7 @@ El formato es el mismo para los dos:
 |---|---|
 | `path` | La carpeta de la aplicación en el repositorio. Una preview sin aplicación la usa para saber cuál levantar cuando hay varias. |
 | `compose.files` | Los compose de la aplicación. ronin los levanta con los puertos publicados remapeados a puertos libres, para no chocar con el stack de desarrollo de nadie. |
+| `compose.services` | Opcional. Los servicios del compose que la aplicación necesita ([abajo](#solo-los-servicios-que-hacen-falta)). Sin esto, se levantan todos. |
 | `compose.env` | Opcional. Variables por servicio del compose, que reemplazan a las de su `environment` ([abajo](#variables-de-un-servicio-del-compose)). |
 | `steps` | Cómo levantarla, en orden (abajo). |
 | `baseUrl` | Dónde responde la aplicación una vez arriba. |
@@ -84,6 +85,18 @@ Los comandos, el `env` y las URLs de los pasos aceptan variables:
 En el `env` de un `start`, toda URL `http://127.0.0.1:{{port…}}` o `http://localhost:{{port…}}` se vuelve la URL pública de ese puerto: es la que el proceso le pasa al navegador, como la API que llama una SPA. Si quien la llama es el servidor de la aplicación (una server action de Next.js, un middleware), tiene que quedar local: el runner no alcanza su propia URL de la tailnet desde adentro de su contenedor. Para eso, `http://127.0.0.1:{{local.port.api}}`.
 
 Un valor propio de una preview, como una clave de prueba, no va en el manifiesto: se define en [las variables de la preview](/ronin/guias/probar-con-preview/#variables-de-entorno). Reemplaza al valor fijo del `env` de un paso, nunca a uno con `{{…}}`.
+
+### Solo los servicios que hacen falta
+
+Un compose de desarrollo suele traer más de lo que una preview usa: el contenedor de una web que aquí corre como un `start`, un correo, una herramienta de administración. Cada uno se construye, arranca y ocupa memoria. `compose.services` nombra los que sí van:
+
+```json
+{
+  "compose": { "files": ["docker-compose.yml"], "services": ["api"] }
+}
+```
+
+Van también los que esos piden en `depends_on`, como la base de la API: no hace falta nombrarlos. Los demás no existen para la aplicación, así que ningún paso ni `{{ports.…}}`, `compose.env` o `snapshot` puede usarlos. Un servicio que solo usa un paso con `{{compose}} exec` también va en la lista.
 
 ### Variables de un servicio del compose
 
