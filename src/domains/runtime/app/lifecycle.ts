@@ -109,7 +109,9 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
     await timeStep('baseUrl', () => waitForUrl(baseUrl, 120_000), steps);
     await writeState(dir, { ...state, baseUrl, ctx });
     log.info(`aplicación ${appName}: arriba en ${baseUrl}`);
-    return { appName, app, dir, baseUrl, ctx, stateDir, steps };
+    const copy = snapshot?.copy();
+
+    return { appName, app, dir, baseUrl, ctx, stateDir, steps, ...(copy ? { copy } : {}) };
   } catch (error) {
     log.error(`aplicación ${appName}: no levantó, bajando lo que alcanzó a arrancar`, error);
     await appDown(dir);

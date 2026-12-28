@@ -145,6 +145,15 @@ export interface AppSession {
   // and the wait for baseUrl at the end. An app attached from another
   // process (attachApp) has none.
   steps?: StepTiming[];
+  // The copy of its base data (the manifest's `snapshot`), when appUp could tell which.
+  copy?: SnapshotCopy;
+}
+
+// Which copy of an app's base data: its key (app/snapshot.ts), and the image
+// ID of each of its services.
+export interface SnapshotCopy {
+  key: string;
+  images: Record<string, string>;
 }
 
 // One step of a run of the app: its label (stepLabel), how long it took,

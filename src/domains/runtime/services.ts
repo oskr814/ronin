@@ -7,7 +7,7 @@ import { ActionRefused } from '@platform/actions/catalog.js';
 import type { RunApp, RunServices } from '@platform/actions/executors.js';
 import type { AgentUser } from '@platform/agents/agent-user.js';
 import { manifestIn } from './manifest.js';
-import { appCompose, type AppVars } from './app.js';
+import { appCompose, type AppVars, type SnapshotStack } from './app.js';
 import { composeServices, inContainer } from './compose-services.js';
 
 export { composeFilesOf, mountCheckout } from './compose-services.js';
@@ -35,6 +35,22 @@ export function appStack(dir: string, owner: AgentUser | null, vars: () => Promi
         checkoutDir: dir,
         owner,
         vars: await vars(),
+        ...(stdin !== undefined ? { stdin } : {}),
+      });
+    },
+  };
+}
+
+// The same on the copy of its base data (app/snapshot-stack.ts).
+export function stackApp(stack: Pick<SnapshotStack, 'args' | 'services' | 'dir'>): RunApp {
+  return {
+    async exec(service, command, oneOff, stdin) {
+      if (!stack.services.includes(service)) throw new ActionRefused(`la copia de los datos no tiene ${service}; tiene: ${stack.services.join(', ')}`);
+
+      return inContainer([...stack.args, ...(oneOff ? ['run', '--rm', '-T'] : ['exec', '-T']), service], command, {
+        cwd: stack.dir,
+        checkoutDir: stack.dir,
+        owner: null,
         ...(stdin !== undefined ? { stdin } : {}),
       });
     },

@@ -12,9 +12,10 @@ import { TEST_STEPS_TITLE } from '@platform/agents/prompts.js';
 import { knowledgeForRun, parseLearned, saveLearned } from '@domains/knowledge/knowledge.js';
 import type { KnowledgeForRun } from '@domains/knowledge/types.js';
 import { previewTask } from '../prompts.js';
-import { parseSeedCatalog, readSeedCatalog, saveSeedCatalog, seedCatalogPath } from '../seed-catalog.js';
 import { refreshWorkshop } from '@platform/agents/workshop.js';
 import { config } from '@platform/config/config.js';
+import { seedCatalog } from './catalog.js';
+import { withOutputDir } from './output.js';
 import { dataPlan, type DataScript } from './script.js';
 import { markPrepared, patchPreview } from './state.js';
 import { measure } from './timings.js';
@@ -76,21 +77,6 @@ export async function knowledgeForPreview(appName: string, dir?: string): Promis
 const stringLines = (value: unknown) =>
   Array.isArray(value) ? value.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()) : [];
 
-// A preview agent's own output directory: sealed (#257), it writes only
-// there, and ronin takes what it needs from it — the files it keeps go next
-// to the app's state — before removing it.
-export async function withOutputDir<T>(prNumber: number, kind: string, run: (dir: string) => Promise<T>): Promise<T> {
-  const dir = join(activeRepo().worktreeBasePath, 'preview-out', `pr-${prNumber}-${kind}-${Date.now()}`);
-  await host().fs.mkdir(dir, { recursive: true });
-  try {
-    return await run(dir);
-  } finally {
-    await host()
-      .fs.rm(dir, { recursive: true, force: true })
-      .catch(() => {});
-  }
-}
-
 // The app's stack for app.exec. What a container writes in the checkout
 // goes back to the agent's user, when the checkout is its own; what comes
 // back has none of the values of the preview's variables.
@@ -104,51 +90,6 @@ export function describeServices(ctx: TemplateContext): string {
   );
   const named = Object.entries(ctx.port).map(([name, port]) => `- ${name} → http://127.0.0.1:${port}`);
   return [...compose, ...named].join('\n');
-}
-
-// What the base seed has, from the catalog for its hash, written now — by
-// an agent, before anything else touches the database — when there's none
-// yet: that preview takes longer once, and every later one with the same
-// seeds starts from it (seed-catalog.ts). Null when it couldn't be written:
-// the data is prepared as without a catalog.
-async function seedCatalog(prNumber: number, sha: string, session: AppSession): Promise<string | null> {
-  try {
-    const path = await seedCatalogPath(sha, session.appName, session.app);
-    const existing = await readSeedCatalog(path);
-    if (existing) {
-      log.info(`preview pull request #${prNumber}: catálogo de seeds ${path}`);
-      return existing;
-    }
-    const app = await previewStack(session.dir, prNumber);
-    const catalog = await withOutputDir(prNumber, 'catalog', async (out) => {
-      const outputPath = join(out, 'seed-catalog.yaml');
-      await runAgentTask(
-        previewTask({
-          type: 'preview-seed-catalog',
-          prNumber,
-          appName: session.appName,
-          appPath: session.app.path,
-          checkoutDir: session.dir,
-          outputPath,
-          baseUrl: session.baseUrl,
-          services: describeServices(session.ctx),
-          app,
-          users: session.app.users,
-        }),
-      );
-      return parseSeedCatalog(await host().fs.readFile(outputPath, 'utf8'));
-    });
-    await saveSeedCatalog(
-      path,
-      catalog,
-      `${activeRepo().productRepo} · ${session.appName}: lo que traen los seeds base.\nLo escribió ronin en la preview del pull request #${prNumber} (${sha.slice(0, 7)}), ${new Date().toISOString()}.`,
-    );
-    log.info(`preview pull request #${prNumber}: catálogo de seeds nuevo en ${path}`);
-    return catalog;
-  } catch (error) {
-    log.error(`preview pull request #${prNumber}: no se pudo leer ni escribir el catálogo de seeds`, error);
-    return null;
-  }
 }
 
 // The cheat sheet ronin appends to its own PRs says nothing about the data.
@@ -241,7 +182,12 @@ export async function prepareData(opts: {
     const catalog = since
       ? null
       : await measure(
-          () => seedCatalog(prNumber, pr.headSha, session),
+          () =>
+            seedCatalog(prNumber, pr.headSha, session, async () => ({
+              baseUrl: session.baseUrl,
+              services: describeServices(session.ctx),
+              app: await previewStack(dir, prNumber),
+            })),
           (ms) => (timings.seedCatalogMs = ms),
         );
     const app = await previewStack(dir, prNumber);

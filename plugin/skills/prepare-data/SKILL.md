@@ -33,13 +33,15 @@ La descripción de un PR de ronin trae un bloque «Cómo probar», con sus «Dat
 
 ## Catálogo del seed base
 
-La app acaba de levantarse con el seed base del repo, y nada más tocó su base de datos todavía. Escribe un catálogo de esos datos: ronin lo guarda y se lo da a cada preview posterior con los mismos seeds, migraciones y pasos de arranque, así que quien prepare los datos de un PR parte de él en lugar de explorar la base otra vez, y sabe enseguida si el seed base ya alcanza para probar un PR.
+La base que te da la corrida acaba de cargarse con el seed base del repo, y nada más la tocó todavía. Escribe un catálogo de esos datos: ronin lo guarda y se lo da a cada preview posterior con los mismos seeds, migraciones y pasos de arranque, así que quien prepare los datos de un PR parte de él en lugar de explorar la base otra vez, y sabe enseguida si el seed base ya alcanza para probar un PR.
 
 1. **Qué listar,** por cada entidad que muestran las pantallas de la app (usuarios, clientes, pedidos, productos…): cuántas hay, los casos que cubren —estados, roles, tipos, fechas vencidas o futuras, relaciones vacías y llenas, listas que pasan de una página— y lo que las encuentra en la app: el nombre de un cliente, el usuario para entrar, el número de un pedido. Anota la tabla detrás de cada entidad y cómo crear más por SQL: las columnas obligatorias, las relaciones (a qué tabla apunta cada clave) y lo que la app calcula al guardar (un total, un hash de contraseña, un estado derivado), para que quien prepare los datos escriba el `INSERT` sin leer el código. Si algo solo queda coherente por la API, el endpoint. Conteos y unos pocos ejemplos por caso, nunca las filas enteras.
 
 2. **Cómo averiguarlo:** los archivos de seed y las migraciones de este checkout, después la base de datos por el stack (`app.exec`: contar filas, agrupar por estado, buscar casos borde), y la API como un usuario del seed donde la base sola no dice lo que muestra una pantalla.
 
-3. **Solo leer:** no crees, cambies ni borres datos. El catálogo tiene que describir el seed base tal cual, y otro agente prepara los datos de un PR sobre esta misma base justo después de ti. Unos 10 minutos como mucho.
+   Si la corrida te dice que la app no corre, tienes solo su código y una copia aparte de sus datos: no hay API ni pantallas que abrir. Lo que muestra una pantalla sale del código, y lo que no puedas confirmar así, anótalo «sin comprobar».
+
+3. **Solo leer:** no crees, cambies ni borres datos. El catálogo tiene que describir el seed base tal cual, y puede que otro agente prepare los datos de un PR sobre esta misma base justo después de ti. Unos 10 minutos como mucho.
 
 4. **La salida:** el catálogo en YAML, en el archivo que dice la corrida. Claves y notas en español, una clave de primer nivel por entidad. Por ejemplo (datos inventados):
 
@@ -77,6 +79,8 @@ Deja listos los datos para que la persona pruebe este PR enseguida. Ya tiene la 
 3. **Si el seed base ya alcanza,** según el catálogo, para cada precondición sin dudas: no prepares nada y responde con `usar`. Un cambio detrás de un feature flag que el catálogo no muestra encendido nunca alcanza. Si dudas, no alcanza.
 
 4. **Lo que necesitas saber, de una vez.** El catálogo dice las tablas, las columnas obligatorias y las relaciones, y la bitácora dónde está cada cosa: confía en ellos, no explores el esquema ni vuelvas a contar registros. Lo que falte (la configuración de la app, una tabla nueva del PR, una columna que el catálogo no tiene), en **una sola** llamada: la migración o la entidad de esas tablas, y, si hace falta, una consulta con varios `-c` sobre los registros del seed que vas a usar o copiar.
+
+   **Si la corrida no trae el catálogo** (los seeds cambiaron y todavía se está escribiendo), averigua solo lo de este PR, en una llamada: las tablas que va a tocar, con sus columnas obligatorias y sus claves, y unas pocas filas del seed para copiar. Los archivos de seed del checkout dicen qué hay. No hagas el catálogo tú.
 
 5. **Un solo script SQL,** escrito en tu carpeta y corrido con `--stdin-file`, en una transacción (`BEGIN` … `COMMIT`):
    - Completa los registros que nombra el PR o que el seed ya tiene (el cliente de demo, los usuarios del seed) antes que inventar nuevos, así los pasos funcionan tal como están escritos.
