@@ -2339,8 +2339,9 @@ select,
   padding: var(--s-2) var(--s-3);
   border-top: 1px solid var(--rule);
 }
-.rv-list li {
-  min-height: 32px;
+.rv-card .rv-list li {
+  min-height: 36px;
+  padding: 0;
 }
 .rv-fold {
   display: inline-flex;
