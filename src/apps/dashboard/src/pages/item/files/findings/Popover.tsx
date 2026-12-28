@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { createPortal } from 'react-dom';
 import { CardBody, CardPlace } from './CardBody.js';
 import { isDone, isPending, KIND_NAME, type Finding } from './model.js';
+import { fit } from './fit.js';
 import { positionOf } from './step.js';
 import { usePhone } from './usePhone.js';
 
@@ -162,7 +163,8 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
     };
   }, [hide]);
 
-  // Next to its underline: under it, or over it if there's no room; inside the diffs. Hidden while it's out of view.
+  // Next to its underline: under it, or over it if there's no room; inside the diffs. If it fits on neither side,
+  // on the roomier one and only as tall as it: the rest scrolls inside the card. Hidden while it's out of view.
   const place = useCallback(() => {
     const el = box.current;
     const id = live.current?.id;
@@ -178,7 +180,7 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
 
     node.classList.add('cur');
     if (phone) {
-      el.style.visibility = el.style.left = el.style.top = '';
+      el.style.visibility = el.style.left = el.style.top = el.style.maxHeight = '';
       return;
     }
 
@@ -186,10 +188,17 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
     const top = area.top + (parseFloat(list.style.getPropertyValue('--ftool-h')) || 0);
     const r = node.getBoundingClientRect();
     el.style.visibility = r.bottom < top || r.top > area.bottom ? 'hidden' : 'visible';
-    const below = r.bottom + 4;
-    const y = below + el.offsetHeight > area.bottom - 8 && r.top - el.offsetHeight - 4 > top ? r.top - el.offsetHeight - 4 : below;
+
+    // Its own height, without the last cut; measuring it can move what was read in it.
+    const body = el.querySelector('.fxp-body');
+    const read = body?.scrollTop ?? 0;
+    el.style.maxHeight = '';
+    const { height, y } = fit(el.offsetHeight, r, top, Math.min(area.bottom, window.innerHeight));
+    if (height < el.offsetHeight) el.style.maxHeight = `${height}px`;
+    if (body) body.scrollTop = read;
+
     el.style.left = `${Math.round(Math.max(area.left + 8, Math.min(r.left, area.right - el.offsetWidth - 16)))}px`;
-    el.style.top = `${Math.round(y)}px`;
+    el.style.top = `${y}px`;
   }, [phone]);
 
   useLayoutEffect(() => {
