@@ -36,6 +36,7 @@ export { planInPlaceUpdate, reloadPreviewVars, resumePreview, updatePreview } fr
 export { adjustPreviewData, alreadyUp } from './preview/adjust.js';
 export type { PreviewUpdate } from './types.js';
 export { launchPreviewUpdates, stopLeftoverPreviews, sweepPreviews } from './preview/sweep.js';
+export { lookAtServices, restartServices } from './preview/watch.js';
 export {
   describeTtl,
   renderDataAdjusted,

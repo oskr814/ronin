@@ -21,6 +21,7 @@ import { previewHost, servePort, unservePort } from './publish.js';
 import { untouchedAppNote } from './replies.js';
 import { deletePreview, markPrepared, patchPreview, previewManifestPath, readPreviewOf, recordTimings, reservations, writePreview } from './state.js';
 import { measure } from './timings.js';
+import { lookAfterData } from './watch.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
 import type { DataTimings, PreviewCheck, PreviewResult, PreviewState } from '../types.js';
@@ -299,6 +300,7 @@ export async function startPreview(
   const pendingData = async () => {
     const timings: DataTimings = {};
     const data = await withRunGroup(group, () => prepareData({ prNumber, pr: at, session, timings, ...(instruction ? { instruction } : {}) }));
+    await lookAfterData(prNumber);
     await markPrepared(prNumber, data);
     await recordTimings(prNumber, { ...timings, dataMs: Date.now() - began.getTime() }, true);
 

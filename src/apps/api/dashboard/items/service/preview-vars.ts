@@ -31,11 +31,11 @@ const MAX_SUGGESTED = 60;
 const MAX_EXAMPLES = 20;
 const EXAMPLE = /(?:^|\/)\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist)$/;
 
-async function previewOfItem(person: Person, id: string) {
+export async function previewOfItem(person: Person, id: string, notOpen = NOT_OPEN) {
   const ctx = await itemContext(person.access, id);
   if (!ctx?.detail.pr) throw new DomainError(NO_PR.error, { status: 404 });
   if (!can(person.access, ctx.entry.productRepo, 'acciones')) throw new DomainError(PERM_REFUSAL.acciones, { status: 403 });
-  if (ctx.detail.pr.state !== 'OPEN') throw new DomainError(NOT_OPEN, { status: 409 });
+  if (ctx.detail.pr.state !== 'OPEN') throw new DomainError(notOpen, { status: 409 });
 
   return { entry: ctx.entry, pr: ctx.detail.pr.number, branch: ctx.detail.pr.headRefName };
 }

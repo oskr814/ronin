@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { pidAlive } from '../workers/process.js';
+import { groupAlive, pidAlive } from '../workers/process.js';
 import { spawnShell, type UserIds } from './as-user.js';
 
 // Where ronin runs what it does on the code (#235, stage 4): git and the
@@ -75,6 +75,8 @@ export interface Host {
   // its output to the log: its pid.
   startLogged(command: string, opts: LoggedOptions): number;
   alive(pid: number): boolean;
+  // The same of what startLogged left running, whatever is left of its group.
+  groupAlive(pid: number): boolean;
   // A port nothing listens on now, for a dev server or a compose service.
   freePort(): Promise<number>;
   // How claude -p starts the browser MCP (Playwright) that drives an app on
@@ -186,6 +188,7 @@ export const localHost: Host = {
   },
 
   alive: pidAlive,
+  groupAlive,
 
   freePort() {
     return new Promise((resolve, reject) => {

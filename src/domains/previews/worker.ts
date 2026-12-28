@@ -25,6 +25,7 @@ import {
   previewOrigin,
   readPreviewOf,
   reloadPreviewVars,
+  restartServices,
   resumePreview,
   startPreview,
   stopPreview,
@@ -124,6 +125,23 @@ async function vars(): Promise<void> {
   }
 }
 
+// Its services that went down, again (#1564): asked from its panel.
+async function restart(): Promise<void> {
+  try {
+    const started = await restartServices(request.prNumber);
+    await reply(
+      started === null
+        ? 'La preview ya no está arriba: sus servicios arrancan al reanudarla.'
+        : started.length
+          ? `🔄 Se volvió a arrancar ${started.map((name) => `\`${name}\``).join(', ')}, con los mismos datos.`
+          : 'Los servicios de la preview ya estaban arriba.',
+    );
+  } catch (error) {
+    log.error(`preview pull request #${request.prNumber}: no se pudieron volver a arrancar sus servicios`, error);
+    await reply(`No se pudo volver a arrancar. ${(error as Error).message.split('\n')[0]!.slice(0, 300)}`, true);
+  }
+}
+
 // What someone asks of its data (#1073), on the app as it is.
 async function adjustData(text: string): Promise<void> {
   const adjusted = await adjustPreviewData(request.prNumber, await readPreviewChange(request.prNumber), text);
@@ -142,6 +160,10 @@ async function run(): Promise<void> {
   }
   if (request.action === 'vars') {
     await vars();
+    return;
+  }
+  if (request.action === 'restart') {
+    await restart();
     return;
   }
   if (request.action === 'update') {
@@ -217,7 +239,9 @@ async function main(): Promise<void> {
         // New variables wait for whoever has it: it may have read the ones
         // before. So does what's asked of the data, which isn't lost.
         const locked =
-          request.action === 'vars' || request.action === 'data' ? await waitPreviewLock(request.prNumber) : await acquirePreviewLock(request.prNumber);
+          request.action === 'vars' || request.action === 'data' || request.action === 'restart'
+            ? await waitPreviewLock(request.prNumber)
+            : await acquirePreviewLock(request.prNumber);
         if (!locked) {
           // The update that holds the lock reads the PR's head again before it
           // lets go (see update), so this commit isn't lost.

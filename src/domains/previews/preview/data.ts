@@ -18,6 +18,7 @@ import { config } from '@platform/config/config.js';
 import { dataPlan, type DataScript } from './script.js';
 import { markPrepared, patchPreview } from './state.js';
 import { measure } from './timings.js';
+import { lookAfterData } from './watch.js';
 import { previewVarsOf } from '@domains/runtime/preview-vars.js';
 import type { DataTimings, PreviewData } from '../types.js';
 
@@ -361,6 +362,7 @@ export async function completeData(opts: {
       .catch((error) => log.error(`preview pull request #${prNumber}: no se pudieron guardar los datos completados`, error));
   }
   // The tab shows all of what's ready; a failed completion keeps the earlier.
+  await lookAfterData(prNumber);
   await markPrepared(prNumber, merged ?? undefined);
   return { data };
 }

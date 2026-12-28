@@ -12,6 +12,18 @@ export function pidAlive(pid: unknown): boolean {
   }
 }
 
+// Whether anything is left of a process group: a command that leaves its
+// server running in it and ends is still up.
+export function groupAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 const read = (path: string): string | null => {
   try {
     return readFileSync(path, 'utf8').trim();

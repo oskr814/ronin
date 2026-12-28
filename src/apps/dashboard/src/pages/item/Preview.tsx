@@ -14,6 +14,7 @@ import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
 import { short, since } from '@ui/time.js';
 import { Vars } from './components/Preview/Vars.js';
 import { Problems } from './components/Preview/Problems.js';
+import { Restart } from './components/Preview/Restart.js';
 import { Timings } from './components/Preview/Timings.js';
 import { commandRun, runsOf, type Action } from './model.js';
 import { CopyButton } from '@apps/dashboard/src/lib/CopyButton.js';
@@ -64,6 +65,8 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
   const action = (id: string) => (can ? d?.actions?.find((a) => a.id === id) : undefined);
   const again = action('preview');
   const prNumber = up?.prNumber ?? paused?.prNumber ?? d?.preview?.prNumber ?? last?.number ?? undefined;
+  // The services that stayed down: the ones started again on their own need nothing.
+  const down = (d?.preview?.crashed ?? []).filter((c) => c.again).length;
   const left = up?.expiresAt ? Date.parse(up.expiresAt) - Date.now() : null;
   const safe = up && /^https?:\/\//.test(up.url);
   const host = up?.url.replace(/^https?:\/\//, '');
@@ -181,7 +184,11 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
           </div>
         )}
       </div>
-      {up && <Problems repo={item.repo} sha={up.sha} check={d?.preview?.check} crashed={d?.preview?.crashed} />}
+      {up && (
+        <Problems repo={item.repo} sha={up.sha} check={d?.preview?.check} crashed={d?.preview?.crashed}>
+          {can && down > 0 && <Restart item={item.id} count={down} last={(commands ?? []).find((c) => c.kind === 'preview-restart')} />}
+        </Problems>
+      )}
       {up?.kept && <KeptChanges v={v} kept={up.kept} />}
       {(up || paused) && <ChangesPanel item={item.id} repo={item.repo} can={can} />}
       {(up || paused) && can && <Vars v={v} last={(commands ?? []).find((c) => c.kind === 'preview-vars')} />}

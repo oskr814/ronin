@@ -1,3 +1,4 @@
+import type { CrashedService } from '@domains/runtime/app.js';
 import type { AppUser, StepTiming } from '@domains/runtime/types.js';
 
 // The types of the domain that more than one of its files uses, or that
@@ -25,7 +26,9 @@ export type PreviewWorkerRequest =
   | { repo: string; prNumber: number; action: 'data'; text: string; command?: string }
   // Its variables changed (#1162): the app starts again with them. Never
   // the values here: the request is an argument of the process.
-  | { repo: string; prNumber: number; action: 'vars'; command?: string };
+  | { repo: string; prNumber: number; action: 'vars'; command?: string }
+  // Its services that went down, started again by a person (#1564).
+  | { repo: string; prNumber: number; action: 'restart'; command?: string };
 
 // Up, or paused (#898, part 4): its app stopped with its data kept, for
 // /preview (or the tablero) to bring back at the PR's head. A preview taken
@@ -100,10 +103,7 @@ export interface PreviewCheck {
   diagnosis?: string;
 }
 
-export interface PreviewCrash {
-  service: string;
-  exitCode: number;
-  oom: boolean;
+export interface PreviewCrash extends CrashedService {
   at: string;
   // It went down again after ronin started it once more: it stays down.
   again: boolean;

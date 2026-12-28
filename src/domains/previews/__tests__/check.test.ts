@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 const crashedServices = vi.fn(async (): Promise<object[]> => []);
-vi.mock('@domains/runtime/app.js', () => ({ crashedServices, maskVars: (text: string) => text, serviceLogs: async () => 'api-1 | Killed' }));
+vi.mock('@domains/runtime/app.js', () => ({ crashedServices, maskVars: (text: string) => text, crashLogs: async () => 'api-1 | Killed' }));
 const checkInBrowser = vi.fn();
 vi.mock('@domains/runtime/browser-check.js', () => ({ checkInBrowser }));
 vi.mock('@domains/runtime/manifest.js', () => ({ publicUrl: () => 'http://preview.localhost:20000' }));

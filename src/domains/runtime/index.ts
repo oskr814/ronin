@@ -15,6 +15,7 @@ export {
   appStateDir,
   appUp,
   checkoutAgent,
+  crashLogs,
   crashedServices,
   filledByRonin,
   maskVars,

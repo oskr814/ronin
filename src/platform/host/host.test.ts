@@ -35,9 +35,11 @@ describe('localHost', () => {
   it('leaves a process running in its own group, and stops it', async () => {
     const pid = localHost.startLogged('sleep 30', { cwd: dir, env: process.env, logFile: join(dir, 'server.log') });
     expect(localHost.alive(pid)).toBe(true);
+    expect(localHost.groupAlive(pid)).toBe(true);
     await localHost.stopGroup(pid);
     await new Promise((r) => setTimeout(r, 100));
     expect(localHost.alive(pid)).toBe(false);
+    expect(localHost.groupAlive(pid)).toBe(false);
   });
 
   it('finds a free port, and starts the browser MCP from node_modules', async () => {
