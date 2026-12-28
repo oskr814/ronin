@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { ExternalChange } from '@platform/integrations/contract/code.js';
+import { isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 
 // The pull request a preview shows, read and answered through the active
@@ -17,6 +18,32 @@ export async function readPreviewChange(prNumber: number): Promise<ExternalChang
   const repo = await codeOf(activeRepo().productRepo);
 
   return repo.code.getChange(repo.change(prNumber));
+}
+
+// How long a preview someone asked for waits, in all, for a limit of the
+// integration to be over; and a bit more than it says, for its clock.
+const LIMIT_WAIT_MS = 10 * 60_000;
+const LIMIT_MARGIN_MS = 2_000;
+
+// The same, waiting for a limit instead of failing what was asked. `waiting`
+// is told once. A limit that's further away than the wait fails, as anything else.
+export async function readPreviewChangeWaiting(prNumber: number, waiting: () => Promise<void>, maxMs = LIMIT_WAIT_MS): Promise<ExternalChange> {
+  const deadline = Date.now() + maxMs;
+
+  for (let told = false; ;) {
+    try {
+      return await readPreviewChange(prNumber);
+    } catch (error) {
+      if (!isIntegrationError(error, 'rate_limited') || !error.resetAt) throw error;
+
+      const wait = Math.max(0, error.resetAt.getTime() - Date.now()) + LIMIT_MARGIN_MS;
+      if (Date.now() + wait > deadline) throw error;
+
+      if (!told) await waiting();
+      told = true;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
 }
 
 // The head commit of each open change of the active repo, by the number

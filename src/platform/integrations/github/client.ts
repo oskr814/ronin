@@ -1,6 +1,7 @@
 import { IntegrationError, type IntegrationErrorCode } from '../contract/errors.js';
 import { countCall } from '../calls.js';
 import { timedGithub } from '@platform/timing.js';
+import { callsAnswered, pauseCalls, pausedUntil, secondaryLimitError } from './secondary-limit.js';
 import { PRIMARY_RATE_LIMIT_RE, UNKNOWN_GITHUB_RESET_MS, readRateLimit, type RateLimitReading } from './rate-limit-headers.js';
 
 // The GitHub API as the integration adapters call it (#501, S3 step 1): a
@@ -9,9 +10,6 @@ import { PRIMARY_RATE_LIMIT_RE, UNKNOWN_GITHUB_RESET_MS, readRateLimit, type Rat
 // the outbox decide with its code alone (docs/INTEGRATIONS.md §4, §7).
 
 const DEFAULT_TIMEOUT_MS = 30_000;
-
-// A secondary limit without Retry-After: GitHub asks to wait at least a minute.
-const SECONDARY_RESET_MS = 60_000;
 
 const SECONDARY_RATE_LIMIT_RE = /secondary rate limit|abuse detection/i;
 
@@ -36,6 +34,12 @@ export interface GithubResponse<T> {
   status: number;
   data: T;
   headers: Headers;
+}
+
+// An answer, and what its token's secondary limit is kept by.
+interface Sent {
+  response: Response;
+  limitKey: string;
 }
 
 interface GraphqlError {
@@ -68,11 +72,11 @@ export class GithubClient {
   // (a page's next, from Link). A 204 gives data null.
   async rest<T = unknown>(method: string, path: string, body?: unknown): Promise<GithubResponse<T>> {
     const label = `${method} ${path}`;
-    const response = await this.send(method, this.urlOf(path), label, body);
+    const { response, limitKey } = await this.send(method, this.urlOf(path), label, body);
     const text = await this.textOf(response, label);
 
     await this.noteRateLimit(readRateLimit(response.headers, response.status, this.now()), bucketOf(response.headers, 'core'));
-    if (!response.ok) throw this.errorOf(label, response, text);
+    if (!response.ok) throw this.errorOf(label, response, text, limitKey);
 
     return { status: response.status, data: this.parse<T>(text, label), headers: response.headers };
   }
@@ -82,12 +86,12 @@ export class GithubClient {
   // answer carries the ETag to ask with next time.
   async conditional<T = unknown>(path: string, etag: string | null): Promise<(GithubResponse<T> & { etag: string | null }) | null> {
     const label = `GET ${path}`;
-    const response = await this.send('GET', this.urlOf(path), label, undefined, etag ? { 'If-None-Match': etag } : {});
+    const { response, limitKey } = await this.send('GET', this.urlOf(path), label, undefined, etag ? { 'If-None-Match': etag } : {});
     const text = await this.textOf(response, label);
 
     await this.noteRateLimit(readRateLimit(response.headers, response.status, this.now()), bucketOf(response.headers, 'core'));
     if (response.status === 304) return null;
-    if (!response.ok) throw this.errorOf(label, response, text);
+    if (!response.ok) throw this.errorOf(label, response, text, limitKey);
 
     return { status: response.status, data: this.parse<T>(text, label), headers: response.headers, etag: response.headers.get('etag') };
   }
@@ -97,11 +101,11 @@ export class GithubClient {
   // without the token.
   async text(path: string, accept = 'application/vnd.github.raw'): Promise<string> {
     const label = `GET ${path}`;
-    const response = await this.send('GET', this.urlOf(path), label, undefined, { Accept: accept });
+    const { response, limitKey } = await this.send('GET', this.urlOf(path), label, undefined, { Accept: accept });
     const text = await this.textOf(response, label);
 
     await this.noteRateLimit(readRateLimit(response.headers, response.status, this.now()), bucketOf(response.headers, 'core'));
-    if (!response.ok) throw this.errorOf(label, response, text);
+    if (!response.ok) throw this.errorOf(label, response, text, limitKey);
 
     return text;
   }
@@ -129,14 +133,14 @@ export class GithubClient {
   // NOT_FOUND of one of them: that field comes null, the rest is there.
   async graphql<T = unknown>(query: string, variables: Record<string, unknown> = {}, opts: { missingOk?: boolean } = {}): Promise<T> {
     const label = `graphql ${operationOf(query)}`;
-    const response = await this.send('POST', this.graphqlUrl, label, { query, variables });
+    const { response, limitKey } = await this.send('POST', this.graphqlUrl, label, { query, variables });
     const text = await this.textOf(response, label);
     const reading = readRateLimit(response.headers, response.status, this.now());
     const bucket = bucketOf(response.headers, 'graphql');
 
     if (!response.ok) {
       await this.noteRateLimit(reading, bucket);
-      throw this.errorOf(label, response, text);
+      throw this.errorOf(label, response, text, limitKey);
     }
 
     const body = this.parse<{ data?: T; errors?: GraphqlError[] }>(text, label);
@@ -173,7 +177,7 @@ export class GithubClient {
     return `${this.baseUrl}${path.startsWith('/') ? '' : '/'}${path}`;
   }
 
-  private async send(method: string, url: string, label: string, body: unknown, extra: Record<string, string> = {}): Promise<Response> {
+  private async send(method: string, url: string, label: string, body: unknown, extra: Record<string, string> = {}): Promise<Sent> {
     let token: string;
     try {
       token = typeof this.token === 'string' ? this.token : await this.token();
@@ -181,6 +185,11 @@ export class GithubClient {
       if (error instanceof IntegrationError) throw error;
       throw networkError(label, error);
     }
+
+    const limitKey = `${this.baseUrl} ${token}`;
+    const paused = pausedUntil(limitKey, this.now());
+    if (paused) throw secondaryLimitError(paused, `GitHub ${label}: no se envió, el límite secundario sigue`);
+
     // Counted in the tick's and the API's github (timing.ts), as githubFetch's
     // are: without it, a tick of GraphQL listings said 0 calls.
     try {
@@ -200,8 +209,9 @@ export class GithubClient {
         }),
       );
       countCall('github', response.status === 304);
+      if (response.status !== 403 && response.status !== 429) callsAnswered(limitKey, this.now());
 
-      return response;
+      return { response, limitKey };
     } catch (error) {
       throw networkError(label, error);
     }
@@ -226,14 +236,15 @@ export class GithubClient {
     }
   }
 
-  private errorOf(label: string, response: Response, text: string): IntegrationError {
+  private errorOf(label: string, response: Response, text: string, limitKey: string): IntegrationError {
     const { status, headers } = response;
     const { message, details, alreadyExists } = messageOf(text);
     const words = [message, ...details].filter(Boolean).join('; ');
     const full = `GitHub ${label}: ${words || response.statusText} (HTTP ${status})`;
-    const resetAt = rateLimitResetOf(status, headers, words, this.now());
+    const limit = rateLimitOf(status, headers, words, this.now());
 
-    if (resetAt) return new IntegrationError('rate_limited', full, { resetAt });
+    if (limit?.kind === 'secondary') return secondaryLimitError(pauseCalls(limitKey, this.now(), limit.retryAfterMs), full);
+    if (limit) return new IntegrationError('rate_limited', full, { resetAt: limit.resetAt });
 
     return new IntegrationError(restCodeOf(status, alreadyExists), full);
   }
@@ -262,23 +273,27 @@ function bucketOf(headers: Headers, fallback: string): string {
   return headers.get('x-ratelimit-resource') ?? fallback;
 }
 
-// When a refused answer is a rate limit, when it resets; null otherwise.
+type Limit = { kind: 'primary'; resetAt: Date } | { kind: 'secondary'; retryAfterMs?: number };
+
+// Which rate limit a refused answer is, and when it's over; null when it isn't one.
 // Primary: nothing left (x-ratelimit-remaining 0) or GitHub's words for it.
 // Secondary: Retry-After, or its words. A 429 is always a limit.
-export function rateLimitResetOf(status: number, headers: Headers, message: string, now: Date): Date | null {
+export function rateLimitOf(status: number, headers: Headers, message: string, now: Date): Limit | null {
   if (status !== 403 && status !== 429) return null;
 
-  const remaining = headers.get('x-ratelimit-remaining');
   const reset = numberOf(headers.get('x-ratelimit-reset'));
   const retryAfter = numberOf(headers.get('retry-after'));
-  const primary = remaining?.trim() === '0' || PRIMARY_RATE_LIMIT_RE.test(message);
-  const secondary = retryAfter !== undefined || SECONDARY_RATE_LIMIT_RE.test(message);
+  const retryAfterMs = retryAfter === undefined ? undefined : retryAfter * 1000;
+  const secondary = SECONDARY_RATE_LIMIT_RE.test(message);
 
-  if (!primary && !secondary && status !== 429) return null;
-  if (retryAfter !== undefined) return new Date(now.getTime() + retryAfter * 1000);
-  if (primary && reset !== undefined) return new Date(reset * 1000);
+  if (!secondary && (headers.get('x-ratelimit-remaining')?.trim() === '0' || PRIMARY_RATE_LIMIT_RE.test(message))) {
+    const at = retryAfterMs !== undefined ? now.getTime() + retryAfterMs : reset !== undefined ? reset * 1000 : now.getTime() + UNKNOWN_GITHUB_RESET_MS;
 
-  return new Date(now.getTime() + (primary ? UNKNOWN_GITHUB_RESET_MS : SECONDARY_RESET_MS));
+    return { kind: 'primary', resetAt: new Date(at) };
+  }
+  if (!secondary && retryAfterMs === undefined && status !== 429) return null;
+
+  return { kind: 'secondary', ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) };
 }
 
 function restCodeOf(status: number, alreadyExists: boolean): IntegrationErrorCode {
