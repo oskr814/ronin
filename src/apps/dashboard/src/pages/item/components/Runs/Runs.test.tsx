@@ -98,6 +98,22 @@ describe('the list of runs', () => {
     expect(container.querySelector('.hist')?.textContent).not.toContain('cuenta-a');
   });
 
+  it('says the model and effort of each, and those of a preview once, in the order they ran', () => {
+    const step = { group, model: 'sonnet', effort: 'medium' };
+    const runs = [
+      run('r5', { ...step, taskType: 'prepare-preview-data', model: 'opus', effort: 'high' }),
+      run('r4', { ...step, taskType: 'preview-app-manifest' }),
+      run('r3', { ...step, taskType: 'preview-app-manifest' }),
+      run('r2', { model: 'opus', effort: 'high' }),
+      run('r1', { model: 'haiku' }),
+      run('r0'),
+    ];
+
+    const { container } = show({ doc: 'corridas', runs });
+
+    expect(rows(container).map((row) => row.querySelector('.by')?.textContent)).toEqual(['sonnet · medium, opus · high', 'opus · high', 'haiku', undefined]);
+  });
+
   it('lists a preview once, going on, without its answers, and leaves out what used no agent', () => {
     const stop: ItemCommand = { ...preview, id: '8', kind: 'preview-stop', status: 'done', runId: null, runIds: [], stages: [] };
 

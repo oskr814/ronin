@@ -1,5 +1,6 @@
 import type { ItemCommand } from '@apps/dashboard/src/api.js';
 import type { ItemRun, SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
+import { levelModelText } from '@apps/dashboard/src/lib/levels.js';
 import { groupName, typeName } from '@apps/dashboard/src/lib/runs.js';
 import { type Entry, entryRun, runEntries, runNames } from '@apps/dashboard/src/pages/item/model.js';
 
@@ -18,6 +19,8 @@ export interface ListedRun {
   startedAt: string;
   durationMs?: number;
   error?: string;
+  // The model and effort it went with; a preview's agents may differ.
+  model?: string;
   // What was asked of ronin that a preview's agents answer.
   command?: ItemCommand;
 }
@@ -26,6 +29,7 @@ export function listedRuns(item: SnapshotItem, runs: ItemRun[], commands: ItemCo
   return runEntries(runs).map((entry) => {
     const run = entryRun(runs, entry);
     const grouped = Boolean(groupName(run));
+    const model = modelsOf(entry.idx.map((i) => runs[i]!));
     const listed: ListedRun = {
       entry,
       index: entry.idx[0]!,
@@ -34,11 +38,20 @@ export function listedRuns(item: SnapshotItem, runs: ItemRun[], commands: ItemCo
       startedAt: run.startedAt,
       ...(run.durationMs !== undefined ? { durationMs: run.durationMs } : {}),
       ...(run.error ? { error: run.error } : {}),
+      ...(model ? { model } : {}),
     };
     const command = grouped ? commands.find((c) => entry.idx.some((i) => c.runIds.includes(runs[i]!.runId))) : undefined;
 
     return command ? { ...listed, ...asAsked(listed, command) } : listed;
   });
+}
+
+// Each model and effort once, in the order they ran (`runs` is newest first).
+// A run from before they were recorded says nothing.
+function modelsOf(runs: ItemRun[]): string {
+  const texts = runs.flatMap(({ model, effort }) => (model ? [levelModelText({ model, effort })] : []));
+
+  return [...new Set(texts.reverse())].join(', ');
 }
 
 // A preview goes on between one agent and the next, while its app comes up,

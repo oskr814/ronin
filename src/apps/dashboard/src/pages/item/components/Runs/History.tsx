@@ -14,7 +14,7 @@ function dayOf(iso: string): string {
 }
 
 // An item's runs, newest first and by day, all written the same: what it
-// was, how it ended if not well, when and how long. Each opens its
+// was, how it ended if not well, its model and effort, when and how long. Each opens its
 // transcript, which has the rest. `tab`: as the item's Corridas tab; without
 // it, a view of its own, for what has no such tab (shell/state/reading.ts, showRuns).
 export function History({ v, tab = false }: { v: ItemView; tab?: boolean }) {
@@ -74,6 +74,7 @@ function Row({ run, open }: { run: ListedRun; open: () => void }) {
       <RunDot state={run.state} still />
       <b>{run.name}</b>
       {run.state !== 'ok' && <span className={`st ${tone}`}>{going ? 'en curso' : label}</span>}
+      {run.model && <span className="by">{run.model}</span>}
       <span className="m">
         {going ? (
           <Since at={run.startedAt} />
