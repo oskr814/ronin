@@ -92,6 +92,18 @@ describe('the proxy in front of the app', () => {
     expect((await fetch(`${base}/__ronin/chat`)).status).toBe(403);
   });
 
+  it("answers the app's service worker with one that removes itself, for anyone (#1563)", async () => {
+    const worker = await fetch(`${base}/sw.js`, { headers: { 'service-worker': 'script' } });
+    const script = await worker.text();
+    const plain = await (await fetch(`${base}/app.js`)).text();
+
+    expect([worker.headers.get('content-type'), worker.headers.get('cache-control')]).toEqual(['text/javascript; charset=utf-8', 'no-store']);
+    expect(script).toContain('self.registration.unregister()');
+    expect(script).not.toContain("'fetch'");
+    expect(plain).toBe('1');
+    expect(seen.map((s) => s.url)).toEqual(['/app.js']);
+  });
+
   it('spends the link once, leaves an HttpOnly cookie and goes to the app', async () => {
     const { res, cookie } = await enter('own');
 
