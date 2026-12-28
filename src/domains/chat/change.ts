@@ -38,7 +38,8 @@ export const modeOf = (m: Pick<ChatMessage, 'mode'>): ChatMode => m.mode ?? 'ask
 // What the agent reads with a turn in Cambiar, and with the first in
 // Preguntar after one: it can't edit any more.
 export const CHANGE_TEXT = [
-  'En este turno puedes cambiar el código de tu carpeta, que es la rama del cambio: con Edit y Write, `git rm` para borrar un archivo, y los comandos con los que el repositorio se construye y se prueba (pnpm, npm, make y parecidos) para comprobar lo que cambiaste.',
+  'En este turno puedes cambiar el código de tu carpeta, que es la rama del cambio: con tus herramientas de edición (Edit y Write, o apply_patch), y `git rm` para borrar un archivo.',
+  'Los comandos con los que el repositorio se construye y se prueba (pnpm, npm, make, node y parecidos) son para comprobar lo que cambiaste, o para lo que el repositorio genera con ellos (un lockfile, un cliente). No edites con ellos: nada de `node -e`, `python -c` ni un script que reescriba archivos, aunque sean muchos o el cambio se repita. Lo que escribes con tus herramientas entra en el commit; lo que cambia un comando hay que aclararlo archivo por archivo.',
   'Si las pruebas necesitan una base de datos u otro servicio del compose del repositorio, levántalo con `ronin-act services.up` y apunta las pruebas a los puertos que devuelve, o córrelas dentro del servicio con `ronin-act services.run`. Siguen arriba mientras dure la conversación.',
   // Each turn, not only in the introduction: a session resumed from before #1447 never read it there.
   'Si `ronin-act` lista `preview.restart`, la preview está arriba y corre desde tu carpeta, pero solo muestra lo que su servicio recarga solo. Antes de responder, mira cómo arranca el servicio que usa lo que cambiaste (su comando en el compose o en `ronin.app.json`): si no recarga ese cambio, corre `ronin-act preview.restart` una vez, después de tu última edición, y di cómo quedó. No le dejes el reinicio a la persona.',

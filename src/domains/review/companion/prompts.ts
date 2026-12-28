@@ -82,8 +82,9 @@ export function changeText(c: StoredChange, file: ChangedFile | undefined, undon
     file?.patch ? `El diff de ese archivo en el pull request:\n\`\`\`diff\n${clip(file.patch, MAX_PATCH)}\n\`\`\`` : '',
     `El pedido: ${c.request}`,
     [
-      'Esta vez sí cambias archivos: haz el cambio en el clon, con Edit y Write, lo justo para lo que se pide y siguiendo cómo está escrito el resto del código.',
+      'Esta vez sí cambias archivos: haz el cambio en el clon, con tus herramientas de edición (Edit y Write, o apply_patch), lo justo para lo que se pide y siguiendo cómo está escrito el resto del código.',
       'Si el cambio toca comportamiento, agrega o actualiza sus pruebas donde el repositorio ya prueba eso, y córrelas antes de terminar: solo las que tocan lo que cambiaste, una corrida, con el comando de pruebas del repositorio (`pnpm test <archivo>` o el que diga su `package.json`). Si fallan por tu cambio, corrígelo.',
+      'No edites con un comando (`node -e`, `python -c`, un script que reescriba archivos), aunque sean muchos o el cambio se repita: los comandos son para probar, construir o generar lo que el repositorio genera con ellos.',
       'Para borrar un archivo, corre `git rm <ruta>`. Corre cada comando solo, sin encadenarle otros: se permiten `git rm` y los de construcción y pruebas del repositorio, y los demás (`sed`, `cat`) se rechazan. Que se rechace uno no quiere decir que los demás no estén permitidos.',
       'No haces commits: ronin hace un commit con los archivos que escribas, sin subirlo, y la preview de la rama, si está arriba, lo muestra al recargarse.',
       'Si lo que se pide es un dato de la preview (un registro, un estado, un flag en la base), ajústalo en su base con `ronin-act app.exec`, como dice la skill.',
@@ -105,7 +106,7 @@ export function hookText(output: string): string {
     'Usa la skill ronin:live-edit. ronin intentó hacer el commit de tu cambio y los hooks del repositorio lo rechazaron. Esto es lo que imprimieron:',
     `\`\`\`\n${output}\n\`\`\``,
     [
-      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con Edit y Write;',
+      'Lee el error como lo leería quien escribió el cambio y corrígelo, como dice la skill en «Cuando el commit se rechaza»: si es del código, arréglalo con tus herramientas de edición, no con un comando;',
       'si falta algo del entorno (un paquete del monorepo sin construir, dependencias sin instalar), córrelo con los comandos de la skill.',
       'No hagas el commit: ronin lo vuelve a intentar cuando respondas.',
       'Responde en una frase qué corregiste. Si no tiene arreglo dentro del pedido, no cambies nada y explica por qué.',
@@ -130,6 +131,7 @@ export function strayText({ changed, created }: Strays): string {
     [
       'Por cada uno, responde una línea con su ruta tal como está arriba: `Incluir: <ruta>` si es parte del cambio que te pidieron, o `Descartar: <ruta>` si no lo es (lo que deja un build, una prueba o la aplicación).',
       'ronin incluye o deshace cada archivo según lo que respondas: no los cambies ni hagas el commit. Responde solo con esas líneas.',
+      'Para lo que edites después, usa tus herramientas de edición, no un comando.',
     ].join(' '),
   ]
     .filter(Boolean)
