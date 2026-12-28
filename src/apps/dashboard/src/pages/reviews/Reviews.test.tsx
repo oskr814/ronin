@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Snapshot } from '@apps/dashboard/src/api.js';
+import { resetShell, showPage } from '@apps/dashboard/src/test-shell.js';
+import type { Reviews as ReviewsData } from './model.js';
+import { Reviews } from './Reviews.js';
+
+const NOW = Date.parse('2026-12-20T12:00:00Z');
+const REPO = 'northwind/shoppingcart';
+const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+const row = (number: number, title: string, days: number) => ({ id: `${REPO}#${number}`, repo: REPO, number, title, since: ago(days) });
+
+const REVIEWS: ReviewsData = {
+  asked: [
+    { ...row(11, 'Avisar cuando queda poco stock', 2), author: 'carla', files: 4, again: true },
+    { ...row(12, 'Imprimir el recibo', 0.1), author: 'luis', files: 1 },
+  ],
+  own: [
+    { ...row(10, 'Aplicar cupones', 3), state: 'changes', who: ['luis', 'sofia'] },
+    { ...row(9, 'Validar totales', 1), state: 'waiting', who: ['carla'], team: true },
+    { ...row(8, 'Guardar el carrito', 1), state: 'approved', who: ['luis'] },
+    { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
+  ],
+  repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, busiest: { name: 'luis', count: 4 } }],
+  overloaded: { name: 'luis', count: 4, oldest: `${REPO}#6` },
+};
+
+const show = (reviews: ReviewsData, me = 'ana') =>
+  showPage(<Reviews />, { snap: { me, repos: [REPO], items: [], previews: [], reviews } as unknown as Snapshot });
+
+beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => {
+  cleanup();
+  resetShell();
+  vi.useRealTimers();
+});
+
+describe('Reviews', () => {
+  it('lists the ones asked of the person, and opens one', () => {
+    const { container, shell } = show(REVIEWS);
+
+    fireEvent.click(screen.getByText('Avisar cuando queda poco stock'));
+
+    expect(container.querySelector('.lead')?.textContent).toBe('2 esperan tu review. 1 lleva más de un día.');
+    expect(container.querySelector('.arow .s')?.textContent).toContain('#11 de carla · te la volvió a pedir · 4 archivos');
+    expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#11`);
+  });
+
+  it('says whom each of their own waits for', () => {
+    show(REVIEWS);
+
+    for (const text of ['luis y sofia solicitaron cambios', 'espera a carla y un equipo', 'con la aprobación de luis, falta el merge', 'sin review pedida'])
+      expect(screen.getByText(new RegExp(text))).toBeTruthy();
+  });
+
+  it('shows what each repo has waiting, and who has too many', () => {
+    const { container, shell } = show(REVIEWS);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver el más antiguo' }));
+
+    expect(container.querySelector('.rr-total')?.textContent).toBe('6 pull requests');
+    expect(screen.getByRole('img', { name: 'nuevos: 2, más de 1 día: 1, más de 3 días: 3' })).toBeTruthy();
+    expect(container.querySelector('.rr-busy')?.textContent).toContain('luis necesita atención: 4 en cola.');
+    expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#6`);
+  });
+
+  it('tells the person when the longest queue is theirs', () => {
+    show(REVIEWS, 'luis');
+
+    expect(screen.getByText('Tienes la mayor carga: 4 en cola.')).toBeTruthy();
+  });
+
+  it('says when there is nothing, without the card of the repos', () => {
+    const { container } = show({ asked: [], own: [], repos: [{ repo: REPO, fresh: 0, day: 0, old: 0 }] });
+
+    expect(container.querySelector('.lead')?.textContent).toBe('Ninguna review te espera.');
+    expect(container.querySelector('.rr-card')).toBeNull();
+  });
+});

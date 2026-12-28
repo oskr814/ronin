@@ -6,6 +6,7 @@ import {
   openExplorations,
   openMetrics,
   openMeetings,
+  openReviews,
   openRequests,
   queryClient,
   S,
@@ -58,6 +59,14 @@ export function quickEntries(): QuickEntry[] {
       go: () => chooseFilter('queue'),
       count: snap.runner.queue.length,
       filters: true,
+    },
+    snap.repos.length > 0 && {
+      name: 'Reviews',
+      icon: icon(<path d="m5 12 5 5L19 7" />),
+      data: { 'data-reviews': 'true' },
+      on: at('reviews'),
+      go: () => openReviews(),
+      count: snap.reviews?.asked.length || '',
     },
     Boolean(snap.portalAdmin || snap.pedidosTotal) && {
       name: 'Pedidos',

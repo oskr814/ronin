@@ -12,6 +12,7 @@ import {
   openDeploys,
   openMetrics,
   openMeetings,
+  openReviews,
   openMeeting,
   openSettings,
   select,
@@ -24,7 +25,7 @@ import { restoreOpen } from './kept.js';
 
 // ---------- routes
 // /pedidos, /pedidos/<n> (#132), /proyectos/<n> (#954), /portal (the accounts, admins only),
-// /reuniones and /reuniones/<n> (#62), /exploraciones and
+// /reviews, /reuniones and /reuniones/<n> (#62), /exploraciones and
 // /exploraciones/<owner>/<repo>/<app> (#155), /despliegues (#158, admins
 // only), /metricas[/suscripcion] (#222, admins only, once turned on), /ajustes/… (#174):
 // false for any other path.
@@ -48,6 +49,7 @@ export function openPortalPath(): boolean {
   else if (r) openMeeting(Number(r));
   else if (proj) openProject(`project:${proj}`);
   else if (location.pathname === '/reuniones') openMeetings();
+  else if (location.pathname === '/reviews') openReviews();
   else if (n) openRequest(Number(n));
   else if (location.pathname === '/pedidos') openRequests();
   else if (location.pathname === '/portal' && S.snap!.portalAdmin) openSettings('usuarios', null, 'portal');

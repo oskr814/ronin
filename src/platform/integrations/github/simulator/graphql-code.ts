@@ -210,6 +210,8 @@ operation('ChangesList', (ctx) => {
     ...pullNode(ctx.sim, i),
     closingIssuesReferences: closingIssues(ctx, i),
     mergeCommit: i.pull.mergeCommitSha ? { oid: i.pull.mergeCommitSha } : null,
+    reviewRequests: { nodes: i.pull.requestedReviewers.map((u) => ({ requestedReviewer: actorNode(u) })) },
+    timelineItems: { nodes: i.pull.reviewRequests.map((r) => ({ createdAt: r.at.toISOString(), requestedReviewer: actorNode(r.user) })) },
   }));
 
   return { repository: { pullRequests: { ...page, nodes } } };

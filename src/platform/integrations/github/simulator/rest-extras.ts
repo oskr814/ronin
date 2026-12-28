@@ -81,7 +81,9 @@ route('POST', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
     return user;
   });
   const waiting = item.pull.requestedReviewers;
-  waiting.push(...users.filter((u) => !waiting.some((w) => w.login === u.login)));
+  const asked = users.filter((u) => !waiting.some((w) => w.login === u.login));
+  waiting.push(...asked);
+  item.pull.reviewRequests.push(...asked.map((user) => ({ user, at: ctx.sim.now() })));
 
   return { status: 201, body: pullJson(ctx.sim, item, ctx.api, true) };
 });

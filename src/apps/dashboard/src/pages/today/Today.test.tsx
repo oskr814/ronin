@@ -83,6 +83,29 @@ describe('Hoy, in React', () => {
     expect(container.querySelector('.lead')?.textContent).toContain('1 con checks fallando, 4 pull requests esperan');
   });
 
+  it('shows the reviews asked of the person and their own, each pull request once', async () => {
+    const snap = structuredClone(DATA.snapshot) as Snapshot;
+    const agent = snap.items.find((i) => i.title === 'Cambio número 54 que espera una review')!;
+    const row = { repo: agent.repo, since: DATA.now };
+    snap.reviews = {
+      asked: [{ ...row, id: `${agent.repo}#900`, number: 900, title: 'La review que me pidieron', author: 'carla', files: 2 }],
+      own: [
+        { ...row, id: `${agent.repo}#${agent.pr!.number}`, number: agent.pr!.number, title: agent.title, state: 'waiting', who: ['luis'] },
+        { ...row, id: `${agent.repo}#901`, number: 901, title: 'Un cambio mío', state: 'unasked', who: [] },
+      ],
+      repos: [],
+    };
+
+    const { container } = show(snap);
+    await waitFor(() => expect(container.querySelector('.tiles')).not.toBeNull());
+
+    expect(container.querySelector('.lead')?.textContent).toContain('1 review te espera, 4 pull requests esperan');
+    expect(container.querySelector('.arow .t')?.textContent).toBe('La review que me pidieron');
+    expect(screen.getAllByText(agent.title)).toHaveLength(1);
+    expect(screen.getByText(/espera a luis/)).toBeTruthy();
+    expect(screen.getByText('Un cambio mío')).toBeTruthy();
+  });
+
   it('opens an item, a run, all of ronin PRs, and filters by a project', async () => {
     const { container, shell } = show();
     await waitFor(() => expect(container.querySelector('.tiles')).not.toBeNull());

@@ -72,6 +72,33 @@ describe('GithubCode: lo que trae un pull request', () => {
     expect(gh.sent[0]!.variables.states).toBeNull();
   });
 
+  it('dice a quién se le pidió la review y cuándo por última vez; de un equipo, solo que lo es', async () => {
+    const luis = { __typename: 'User', login: 'luis', databaseId: 502 };
+    const node = {
+      ...pullNode(9),
+      closingIssuesReferences: page([]),
+      mergeCommit: null,
+      // null: a team, with a token that can't read it.
+      reviewRequests: { nodes: [{ requestedReviewer: luis }, { requestedReviewer: { __typename: 'Team' } }, { requestedReviewer: null }] },
+      timelineItems: {
+        nodes: [
+          { createdAt: '2026-12-01T10:00:00Z', requestedReviewer: luis },
+          { createdAt: '2026-12-03T10:00:00Z', requestedReviewer: luis },
+        ],
+      },
+    };
+    gh.on('graphql ChangesList', { body: { repository: { pullRequests: page([node]) } } });
+
+    const [listed] = await code.listChanges(project);
+
+    expect(gh.sent[0]!.variables.asked).toBe(true);
+    expect(listed!.reviewRequests).toEqual([
+      { who: { id: '502', login: 'luis' }, at: new Date('2026-12-03T10:00:00Z') },
+      { who: null, at: null },
+      { who: null, at: null },
+    ]);
+  });
+
   it('da los archivos con su diff, los shas de base y head, y quién lo abrió', async () => {
     gh.on(`GET ${PULLS}/7`, { body: restPull(7) });
     gh.on(`GET ${PULLS}/7/files?per_page=100`, {

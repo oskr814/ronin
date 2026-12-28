@@ -10,6 +10,7 @@ import type {
   ChangeTextsOptions,
   FileTree,
   ListedChange,
+  ReviewRequest,
 } from '@platform/integrations/contract/code-content.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { identityOf } from '../code-nodes.js';
@@ -64,6 +65,7 @@ export async function listChanges(core: GithubCodeCore, project: ProjectRef, fil
       head: filter.branch ?? null,
       first: CHANGES_PER_PAGE,
       after,
+      asked: (filter.state ?? 'open') === 'open',
     });
     if (!data?.repository) throw new IntegrationError('not_found', `GitHub: no hay un repositorio ${repo.fullName}`);
 
@@ -77,12 +79,28 @@ export async function listChanges(core: GithubCodeCore, project: ProjectRef, fil
         ...core.view(repo, node),
         closes: node.closingIssuesReferences.nodes.map((i) => `${i.repository.nameWithOwner}#${i.number}`),
         mergeCommitSha: node.mergeCommit?.oid ?? null,
+        reviewRequests: reviewRequestsOf(node),
       });
     }
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after && listed.length < first);
 
   return listed.slice(0, first);
+}
+
+// Each with when it was last asked. Whoever isn't a person counts as a team.
+function reviewRequestsOf(node: ListedNode): ReviewRequest[] {
+  const asked = node.timelineItems?.nodes ?? [];
+
+  return (node.reviewRequests?.nodes ?? []).map(({ requestedReviewer }) => {
+    const login = requestedReviewer?.login;
+    const last = asked.filter((e) => e.requestedReviewer?.login === login).at(-1);
+
+    return {
+      who: login ? identityOf({ login, databaseId: requestedReviewer?.databaseId }) : null,
+      at: last ? new Date(last.createdAt) : null,
+    };
+  });
 }
 
 // GitHub's most per page: these nodes are light.

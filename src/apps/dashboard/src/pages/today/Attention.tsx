@@ -8,6 +8,8 @@ import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { short, since } from '@ui/time.js';
+import { AskedRows } from '@apps/dashboard/src/pages/reviews/components/Reviews/Rows.js';
+import { lateText } from '@apps/dashboard/src/pages/reviews/model.js';
 import type { Attention, Item } from './model.js';
 
 // What waits on a person, by kind; ronin's PRs, the first four until asked for all.
@@ -31,7 +33,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
     </button>
   );
   const none = <div className="none">Ninguno.</div>;
-  const total = a.blocked.length + a.failing.length + a.review.length + a.exploration.length + a.previews.length;
+  const total = a.asked.length + a.blocked.length + a.failing.length + a.review.length + a.exploration.length + a.previews.length;
   const shownReview = all ? a.review : a.review.slice(0, 4);
   return (
     <div className="card">
@@ -39,6 +41,8 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
         Necesitan tu atención<span className="c">{total || 'nada'}</span>
       </h2>
       <div className="att">
+        {a.asked.length ? <div className="ag">Reviews que te pidieron, la que más espera primero. {lateText(a.asked, now)}</div> : null}
+        <AskedRows rows={a.asked} now={now} />
         <div className="ag">Bloqueados, esperan una respuesta</div>
         {a.blocked.length
           ? a.blocked.map((i) =>

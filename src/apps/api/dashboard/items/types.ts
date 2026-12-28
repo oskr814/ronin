@@ -227,6 +227,19 @@ export interface OpenPr {
   headRefOid?: string;
   // Its branch is in a fork, not in the repo (#1079).
   fork?: true;
+  // Whose review it waits for and who already gave one (reviews.ts). A read
+  // kept from before doesn't have it.
+  review?: PrReview;
+}
+
+export interface PrReview {
+  createdAt: string;
+  // How many files it changes.
+  files: number;
+  // `name`: null for a team.
+  asked: Array<{ name: string | null; at: string | null }>;
+  // The latest of each person.
+  said: Array<{ name: string; state: 'approved' | 'changes' | 'commented'; at: string }>;
 }
 
 export interface OpenIssue {

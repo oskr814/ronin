@@ -70,6 +70,7 @@ export {
   openDeploys,
   openMetrics,
   openMeetings,
+  openReviews,
   openMeeting,
   AJ_SECTIONS,
   openSettings,

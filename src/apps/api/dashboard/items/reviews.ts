@@ -1,0 +1,195 @@
+import type { ExternalChange } from '@platform/integrations/contract/code.js';
+import type { ListedChange } from '@platform/integrations/contract/code-content.js';
+import { sameLogin } from '@platform/integrations/contract/login.js';
+import type { OpenPr, PrReview } from './types.js';
+
+// The reviews of the repos someone sees, for Hoy and Reviews: the ones asked
+// of them, whom their own pull requests wait for, and how much each repo has
+// waiting. A draft waits for nobody yet.
+
+const DAY = 24 * 60 * 60_000;
+
+// With this many waiting for them, whoever has them needs a hand.
+const BUSY = 4;
+
+const SAID = { approved: 'approved', changes_requested: 'changes', commented: 'commented' } as const;
+
+type Said = Pick<ExternalChange, 'createdAt' | 'changedFiles' | 'reviews'>;
+
+const saidOf = (change: Said): PrReview['said'] =>
+  change.reviews.flatMap((r) => (r.author.login ? [{ name: r.author.login, state: SAID[r.state], at: r.at.toISOString() }] : []));
+
+export function prReviewOf(change: Said & Pick<ListedChange, 'reviewRequests'>): PrReview {
+  return {
+    createdAt: change.createdAt.toISOString(),
+    files: change.changedFiles,
+    asked: change.reviewRequests.map((r) => ({ name: r.who?.login ?? null, at: r.at?.toISOString() ?? null })),
+    said: saidOf(change),
+  };
+}
+
+// Read on its own, a pull request doesn't say whom it waits for: the ones
+// the list had, but for whoever sent their review since.
+export function reviewAfter(listed: PrReview, change: Said): PrReview {
+  const said = saidOf(change);
+  const answered = (ask: PrReview['asked'][number]) =>
+    said.some((s) => ask.name !== null && sameLogin(s.name, ask.name) && Date.parse(s.at) > Date.parse(ask.at ?? listed.createdAt));
+
+  return { createdAt: listed.createdAt, files: change.changedFiles, asked: listed.asked.filter((ask) => !answered(ask)), said };
+}
+
+interface Row {
+  // The dashboard's id of the pull request.
+  id: string;
+  repo: string;
+  number: number;
+  title: string;
+  // Since when it waits.
+  since: string;
+}
+
+export interface AskedReview extends Row {
+  author: string;
+  files: number;
+  // They had already reviewed it, and were asked again.
+  again?: true;
+}
+
+export interface OwnReview extends Row {
+  state: 'changes' | 'waiting' | 'approved' | 'unasked';
+  // Who asked for changes, whom it waits for or who approved it.
+  who: string[];
+  // It waits for a team too, which a list doesn't name.
+  team?: true;
+}
+
+export interface RepoReviews {
+  repo: string;
+  // The ones that wait for a review, by how long they have.
+  fresh: number;
+  day: number;
+  old: number;
+  // Who has the most waiting for them.
+  busiest?: { name: string; count: number };
+}
+
+export interface Reviews {
+  asked: AskedReview[];
+  own: OwnReview[];
+  repos: RepoReviews[];
+  // Who has too many waiting for them, in all the repos, and the one that has waited the longest.
+  overloaded?: { name: string; count: number; oldest: string };
+}
+
+type Read = { repo: string; prs: OpenPr[] };
+type Reviewed = OpenPr & { review: PrReview };
+
+const longestFirst = (a: { since: string }, b: { since: string }) => Date.parse(a.since) - Date.parse(b.since);
+const earliest = (dates: string[]) => [...dates].sort()[0];
+
+const rowOf = (repo: string, pr: Reviewed, since: string): Row => ({ id: `${repo}#${pr.number}`, repo, number: pr.number, title: pr.title, since });
+
+const askedAt = (pr: Reviewed, ask: PrReview['asked'][number]) => ask.at ?? pr.review.createdAt;
+
+function askedOf(login: string, repo: string, pr: Reviewed): AskedReview[] {
+  const ask = pr.review.asked.find((a) => a.name !== null && sameLogin(a.name, login));
+  if (!ask) return [];
+
+  const again = pr.review.said.some((s) => sameLogin(s.name, login));
+
+  return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...(again ? { again: true as const } : {}) }];
+}
+
+function ownOf(repo: string, pr: Reviewed): OwnReview {
+  const { asked, createdAt } = pr.review;
+  const waitsFor = (name: string) => asked.some((a) => a.name !== null && sameLogin(a.name, name));
+  // Whoever was asked again after deciding is waited for.
+  const stands = (state: 'changes' | 'approved') => pr.review.said.filter((s) => s.state === state && !sameLogin(s.name, pr.author) && !waitsFor(s.name));
+  const row = (state: OwnReview['state'], who: string[], since: string | undefined): OwnReview => ({ ...rowOf(repo, pr, since ?? createdAt), state, who });
+
+  const changes = stands('changes');
+  if (changes.length)
+    return row(
+      'changes',
+      changes.map((s) => s.name),
+      earliest(changes.map((s) => s.at)),
+    );
+
+  const approved = stands('approved');
+  // As the base's rules say: one approval may not be enough.
+  if (pr.reviewDecision === 'APPROVED')
+    return row(
+      'approved',
+      approved.map((s) => s.name),
+      approved
+        .map((s) => s.at)
+        .sort()
+        .at(-1),
+    );
+
+  if (asked.length) {
+    const people = asked.flatMap((a) => a.name ?? []);
+    const waiting = row('waiting', people, earliest(asked.map((a) => askedAt(pr, a))));
+
+    return people.length < asked.length ? { ...waiting, team: true } : waiting;
+  }
+
+  return approved.length
+    ? row(
+        'approved',
+        approved.map((s) => s.name),
+        approved
+          .map((s) => s.at)
+          .sort()
+          .at(-1),
+      )
+    : row('unasked', [], createdAt);
+}
+
+// Who each pull request waits for, once per person.
+interface Load {
+  id: string;
+  name: string;
+  since: string;
+}
+
+function busiestOf(loads: Load[]): { name: string; count: number; oldest: string } | undefined {
+  const byName = new Map<string, Load[]>();
+  for (const load of loads) byName.set(load.name, [...(byName.get(load.name) ?? []), load]);
+  const [most] = [...byName].sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b));
+
+  return most && { name: most[0], count: most[1].length, oldest: [...most[1]].sort(longestFirst)[0]!.id };
+}
+
+function repoOf(repo: string, prs: Reviewed[], loads: Load[], now: number): RepoReviews {
+  const ages = prs
+    .filter((pr) => pr.review.asked.length > 0 || pr.reviewDecision === 'REVIEW_REQUIRED')
+    .map((pr) => now - Date.parse(earliest(pr.review.asked.map((a) => askedAt(pr, a))) ?? pr.review.createdAt));
+  const old = ages.filter((age) => age > 3 * DAY).length;
+  const day = ages.filter((age) => age > DAY).length - old;
+  const busiest = busiestOf(loads);
+
+  return { repo, fresh: ages.length - day - old, day, old, ...(busiest ? { busiest: { name: busiest.name, count: busiest.count } } : {}) };
+}
+
+export function reviewsOf(login: string, reads: Read[], now = Date.now()): Reviews {
+  const asked: AskedReview[] = [];
+  const own: OwnReview[] = [];
+  const repos: RepoReviews[] = [];
+  const all: Load[] = [];
+
+  for (const { repo, prs } of reads) {
+    const ready = prs.filter((pr): pr is Reviewed => pr.review !== undefined && !pr.isDraft);
+    const loads = ready.flatMap((pr) =>
+      pr.review.asked.flatMap((a) => (a.name === null ? [] : [{ id: `${repo}#${pr.number}`, name: a.name, since: askedAt(pr, a) }])),
+    );
+
+    asked.push(...ready.flatMap((pr) => askedOf(login, repo, pr)));
+    own.push(...ready.filter((pr) => sameLogin(pr.author, login)).map((pr) => ownOf(repo, pr)));
+    repos.push(repoOf(repo, ready, loads, now));
+    all.push(...loads);
+  }
+  const most = busiestOf(all);
+
+  return { asked: asked.sort(longestFirst), own: own.sort(longestFirst), repos, ...(most && most.count >= BUSY ? { overloaded: most } : {}) };
+}

@@ -216,6 +216,7 @@ describe('repoGithub', () => {
         ],
         mergeable: 'CONFLICTING',
         headRefOid: expect.any(String),
+        review: { createdAt: expect.any(String), files: expect.any(Number), asked: [], said: [] },
       },
     ]);
   });

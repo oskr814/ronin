@@ -7647,6 +7647,73 @@ button.brow:hover {
   max-width: 1100px;
   margin-top: var(--s-4);
 }
+.rw .card,
+.rr-card {
+  max-width: 1100px;
+  margin-top: var(--s-4);
+}
+.rr-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) 120px 130px;
+  gap: var(--s-1) var(--s-4);
+  align-items: center;
+  min-height: 32px;
+  font-size: 13px;
+}
+.rr-head {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 0;
+}
+.rr-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.rr-name i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+}
+.rr-name span,
+.rr-most {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rr-bar {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--raise);
+  overflow: hidden;
+}
+.rr-total,
+.rr-most {
+  color: var(--muted);
+}
+.rr-most b {
+  color: var(--ink-2);
+}
+.rr-most b.busy {
+  color: var(--crit);
+}
+.rr-card .legend {
+  margin-top: var(--s-2);
+}
+.rr-busy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-4);
+  margin-top: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
 @media (max-width: 1180px) {
   .hgrid {
     grid-template-columns: minmax(0, 1fr);
@@ -7667,6 +7734,20 @@ button.brow:hover {
   }
   .brow {
     grid-template-columns: 110px minmax(0, 1fr) 24px;
+  }
+  .rr-head {
+    display: none;
+  }
+  .rr-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--s-2) 0;
+  }
+  .rr-bar {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .rr-most {
+    grid-column: 1 / -1;
   }
 }
 
