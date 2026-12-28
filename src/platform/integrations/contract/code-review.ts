@@ -85,6 +85,9 @@ export interface ChangeDiscussion {
   // Every review sent, the oldest first; not only the latest of each person.
   reviews: SubmittedReview[];
   threads: DiffThread[];
+  // Whose review it waits for now: accounts, and teams by their name. Someone
+  // asked again after their review is here too.
+  requested: { people: IdentityRef[]; teams: string[] };
 }
 
 export type ReviewVerdict = 'approve' | 'request_changes' | 'comment';

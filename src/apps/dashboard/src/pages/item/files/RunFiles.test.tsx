@@ -55,9 +55,10 @@ afterEach(() => {
 });
 
 describe('Archivos while a run writes code', () => {
-  it('shows what it has so far before there is a pull request, and says it is not finished', () => {
+  it('shows what it has so far before there is a pull request, and says it is not finished', async () => {
     // Act
     show([file('a.ts', true), file('b.ts')]);
+    await screen.findByText(/Lo que lleva la corrida/);
 
     // Assert
     expect(screen.getByRole('tab', { name: /Archivos/ }).textContent).toBe('Archivos2');
@@ -66,12 +67,14 @@ describe('Archivos while a run writes code', () => {
     expect(screen.getAllByText('sin commit')).toHaveLength(1);
   });
 
-  it('says so when it has changed nothing yet, and when ronin is reviewing it', () => {
+  it('says so when it has changed nothing yet, and when ronin is reviewing it', async () => {
     // Act
     show([]);
+    await screen.findByText(/La corrida está leyendo el código/);
     const empty = text();
     cleanup();
     show([file('a.ts')], { taskType: 'review-pr' });
+    await screen.findByText(/La review interna está leyendo/);
 
     // Assert
     expect(empty).toContain('Todavía no cambió ningún archivo');
@@ -81,6 +84,7 @@ describe('Archivos while a run writes code', () => {
   it("switches between the pull request's and the run's", async () => {
     // Arrange
     show([file('live.ts')], { pr: true });
+    await screen.findByRole('button', { name: /Pull request · 1/ });
     const first = document.querySelector('[data-file="live.ts"]');
 
     // Act

@@ -70,6 +70,11 @@ interface RestReview {
   user: { id: number; login: string } | null;
 }
 
+interface RestRequested {
+  users?: Array<{ id: number; login: string }>;
+  teams?: Array<{ name: string }>;
+}
+
 const userOf = (user: { id: number; login: string } | null): IdentityRef | null => (user ? { id: String(user.id), login: user.login } : null);
 
 function counts(reactions: RestComment['reactions']): Record<string, number> {
@@ -133,10 +138,11 @@ function threadOf(core: GithubCodeCore, t: ThreadNode): DiffThread | null {
 export async function discussion(core: GithubCodeCore, ref: ExternalRef): Promise<ChangeDiscussion> {
   const { repo, number } = core.parseRef(ref);
   const base = `/repos/${repo.fullName}`;
-  const [comments, reviews, threads] = await Promise.all([
+  const [comments, reviews, threads, requested] = await Promise.all([
     core.client.paginate<RestComment>(`${base}/issues/${number}/comments`),
     core.client.paginate<RestReview>(`${base}/pulls/${number}/reviews`),
     threadNodes(core.client, repo, number),
+    core.client.rest<RestRequested>('GET', `${base}/pulls/${number}/requested_reviewers`),
   ]);
 
   return {
@@ -165,6 +171,10 @@ export async function discussion(core: GithubCodeCore, ref: ExternalRef): Promis
       ];
     }),
     threads: threads.flatMap((t) => threadOf(core, t) ?? []),
+    requested: {
+      people: (requested.data.users ?? []).flatMap((u) => userOf(u) ?? []),
+      teams: (requested.data.teams ?? []).map((t) => t.name),
+    },
   };
 }
 

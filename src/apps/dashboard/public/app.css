@@ -2183,6 +2183,205 @@ select,
     height: 36px;
   }
 }
+/* An item's tabs, as wide as there's room for: the same margin on both sides. */
+.page.full-w,
+.conv.full-w,
+.conv.full-w .comments {
+  max-width: none;
+}
+@media (max-width: 760px) {
+  .conv.full-w {
+    padding-inline: var(--s-4);
+  }
+}
+/* A pull request's review on its tab (components/Doc/ReviewCard.tsx). */
+.rv-card {
+  margin-bottom: var(--s-4);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.rv-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 48px;
+  padding: var(--s-2) var(--s-3);
+}
+.rv-top b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rv-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rv-mark.ok {
+  stroke: var(--ok);
+}
+.rv-mark.warn {
+  stroke: var(--warn);
+}
+.rv-mark.crit {
+  stroke: var(--crit);
+}
+.rv-sum {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2) var(--s-5);
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+}
+.rv-sum:hover {
+  background: var(--hover);
+}
+.rv-part {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 120px;
+}
+.rv-people {
+  flex: 1;
+  min-width: 0;
+}
+.rv-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  min-width: 0;
+  min-height: 26px;
+}
+.rv-line .m,
+.rv-open {
+  color: var(--muted);
+}
+.rv-who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.rv-said {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rv-face {
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.rv-card .av {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.rv-card .rv-team {
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rv-card .rv-check {
+  border-radius: 6px;
+  background: var(--hover);
+}
+.rv-check .rv-mark {
+  width: 12px;
+  height: 12px;
+}
+.rv-face .rv-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: 14px;
+  height: 14px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--panel);
+  stroke-width: 3;
+}
+.rv-bar {
+  display: flex;
+  gap: 2px;
+  height: 3px;
+}
+.rv-bar i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--idle);
+}
+.rv-bar .ok {
+  background: var(--ok);
+}
+.rv-bar .warn {
+  background: var(--warn);
+}
+.rv-bar .crit {
+  background: var(--crit);
+}
+.rv-card .rv-list {
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.rv-card .rv-list li {
+  min-height: 36px;
+  padding: 0;
+}
+.rv-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  color: var(--muted);
+}
+/* In the faces' column. */
+.rv-fold .chev-d {
+  width: 22px;
+}
+.rv-fold:hover {
+  color: var(--ink);
+}
+.rv-list .m {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  white-space: nowrap;
+}
+.opened-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+@media (max-width: 760px) {
+  .rv-sum {
+    position: relative;
+    flex-wrap: wrap;
+  }
+  .rv-people {
+    flex-basis: 100%;
+  }
+  .rv-open {
+    position: absolute;
+    top: var(--s-3);
+    right: var(--s-3);
+  }
+}
 .meta {
   display: flex;
   align-items: center;
@@ -15015,6 +15214,11 @@ select.cv-pill {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.7;
+}
+.bar-m > button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
 }
 .chev-d.up {
   transform: rotate(180deg);

@@ -5,7 +5,8 @@ import { codeOf } from '@platform/integrations/registry/code-of.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { log } from '@platform/logger.js';
 import { prFiles } from './files.js';
-import { noteChange } from './github.js';
+import { checkViews, noteChange } from './github.js';
+import { reviewersOf } from './reviewers.js';
 import type { Discussion } from './types.js';
 import { rootBranchOf } from './actions/branches.js';
 
@@ -62,11 +63,14 @@ export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: s
     id: r.ref.id,
   }));
 
+  const author = change.author?.login ?? '';
+  const decisions = reviewerDecisions(all);
+
   return {
     number: change.number,
     title: change.title,
     body: change.body,
-    author: change.author?.login ?? '',
+    author,
     authorRef: change.author,
     createdAt: change.createdAt.toISOString(),
     url: change.url,
@@ -81,7 +85,9 @@ export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: s
     // that is only an HTML comment (a bot's marker) is empty too.
     // The body, as GitHub shows it: without the markers around its text.
     reviews: all.filter((r) => reviewSaysSomething(r.body, r.state)).map((r) => ({ ...r, body: visibleMarkdown(r.body) })),
-    decisions: reviewerDecisions(all),
+    decisions,
+    reviewers: reviewersOf({ author, decisions, wrote: all.map((r) => r.author), requested: talk.requested }),
+    checks: checkViews(change),
     reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
     threads: talk.threads.map((t) => ({
       path: t.path,

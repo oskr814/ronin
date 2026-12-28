@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { usePopup } from './popup.js';
 
 // The Acciones menu of a page's section or a row: what doesn't fit next to
@@ -38,7 +39,8 @@ export function MoreActions({ items, start, name }: { items: MoreAction[]; start
   return (
     <span className="actions" ref={ref}>
       <button type="button" className="btn-s" aria-haspopup="menu" aria-expanded={open} aria-label={name ? `Acciones de ${name}` : undefined} onClick={toggle}>
-        Acciones ▾
+        Acciones
+        <Chevron open={open} />
       </button>
       {open && (
         <div className={`menu${start ? ' start' : ''}`} role="menu">

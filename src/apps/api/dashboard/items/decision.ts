@@ -5,6 +5,7 @@ import type { Session } from '@domains/access/types.js';
 import { sameIdentity, type ExternalRef, type IdentityRef } from '@platform/integrations/contract/common.js';
 import type { DiffSpot, ReviewVerdict } from '@platform/integrations/contract/code-review.js';
 import { codeOf, personIdentity, type RepoCode } from '@platform/integrations/registry/code-of.js';
+import { toAskAgain } from './reviewers.js';
 import type { Discussion, PrFiles, Wake } from './types.js';
 import { DomainError } from '@platform/errors.js';
 import { getDb } from '@platform/db/db.js';
@@ -47,8 +48,9 @@ export class DecisionError extends DomainError {}
 // thread.
 // `merge`: merged now, as the person (#1081), on the head they saw
 // (`headSha`; without it, the one last read).
+// `ask-again`: the review of whoever asked for changes, asked again as the person.
 // `draft`, `ready`: back to a draft or out of it (#1198), as the person.
-export type Decision = 'approve' | 'merge' | 'adjust-line' | 'close' | 'notes' | 'draft' | 'ready';
+export type Decision = 'approve' | 'merge' | 'adjust-line' | 'close' | 'notes' | 'ask-again' | 'draft' | 'ready';
 
 export type NoteKind = 'comment' | 'change' | 'ask';
 interface Note {
@@ -252,6 +254,7 @@ export async function runDecision(
   if (body.decision === 'draft' || body.decision === 'ready') return setDraft(body.decision === 'draft');
   if (!decidable(pr)) throw new DecisionError('esto es solo para los pull requests abiertos que no son borrador');
   if (body.decision === 'merge') return merge();
+  if (body.decision === 'ask-again') return askAgain();
   // Only approving, closing and the notes write as the person; the rest never reads their review.
   if (!PENDING_DECISIONS.includes(String(body.decision))) return decide(null, null, (write) => write);
   const code = await codeOf(repo);
@@ -268,6 +271,18 @@ export async function runDecision(
     const code = await codeOf(repo);
     await code.code.updateChange(code.change(prNumber), { draft }, await personIdentity(session.login, code));
     log.info(`tablero: ${session.login} ${draft ? 'volvió a borrador' : 'pasó a listo para review'} ${repo}#${prNumber}`);
+
+    return { url: pr.url };
+  }
+
+  async function askAgain(): Promise<{ url?: string }> {
+    const code = await codeOf(repo);
+    if (!code.code.requestReview) throw new DecisionError('la integración de este repositorio no permite pedir la review desde aquí');
+
+    const as = await personIdentity(session.login, code);
+    const people = toAskAgain(pr, as.login);
+    await code.code.requestReview(code.change(prNumber), people, as);
+    log.info(`tablero: ${session.login} volvió a pedir la review de ${repo}#${prNumber} a ${people.join(', ')}`);
 
     return { url: pr.url };
   }

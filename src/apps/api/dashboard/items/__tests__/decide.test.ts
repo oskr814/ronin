@@ -49,6 +49,24 @@ describe('decideActions', () => {
     expect(ids({ authorRef: PERSON }, PERSONAL)).toEqual(['approve', 'close-pr', 'to-draft', 'edit-pr']);
   });
 
+  it("doesn't offer approving one's own where the base asks for someone else's, unless ronin merges over the rule", () => {
+    const own = { authorRef: PERSON, reviewDecision: 'REVIEW_REQUIRED' as const };
+
+    expect(ids(own, PERSONAL)).not.toContain('approve');
+    expect(refusalOf('approve', pr(own), PERSONAL)).toBe('La rama base pide la aprobación de otra persona.');
+    expect(ids(own, { ...PERSONAL, overRules: true })).toContain('approve');
+    expect(ids({ reviewDecision: 'REVIEW_REQUIRED' })).toContain('approve');
+  });
+
+  it('offers asking again whoever asked for changes, until they are asked, and never oneself', () => {
+    const by = (name: string, state: 'changes' | 'waiting') => ({ reviewers: [{ name, state }] });
+
+    expect(ids(by('luis', 'changes'))).toContain('ask-again');
+    expect(ids(by('luis', 'waiting'))).not.toContain('ask-again');
+    expect(ids(by('Persona', 'changes'))).not.toContain('ask-again');
+    expect(ids({ ...by('luis', 'changes'), isDraft: true })).not.toContain('ask-again');
+  });
+
   it('offers resolving while a thread is open, on a draft too', () => {
     expect(ids({ isDraft: true, threads: [thread(true), thread(false)] })).toEqual(['to-ready', 'edit-pr', 'resolve-thread', 'reply-comment']);
     expect(ids({ isDraft: true, threads: [thread(true)] })).toEqual(['to-ready', 'edit-pr', 'reply-comment']);

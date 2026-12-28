@@ -108,14 +108,14 @@ describe('Archivos of a spec in ronin (#1141)', () => {
   it('shows what one of its versions changed, and goes back to now', async () => {
     // Arrange
     const { container } = show();
-    fireEvent.click(await screen.findByRole('button', { name: 'Versión actual ▾' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Versión actual' }));
 
     // Act
     fireEvent.click(screen.getByRole('menuitemradio', { name: /Agrega el diseño/ }));
 
     // Assert
     await waitFor(() => expect([...container.querySelectorAll('.fcard')].map((c) => c.getAttribute('data-file'))).toEqual(['design.md']));
-    expect(screen.getByRole('button', { name: 'Cambio 2 de 2 ▾' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cambio 2 de 2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Ver la versión actual' }));
     await waitFor(() => expect(container.querySelectorAll('.fcard')).toHaveLength(2));
   });

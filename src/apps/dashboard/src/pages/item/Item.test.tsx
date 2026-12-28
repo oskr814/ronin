@@ -469,7 +469,7 @@ describe('an item’s page', () => {
     fireEvent.click(document.getElementById('dlg-yes')!);
     expect(document.getElementById('layer')).toBeNull();
     // Its chip says it's on its way: the runs' chip doesn't too (#519, #1082).
-    await waitFor(() => expect(container.querySelector('#pvchip .chip')?.textContent).toBe('levantando la preview… ▾'));
+    await waitFor(() => expect(container.querySelector('#pvchip .chip')?.textContent).toBe('levantando la preview…'));
     expect(container.querySelector('#pvchip .chip .dot.live')).not.toBeNull();
     expect(posted[0]).toEqual(['/api/items/acme%2Ftienda%2341/actions', { action: 'preview', app: 'tienda' }]);
     expect(container.querySelector('.ev.pending')).toBeNull();
@@ -497,7 +497,7 @@ describe('an item’s page', () => {
     const preparing = show({ item: { preview: { ...preview, preparing: true } } }).container.querySelector('#pvchip .chip')?.textContent;
 
     expect(up).toEqual([['Pull request #42', 'Issue', 'Archivos7', 'Corridas'], 'chip ok']);
-    expect(preparing).toBe('preview lista, preparando los datos ↗▾');
+    expect(preparing).toBe('preview lista, preparando los datos ↗');
   });
 
   it("puts what was asked of ronin among each tab's comments, from ronin's database, newest first (#659)", () => {
@@ -950,7 +950,7 @@ describe('an item’s page', () => {
     it("decides a PR a person opened the same as one of ronin's, each button with the list's label", () => {
       show(listed(['approve', 'request-changes', 'merge', 'close-pr']));
 
-      expect(head()).toEqual(['Aprobar A', 'Acciones M ▾']);
+      expect(head()).toEqual(['Aprobar A', 'Acciones M']);
       expect(screen.queryByRole('button', { name: /Terminar revisión/ })).toBeNull();
     });
 
@@ -983,7 +983,7 @@ describe('an item’s page', () => {
 
       toDraft();
 
-      expect(chip()).toContain('Borrador ▾');
+      expect(chip()).toContain('Borrador');
       await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Volvió a borrador.', expect.anything()));
       expect(posted[0]).toEqual(['/api/items/acme%2Ftienda%2341/decision', { decision: 'draft' }]);
     });
@@ -996,7 +996,7 @@ describe('an item’s page', () => {
       toDraft();
 
       await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('No volvió a borrador: El pull request ya no está abierto.'));
-      await waitFor(() => expect(chip()).toContain('Abierto ▾'));
+      await waitFor(() => expect(chip()).toContain('Abierto'));
     });
 
     it('opens the review on Pedir cambios, with that chosen', () => {
@@ -1076,7 +1076,7 @@ describe('an item’s page', () => {
       { action: 'submit', event: 'APPROVE', text: 'Bien.', commitId: 'abc', fixComments: false, autoMerge: false },
     ]);
     // The PR shows approved at once.
-    await waitFor(() => expect(container.querySelector('.state')?.textContent).toContain('aprobado'));
+    await waitFor(() => expect(container.querySelector('.rv-card')?.textContent).toContain('Aprobado'));
   });
 
   it('says the run going on in the head, which opens it live, and the last one if it failed (#518)', () => {
@@ -1202,7 +1202,7 @@ describe('an item’s page', () => {
       expect(none.querySelector('#pvchip')).toBeNull();
     });
 
-    it('opens under ▾ with Bajar and Abrir, for who can act', () => {
+    it('opens its menu with Bajar and Abrir, for who can act', () => {
       const stop = { ...actions[0], id: 'preview-stop' as const, label: 'Bajar la preview', command: 'preview-stop' };
       const { container } = show({ item: { preview: up }, detail: detail({ preview, actions: [...actions, stop] }) });
 
@@ -1361,7 +1361,7 @@ describe('an item’s page', () => {
         data: [...shown.data, [commandsKey(shown.id), [failed]]],
       });
 
-      expect(container.querySelector('#pvchip .chip.crit')?.textContent).toBe('la preview no levantó ▾');
+      expect(container.querySelector('#pvchip .chip.crit')?.textContent).toBe('la preview no levantó');
       openPreview(container);
       expect(container.querySelector('.pvt .chip')?.textContent).toBe('no se pudo');
       expect(container.querySelector('.pvt-err')?.textContent).toContain('falló la migración');

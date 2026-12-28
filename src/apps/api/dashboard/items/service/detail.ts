@@ -52,7 +52,7 @@ async function personIn({ entry, detail: { pr } }: ListedItem, viewer: Viewer): 
   try {
     const code = await codeOf(entry.productRepo);
 
-    return { can: allowed, identity: await personOf(viewer.login, code), ronin: code.code.actor.identity };
+    return { can: allowed, identity: await personOf(viewer.login, code), ronin: code.code.actor.identity, overRules: entry.mergeAsAdmin === true };
   } catch (error) {
     log.error(`tablero: no se pudo leer la cuenta de ${viewer.login} para ${entry.productRepo}#${pr.number}`, error);
 
@@ -105,6 +105,7 @@ const DECIDED = new Set<string>([
   'request-changes',
   'merge',
   'close-pr',
+  'ask-again',
   'to-draft',
   'to-ready',
   'edit-pr',

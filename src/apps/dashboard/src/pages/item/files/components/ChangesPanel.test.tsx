@@ -79,7 +79,7 @@ describe('the changes asked of ronin, under the files', () => {
     expect(container.querySelector('.chg-panel')?.textContent).toContain('El botón en naranja');
     expect(container.querySelector('.chg-panel textarea')).toBeNull();
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Acciones ▾' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
     expect(screen.getAllByRole('menuitem').map((b) => b.textContent)).toEqual(['Deshacer el último', 'Descartar']);
   });
 

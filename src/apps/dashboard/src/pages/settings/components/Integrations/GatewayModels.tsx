@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { useState, type ReactNode } from 'react';
 import type { AgentModel, AgentModels, ModelsPage } from '@apps/dashboard/src/pages/settings/model.js';
 import type { LevelMap } from '@apps/dashboard/src/lib/levels.js';
@@ -81,7 +82,7 @@ function GroupHead({ group, on, open, onToggle, onFold }: { group: ModelGroup; o
         <span className="n">
           {on} de {total}
         </span>
-        <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+        <Chevron open={open} />
       </button>
     </div>
   );

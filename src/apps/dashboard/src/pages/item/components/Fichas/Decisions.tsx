@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import type { FichaActionId, FichaStatus } from '@apps/dashboard/src/pages/item/findingCards.js';
 
@@ -47,7 +48,8 @@ export function Decisions({
             setMenu(!menu);
           }}
         >
-          Acciones ▾
+          Acciones
+          <Chevron open={menu} />
         </button>
         {menu && (
           <div className="menu fmenu" role="menu">

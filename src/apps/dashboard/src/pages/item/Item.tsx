@@ -369,7 +369,17 @@ export function Item({ id }: { id: string }) {
       {v.item.kind === 'other' && <Activity v={v} />}
       <Questions key={id} v={v} />
       {v.item.kind !== 'other' && (
-        <Tab v={v} files={files.q} review={review} keys={filesKeys} ask={setFasked} fichaKeys={fichaKeys} cancel={cancel} pick={pick} />
+        <Tab
+          v={v}
+          files={files.q}
+          review={review}
+          keys={filesKeys}
+          ask={setFasked}
+          fichaKeys={fichaKeys}
+          cancel={cancel}
+          pick={pick}
+          headNext={next !== null}
+        />
       )}
       {dialog}
       {bringing === id && <ImportAsked {...toImport} onClose={() => setBringing(null)} />}
