@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -322,6 +322,37 @@ describe("a branch's workshop", () => {
 
     expect([swept, pruned]).toEqual([[], []]);
     expect(after).toEqual([BRANCH]);
+  });
+
+  it('with an app running from it, writes only the files that changed (#1562)', async () => {
+    writeFileSync(join(origin, 'b.txt'), 'igual');
+    writeFileSync(join(origin, 'c.txt'), 'igual');
+    git(origin, 'add', '-A');
+    git(origin, 'commit', '--quiet', '-m', 'más archivos');
+    commitOnOrigin(BRANCH, 'a.txt', 'subido');
+    const { dir } = await workshopClone(BRANCH, 'preview #7');
+    // Its user, the one of these tests: the chown is a real one.
+    Object.assign(leases.get(dir)!, { uid: process.getuid!(), gid: process.getgid!() });
+    await markWorkshopApp(dir, true);
+    // Its metadata isn't the index's any more, as after a chown in the clone.
+    utimesSync(join(dir, 'c.txt'), new Date('2026-01-01'), new Date('2026-01-01'));
+    // Git compares when a file changed in whole seconds: a chown has to fall in another.
+    await new Promise((resolve) => setTimeout(resolve, 1_100));
+    const written = () => ['a.txt', 'b.txt', 'c.txt'].map((file) => statSync(join(dir, file), { bigint: true }).mtimeNs);
+    const before = written();
+
+    await workshopClone(BRANCH, 'chat');
+    const same = written();
+    writeFileSync(join(dir, 'b.txt'), 'sin commit');
+    commitOnOrigin(BRANCH, 'a.txt', 'subido otra vez');
+    await workshopClone(BRANCH, 'chat');
+    const after = written();
+
+    expect(same).toEqual(before);
+    expect(after[0]).not.toBe(before[0]);
+    expect(after[1]).not.toBe(before[1]);
+    expect(after[2]).toBe(before[2]);
+    expect(['a.txt', 'b.txt'].map((file) => readFileSync(join(dir, file), 'utf8'))).toEqual(['subido otra vez', 'igual']);
   });
 
   it('opens for reading on a copy of the branch session, and keeps that copy for the next one', async () => {
