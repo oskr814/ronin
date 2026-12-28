@@ -6,7 +6,7 @@ import { when } from '@apps/dashboard/src/lib/format.js';
 import { Mark, type Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import { ago, useNow } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
-import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
+import { useSession, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { ReviewerPicker } from './ReviewerPicker.js';
 import { useReviewers } from './useReviewers.js';
@@ -115,6 +115,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   const now = useNow();
   const [open, setOpen] = useState(false);
   const [passed, setPassed] = useState(false);
+  const snap = useSnapshot();
   const again = useAskAgain(v);
   const d = v.detail!.data!;
   // A review just sent is on the list's before the page is read again (shell/state/review.ts).
@@ -127,7 +128,11 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   // Whoever asks doesn't ask themself.
   const asked = reviewers.filter((r) => r.state === 'changes' && r.name.toLowerCase() !== session.me?.toLowerCase()).map((r) => r.name);
   const action = d.actions?.find((a) => a.id === 'ask-again');
-  const standing = standingOf(doc, checks, { me: session.me ?? '', approves: Boolean(d.actions?.some((a) => a.id === 'approve')) });
+  const standing = standingOf(doc, checks, {
+    me: session.me ?? '',
+    approves: Boolean(d.actions?.some((a) => a.id === 'approve')),
+    team: Boolean(snap.reviews?.asked.some((r) => r.id === v.item.id && r.team)),
+  });
 
   // Theirs, without anybody asked: whom to ask, right here.
   const missing = !reviewers.some((r) => r.state !== 'commented') && standing.text === NOBODY_ASKED;

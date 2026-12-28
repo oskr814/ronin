@@ -116,8 +116,18 @@ describe("the card of a pull request's review", () => {
 });
 
 describe('standingOf', () => {
-  const of = (over: Partial<Doc>, given: Parameters<typeof standingOf>[1] = checks, who = { me: 'ana-dev', approves: false }) =>
-    standingOf(doc(over), given, who).text;
+  const of = (
+    over: Partial<Doc>,
+    given: Parameters<typeof standingOf>[1] = checks,
+    who: Parameters<typeof standingOf>[2] = { me: 'ana-dev', approves: false },
+  ) => standingOf(doc(over), given, who).text;
+
+  it('is their turn when it waits for a team they are in', () => {
+    const reviewers: Reviewer[] = [{ name: 'pagos', state: 'waiting', team: true }];
+
+    expect(of({ reviewers })).toBe('Esperando review de pagos');
+    expect(of({ reviewers }, checks, { me: 'ana-dev', approves: false, team: true })).toBe('Pendiente tu review');
+  });
 
   it('says what holds it back first', () => {
     expect(of({ mergeable: 'CONFLICTING', baseRefName: 'main', reviewers: changes })).toBe('Conflictos con main');
