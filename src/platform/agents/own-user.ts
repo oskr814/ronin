@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { host, type ExecOptions } from '../host/host.js';
+import { log } from '../logger.js';
 
 // The user an agent runs as (agent-user.ts, which leases them on the central
 // node), made and wiped. Without ronin's config: a runner on another machine
@@ -24,6 +25,18 @@ export function asAgent(user: AgentUser, opts: ExecOptions = {}): ExecOptions {
     gid: user.gid,
     env: { PATH: process.env.PATH, HOME: user.home, LANG: process.env.LANG ?? 'C.UTF-8', ...opts.env },
   };
+}
+
+// What isn't the user's in a checkout (a container wrote it as root), back to
+// them. Only that: a chown changes the metadata of a file that was theirs
+// already, and an app running from there watches them (#1562, #1583). The app
+// may delete a file meanwhile, which makes this fail: it's logged, and the
+// rest is given back all the same.
+export async function giveBack(dir: string, { uid, gid }: Pick<AgentUser, 'uid' | 'gid'>): Promise<void> {
+  const others = ['(', '!', '-uid', String(uid), '-o', '!', '-gid', String(gid), ')'];
+  await host()
+    .exec('find', [dir, ...others, '-exec', 'chown', '-h', `${uid}:${gid}`, '{}', '+'])
+    .catch((error) => log.error(`no se pudo devolver a su usuario todo lo de ${dir}`, error));
 }
 
 // Every process of the uid, in both containers (they share the PID
