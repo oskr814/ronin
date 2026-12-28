@@ -69,7 +69,8 @@
   margin: 0;
   color: var(--ink-2);
 }
-/* Two lines from the start, whatever it says: nothing over it moves. */
+/* Two lines from the first thing it says, however short: the next ones move
+   nothing. Before that it isn't there: only the line of what it's doing. */
 .cv-saying {
   min-height: 3.2em;
 }

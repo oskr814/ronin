@@ -58,6 +58,20 @@ describe('how ronin got to its answer', () => {
     expect(container.querySelector('.bubble')?.textContent).toBe('Listo.');
   });
 
+  it('leaves no empty space under what it is doing until it says something', () => {
+    // Arrange
+    const working = answer({ status: 'working', text: '', steps: [] });
+    const { container, rerender } = render(<MessageView m={working} parts={parts} />);
+    const before = { doing: container.querySelector('.cv-how.on') !== null, bubble: container.querySelector('.bubble') };
+
+    // Act
+    rerender(<MessageView m={{ ...working, text: 'Reviso el carrito.' }} parts={parts} />);
+
+    // Assert
+    expect(before).toEqual({ doing: true, bubble: null });
+    expect(container.querySelector('.cv-saying')?.textContent).toBe('Reviso el carrito.');
+  });
+
   it('shows its answer whole as it writes it, and nothing to open without steps', () => {
     // Arrange
     const text = 'El total quedó corregido.\n\n- Suma los cupones.';
