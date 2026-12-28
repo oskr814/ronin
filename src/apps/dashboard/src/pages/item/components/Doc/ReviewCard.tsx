@@ -8,6 +8,7 @@ import { ago, useNow } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
+import { commitsSince, useCommits } from '@apps/dashboard/src/pages/item/files/commits.js';
 import { ReviewerPicker } from './ReviewerPicker.js';
 import { useReviewers } from './useReviewers.js';
 import { CHECKED, checksOf, SAID, NOBODY_ASKED, standingOf, type Reviewer } from './review-card.js';
@@ -84,12 +85,13 @@ const CheckRow = ({ check }: { check: Checks[number] }) => (
 function useAskAgain(v: ItemPage) {
   const shell = useShell();
   const [sending, setSending] = useState(false);
-  const send = async (names: string[]) => {
+  // `fresh`: the commits since they asked for changes.
+  const send = async (names: string[], fresh: number) => {
     const shown = clickTimer('decision');
     setSending(true);
     try {
       await ok(client.api.items[':id'].decision.$post({ param: itemParam(v.item.id), json: { decision: 'ask-again' } }));
-      shell.toast(`Se volvió a pedir la review a ${names.join(', ')}.`);
+      shell.toast(`Se volvió a pedir la review a ${names.join(', ')}${fresh ? `, con ${fresh} ${fresh === 1 ? 'commit nuevo' : 'commits nuevos'}` : ''}.`);
       const read = v.files.reread();
       shown(read);
       await read;
@@ -128,6 +130,9 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   // Whoever asks doesn't ask themself.
   const asked = reviewers.filter((r) => r.state === 'changes' && r.name.toLowerCase() !== session.me?.toLowerCase()).map((r) => r.name);
   const action = d.actions?.find((a) => a.id === 'ask-again');
+  // Since the oldest of their reviews: what they all have to look at.
+  const commits = useCommits(v.item.id, Boolean(action)).data;
+  const fresh = Math.max(0, ...reviewers.filter((r) => r.state === 'changes').map((r) => commitsSince(commits, r.sha)));
   const standing = standingOf(doc, checks, {
     me: session.me ?? '',
     approves: Boolean(d.actions?.some((a) => a.id === 'approve')),
@@ -169,7 +174,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
           </button>
         )}
         {!picking.on && action && (
-          <button className={`btn-s${headNext ? '' : ' primary'}`} title={action.help} disabled={again.sending} onClick={() => void again.send(asked)}>
+          <button className={`btn-s${headNext ? '' : ' primary'}`} title={action.help} disabled={again.sending} onClick={() => void again.send(asked, fresh)}>
             {again.sending ? 'Pidiendo…' : action.label}
           </button>
         )}

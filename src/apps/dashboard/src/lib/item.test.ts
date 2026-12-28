@@ -15,7 +15,7 @@ describe('docTabsOf', () => {
 
     const tabs = docTabsOf(ISSUE, d);
 
-    expect(tabs.map(([k]) => k)).toEqual(['pr', 'pr:190', 'issue', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['pr', 'pr:190', 'issue', 'corridas', 'files']);
     expect(tabs[1][1]).toBe('Pull request #190');
   });
 
@@ -27,8 +27,8 @@ describe('docTabsOf', () => {
     expect(tabs).toEqual([
       ['prs', 'Pull requests'],
       ['issue', 'Issue'],
-      ['files', 'Archivos'],
       ['corridas', 'Corridas'],
+      ['files', 'Archivos'],
     ]);
   });
 
@@ -37,7 +37,7 @@ describe('docTabsOf', () => {
 
     const tabs = docTabsOf(ISSUE, d);
 
-    expect(tabs.map(([k]) => k)).toEqual(['pr', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['pr', 'corridas', 'files']);
   });
 });
 
@@ -49,7 +49,7 @@ describe('docTabsOf, with a spec', () => {
 
     const tabs = docTabsOf(item, d);
 
-    expect(tabs.map(([k]) => k)).toEqual(['spec', 'issue', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['spec', 'issue', 'corridas', 'files']);
   });
 
   it('keeps it first once approved, with the pull requests of its slices', () => {
@@ -57,7 +57,7 @@ describe('docTabsOf, with a spec', () => {
 
     const tabs = docTabsOf(ISSUE, d);
 
-    expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'corridas', 'files']);
   });
 
   it("leaves its parts' pull requests and files to each part's page when it has two or more (#1231)", () => {
@@ -89,7 +89,7 @@ describe('docTabsOf, with a spec', () => {
     const tabs = docTabsOf(item, d);
 
     // Assert
-    expect(tabs.map(([k]) => k)).toEqual(['spec', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['spec', 'corridas', 'files']);
   });
 
   it("keeps its one part's pull request on the spec's page, to review it there", () => {
@@ -101,7 +101,7 @@ describe('docTabsOf, with a spec', () => {
     const tabs = docTabsOf(item, d);
 
     // Assert
-    expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'files', 'corridas']);
+    expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'corridas', 'files']);
   });
 
   it('has none for a stopped one: its draft was deleted', () => {

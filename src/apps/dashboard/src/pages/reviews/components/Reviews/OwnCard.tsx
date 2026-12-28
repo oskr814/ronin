@@ -24,7 +24,7 @@ export function OwnCard({ rows, now }: { rows: OwnReview[]; now: number }) {
     <div className="card">
       <h2>
         Tus {words.many}
-        <span className="c">{rows.length || 'nada'}</span>
+        {rows.length > 0 && <span className="n">{rows.length}</span>}
         {steps.length > 0 && (
           <button className="btn-s primary" onClick={() => setOpen(true)}>
             Dar seguimiento

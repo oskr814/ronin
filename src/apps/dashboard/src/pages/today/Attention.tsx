@@ -37,9 +37,7 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
   const shownReview = all ? a.review : a.review.slice(0, 4);
   return (
     <div className="card">
-      <h2>
-        Necesitan tu atención<span className="c">{total || 'nada'}</span>
-      </h2>
+      <h2>Necesitan tu atención{total > 0 && <span className="n">{total}</span>}</h2>
       <div className="att">
         {a.asked.length ? <div className="ag">Reviews que te pidieron, la que más espera primero. {lateText(a.asked, now)}</div> : null}
         <AskedRows rows={a.asked} now={now} />

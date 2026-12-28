@@ -25,11 +25,12 @@ export function docTabsOf(item: Item, d: ItemDetail | undefined, w: Words = word
   const tabs = ownTabs(item, d, w);
   if (!run || tabs.some(([k]) => k === 'files')) return tabs;
 
-  const at = tabs.findIndex(([k]) => k === 'corridas');
-
-  return at < 0 ? tabs : [...tabs.slice(0, at), ['files', 'Archivos'], ...tabs.slice(at)];
+  return tabs.some(([k]) => k === 'corridas') ? [...tabs, FILES] : tabs;
 }
 
+const FILES: [string, string] = ['files', 'Archivos'];
+
+// What it says first, then its runs, and its files at the end.
 function ownTabs(item: Item, d: ItemDetail | undefined, w: Words): Array<[string, string]> {
   const last: Array<[string, string]> = [['corridas', 'Corridas']];
   // Archivos: the PR's "Files changed" (#111), an issue's moving PR's.
@@ -43,24 +44,18 @@ function ownTabs(item: Item, d: ItemDetail | undefined, w: Words): Array<[string
   // A spec in ronin (#1141) is its page: its text, its files with their
   // versions and its runs. Its parts' pull requests are their parts' pages;
   // with one part, its pull request is reviewed here, as before.
-  if (spec.length && specOwnFiles(item, d)) return [...spec, ['files', 'Archivos'], ...last];
+  if (spec.length && specOwnFiles(item, d)) return [...spec, ...last, FILES];
   // A spec with parts (#1231) is the spec: each part's PR, its files and its preview are its part's page.
   if (spec.length && (item.slices?.length ?? 0) > 1)
     return [...spec, ...(d?.issue || d?.work || !d?.pr ? [['issue', 'Issue'] as [string, string]] : []), ...last];
   if (item.kind === 'issue')
     return d?.pr
-      ? [
-          ...spec,
-          ...changeTabs(d.pr.number, d.linked ?? [], w),
-          ...(d.issue || d.work ? [['issue', 'Issue'] as [string, string]] : []),
-          ['files', 'Archivos'],
-          ...last,
-        ]
+      ? [...spec, ...changeTabs(d.pr.number, d.linked ?? [], w), ...(d.issue || d.work ? [['issue', 'Issue'] as [string, string]] : []), ...last, FILES]
       : item.spec
         ? // A spec being talked over (#772): its draft, before it has a pull request.
-          [...spec, ['issue', 'Issue'], ['files', 'Archivos'], ...last]
+          [...spec, ['issue', 'Issue'], ...last, FILES]
         : [...spec, ['issue', 'Issue'], ...last];
-  return [['pr', 'Descripción'], ...(d?.issue ? [['issue', `Issue #${d.issue.number}`] as [string, string]] : []), ['files', 'Archivos'], ...last];
+  return [['pr', 'Descripción'], ...(d?.issue ? [['issue', `Issue #${d.issue.number}`] as [string, string]] : []), ...last, FILES];
 }
 
 // Its changes' tabs: the one it opens on (`pr`), then one per change

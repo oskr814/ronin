@@ -93,7 +93,7 @@ function show(over: Record<string, unknown> = {}) {
 }
 
 describe('Archivos of a spec in ronin (#1141)', () => {
-  it('shows its files by their path in its folder, as a draft with no branch, under the tabs Spec, Archivos and Corridas', async () => {
+  it('shows its files by their path in its folder, as a draft with no branch, under the tabs Spec, Corridas and Archivos', async () => {
     // Act
     const { container } = show();
 
@@ -102,7 +102,7 @@ describe('Archivos of a spec in ronin (#1141)', () => {
     expect([...container.querySelectorAll('.fcard')].map((c) => c.getAttribute('data-file')).sort()).toEqual(['design.md', 'spec.md']);
     expect(container.querySelector('.lv-band')?.textContent).toContain('Borrador: los archivos del spec');
     expect(container.querySelector('.lv-band')?.textContent).not.toContain('rama');
-    expect([...container.querySelectorAll('.doctab')].map((t) => t.firstChild?.textContent)).toEqual(['Spec', 'Archivos', 'Corridas']);
+    expect([...container.querySelectorAll('.doctab')].map((t) => t.firstChild?.textContent)).toEqual(['Spec', 'Corridas', 'Archivos']);
   });
 
   it('shows what one of its versions changed, and goes back to now', async () => {
