@@ -21,6 +21,9 @@ vi.mock('../app.js', async (importOriginal) => ({ ...(await importOriginal<objec
 const { appStack, mountCheckout, runServices } = await import('../services.js');
 const { ActionRefused } = await import('@platform/actions/catalog.js');
 
+// Only what isn't the agent's in the checkout, back to them (#1583).
+const givenBack = (dir: string, id: string) => [dir, '(', '!', '-uid', id, '-o', '!', '-gid', id, ')', '-exec', 'chown', '-h', `${id}:${id}`, '{}', '+'];
+
 describe('mountCheckout', () => {
   it("points the repo's bind mounts at the run's checkout, and leaves the rest", () => {
     const resolved = {
@@ -112,7 +115,7 @@ describe('runServices', () => {
 
     expect(await services.run('web', 'dotnet test')).toEqual({ exitCode: 1, output: 'Passed: 3\nFailed: 1\n' });
     expect(exec.mock.calls.find(([file, args]) => file === 'sh' && args.includes('run'))![1].slice(-4)).toEqual(['web', 'sh', '-c', 'exec 2>&1; dotnet test']);
-    expect(exec).toHaveBeenCalledWith('chown', ['-R', '1500:1500', '/c']);
+    expect(exec).toHaveBeenCalledWith('find', givenBack('/c', '1500'));
   });
 
   it('takes the stack and its checkout down at the end, only if it was started', async () => {
@@ -163,7 +166,7 @@ describe('appStack', () => {
       ],
       expect.objectContaining({ cwd: '/wt/agent-x' }),
     );
-    expect(exec).toHaveBeenCalledWith('chown', ['-R', '1600:1600', '/wt/agent-x']);
+    expect(exec).toHaveBeenCalledWith('find', givenBack('/wt/agent-x', '1600'));
 
     await app.exec('web', 'dotnet test', true);
     expect(exec.mock.calls.find(([, args]) => args.includes('exec 2>&1; dotnet test'))![1]).toEqual(expect.arrayContaining(['run', '--rm', '-T', 'web']));

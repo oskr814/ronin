@@ -11,6 +11,7 @@ import { withResourceLock } from '../locks/locks.js';
 import { log } from '../logger.js';
 import { AgentQuotaError, AgentTimeoutError } from './errors.js';
 import { asAgent, checkoutLease, leaseAgentUser, releaseAgentUser, releaseCheckout, type AgentLease } from './agent-user.js';
+import { giveBack } from './own-user.js';
 import type { PreparedTask, TaskCheckout } from './agent-task-types.js';
 import { agentDirOf, sessionKept } from './conversation/session.js';
 import { activeRepo, withActiveRepo } from './repo-context.js';
@@ -125,17 +126,6 @@ async function startRef(branch: string, checkout: WorkshopCheckout): Promise<str
   return base.startsWith('origin/') ? base : `origin/${base}`;
 }
 
-// What isn't its user's in the clone, back to them. Only that: a chown changes
-// the metadata of a file that was theirs already, and the app running from
-// here watches them (#1562). The app may delete a file meanwhile, which makes
-// this fail: git, next, says whether something it needs is still root's.
-async function giveBack(dir: string, { uid, gid }: AgentLease): Promise<void> {
-  const others = ['(', '!', '-uid', String(uid), '-o', '!', '-gid', String(gid), ')'];
-  await host()
-    .exec('find', [dir, ...others, '-exec', 'chown', '-h', `${uid}:${gid}`, '{}', '+'])
-    .catch((error) => log.error(`taller: no se pudo devolver a su usuario todo lo de ${dir}`, error));
-}
-
 // The clone, up to date with origin and on the run's starting point: the
 // one it already has, or a new one with a user of its own.
 async function ready(dir: string, branch: string, checkout: WorkshopCheckout, purpose: string): Promise<AgentLease> {
@@ -149,7 +139,8 @@ async function ready(dir: string, branch: string, checkout: WorkshopCheckout, pu
 
   if (held) {
     // What an app's containers wrote in it is root's (a preview, part 4):
-    // back to its user, or its git can't move or clean it.
+    // back to its user, or its git can't move or clean it. If some couldn't
+    // be, git, next, says whether it needs it.
     if (state?.app) await giveBack(dir, held);
     const git = (args: string[]) => host().exec('git', args, asAgent(held, { cwd: dir }));
     await git(['fetch', '--quiet', '--no-tags', repo, '+refs/remotes/origin/*:refs/remotes/origin/*']);

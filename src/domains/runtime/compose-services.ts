@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ActionRefused } from '@platform/actions/catalog.js';
 import type { RunServices } from '@platform/actions/executors.js';
-import type { AgentUser } from '@platform/agents/own-user.js';
+import { giveBack, type AgentUser } from '@platform/agents/own-user.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
 import { appEnv, rewriteComposeConfig } from './app/env.js';
@@ -94,10 +94,7 @@ export async function inContainer(
     if (inputDir) await rm(inputDir, { recursive: true, force: true });
     // What the container wrote in the checkout is root's: back to the
     // agent, or it can't change or delete it.
-    if (opts.owner)
-      await host()
-        .exec('chown', ['-R', `${opts.owner.uid}:${opts.owner.gid}`, opts.checkoutDir])
-        .catch(() => {});
+    if (opts.owner) await giveBack(opts.checkoutDir, opts.owner);
   }
   // Masked before it's cut: half a value wouldn't be recognized.
   output = maskVars(output, opts.vars);
