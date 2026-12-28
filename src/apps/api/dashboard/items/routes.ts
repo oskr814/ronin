@@ -62,6 +62,7 @@ import { MAX_BODY, NO_ITEM } from './routes/shared.js';
 //   GET  /api/items/<id>/commits/files?ref=  what one of those changed, or the unsent ones together (ref=unsent)
 //   GET  /api/items/<id>/preview-vars        the names of its preview's variables, and the ones its repository suggests (#1162)
 //   POST /api/items/<id>/preview-vars        gives or removes some: the only place their values come in, and none goes out
+//   POST /api/items/<id>/preview-restart     starts again the services of its preview that went down (#1564)
 // An item's id is "<owner>/<repo>#<n>", or "<repo>:<task>:<label>" for a run
 // about neither; URI-encoded as one segment.
 //

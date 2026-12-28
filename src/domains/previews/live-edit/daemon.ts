@@ -14,7 +14,7 @@ import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
 import { runWorker, withProductRepo, workerRequest } from '@platform/workers/run.js';
-import { keepPreviewUp, pointPreviewAt, readPreviewOf } from '@domains/previews/preview.js';
+import { keepPreviewUp, lookAtServices, pointPreviewAt, readPreviewOf } from '@domains/previews/preview.js';
 import { readPreviewChange } from '../preview/change.js';
 import type { LiveDaemonRequest } from './types.js';
 import { createLiveProxy } from './proxy.js';
@@ -28,6 +28,9 @@ const request = workerRequest<LiveDaemonRequest>();
 const BEAT_MS = 60_000;
 const WATCH_MS = 10_000;
 const KEEP_UP_MS = 60_000;
+// How often it looks at the preview's services (#1564): the tick, which does
+// too, may be half an hour away.
+const SERVICES_MS = 30_000;
 
 async function main(): Promise<void> {
   const db = getDb();
@@ -85,6 +88,17 @@ async function main(): Promise<void> {
       });
       log.info(`chat de la preview #${prNumber}: arriba en ${state.url} (proxy en ${port})`);
 
+      // One look at a time: starting a process again waits for the app to answer.
+      let looking = false;
+      const services = setInterval(() => {
+        if (looking) return;
+
+        looking = true;
+        void readPreviewOf(prNumber)
+          .then((now) => (now?.status === 'up' ? lookAtServices(now) : undefined))
+          .catch((error) => log.error(`chat de la preview #${prNumber}: no se pudieron mirar los servicios`, error))
+          .finally(() => (looking = false));
+      }, SERVICES_MS);
       const beat = setInterval(() => void beatSession(db, request.session).catch(() => {}), BEAT_MS);
       const gone = new Promise<string>((resolve) => {
         const watch = setInterval(() => {
@@ -109,6 +123,7 @@ async function main(): Promise<void> {
       });
       const why = await Promise.race([gone, signal]);
       clearInterval(beat);
+      clearInterval(services);
       // Closed, its key no longer gets in (relayedBy).
       await updateSession(db, request.session, { status: 'closed', outcome: 'empty', pid: null, error: why });
       proxy.close();

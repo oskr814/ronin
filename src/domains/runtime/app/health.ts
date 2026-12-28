@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { host } from '@platform/host/host.js';
 import { appEnv } from './env.js';
-import { composeArgs, readState } from './state.js';
+import { composeArgs, readState, stateDirOf } from './state.js';
 import { maskVars, type AppVars } from './vars.js';
 
 // The services of an app up that went down: `compose up -d` returns once
@@ -10,9 +10,14 @@ import { maskVars, type AppVars } from './vars.js';
 
 export interface CrashedService {
   service: string;
-  exitCode: number;
+  // Null for a process: nobody waits for it, so its code is lost.
+  exitCode: number | null;
   // The kernel killed it, or a process of it, for lack of memory.
   oom: boolean;
+  // Node ran out of its own heap, which isn't the kernel's: OOMKilled doesn't say so.
+  heap?: true;
+  // One a `start` step left running (#1564), not a service of the compose.
+  process?: true;
 }
 
 interface ComposePs {
@@ -46,7 +51,7 @@ export function parseComposePs(stdout: string): ComposePs[] {
 // One that ended well (an init job) isn't down: it finished.
 const isDown = (c: ComposePs) => c.State === 'dead' || c.State === 'restarting' || (c.State === 'exited' && c.ExitCode !== 0);
 
-export async function crashedServices(dir: string): Promise<CrashedService[]> {
+async function crashedContainers(dir: string): Promise<CrashedService[]> {
   const down = parseComposePs((await compose(dir, ['ps', '-a', '--no-trunc', '--format', 'json'])) ?? '').filter(isDown);
   if (down.length === 0) return [];
 
@@ -60,6 +65,42 @@ export async function crashedServices(dir: string): Promise<CrashedService[]> {
   );
 
   return down.map((c) => ({ service: c.Service, exitCode: c.ExitCode, oom: killed.has(c.ID) }));
+}
+
+// The processes of the `start` steps with nothing left running.
+async function crashedProcesses(dir: string): Promise<CrashedService[]> {
+  const processes = (await readState(dir))?.processes ?? [];
+
+  return processes.filter((p) => !host().groupAlive(p.pid)).map((p) => ({ service: p.name, exitCode: null, oom: false, process: true }));
+}
+
+const HEAP = /heap out of memory/i;
+
+export async function crashedServices(dir: string): Promise<CrashedService[]> {
+  const down = [...(await crashedContainers(dir)), ...(await crashedProcesses(dir))];
+
+  return Promise.all(
+    down.map(async (c) => {
+      const log = c.oom ? '' : await crashLogs(dir, [c]).catch(() => '');
+
+      return HEAP.test(log) ? { ...c, heap: true as const } : c;
+    }),
+  );
+}
+
+// The end of what the ones that went down printed, services and processes.
+export async function crashLogs(dir: string, crashed: CrashedService[], vars: AppVars = {}, lines = 40): Promise<string> {
+  const stateDir = await stateDirOf(dir);
+  const services = crashed.filter((c) => !c.process).map((c) => c.service);
+  const processes = crashed
+    .filter((c) => c.process)
+    .map(async ({ service }) => {
+      const { stdout } = await host().exec('tail', ['-n', String(lines), join(stateDir, `${service}.log`)], { timeout: TIMEOUT_MS });
+
+      return maskVars(`${service}:\n${stdout}`, vars);
+    });
+
+  return (await Promise.all([serviceLogs(dir, services, vars, lines), ...processes])).filter(Boolean).join('\n');
 }
 
 // The end of what `services` printed, without the values of the variables.

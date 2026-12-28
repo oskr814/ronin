@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const exec = vi.fn();
 let composed: object = {};
+const alive = new Set<number>();
 vi.mock('@platform/host/host.js', () => ({
-  host: () => ({ exec: (...args: unknown[]) => exec(...args), fs: { readFile: async () => JSON.stringify(composed) } }),
+  host: () => ({
+    exec: (...args: unknown[]) => exec(...args),
+    groupAlive: (pid: number) => alive.has(pid),
+    fs: { readFile: async () => JSON.stringify(composed), exists: async () => false },
+  }),
 }));
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: 'northwind/shoppingcart' }) }));
 const state = { current: { project: 'ronin-app-web-pr-7', composeFile: '/s/compose.json' } as object | null };
@@ -16,6 +21,7 @@ const lines = (...all: object[]) => all.map((s) => JSON.stringify(s)).join('\n')
 
 beforeEach(() => {
   exec.mockReset();
+  alive.clear();
   state.current = { project: 'ronin-app-web-pr-7', composeFile: '/s/compose.json' };
 });
 
@@ -35,6 +41,7 @@ describe('crashedServices', () => {
       stdout: lines(service('db', 'running'), service('init', 'exited'), service('api', 'exited', 1), service('jobs', 'restarting', 2)),
     });
     exec.mockResolvedValueOnce({ stdout: 'id-api true\nid-jobs false\n' });
+    exec.mockResolvedValueOnce({ stdout: 'jobs-1 | error' });
 
     const down = await crashedServices('/w');
 
@@ -42,6 +49,32 @@ describe('crashedServices', () => {
       { service: 'api', exitCode: 1, oom: true },
       { service: 'jobs', exitCode: 2, oom: false },
     ]);
+  });
+
+  it('tells a Node out of its heap, which the kernel does not (#1564)', async () => {
+    exec.mockResolvedValueOnce({ stdout: lines(service('api', 'exited', 1)) });
+    exec.mockResolvedValueOnce({ stdout: 'id-api false\n' });
+    exec.mockResolvedValueOnce({ stdout: 'api-1 | FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory' });
+
+    const down = await crashedServices('/w');
+
+    expect(down).toEqual([{ service: 'api', exitCode: 1, oom: false, heap: true }]);
+  });
+
+  it('names the processes of the app with nothing left running, with or without a compose (#1564)', async () => {
+    alive.add(41);
+    state.current = {
+      project: 'x',
+      processes: [
+        { name: 'web', pid: 41 },
+        { name: 'worker', pid: 42 },
+      ],
+    };
+    exec.mockResolvedValue({ stdout: 'listo\n' });
+
+    const down = await crashedServices('/w');
+
+    expect(down).toEqual([{ service: 'worker', exitCode: null, oom: false, process: true }]);
   });
 
   it('asks nothing else when all are up, or the app has no compose', async () => {

@@ -1,9 +1,23 @@
 import { useMarkdown } from '@apps/dashboard/src/shell/hooks.js';
+import type { ReactNode } from 'react';
 import { crashText, type Crash, type PreviewDetail } from './model.js';
 
 // What doesn't work in a preview that's up: what its check found when it
 // came up, and the services that went down since.
-export function Problems({ repo, sha, check, crashed }: { repo: string; sha: string; check: PreviewDetail['check']; crashed: Crash[] | undefined }) {
+export function Problems({
+  repo,
+  sha,
+  check,
+  crashed,
+  children,
+}: {
+  repo: string;
+  sha: string;
+  check: PreviewDetail['check'];
+  crashed: Crash[] | undefined;
+  // What can be done about it.
+  children?: ReactNode;
+}) {
   const markdown = useMarkdown();
   if (!check && !crashed?.length) return null;
 
@@ -29,6 +43,7 @@ export function Problems({ repo, sha, check, crashed }: { repo: string; sha: str
             {list(check.tried)}
           </>
         ) : null}
+        {children}
       </div>
     </section>
   );

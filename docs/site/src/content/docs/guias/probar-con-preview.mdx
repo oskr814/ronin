@@ -39,7 +39,7 @@ En el tablero, la fila del issue lo dice: **preview…** mientras prepara los da
 
 - **Mientras se levanta,** desde cuándo se pidió, si está en cola o ya levantándose, y **Ver en vivo →**, que abre la corrida en marcha para seguirla paso a paso. Una preview puede usar varios agentes, uno tras otro, y todos están en la misma transcripción, que sigue sola de uno al siguiente; entre uno y otro, el enlace dice **Ver transcripción →**.
 - **La URL**, que abre la preview con el chat de ronin para pedir cambios (ver abajo), con un botón para copiarla y cuánto le queda antes de pausarse.
-- **Lo que no funciona:** aparece si la comprobación encontró algo que ronin no pudo arreglar, o si un servicio se cayó después.
+- **Lo que no funciona:** aparece si la comprobación encontró algo que ronin no pudo arreglar, o si un servicio se cayó después, con un botón para reiniciarlo.
 - **Cambios pedidos:** aparece cuando hay cambios que le pediste al compañero del pull request, que la preview muestra antes de subirlos ([Pedir cambios al compañero](/ronin/guias/revisar-un-pr/#pedir-cambios-al-compañero)). Mientras ronin prepara los datos, la URL ya se abre, con los seeds base.
 - **Las variables de entorno** de la preview, para quien tiene permiso de acciones ([abajo](#variables-de-entorno)).
 - **Los usuarios de prueba,** uno por rol: el rol arriba, y debajo el usuario y la contraseña, oculta hasta que tocas **Mostrar contraseñas**, cada uno con su botón para copiarlo.
@@ -77,7 +77,7 @@ Que cada paso termine bien no alcanza: la página puede abrir y llamar a una API
 
 Si puede ser por cómo se levanta, su agente recibe lo que se encontró, mira la aplicación, ajusta el manifiesto y [lo prueba antes de entregarlo](/ronin/referencia/app-json/#lo-mantiene-ronin); ronin la levanta y la comprueba otra vez, hasta dos veces. El ajuste se guarda para las próximas previews solo si funciona. Si no lo consigue, o si el problema es del código o de la memoria, entrega la preview igual y dice qué no funciona y por qué.
 
-**Si un servicio se cae después,** ronin lo vuelve a arrancar una vez. Si se vuelve a caer, el panel de la preview lo dice, con el motivo.
+**Si un servicio se cae después,** ronin lo nota en menos de un minuto y lo vuelve a arrancar una vez, sea un contenedor o un proceso que levanta un paso `start`. También mira al terminar de preparar los datos. Si se vuelve a caer, el panel de la preview lo dice, con el motivo (por ejemplo, que Node se quedó sin memoria), y ofrece **Reiniciar el servicio**, con los mismos datos.
 
 La comprobación es solo al levantarla de cero, no al reanudarla ni con cada commit. Lo que encontró sigue en el panel cuando la preview pasa a otro commit, con el commit en que se comprobó.
 

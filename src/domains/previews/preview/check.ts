@@ -1,5 +1,5 @@
 import { log } from '@platform/logger.js';
-import { crashedServices, maskVars, serviceLogs, type AppVars, type CrashedService } from '@domains/runtime/app.js';
+import { crashedServices, crashLogs, maskVars, type AppVars, type CrashedService } from '@domains/runtime/app.js';
 import { checkInBrowser, type BrowserFindings } from '@domains/runtime/browser-check.js';
 import { publicUrl } from '@domains/runtime/manifest.js';
 import type { AppSession } from '@domains/runtime/types.js';
@@ -21,8 +21,11 @@ export interface PreviewProblem {
   evidence: string;
 }
 
-export function crashLine(c: Pick<CrashedService, 'service' | 'exitCode' | 'oom'>): string {
-  return c.oom ? `El servicio \`${c.service}\` se cayó por falta de memoria.` : `El servicio \`${c.service}\` se cayó (código ${c.exitCode}).`;
+export function crashLine(c: CrashedService): string {
+  if (c.oom) return `El servicio \`${c.service}\` se cayó por falta de memoria.`;
+  if (c.heap) return `El servicio \`${c.service}\` se cayó: Node se quedó sin memoria (\`heap out of memory\`).`;
+
+  return `El servicio \`${c.service}\` se cayó${c.exitCode === null ? '' : ` (código ${c.exitCode})`}.`;
 }
 
 export function problemOf(found: BrowserFindings, crashed: CrashedService[], role: string): Omit<PreviewProblem, 'evidence'> | null {
@@ -56,11 +59,7 @@ export async function checkPreview(prNumber: number, session: AppSession, url: s
     const lines = problem.lines.map((line) => maskVars(line, vars));
     log.info(`preview pull request #${prNumber}: la comprobación encontró ${lines.length} problema(s): ${lines[0]}`);
     const published = Object.keys(session.ctx.publicPorts ?? {}).map((local) => `- ${publicUrl(Number(local), session.ctx)} → http://127.0.0.1:${local}`);
-    const logs = await serviceLogs(
-      session.dir,
-      crashed.map((c) => c.service),
-      vars,
-    );
+    const logs = await crashLogs(session.dir, crashed, vars);
     const evidence = [
       ...lines,
       ...(found.pageErrors.length ? ['', 'Errores de JavaScript en la página:', ...found.pageErrors.map((e) => `- ${maskVars(e, vars)}`)] : []),

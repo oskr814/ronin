@@ -64,9 +64,15 @@ export type Crash = NonNullable<PreviewDetail['crashed']>[number];
 
 // A service that went down since the preview came up, and what ronin did.
 export function crashText(c: Crash): string {
-  const why = c.oom ? 'por falta de memoria' : `con el código ${c.exitCode}`;
+  const why = c.oom
+    ? ' por falta de memoria'
+    : c.heap
+      ? ' porque Node se quedó sin memoria (`heap out of memory`)'
+      : c.exitCode === null
+        ? ''
+        : ` con el código ${c.exitCode}`;
 
   return c.again
-    ? `El servicio \`${c.service}\` se cayó ${why}, y se volvió a caer después de arrancarlo otra vez.`
-    : `El servicio \`${c.service}\` se cayó ${why}, y se volvió a arrancar.`;
+    ? `El servicio \`${c.service}\` se cayó${why}, y se volvió a caer después de arrancarlo otra vez.`
+    : `El servicio \`${c.service}\` se cayó${why}, y se volvió a arrancar.`;
 }

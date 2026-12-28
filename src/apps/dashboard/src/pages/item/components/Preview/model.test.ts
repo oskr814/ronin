@@ -55,11 +55,15 @@ describe('crashText', () => {
   it('says why the service went down and whether it is up again', () => {
     const crash = { service: 'api', exitCode: 1, oom: true, at: '', again: false };
 
-    const texts = [crash, { ...crash, oom: false, again: true }].map(crashText);
+    const texts = [crash, { ...crash, oom: false, again: true }, { ...crash, oom: false, heap: true as const }, { ...crash, oom: false, exitCode: null }].map(
+      crashText,
+    );
 
     expect(texts).toEqual([
       'El servicio `api` se cayó por falta de memoria, y se volvió a arrancar.',
       'El servicio `api` se cayó con el código 1, y se volvió a caer después de arrancarlo otra vez.',
+      'El servicio `api` se cayó porque Node se quedó sin memoria (`heap out of memory`), y se volvió a arrancar.',
+      'El servicio `api` se cayó, y se volvió a arrancar.',
     ]);
   });
 });

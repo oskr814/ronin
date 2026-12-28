@@ -12,6 +12,7 @@ import type { AdjustedData, PreviewData, PreviewState } from '../types.js';
 import type { PreviewChange } from './change.js';
 import { describeServices, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff, saveData, withOutputDir } from './data.js';
 import { markPrepared, patchPreview, previewManifestPath, readPreviewOf } from './state.js';
+import { lookAfterData } from './watch.js';
 
 // What someone asks of the data of a preview that's up (#1073): corrected
 // by a run with its stack, from what the data is now. The app stays up as
@@ -83,6 +84,7 @@ export async function adjustPreviewData(prNumber: number, pr: PreviewChange, req
 
     return { error: (error as Error).message.split('\n')[0]!.slice(0, 300) };
   } finally {
+    await lookAfterData(prNumber);
     await markPrepared(prNumber, kept);
     // As after preparing the data: the agent never leaves the code touched.
     await refreshWorkshop(state.dir, pr.branch, `preview #${prNumber}`).catch((error) =>
