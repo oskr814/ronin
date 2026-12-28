@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { Compare, pairsOf, type Pair } from '@ui/components/Compare.js';
 import { MessageView, Thread as ChatThread } from '@ui/components/conversation/Thread.js';
@@ -59,7 +60,9 @@ export function Thread({ d, me, onZoom, onImage }: { d: Detail; me: Me; onZoom: 
                   ) : m.skipped ? (
                     <p className="ack">Lo envié sin responder las preguntas.</p>
                   ) : m.confirmed ? (
-                    <p className="ack">✓ Está bien, envíalo al equipo.</p>
+                    <p className="ack">
+                      <Glyph name="check" /> Está bien, envíalo al equipo.
+                    </p>
                   ) : m.stopped ? (
                     <p className="ack">Lo detuve.</p>
                   ) : m.text ? (

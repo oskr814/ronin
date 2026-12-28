@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
 import type { Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { facts, paragraphs } from './DevDecide/model.js';
@@ -44,7 +45,7 @@ export function Technical({ d }: { d: Detail }) {
           <ul className="pd-dc-tests">
             {tests.map((t, i) => (
               <li key={i} className={t.ok ? 'ok' : 'warn'}>
-                <span className="i">{t.ok ? '✓' : '!'}</span>
+                <span className="i">{t.ok ? <Glyph name="check" label="Pasó" /> : '!'}</span>
                 <span>{t.text}</span>
               </li>
             ))}

@@ -635,7 +635,7 @@ describe('the shell, in React', () => {
     await waitFor(() => expect(page()).toBe('item'));
     expect(ctx().textContent).not.toContain('Necesito saber cuántas cuotas');
     expect(container.querySelector('.react-page .blockbar .why')?.textContent).toContain('Bloqueado hace 1h. Necesito saber cuántas cuotas');
-    expect(container.querySelector('.react-page .head')?.textContent).toContain('Linear TND-2 ↗');
+    expect(container.querySelector('.react-page .head')?.textContent).toContain('Linear TND-2 ');
     // The tabs of the items open, and closing the last one goes home.
     expect([...container.querySelectorAll('.tab .l')].map((t) => t.textContent)).toEqual(['El total no suma el envío', 'Cobrar en cuotas']);
     fireEvent.click(container.querySelectorAll('.tab .x')[1]);

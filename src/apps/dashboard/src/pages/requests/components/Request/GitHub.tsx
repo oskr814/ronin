@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { showDoc, useKnownItem, useShell, useWatchedItem, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { RunDot } from '@apps/dashboard/src/lib/runs.js';
@@ -58,7 +59,7 @@ export function GitHub({ d, show, setShow }: { d: Detail; show: 'issue' | 'pr'; 
         </button>
         {doc && (
           <a className="link" href={doc.url} target="_blank" rel="noopener">
-            {!isPr && dd?.work ? dd.work.tracker : 'GitHub'} ↗
+            {!isPr && dd?.work ? dd.work.tracker : 'GitHub'} <Glyph name="out" />
           </a>
         )}
       </span>

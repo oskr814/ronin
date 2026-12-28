@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { stateWord } from '@apps/dashboard/src/lib/state-words.js';
 import { Body } from '@apps/dashboard/src/pages/item/Doc.js';
 import { projectRef } from '@apps/dashboard/src/lib/projects.js';
@@ -9,7 +10,7 @@ export function Description({ p }: { p: ProjectPage }) {
     <div className="page">
       <a className="other" href={p.url} target="_blank" rel="noopener">
         <span className="m">
-          {projectRef(p)} en {p.trackerName} ↗
+          {projectRef(p)} en {p.trackerName} <Glyph name="out" />
         </span>
       </a>
       {p.state ? (

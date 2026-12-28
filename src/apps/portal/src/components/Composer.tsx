@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useBusy } from '../lib/busy.js';
 import { attach } from '@ui/images.js';
@@ -192,7 +193,15 @@ export function Composer({
           </label>
           <span className="hint">{note || 'Puedes pegar o arrastrar capturas (hasta 4)'}</span>
           <button className={`btn primary${done ? ' sent' : ''}`} disabled={sending || preparing > 0} onClick={onSend}>
-            {sending ? 'Enviando…' : done ? '✓ Enviado' : label}
+            {sending ? (
+              'Enviando…'
+            ) : done ? (
+              <>
+                <Glyph name="check" /> Enviado
+              </>
+            ) : (
+              label
+            )}
           </button>
         </div>
       </div>

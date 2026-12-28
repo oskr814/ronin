@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import type { ReactNode } from 'react';
 import { type ItemDetail, type SnapshotItem, useSession, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
@@ -39,7 +40,7 @@ function WorkPage({ item, d }: { item: SnapshotItem; d: ItemDetail }) {
         <a className="other" href={work.url} target="_blank" rel="noopener">
           {work.title}{' '}
           <span className="m">
-            {work.key} en {work.tracker} ↗
+            {work.key} en {work.tracker} <Glyph name="out" />
           </span>
         </a>
         <div className="meta">
@@ -119,7 +120,7 @@ function DiscussionPage({
           <a className="other" href={doc.url} target="_blank" rel="noopener">
             {doc.title}{' '}
             <span className="m">
-              {capital(words.one)} {words.ref(doc.number)} ↗
+              {capital(words.one)} {words.ref(doc.number)} <Glyph name="out" />
             </span>
           </a>
         )}
@@ -134,7 +135,7 @@ function DiscussionPage({
           {/* Its own tab's link, where the head's chip was: the other's has it in its title. */}
           {!other && (
             <a className="m" href={doc.url} target="_blank" rel="noopener">
-              {capital(words.one)} {words.ref(doc.number)} ↗
+              {capital(words.one)} {words.ref(doc.number)} <Glyph name="out" />
             </a>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { ICON } from '@apps/dashboard/src/lib/icons.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import type { Detail } from '@apps/dashboard/src/pages/meetings/model.js';
@@ -22,7 +23,15 @@ export function Now({ d, onRun, retrying, onRetry }: { d: Detail; onRun: (runId:
         </div>
         {running ? (
           <>
-            <div className="feed">{running.lastStep ? `▸ ${running.lastStep}` : 'Arrancando…'}</div>
+            <div className="feed">
+              {running.lastStep ? (
+                <>
+                  <Glyph name="right" /> {running.lastStep}
+                </>
+              ) : (
+                'Arrancando…'
+              )}
+            </div>
             <div className="acts">
               <button className="btn-s" onClick={() => onRun(running.runId)}>
                 Ver la corrida

@@ -294,7 +294,7 @@ describe('the chat of a live preview', () => {
     const sha = await screen.findByRole('link', { name: 'bb8f6b5' });
 
     // Assert
-    expect(screen.getByRole('link', { name: 'Ver ↗' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Ver' }).getAttribute('href')).toBe(
       'https://tablero.example.com/northwind/shoppingcart/pull/51?tab=files&commit=unsent',
     );
     expect(sha.getAttribute('href')).toBe('https://tablero.example.com/northwind/shoppingcart/pull/51?tab=files&commit=bb8f6b5');

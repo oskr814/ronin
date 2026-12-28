@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import type { Planning } from '@platform/integrations/contract/issues.js';
 import { created, editable, type Detail, type Field, type Form } from '@apps/dashboard/src/pages/meetings/model.js';
 
@@ -10,7 +11,11 @@ export interface Cites {
 }
 
 export const cycleName = (c: { name?: string; number: number }) => c.name || `Ciclo ${c.number}`;
-export const arrow = (open: boolean | undefined) => <span className={`chev${open ? ' open' : ''}`}>▸</span>;
+export const arrow = (open: boolean | undefined) => (
+  <span className={`chev${open ? ' open' : ''}`}>
+    <Glyph name="right" />
+  </span>
+);
 
 // Everything a proposal's parts need: the meeting, its review, and what's open.
 export interface Ctx {

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 // The change against the previous period, green when it's for the better.
 export function Delta({ cur, prev, upIsGood, fmt = String }: { cur: number | null; prev: number | null; upIsGood: boolean; fmt?: (v: number) => string }) {
   if (cur === null || prev === null || cur === undefined || prev === undefined || prev === 0) return <span className="eq">sin comparación</span>;
@@ -11,7 +12,7 @@ export function Delta({ cur, prev, upIsGood, fmt = String }: { cur: number | nul
   return (
     <>
       <span className={ch > 0 === upIsGood ? 'up' : 'down'}>
-        {ch > 0 ? '▲' : '▼'} {Math.round(Math.abs(ch) * 100)}%
+        <Glyph name={ch > 0 ? 'up' : 'down'} label={ch > 0 ? 'Sube' : 'Baja'} /> {Math.round(Math.abs(ch) * 100)}%
       </span>{' '}
       vs. {fmt(prev)}
     </>

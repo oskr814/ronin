@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { Row } from '@apps/dashboard/src/pages/settings/parts.js';
 import { useProgress } from '@apps/dashboard/src/lib/programs/progress.js';
@@ -7,7 +8,7 @@ import { stepsOf, type StepLine } from '@apps/dashboard/src/shell/version/steps.
 
 // An update's steps while it goes (#1357), and how much of the download came.
 
-const MARK = { done: '✓', todo: '○', skipped: '–' };
+const MARK = { done: <Glyph name="check" />, todo: <Glyph name="todo" />, skipped: '–' };
 
 function Download({ update }: { update: Update }) {
   // The pace, since the first bytes: what the update waited before them would say minutes for a download of seconds.

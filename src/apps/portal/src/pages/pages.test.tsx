@@ -171,7 +171,7 @@ describe('a request answered by ronin (#372)', () => {
 
     fireEvent.change(screen.getByPlaceholderText(/Escríbele a ronin/), { target: { value: 'Gracias' } });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enviar' })));
-    expect(await screen.findByRole('button', { name: '✓ Enviado' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Enviado' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mensaje nuevo ↓' })).toBeNull();
 
     // The person scrolls up; ronin answers.

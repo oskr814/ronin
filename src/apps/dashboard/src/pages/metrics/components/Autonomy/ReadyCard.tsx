@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import type { ReactNode } from 'react';
 import type { AutonomyMetrics as Data } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
@@ -21,7 +22,7 @@ function Check({ label, desc, met, value, bar, goal }: { label: string; desc: st
     <div className={`mt-check${met ? ' met' : ''}`}>
       <div className="mt-check-h">
         <span className="mt-check-i" aria-hidden="true">
-          {met ? '✓' : '○'}
+          <Glyph name={met ? 'check' : 'todo'} />
         </span>
         <b>{label}</b>
         <span className="mt-check-v">{value}</span>

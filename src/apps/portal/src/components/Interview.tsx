@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { Fragment } from 'react';
 import type { Detail, Message, Question, Understood } from '../api.js';
 
@@ -64,7 +65,7 @@ function QuestionSet({ q, i, answer, onChange }: { q: Question; i: number; answe
     <fieldset className={`iv-q ${done ? 'done' : ''} ${answer.unsure ? 'is-unsure' : ''}`}>
       <legend>
         <span className="n" aria-hidden="true">
-          {done ? '✓' : i + 1}
+          {done ? <Glyph name="check" /> : i + 1}
         </span>
         <span>
           {q.text}

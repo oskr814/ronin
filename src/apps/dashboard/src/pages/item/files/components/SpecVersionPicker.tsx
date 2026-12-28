@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useEffect, useRef, useState } from 'react';
 import { ago } from '@ui/time.js';
@@ -116,7 +117,7 @@ export function SpecVersionPicker({
             {versions[at]!.subject}
           </span>
           <button type="button" className="btn-s ico" title="Ver la versión actual (Esc)" aria-label="Ver la versión actual" onClick={() => pick(null)}>
-            ✕
+            <Glyph name="close" />
           </button>
         </>
       )}

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useMemo, type ReactNode } from 'react';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { FILE_STATUS, type PrFile } from '../diff.js';
@@ -98,7 +99,7 @@ export function RepoTree({ item, repo, sha, changed, filter, open, pick }: Props
               onClick={() => setUnfolded({ ...unfolded, [d.path]: !on })}
             >
               <span className="chev" aria-hidden="true">
-                ▸
+                <Glyph name="right" />
               </span>
               <span className="nm">{d.name}</span>
               {!on && changed.some((c) => c.path.startsWith(`${d.path}/`)) && <span className="rdot" title="Tiene archivos que cambian" />}

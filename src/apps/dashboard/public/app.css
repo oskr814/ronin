@@ -2483,6 +2483,22 @@ select,
   min-height: 36px;
   color: var(--muted);
 }
+/* An icon a rule puts, the same drawing as ui/components/Glyph.tsx. */
+.cpop.cmenu button[aria-checked='true'] b::after,
+.cmt-pick .menu button[aria-checked='true'] b::before,
+details.sec > summary::before {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background: currentColor;
+  mask: var(--glyph) center / contain no-repeat;
+}
+details.sec > summary::before {
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+}
 /* In the faces' column. */
 .rv-fold .chev-d {
   width: 22px;
@@ -3866,7 +3882,8 @@ details.ev-box .tc {
   color: var(--muted);
 }
 .cpop.cmenu button[aria-checked='true'] b::after {
-  content: ' ✓';
+  content: '';
+  margin-left: var(--s-1);
   color: var(--ok);
 }
 /* A spec's parts (#1209): how each one stands, with its icon. */
@@ -4920,12 +4937,12 @@ details.sec > summary::-webkit-details-marker {
   display: none;
 }
 details.sec > summary::before {
-  content: '▸';
+  content: '';
   color: var(--faint);
   font-size: 11px;
 }
 details.sec[open] > summary::before {
-  content: '▾';
+  transform: rotate(90deg);
 }
 /* Also inside a chip's panel, whose titles carry a margin (.menu.info h3). */
 details.sec > summary h3,
@@ -14940,7 +14957,8 @@ select.cv-pill {
   background: var(--hover);
 }
 .cmt-pick .menu button[aria-checked='true'] b::before {
-  content: '✓ ';
+  content: '';
+  margin-right: var(--s-1);
   color: var(--hanko);
 }
 .cmt-pick .menu .cmt-more {

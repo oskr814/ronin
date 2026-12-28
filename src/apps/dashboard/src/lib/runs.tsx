@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useLayoutEffect, useRef } from 'react';
 import { useCommonWords } from '@apps/dashboard/src/shell/hooks.js';
 
@@ -183,7 +184,7 @@ export function RunCard({ run, onOpen }: { run: RunLike; onOpen: (runId: string)
       </button>
       {run.lastStep && (
         <span className="last">
-          {live ? '▸' : 'último:'} {run.lastStep}
+          {live ? <Glyph name="right" /> : 'último:'} {run.lastStep}
         </span>
       )}
     </div>

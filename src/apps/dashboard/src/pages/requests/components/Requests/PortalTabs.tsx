@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 
 // The Pedidos | Usuarios tabs atop the page, for admins: the others have only the first.
@@ -12,7 +13,7 @@ export function PortalTabs() {
         Pedidos <span className="c">{session.requestsTotal}</span>
       </button>
       <button className="doctab" role="tab" title="Las cuentas del portal están en Ajustes → Usuarios" onClick={() => shell.openPortalAccounts()}>
-        Usuarios ↗
+        Usuarios <Glyph name="out" />
       </button>
     </div>
   );

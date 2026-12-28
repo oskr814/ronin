@@ -497,7 +497,7 @@ describe('an item’s page', () => {
     const preparing = show({ item: { preview: { ...preview, preparing: true } } }).container.querySelector('#pvchip .chip')?.textContent;
 
     expect(up).toEqual([['Pull request #42', 'Issue', 'Corridas', 'Archivos7'], 'chip ok']);
-    expect(preparing).toBe('preview lista, preparando los datos ↗');
+    expect(preparing).toBe('preview lista, preparando los datos ');
   });
 
   it("puts what was asked of ronin among each tab's comments, from ronin's database, newest first (#659)", () => {
@@ -717,7 +717,7 @@ describe('an item’s page', () => {
     show({ item: { id: 'tienda/ENG-12', number: undefined, key: 'ENG-12', title: 'El total del carrito' }, detail: work, doc: 'issue' });
 
     expect(document.querySelector('h1 .n')?.textContent).toBe('ENG-12');
-    expect(screen.getByText('ENG-12 en Linear ↗')).toBeTruthy();
+    expect(screen.getByText('ENG-12 en Linear')).toBeTruthy();
     expect(screen.getByText('Falta el envío')).toBeTruthy();
     expect(screen.getByText(/Para comentar, hazlo en Linear/)).toBeTruthy();
     expect(document.getElementById('dcomment')).toBeNull();
@@ -786,7 +786,7 @@ describe('an item’s page', () => {
       doc: 'issue',
     });
 
-    const page = screen.getByText('ENG-12 en Linear ↗');
+    const page = screen.getByText('ENG-12 en Linear');
     fireEvent.click(screen.getByRole('button', { name: 'Delegar' }));
     const unpicked = [(document.getElementById('dlg-repo') as HTMLSelectElement).value, (document.getElementById('dlg-yes') as HTMLButtonElement).disabled];
     fireEvent.change(document.getElementById('dlg-repo')!, { target: { value: 'acme/web' } });
@@ -1196,7 +1196,7 @@ describe('an item’s page', () => {
 
       const { container: none } = show();
 
-      expect(chip?.querySelector('a')?.textContent).toBe('preview lista ↗');
+      expect(chip?.querySelector('a')?.textContent).toBe('preview lista ');
       expect(chip?.querySelector('a')?.getAttribute('href')).toBe(up.url);
       expect(tabs).toEqual(['Pull request #42', 'Issue', 'Corridas', 'Archivos']);
       expect(none.querySelector('#pvchip')).toBeNull();

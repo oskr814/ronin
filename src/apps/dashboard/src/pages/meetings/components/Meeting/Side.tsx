@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
 import { runTook, typeName } from '@apps/dashboard/src/lib/runs.js';
 import { chars, source, type Detail } from '@apps/dashboard/src/pages/meetings/model.js';
@@ -30,7 +31,9 @@ export function Side({ d }: { d: Detail }) {
             <>
               <dt>Link</dt>
               <dd>
-                <a href={d.link} target="_blank" rel="noopener noreferrer">{`${d.link.replace(/^https?:\/\//, '').slice(0, 40)} ↗`}</a>
+                <a href={d.link} target="_blank" rel="noopener noreferrer">
+                  {d.link.replace(/^https?:\/\//, '').slice(0, 40)} <Glyph name="out" />
+                </a>
               </dd>
             </>
           )}

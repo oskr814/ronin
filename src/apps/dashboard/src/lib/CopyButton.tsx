@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 
 // Copies a text, and says so for a moment: a preview's URL or a user of it, a branch.
@@ -16,7 +17,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       }}
     >
       {done ? (
-        '✓'
+        <Glyph name="check" />
       ) : (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="9" y="9" width="12" height="12" rx="2" />

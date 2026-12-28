@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { useSession, useSnapshot, useWords, type ItemView } from '@apps/dashboard/src/shell/hooks.js';
 import { decideKept } from '@apps/dashboard/src/lib/live.js';
@@ -64,7 +65,7 @@ export function KeptChanges({ v, kept }: { v: ItemView; kept: Kept }) {
                 {' '}
                 (
                 <a href={compare} target="_blank" rel="noopener">
-                  verlos en GitHub ↗
+                  verlos en GitHub <Glyph name="out" />
                 </a>
                 )
               </>

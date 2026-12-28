@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { memo, useState } from 'react';
 import { CommentCard, CommentMenu, type MenuAt } from '../DraftComments.js';
 import { diffLines, startComment, useDraftComments, type CommentKind } from '@apps/dashboard/src/lib/draft-comments.js';
@@ -189,7 +190,9 @@ function FileCardView({ ctx, file, folded, seen, explicit, eager, pending, calls
   const header = (
     <header>
       <button className="fold" aria-expanded={!folded} aria-label={folded ? 'Abrir' : 'Plegar'} onClick={toggle}>
-        <span className="chev">▸</span>
+        <span className="chev">
+          <Glyph name="right" />
+        </span>
       </button>
       <span className="p" title={file.previousPath ? `${file.previousPath} → ${file.path}` : file.path}>
         {file.previousPath && <span className="pd">{file.previousPath} → </span>}

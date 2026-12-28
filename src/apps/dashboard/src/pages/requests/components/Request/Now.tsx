@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import type { ReactNode } from 'react';
 import { useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
@@ -65,7 +66,15 @@ export function Now({ d }: { d: Detail }) {
         <Dot cls="live" /> Ahora · en curso
       </>,
       `${runTitle(running)}${running.issueNumber ? ` en #${running.issueNumber}` : running.prNumber ? ` en ${pr(running.prNumber)}` : ''}`,
-      <div className="feed">{running.lastStep ? `▸ ${running.lastStep}` : 'Arrancando…'}</div>,
+      <div className="feed">
+        {running.lastStep ? (
+          <>
+            <Glyph name="right" /> {running.lastStep}
+          </>
+        ) : (
+          'Arrancando…'
+        )}
+      </div>,
       <button className="btn-s" onClick={() => actions.run(running.runId)}>
         Ver la corrida
       </button>,

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { webUrl } from '@ui/web-url.js';
 
 // A check by its name, which opens it where it ran when it has a link.
@@ -7,7 +8,7 @@ export function CheckName({ check }: { check: { name: string; url?: string } }) 
 
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      {check.name} ↗
+      {check.name} <Glyph name="out" />
     </a>
   );
 }

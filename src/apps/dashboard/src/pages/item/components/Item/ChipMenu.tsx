@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useState, type ReactNode } from 'react';
 import { usePopup } from '@apps/dashboard/src/lib/popup.js';
@@ -44,7 +45,7 @@ export function ChipMenu({
         <span className={`chip ${cls}`}>
           {live && <Dot cls="live" />}
           <a href={href} target="_blank" rel="noopener">
-            {label} ↗
+            {label} <Glyph name="out" />
           </a>
           <button aria-haspopup="dialog" aria-expanded={open} aria-label={name} title={name} onClick={onToggle}>
             <Chevron open={open} />

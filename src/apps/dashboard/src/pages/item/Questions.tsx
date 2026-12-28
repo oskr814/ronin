@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ItemCommand } from '@apps/dashboard/src/api.js';
@@ -113,7 +114,7 @@ export function Questions({ v }: { v: ItemPage }) {
           Ya respondiste.{' '}
           {done.url && (
             <a href={done.url} target="_blank" rel="noopener">
-              Ver ↗
+              Ver <Glyph name="out" />
             </a>
           )}
         </p>

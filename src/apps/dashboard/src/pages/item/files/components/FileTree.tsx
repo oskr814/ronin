@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { Fragment, type ReactNode } from 'react';
 import { FILE_STATUS, type DiffThread, type pendingOf, type PrFile } from '../diff.js';
 import { byFolder } from '../folders.js';
@@ -118,7 +119,8 @@ export function FileTree({
               )}
               {pd > 0 && (
                 <span className="pd" title={`${pd} en tu revisión`}>
-                  ✎{pd}
+                  <Glyph name="pencil" />
+                  {pd}
                 </span>
               )}
               {talk > 0 && (
@@ -130,7 +132,7 @@ export function FileTree({
             </span>
             {seen ? (
               <span className="ck" title="Visto">
-                ✓
+                <Glyph name="check" />
               </span>
             ) : (
               <span className="addel">

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { type SnapshotItem, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { shortKey } from '@apps/dashboard/src/lib/projects.js';
 import { groupSlices, type Slice, SliceMark, workingSlice } from '@apps/dashboard/src/shell/sidebar/SliceMark.js';
@@ -82,7 +83,7 @@ export function Slices({ item }: { item: SnapshotItem }) {
               </div>
               {link ? (
                 <a href={link} target="_blank" rel="noopener">
-                  {w.change.ref(slice.prNumber!)} ↗
+                  {w.change.ref(slice.prNumber!)} <Glyph name="out" />
                 </a>
               ) : null}
             </li>
@@ -105,7 +106,7 @@ function SlicePreview({ item, slice }: { item: SnapshotItem; slice: Slice }) {
     <>
       {' · '}
       <a className="pv" href={preview.url} target="_blank" rel="noopener">
-        preview lista ↗
+        preview lista <Glyph name="out" />
       </a>
     </>
   );

@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import type { Words } from '@apps/dashboard/src/lib/words.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
@@ -61,7 +62,9 @@ export function Repro({ d }: { d: Detail }) {
               <div className="pd-vc">
                 <div className={t.reproduced ? 'ok' : 'warn'}>
                   <span className="k">Reproducción</span>
-                  <b>{t.reproduced ? '✓ Reproducido' : '✕ No se reprodujo'}</b>
+                  <b>
+                    <Glyph name={t.reproduced ? 'check' : 'close'} /> {t.reproduced ? 'Reproducido' : 'No se reprodujo'}
+                  </b>
                   <span className="m">con datos de prueba</span>
                 </div>
                 <div className={test?.red ? (test.green ? 'ok' : 'crit') : ''}>

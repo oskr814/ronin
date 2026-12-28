@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { Composer } from '@ui/components/conversation/Composer.js';
 import { Unsent } from '@ui/components/conversation/Unsent.js';
@@ -82,7 +83,7 @@ export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepic
             // Archivos, in the dashboard, on the unsent ones.
             live.dashboard && (
               <a href={`${live.dashboard}?tab=files&commit=unsent`} target="_blank" rel="noopener">
-                Ver ↗
+                Ver <Glyph name="out" />
               </a>
             )
           }

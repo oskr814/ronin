@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { type ReactNode } from 'react';
 import { useProjectColor, useRepoColor, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
@@ -188,7 +189,11 @@ export function Head({
         {carded && <OpenedBy doc={prDoc!} />}
         {!carded && <ChecksChip item={item} prefix={waiting ? `parte ${waiting.index + 1}: ` : ofPr} />}
         <Chips chips={reviewed} />
-        {decides && pending > 0 && <span className="chip run">✎ {pending} en Archivos</span>}
+        {decides && pending > 0 && (
+          <span className="chip run">
+            <Glyph name="pencil" /> {pending} en Archivos
+          </span>
+        )}
         {facts.map((f, i) => (
           <span key={i}>{f}</span>
         ))}

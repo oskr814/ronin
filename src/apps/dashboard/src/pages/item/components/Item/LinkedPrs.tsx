@@ -1,3 +1,4 @@
+import { Glyph } from '@ui/components/Glyph.js';
 import { useWords, type ItemDetail, type SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
 import { openSlice } from '@apps/dashboard/src/shell/state.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
@@ -30,7 +31,7 @@ export function LinkedPrTab({ item, pr }: { item: SnapshotItem; pr: Linked }) {
       <a className="other" href={pr.url} target="_blank" rel="noopener">
         {pr.title ?? ref}{' '}
         <span className="m">
-          {capital(w.change.one)} {ref} ↗
+          {capital(w.change.one)} {ref} <Glyph name="out" />
         </span>
       </a>
       <div className="meta">
@@ -62,7 +63,7 @@ export function LinkedPrList({ item, linked }: { item: SnapshotItem; linked: Lin
               {w.change.ref(p.number)} {p.title ?? ''}
             </button>
             <a href={p.url} target="_blank" rel="noopener">
-              ↗
+              <Glyph name="out" label={`Abrir ${w.change.ref(p.number)} donde está`} />
             </a>
             <small>{linkedState(p, w)}</small>
           </div>
