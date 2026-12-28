@@ -99,6 +99,13 @@ route('DELETE', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
   return { body: pullJson(ctx.sim, item, ctx.api, true) };
 });
 
+route('GET', '/orgs/([^/]+)/teams/([^/]+)/members', (ctx) => {
+  const team = ctx.sim.teams.get(`${ctx.params[0]}/${ctx.params[1]}`);
+  if (!team) throw new SimHttpError(404, 'Not Found');
+
+  return paginated(team, ctx.query, userJson);
+});
+
 // ── Reactions ──
 
 function issueComment(ctx: RestContext): SimComment {

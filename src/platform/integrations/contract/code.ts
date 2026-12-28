@@ -205,6 +205,10 @@ export interface CodeIntegration extends Connection<CodeCapabilities>, ChangeCon
   requestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<string[]>;
   // Takes the ask back; of someone it doesn't wait for: nothing.
   unrequestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<void>;
+  // Whom it waits for: people, and teams by their name in the address.
+  reviewAsks?(ref: ExternalRef): Promise<{ people: IdentityRef[]; teams: string[] }>;
+  // A team's people. `not_found` or `forbidden` when it can't be read.
+  teamMembers?(project: ProjectRef, team: string): Promise<IdentityRef[]>;
   // Whom a review can be asked of, by what's searched ('' for anybody): the
   // first ones, since a big organization has thousands. `knows`: the ones the
   // integration suggests, because they worked on that code.

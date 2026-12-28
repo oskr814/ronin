@@ -336,6 +336,8 @@ export interface Repo {
   mergeAsAdmin: boolean;
   knowledgeCode: boolean;
   concurrency: number | null;
+  // Who reviews what the agent opens; `max`, the default. Null with Reviews off.
+  reviewers: { chosen: { team: string; max: number; exclude: string[] } | null; max: number } | null;
   // The sites its agents go out to: the ones added, and the ones that aren't on the list.
   // `blocks`: these are turned down, not only written down.
   egress: { blocks: boolean; allowed: string[]; seen: Array<{ host: string; runs: number; lastLabel: string; lastAt: string }> };

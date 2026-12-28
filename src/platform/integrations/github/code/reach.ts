@@ -3,7 +3,7 @@ import type { ExternalRef, IdentityRef } from '@platform/integrations/contract/c
 import { IntegrationError, isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { repoOf } from '../shared.js';
 import type { GithubCodeCore } from './core.js';
-import { REVIEWER_CHOICES, type ReviewerChoices } from './queries.js';
+import { REVIEW_ASKS, REVIEWER_CHOICES, type ReviewAsks, type ReviewerChoices } from './queries.js';
 
 // Whom a mention reaches (#1198): GitHub notifies who can read the
 // repository, and says nothing of the rest. In a public one, anybody with an
@@ -64,4 +64,28 @@ export async function reviewerChoices(core: GithubCodeCore, ref: ExternalRef, qu
     knows: found.pullRequest.suggestedReviewers.flatMap((s) => (s ? [who(s.reviewer)] : [])),
     people: found.assignableUsers.nodes.map(who),
   };
+}
+
+export async function reviewAsks(core: GithubCodeCore, ref: ExternalRef): Promise<{ people: IdentityRef[]; teams: string[] }> {
+  const { repo, number } = core.parseRef(ref);
+  const data = await core.client.graphql<ReviewAsks>(REVIEW_ASKS, { owner: repo.owner, name: repo.name, number });
+  const pull = data.repository?.pullRequest;
+  if (!pull) throw new IntegrationError('not_found', `GitHub: no hay un pull request ${repo.fullName}#${number}`);
+
+  const asked = pull.reviewRequests.nodes.flatMap((n) => n.requestedReviewer ?? []);
+
+  return {
+    people: asked.flatMap((a) => (a.login ? [{ id: String(a.databaseId), login: a.login }] : [])),
+    teams: asked.flatMap((a) => a.slug ?? []),
+  };
+}
+
+// Reading them takes the organization's «Members» permission.
+export async function teamMembers(core: GithubCodeCore, project: ProjectRef, team: string): Promise<IdentityRef[]> {
+  const repo = repoOf(project.repo);
+  const members = await core.client.paginate<{ id: number; login: string }>(
+    `/orgs/${encodeURIComponent(repo.owner)}/teams/${encodeURIComponent(team)}/members`,
+  );
+
+  return members.map((m) => ({ id: String(m.id), login: m.login }));
 }

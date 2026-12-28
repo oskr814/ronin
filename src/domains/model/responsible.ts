@@ -128,6 +128,19 @@ export async function setResponsible(trx: Querier, work: WorkRef, asker: Asker |
   return userId;
 }
 
+// Their account in the code's integration, by the work's id in the model.
+export async function responsibleLogin(db: Querier, workId: string): Promise<string | null> {
+  const row = await db
+    .selectFrom('works')
+    .innerJoin('identity_accounts', 'identity_accounts.user_id', 'works.responsible_user_id')
+    .select('identity_accounts.login')
+    .where('works.id', '=', workId)
+    .where('identity_accounts.integration', '=', 'github')
+    .executeTakeFirst();
+
+  return row?.login ?? null;
+}
+
 export async function clearResponsible(trx: Querier, work: WorkRef): Promise<void> {
   await trx.updateTable('works').set({ responsible_user_id: null }).where('id', '=', work.id).execute();
 }

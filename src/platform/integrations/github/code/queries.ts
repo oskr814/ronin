@@ -201,3 +201,18 @@ export interface ReviewerChoices {
     assignableUsers: { nodes: Array<{ login: string; databaseId: number }> };
   } | null;
 }
+
+// Whom a pull request waits for, with its teams' slugs.
+export const REVIEW_ASKS = `query ReviewAsks($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviewRequests(first: 50) { nodes { requestedReviewer { __typename ... on User { login databaseId } ... on Team { slug } } } }
+    }
+  }
+}`;
+
+export interface ReviewAsks {
+  repository: {
+    pullRequest: { reviewRequests: { nodes: Array<{ requestedReviewer: { login?: string; databaseId?: number; slug?: string } | null }> } } | null;
+  } | null;
+}

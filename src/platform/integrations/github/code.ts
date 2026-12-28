@@ -42,9 +42,10 @@ import type { PendingReviews, Reactions, ViewedFiles } from '../contract/code-re
 import type { CiJobs, ReleasePublishing } from '../contract/code-ci.js';
 import type { GithubCodeCore } from './code/core.js';
 import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fileAt, listChanges, treeAt } from './code/content.js';
+import { DEFAULT_CAPS } from './code/capabilities.js';
 import { listProjects } from './code/projects.js';
 import { defaultBranch, listBranches } from './code/branches.js';
-import { requestReview, reviewerChoices, unreachable, unrequestReview } from './code/reach.js';
+import { requestReview, reviewAsks, reviewerChoices, teamMembers, unreachable, unrequestReview } from './code/reach.js';
 import {
   closeChange,
   commentAs,
@@ -114,17 +115,6 @@ export interface GithubCodeOptions {
   rememberCi?: (repo: string, read: () => Promise<boolean | null>) => Promise<boolean>;
   now?: () => Date;
 }
-
-const DEFAULT_CAPS: CodeCapabilities = {
-  nativeAutoMerge: true,
-  requiredChecks: true,
-  webhooks: true,
-  pendingReview: true,
-  viewedFiles: true,
-  reactions: true,
-  ciJobs: true,
-  publishReleases: true,
-};
 
 const DEFAULT_PAGE_SIZE = 50;
 const CI_TTL_MS = 10 * 60_000;
@@ -201,8 +191,10 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
   readonly resolveThread: CodeIntegration['resolveThread'] = (ref, thread, resolved, as) => resolveThread(this, ref, thread, resolved, as);
   readonly review: CodeIntegration['review'] = (ref, input, as) => review(this, ref, input, as);
   readonly closeChange: CodeIntegration['closeChange'] = (ref, as) => closeChange(this, ref, as);
-  readonly requestReview = (ref: ExternalRef, logins: string[], as: IdentityRef | null) => requestReview(this, ref, logins, as);
+  readonly requestReview: NonNullable<CodeIntegration['requestReview']> = (ref, logins, as) => requestReview(this, ref, logins, as);
   readonly unrequestReview = (ref: ExternalRef, logins: string[], as: IdentityRef | null) => unrequestReview(this, ref, logins, as);
+  readonly reviewAsks = (ref: ExternalRef) => reviewAsks(this, ref);
+  readonly teamMembers = (project: ProjectRef, team: string) => teamMembers(this, project, team);
   readonly reviewerChoices = (ref: ExternalRef, query: string) => reviewerChoices(this, ref, query);
 
   // With a user's token (a service account, the dev's), the identity is

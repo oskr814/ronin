@@ -1,4 +1,5 @@
 import type { RepoEntry, AgentDefaults, DeployConfig, PortalRepoConfig } from '../agents/repo-context.js';
+import { reviewAssignment } from './repo-reviewers.js';
 import { allowedHost, MAX_EGRESS_HOSTS } from '../agents/egress/hosts.js';
 import { isLevel, type Level, type LevelMap } from './levels.js';
 import { log } from '../logger.js';
@@ -79,6 +80,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     concurrency,
     egressHosts,
     egressBlock,
+    reviewers,
     apiFallback,
     model,
     appManifest,
@@ -118,6 +120,9 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
   if (concurrency !== undefined && (!Number.isInteger(concurrency) || (concurrency as number) < 1 || (concurrency as number) > MAX_REPO_CONCURRENCY)) {
     throw new Error(`${where}.concurrency debe ser un entero entre 1 y ${MAX_REPO_CONCURRENCY} si está presente`);
   }
+  if (reviewers !== undefined && !reviewAssignment(reviewers)) {
+    throw new Error(`${where}.reviewers debe ser { "team": "…", "max": 1 a 20, "exclude": [] }`);
+  }
   if (egressBlock !== undefined && typeof egressBlock !== 'boolean') {
     throw new Error(`${where}.egressBlock debe ser true o false si está presente`);
   }
@@ -155,6 +160,7 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     ...(concurrency !== undefined ? { concurrency: concurrency as number } : {}),
     ...(egressHosts !== undefined ? { egressHosts: egressHosts as string[] } : {}),
     ...(egressBlock !== undefined ? { egressBlock } : {}),
+    ...(reviewers !== undefined ? { reviewers: reviewAssignment(reviewers)! } : {}),
     ...(model !== undefined ? { model: model as NonNullable<RepoEntry['model']> } : {}),
     ...(appManifest !== undefined ? { appManifest: appManifest as NonNullable<RepoEntry['appManifest']> } : {}),
   };
