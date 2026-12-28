@@ -158,6 +158,44 @@ describe('the connection registry', () => {
     await expect(s.registry.resolve('4', 'code')).rejects.toThrow(/está desactivada/);
   });
 
+  it("reads and writes the issues of a repo added to its workspace after they were built, and drops one's taken out", async () => {
+    const repos = [REPO];
+    const s = await setup([rowOf()], { repos });
+    s.gh.sim.addRepo('ana/notas');
+    s.gh.sim.createIssue('ana/notas', { title: 'Buscar por fecha' });
+    const before = await s.registry.resolve('1', 'issues');
+    const code = await s.registry.resolve('1', 'code');
+    const same = await s.registry.forgetChanged();
+
+    repos.splice(0, 1, 'ana/notas');
+    const changed = await s.registry.forgetChanged();
+    const issues = await s.registry.resolve('1', 'issues');
+    const again = await s.registry.forgetChanged();
+
+    expect(same).toEqual([]);
+    expect(changed).toEqual(['1']);
+    expect(again).toEqual([]);
+    expect(issues).not.toBe(before);
+    expect((await issues.changedSince(null)).items.map((w) => w.title)).toEqual(['Buscar por fecha']);
+    // Its client and its account are the same: nothing else is built or asked again.
+    expect(await s.registry.resolve('1', 'code')).toBe(code);
+    expect(userCalls(s.gh)).toBe(1);
+  });
+
+  it('follows the workspace to another Linear team', async () => {
+    const linear = new LinearSimulator();
+    const teams = [linear.addTeam('ENG')];
+    const row = rowOf({ id: '7', integration: 'linear', name: 'Linear', roles: ['issues'], actor_profile: null, credential_kind: 'api_key' });
+    const s = await setup([{ ...row, credential_sealed: sealed('k') }], { teams, credentialSecret: SECRET, linearTransport: () => linear.transport });
+    const before = await s.registry.resolve('7', 'issues');
+
+    teams.splice(0, 1, linear.addTeam('OPS'));
+    const changed = await s.registry.forgetChanged();
+
+    expect(changed).toEqual(['7']);
+    expect(await s.registry.resolve('7', 'issues')).not.toBe(before);
+  });
+
   it("builds the issues role with the variable's token, the repos and the row's actor", async () => {
     const s = await setup([rowOf({ config: { tokenEnv: 'RONIN_GITHUB_TOKEN', login: 'ronin-bot', issues: { repos: [REPO], webhooks: false } } })]);
     s.gh.sim.createIssue(REPO, { title: 'El total no suma' });
