@@ -3,16 +3,18 @@ import { ago } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
-import { chooseCommit, FILTER_FROM, matches, placeOf, rangeCommits, UNSENT, useChosenCommit, useCommits } from '../commits.js';
+import { chooseCommit, FILTER_FROM, matches, placeOf, rangeCommits, rangeSince, UNSENT, useChosenCommit, useCommits, useMyReview } from '../commits.js';
 import { useSinceRange } from '../heads.js';
 
 // Above Archivos (#946): what it shows, the whole PR, what came since the
-// person's last visit (#955), one of its commits, or the changes asked of
+// person's last visit (#955) or their last review, one of its commits, or the changes asked of
 // ronin not sent yet, one or together. Without more than one commit to
 // choose from, nothing.
 // The commits go as a line, as git draws them: the unsent ones on top, with
 // a dashed rail, where the PR ends, and the PR's under it. The ways of
 // seeing several together go first, off the line: they aren't commits.
+
+const arrivedText = (n: number) => (n === 1 ? 'El commit que llegó desde entonces' : `Los ${n} commits que llegaron desde entonces`);
 
 function Item({ on, title, k, small, pick, row }: { on: boolean; title: string; k: string; small: string; pick: () => void; row?: boolean }) {
   return (
@@ -28,7 +30,8 @@ export function CommitPicker({ item, repo }: { item: string; repo: string }) {
   const w = useWords()(repo);
   const { data } = useCommits(item, true);
   const ref = useChosenCommit(item, data);
-  const sinceRef = useSinceRange(item);
+  const visitRef = useSinceRange(item);
+  const reviewed = useMyReview(item);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const box = useRef<HTMLSpanElement>(null);
@@ -57,13 +60,17 @@ export function CommitPicker({ item, repo }: { item: string; repo: string }) {
   if (!data || data.commits.length + data.unsent.length < 2) return null;
 
   const { commits, unsent } = data;
+  const reviewRef = rangeSince(data, reviewed);
+  // From the same commit, the review says more than the visit.
+  const sinceRef = visitRef && visitRef !== reviewRef ? visitRef : null;
   const since = sinceRef ? rangeCommits(data, sinceRef) : null;
+  const sinceReview = reviewRef ? rangeCommits(data, reviewRef) : null;
   const chosenSince = ref ? rangeCommits(data, ref) : null;
   const place = ref && !chosenSince ? placeOf(data, ref) : null;
   const label = !ref
     ? 'Todos los commits'
     : chosenSince
-      ? `Desde tu última visita · ${chosenSince.length}`
+      ? `Desde tu última ${reviewed && ref.startsWith(`${reviewed}..`) ? 'review' : 'visita'} · ${chosenSince.length}`
       : ref === UNSENT
         ? `Sin enviar · ${unsent.length}`
         : place!.unsent
@@ -129,14 +136,17 @@ export function CommitPicker({ item, repo }: { item: string; repo: string }) {
               pick={() => pick(UNSENT)}
             />
           )}
-          {!q && since && sinceRef && (
+          {!q && sinceReview && reviewRef && (
             <Item
-              on={ref === sinceRef}
-              title="Desde tu última visita"
-              k={String(since.length)}
-              small={since.length === 1 ? 'El commit que llegó desde entonces' : `Los ${since.length} commits que llegaron desde entonces`}
-              pick={() => pick(sinceRef)}
+              on={ref === reviewRef}
+              title="Desde tu última review"
+              k={String(sinceReview.length)}
+              small={arrivedText(sinceReview.length)}
+              pick={() => pick(reviewRef)}
             />
+          )}
+          {!q && since && sinceRef && (
+            <Item on={ref === sinceRef} title="Desde tu última visita" k={String(since.length)} small={arrivedText(since.length)} pick={() => pick(sinceRef)} />
           )}
           {unsentShown.length > 0 && (
             <div className="tlg unsent">

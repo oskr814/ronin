@@ -117,6 +117,22 @@ describe('what came since the last visit (#955)', () => {
     expect(reads).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves out what a merge of its base brought, which the PR does not change', async () => {
+    // Arrange
+    fake.world.push(PROJECT, 'main', { 'src/otro.ts': 'de main\n' });
+    const B = fake.world.push(PROJECT, 'orden', { 'src/a.ts': 'c\n' }, { message: 'Corregir' });
+    vi.spyOn(fake, 'compareFiles').mockResolvedValue([
+      { path: 'src/a.ts', status: 'modified', additions: 1, deletions: 1 },
+      { path: 'src/otro.ts', status: 'added', additions: 1, deletions: 0 },
+    ] as never);
+
+    // Act
+    const files = await commitFiles(ENTRY, PR, `${A}..${B}`);
+
+    // Assert
+    expect(files.map((f) => f.path)).toEqual(['src/a.ts']);
+  });
+
   it('refuses a range with a commit that isn’t the PR’s', async () => {
     // Arrange
     const reads = vi.spyOn(fake, 'compareFiles');

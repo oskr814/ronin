@@ -19,7 +19,7 @@ export interface HeadAction {
 
 // The step that comes next, by order: what keeps the item from going on
 // first, then what a person decides on its pull request.
-const NEXT = ['retry-writes', 'resume-work', 'unblock', 'resolve-conflicts', 'review', 'approve', 'approve-spec', 'merge', 'assign'];
+const NEXT = ['retry-writes', 'resume-work', 'unblock', 'resolve-conflicts', 'review', 'next-review', 'approve', 'approve-spec', 'merge', 'assign'];
 // With an agent on it, only what doesn't touch its work.
 const WHILE_RUNNING = new Set(['retry-writes', 'resume-work', 'approve-spec']);
 

@@ -3,15 +3,15 @@ import { SourceSwitch } from './SourceSwitch.js';
 import { useRunSource } from './run-source.js';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, type MutableRefObject } from 'react';
-import { useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { isMobile } from '@apps/dashboard/src/lib/format.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import type { ItemPage } from '../model.js';
 import { PrCommentsBar } from './DraftComments.js';
 import type { Review } from '../Review.js';
-import { BIG_DIFF_LINES, pendingOf, type PrFile } from './diff.js';
-import { filesCaps, filesKey, reloadFiles, type FilesRead, type PrFiles } from './model.js';
+import { BIG_DIFF_LINES, hunksOf, pendingOf, type PrFile } from './diff.js';
+import { filesCaps, filesKey, reloadFiles, takeWriting, type FilesRead, type PrFiles } from './model.js';
 import { useArrived, useVisit } from './heads.js';
 import { chooseCommit, rangeCommits, takeCameFrom, useCommits } from './commits.js';
 import { canDo } from '@apps/dashboard/src/shell/state.js';
@@ -58,6 +58,7 @@ export interface FilesKeys {
 
 export function Files({ v, q, review, keys }: { v: ItemPage; q: UseQueryResult<FilesRead>; review: Review; keys: MutableRefObject<FilesKeys | null> }) {
   const w = useWords()(v.item.repo);
+  const shell = useShell();
   const key = v.item.id;
   const { phase } = useRunSource(v);
   const run = phase === 'live' || phase === 'ended' ? { count: v.runFiles!.files.length, going: phase === 'live', shown: false } : null;
@@ -134,6 +135,18 @@ export function Files({ v, q, review, keys }: { v: ItemPage; q: UseQueryResult<F
   useEffect(() => {
     const from = ready ? takeCameFrom(key) : null;
     if (from) go(from.path, undefined, from.thread);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, key]);
+  // A line picked in what came since the last review: its composer, if the PR changes it.
+  useEffect(() => {
+    const at = ready ? takeWriting(key) : null;
+    const file = at && all.find((f) => f.path === at.path);
+    if (!file) return;
+
+    const hunk = hunksOf(file).findIndex((h) => h.lines.some((l) => l.n === at.line));
+    if (hunk < 0) return shell.toast('No se pudo comentar esa línea: quedó igual que antes de los cambios.');
+
+    composer.openComposer({ path: at.path, subject: 'line', side: 'RIGHT', hunk, anchor: at.line, line: at.line });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key]);
   keys.current = {

@@ -6,6 +6,7 @@ import { workshopDirFor } from '@platform/agents/workshop.js';
 import { workshopDiff } from '@platform/git/workshop-commits.js';
 import { ReadCache } from '@platform/cache/read-cache.js';
 import { pendingChanges } from '@domains/review/companion/changes-store.js';
+import { prFiles } from './files.js';
 import { commitView, type PrCommit, type PrFile } from './files-view.js';
 
 // A PR's commits in Archivos (#946): the ones on its host, read through the
@@ -99,6 +100,16 @@ function remembered(key: string, fn: () => Promise<PrFile[]>): Promise<PrFile[]>
   return reading;
 }
 
+// What came with a merge of its base isn't the PR's: only the files it changes.
+async function ofThePr(entry: RepoEntry, pr: number, files: PrFile[]): Promise<PrFile[]> {
+  const own = await prFiles(entry, pr).catch(() => null);
+  if (!own?.files.length || own.error) return files;
+
+  const paths = new Set(own.files.map((f) => f.path));
+
+  return files.filter((f) => paths.has(f.path));
+}
+
 // The files of `ref`: one of the PR's commits, one not sent yet, the
 // unsent ones together, or the PR's from one of its commits to another.
 // Only those: never any commit of the repo.
@@ -136,7 +147,7 @@ export async function commitFiles(entry: RepoEntry, pr: number, ref: string): Pr
       const code = await codeOf(repo);
 
       return code.code.compareFiles(code.project, from, to);
-    });
+    }).then((files) => ofThePr(entry, pr, files));
   }
 
   if (!(await prCommits(entry, pr)).some((c) => c.sha === ref)) throw new CommitGone('ese commit no es del pull request');
