@@ -5,6 +5,7 @@ import { config } from '@platform/config/config.js';
 import { seal, unseal } from '@platform/crypto/sealed.js';
 import { getDb } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
+import { previewVarPurpose } from '@platform/integrations/registry/purpose.js';
 import { log } from '@platform/logger.js';
 import { reservedVar, VAR_NAME, type AppVars } from './app.js';
 
@@ -34,9 +35,6 @@ const UNUSED_MS = 24 * 60 * 60_000;
 
 const NO_KEY = 'Falta RONIN_CONNECTIONS_KEY en .env: sin ella no se pueden guardar las variables de una preview.';
 
-// Sealed for its PR and its name: moved to another row, it doesn't open.
-const purposeOf = (repo: string, pr: number, name: string) => `preview-var:${repo}#${pr}:${name}`;
-
 const repo = () => activeRepo().productRepo;
 
 // Says which name is wrong, never its value.
@@ -61,7 +59,7 @@ export async function changePreviewVars(prNumber: number, change: VarsChange, by
       if (change.remove.length) await own.where('name', 'in', change.remove).execute();
 
       for (const { name, value } of change.set) {
-        const values = { value_sealed: seal(value, config.connectionsKey, purposeOf(repo(), prNumber, name)), set_by: by, set_at: sql<string>`now()` };
+        const values = { value_sealed: seal(value, config.connectionsKey, previewVarPurpose(repo(), prNumber, name)), set_by: by, set_at: sql<string>`now()` };
         await tx
           .insertInto('preview_vars')
           .values({ repo: repo(), pr: prNumber, name, ...values })
@@ -96,7 +94,7 @@ export async function readPreviewVars(prNumber: number): Promise<{ vars: AppVars
   const rows = await rowsOf(prNumber);
   const vars: AppVars = {};
   for (const row of rows) {
-    const value = unseal(row.value_sealed, config.connectionsKey, purposeOf(row.repo, row.pr, row.name));
+    const value = unseal(row.value_sealed, config.connectionsKey, previewVarPurpose(row.repo, row.pr, row.name));
     // Sealed with another key: the app goes without it, and its name says which.
     if (value === null) log.error(`preview pull request #${prNumber}: no se pudo abrir la variable ${row.name}; hay que definirla otra vez`);
     else vars[row.name] = value;

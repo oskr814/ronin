@@ -3,3 +3,7 @@ export const CONNECTION_CREDENTIAL_PURPOSE = 'connection-credential';
 
 // A person's own account in an integration, connected in «Mis cuentas» (#617).
 export const PERSON_ACCOUNT_PURPOSE = 'person-account';
+
+// A variable of a preview (domains/runtime/preview-vars.ts), for its PR and
+// its name: moved to another row, it doesn't open.
+export const previewVarPurpose = (repo: string, pr: number, name: string) => `preview-var:${repo}#${pr}:${name}`;
