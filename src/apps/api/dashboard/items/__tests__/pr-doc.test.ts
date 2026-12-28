@@ -82,4 +82,29 @@ describe('prDocOf', () => {
       { name: 'sofia', state: 'commented' },
     ]);
   });
+
+  it('keeps the commit of the last review of each one, asked again or not', () => {
+    const at = (login: string, state: string, minute: number, commitSha: string) => ({
+      ref: { id: `${login}${minute}` },
+      author: { id: login, login },
+      body: '',
+      state,
+      at: new Date(Date.UTC(2026, 0, 5, 12, minute)),
+      commitSha,
+      url: '',
+    });
+    const talk = {
+      comments: [],
+      threads: [],
+      reviews: [at('luis', 'changes_requested', 0, 'uno'), at('luis', 'commented', 2, 'dos'), at('eva', 'approved', 1, 'uno')],
+      requested: { people: [{ id: '3', login: 'Luis' }], teams: [] },
+    } as unknown as ChangeDiscussion;
+
+    const doc = prDocOf({ ...change, author: { id: '1', login: 'ana' } }, NONE, talk, null);
+
+    expect(doc.reviewers).toEqual([
+      { name: 'Luis', state: 'waiting', sha: 'dos' },
+      { name: 'eva', state: 'approved', sha: 'uno' },
+    ]);
+  });
 });

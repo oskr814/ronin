@@ -153,6 +153,8 @@ export interface Reviewer {
   team?: true;
   // Since when it waits for them, if the list knows it.
   since?: string;
+  // The commit of the last review they sent, whatever it said.
+  sha?: string;
 }
 
 // An issue's or a PR's half of an item's page (#85), as the dashboard

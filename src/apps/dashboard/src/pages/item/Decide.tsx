@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, client, ok, type ItemCommand } from '@apps/dashboard/src/api.js';
 import { showCommand } from './Commands.js';
 import { changed, reviewed, unreviewed, useSession, useShell, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { S } from '@apps/dashboard/src/shell/state.js';
+import { leftText } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { checksChip, itemParam, oneOr, type ItemPage } from './model.js';
 import { isPending, unresolved, useFindings } from './files/findings/model.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
@@ -86,9 +88,9 @@ export function useDecide(v: ItemPage | null) {
       changed();
       shell.toast(
         given.kind === 'approve'
-          ? sent.approvedHere
-            ? `Aprobaste ${w.change.the} en el tablero: se mergea apenas pasen los checks y la review interna.`
-            : `Aprobaste ${w.change.the}.`
+          ? (sent.approvedHere
+              ? `Aprobaste ${w.change.the} en el tablero: se mergea apenas pasen los checks y la review interna.`
+              : `Aprobaste ${w.change.the}.`) + leftText(S.snap, id)
           : given.kind === 'merge'
             ? `Mergeaste ${w.change.the}.`
             : `Cerraste ${w.change.the}${sent.issueUrl ? ' y su issue' : ''}.`,

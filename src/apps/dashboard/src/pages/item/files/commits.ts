@@ -1,4 +1,5 @@
-import { S } from '@apps/dashboard/src/shell/state.js';
+import { detailQuery, S } from '@apps/dashboard/src/shell/state.js';
+import { useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
@@ -48,6 +49,25 @@ export function rangeCommits(view: CommitsView, ref: string): PrCommit[] | null 
   const to = view.commits.findIndex((c) => c.sha === range[2]);
 
   return from >= 0 && to > from ? view.commits.slice(from + 1, to + 1) : null;
+}
+
+// What came after one of the PR's commits, up to its last one; null with
+// nothing after it, or without that commit (a force-push).
+export function rangeSince(view: CommitsView, sha: string | undefined): string | null {
+  const last = view.commits.at(-1)?.sha;
+  const ref = sha && last && sha !== last ? `${sha}..${last}` : null;
+
+  return ref && rangeCommits(view, ref) ? ref : null;
+}
+
+// The commit of the person's last review of the PR, as its page read it.
+// Part of Reviews, which is asked for in Ajustes.
+export function useMyReview(item: string): string | undefined {
+  const pr = useQuery({ ...detailQuery(item), enabled: false }).data?.pr;
+  const snap = useSnapshot();
+  if (!snap.reviews) return undefined;
+
+  return pr?.reviewers?.find((r) => !r.team && r.name.toLowerCase() === snap.me?.toLowerCase())?.sha;
 }
 
 // Past this many commits, the menu has a filter.

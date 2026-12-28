@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { railKey, reread, shellLayer, showDoc, undoRailKey, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
+import { S } from '@apps/dashboard/src/shell/state.js';
+import { openAsked, othersAsked } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { ActionDialog, menuKey, type Asked } from './Actions.js';
 import { decideAction, decideKey, useDecide, type DecideKind } from './Decide.js';
 import type { FilesKeys } from './files/Files.js';
@@ -77,6 +79,10 @@ export function Item({ id }: { id: string }) {
       review.open('head');
     },
     bringIn: () => setBringing(id),
+    nextReview: () => {
+      const following = othersAsked(S.snap, id)[0];
+      if (following) openAsked(shell, following);
+    },
   });
   const pickHead = (action: HeadAction) => {
     if (action.action) return pick(action.action);

@@ -4,6 +4,7 @@ import { useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { DraftFiles, type DraftFile } from './LiveFiles.js';
 import { CommitPicker } from './components/CommitPicker.js';
 import { UnsentActions } from './components/UnsentActions.js';
+import { commentLine } from './model.js';
 import { chooseCommit, placeOf, rangeCommits, UNSENT, useCommitFiles, type CommitsView } from './commits.js';
 
 // Archivos on one of the PR's commits, on what came since the person's last
@@ -65,7 +66,7 @@ function CommitNav({ item, view, refName }: { item: SnapshotItem; view: CommitsV
   if (since)
     return (
       <>
-        <span className="subj" title="Para comentar, en «Todos los commits».">
+        <span className="subj" title="Un clic en el número de una línea la comenta.">
           {since.length === 1 ? '1 commit' : `${since.length} commits`}
         </span>
         <span className="cmt-end">{back}</span>
@@ -112,6 +113,12 @@ export function CommitFiles({ item, view, refName }: { item: SnapshotItem; view:
   const q = useCommitFiles(item.id, refName);
   const files = (q.data ?? []).map(asDraft);
   const range = rangeCommits(view, refName);
+  // Up to the PR's last commit, its lines are the PR's: commenting on one goes to it there.
+  const toHead = range?.at(-1)?.sha === view.commits.at(-1)?.sha;
+  const comment = (path: string, line: number) => {
+    commentLine(item.id, path, line);
+    chooseCommit(item.id, null);
+  };
 
   return (
     <DraftFiles
@@ -127,6 +134,7 @@ export function CommitFiles({ item, view, refName }: { item: SnapshotItem; view:
             : 'El commit no cambia ningún archivo.'
       }
       files={files}
+      {...(range && toHead ? { onLine: comment } : {})}
       tool={
         <div className="cmt-nav">
           <CommitPicker item={item.id} repo={item.repo} />

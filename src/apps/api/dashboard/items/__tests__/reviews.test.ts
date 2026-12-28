@@ -99,7 +99,7 @@ describe('commits since a review', () => {
     const asked = (sha: string) =>
       read([pr(1, { asked: [{ name: 'ana', at: ago(0) }], said: said('commented', sha, 'ana') }, { headRefOid: 'nuevo' })]).asked[0];
 
-    expect(asked('viejo')).toMatchObject({ again: true, moved: true });
+    expect(asked('viejo')).toMatchObject({ again: true, moved: 'viejo..nuevo' });
     expect(asked('nuevo')?.moved).toBeUndefined();
   });
 });

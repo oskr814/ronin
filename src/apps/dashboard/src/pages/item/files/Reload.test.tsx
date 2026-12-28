@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Snapshot } from '@apps/dashboard/src/api.js';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetShell, showPage } from '@apps/dashboard/src/test-shell.js';
@@ -87,9 +88,16 @@ const PR = detail({
   }),
 });
 const ID = 'acme/tienda#50';
-function show() {
-  const read = itemRead({ item: { id: ID, number: 50, kind: 'pr' }, detail: PR, doc: 'files', me: 'carla-dev' });
-  showPage(<Item id={read.id} />, { snap: read.snap, data: read.data });
+// `reviewed`: the commit of the person's last review.
+function show({ reviews = null, reviewed }: { reviews?: Snapshot['reviews']; reviewed?: string } = {}) {
+  const reviewers = reviewed ? [{ name: 'Carla-dev', state: 'waiting' as const, sha: reviewed }] : [];
+  const read = itemRead({
+    item: { id: ID, number: 50, kind: 'pr' },
+    detail: { ...PR, pr: { ...PR.pr!, reviewers } },
+    doc: 'files',
+    me: 'carla-dev',
+  });
+  showPage(<Item id={read.id} />, { snap: { ...read.snap, reviews }, data: read.data });
 }
 // A push to the PR while Archivos is shown, and the page reading it again (the bus, its 30 s).
 async function push() {
@@ -136,7 +144,34 @@ describe('Archivos when commits arrive (#955)', () => {
     expect(items).toEqual(['Todos los commits', 'Desde tu última visita', 'Ordenar la lista', 'Empezar']);
     expect(await screen.findByText('Desde tu última visita · 1')).toBeTruthy();
     await waitFor(() => expect(asked).toEqual([`${H0}..${H1}`]));
-    expect(screen.getByText('1 commit', { selector: '.subj' }).getAttribute('title')).toBe('Para comentar, en «Todos los commits».');
+    expect(screen.getByText('1 commit', { selector: '.subj' }).getAttribute('title')).toBe('Un clic en el número de una línea la comenta.');
+  });
+
+  it('offers what came since their last review, and commenting a line of it in the whole pull request', async () => {
+    // Arrange
+    visits[H1] = { since: H0, unviewed: [] };
+    show({ reviews: { asked: [], own: [], repos: [] }, reviewed: H0 });
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: /Todos los commits/ }));
+    const items = screen.getAllByRole('menuitemradio').map((b) => b.querySelector('b')!.textContent);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Desde tu última review/ }));
+    const chosen = await screen.findByText('Desde tu última review · 1');
+    fireEvent.click((await screen.findAllByTitle('Comentar esta línea'))[0]!);
+
+    // Assert
+    expect(chosen).toBeTruthy();
+    expect(items).toEqual(['Todos los commits', 'Desde tu última review', 'Ordenar la lista', 'Empezar']);
+    expect(await screen.findByRole('button', { name: /Todos los commits/ })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector('.fcard textarea')).toBeTruthy());
+  });
+
+  it('says nothing of their last review with Reviews turned off', async () => {
+    show({ reviews: null, reviewed: H0 });
+
+    fireEvent.click(await screen.findByRole('button', { name: /Todos los commits/ }));
+
+    expect(screen.queryByRole('menuitemradio', { name: /última review/ })).toBeNull();
   });
 
   it('offers no «Desde tu última visita» without commits since', async () => {

@@ -68,10 +68,10 @@ interface Row {
 export interface AskedReview extends Row {
   author: string;
   files: number;
-  // They had already reviewed it, and were asked again; `moved`, with other
-  // commits since that review.
+  // They had already reviewed it, and were asked again; `moved`, the commits
+  // since that review (<from>..<to>), if there are.
   again?: true;
-  moved?: true;
+  moved?: string;
 }
 
 export interface OwnReview extends Row {
@@ -122,7 +122,7 @@ function askedOf(login: string, repo: string, pr: Reviewed): AskedReview[] {
   if (!ask) return [];
 
   const mine = pr.review.said.find((s) => sameLogin(s.name, login));
-  const again = mine ? { again: true as const, ...(movedSince(pr, mine) ? { moved: true as const } : {}) } : {};
+  const again = mine ? { again: true as const, ...(movedSince(pr, mine) ? { moved: `${mine.sha}..${pr.headRefOid}` } : {}) } : {};
 
   return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...again }];
 }

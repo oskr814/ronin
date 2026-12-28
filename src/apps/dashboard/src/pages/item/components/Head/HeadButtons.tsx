@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { useSession, useShellVersion, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { deciding } from '@apps/dashboard/src/pages/item/Decide.js';
-import type { ItemPage } from '@apps/dashboard/src/pages/item/model.js';
+import { sameLogin, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { reviewLabel } from '@apps/dashboard/src/pages/item/Review.js';
+import { othersAsked } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { ActionsMenu } from '../Actions/ActionsMenu.js';
 import type { HeadAction } from './next.js';
 
@@ -14,7 +15,8 @@ import type { HeadAction } from './next.js';
 export function useOwnActions(v: ItemPage | null): HeadAction[] {
   const w = useWords()(v?.item.repo ?? '');
   const session = useSession();
-  const { install } = useSnapshot();
+  const snap = useSnapshot();
+  const { install } = snap;
   if (!v) return [];
   const own: HeadAction[] = [];
   const pending = v.files.pending.length;
@@ -25,6 +27,11 @@ export function useOwnActions(v: ItemPage | null): HeadAction[] {
       label: pending ? `Terminar revisión (${pending})` : reviewLabel(v, w),
       help: pending ? 'Manda tus comentarios, con tu decisión.' : 'Con un resumen y, si quieres, tu decisión.',
     });
+
+  // Theirs already sent: on to the one that has waited the longest.
+  const mine = v.detail?.data?.pr?.reviewers?.find((r) => !r.team && sameLogin(r.name, session.me))?.state;
+  const following = mine === 'approved' || mine === 'changes' ? othersAsked(snap, v.item.id)[0] : undefined;
+  if (following && !pending) own.push({ id: 'next-review', label: 'Siguiente review', help: following.title });
 
   // Where it only takes what's delegated, Delegar brings the issue in by
   // itself: importing it first is for one whose pull request is already open.
@@ -84,11 +91,12 @@ export function HeadButtons({
   );
 }
 
-// Which page action a review's or an import's button asks for.
-export function usePageAction(open: { review: () => void; bringIn: () => void }) {
+// Which page action a review's, the next one's or an import's button asks for.
+export function usePageAction(open: { review: () => void; bringIn: () => void; nextReview: () => void }) {
   return (id: string): boolean => {
     if (id === 'review' || id === 'start-review') open.review();
     else if (id === 'import') open.bringIn();
+    else if (id === 'next-review') open.nextReview();
     else return false;
 
     return true;

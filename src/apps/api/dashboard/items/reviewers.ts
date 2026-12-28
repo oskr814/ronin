@@ -13,18 +13,20 @@ const ORDER: Reviewer['state'][] = ['changes', 'waiting', 'approved', 'commented
 interface Read {
   author: string;
   decisions: NonNullable<Discussion['decisions']>;
-  // Who sent a review of any kind.
-  wrote: string[];
+  // Who sent a review of any kind and of which commit, the oldest first.
+  wrote: Array<{ name: string; sha?: string }>;
   requested: ChangeDiscussion['requested'];
 }
 
 export function reviewersOf({ author, decisions, wrote, requested }: Read): Reviewer[] {
   const found = new Map<string, Reviewer>();
+  const last = new Map(wrote.flatMap((w) => (w.sha ? [[w.name.toLowerCase(), w.sha] as const] : [])));
   const put = (name: string, state: Reviewer['state']) => {
-    if (name && !sameLogin(name, author)) found.set(name.toLowerCase(), { name, state });
+    if (name && !sameLogin(name, author))
+      found.set(name.toLowerCase(), { name, state, ...(last.has(name.toLowerCase()) ? { sha: last.get(name.toLowerCase())! } : {}) });
   };
 
-  for (const name of wrote) put(name, 'commented');
+  for (const { name } of wrote) put(name, 'commented');
   for (const d of decisions) put(d.author, DECIDED[d.state]);
   for (const person of requested.people) if (person.login) put(person.login, 'waiting');
   const teams = requested.teams.map((name): Reviewer => ({ name, state: 'waiting', team: true }));

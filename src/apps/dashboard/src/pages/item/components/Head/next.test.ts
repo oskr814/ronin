@@ -33,6 +33,14 @@ describe("the head's next step", () => {
     expect(shown).toEqual({ next: 'approve', rest: ['request-changes', 'merge', 'refresh'] });
   });
 
+  it('is the next review once theirs was sent, with merging in Acciones', () => {
+    const following: HeadAction = { id: 'next-review', label: 'Siguiente review', help: '' };
+
+    const shown = of(page(['approve', 'merge', 'refresh']), { own: [following] });
+
+    expect(shown).toEqual({ next: 'Siguiente review', rest: ['approve', 'merge', 'refresh'] });
+  });
+
   it("leaves what is asked in the chat or on the preview's chip out of Acciones", () => {
     // Arrange
     const upToDate = action('resolve-conflicts', { primary: false });

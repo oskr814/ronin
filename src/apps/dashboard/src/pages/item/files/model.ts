@@ -176,6 +176,20 @@ export function takeJump(key: string) {
   return to;
 }
 
+// A line to comment on, picked where the PR isn't whole (what came since the
+// last review): shown in the whole PR, with the composer open on it.
+let writing: { key: string; path: string; line: number } | null = null;
+export function commentLine(key: string, path: string, line: number): void {
+  goFile(key, path, { line });
+  writing = { key, path, line };
+}
+export function takeWriting(key: string) {
+  const at = writing?.key === key ? writing : null;
+  if (at) writing = null;
+
+  return at;
+}
+
 // A thread as a new issue (#458): its first comment's first line as the
 // title, the conversation quoted, and where it came from. A mention in it
 // goes in backticks: quoting it shouldn't ping anyone again, nor ask ronin.

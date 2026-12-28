@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { reviewed, showDoc, unreviewed, useSession, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { S } from '@apps/dashboard/src/shell/state.js';
+import { leftText } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
 import { addPending, dropPending } from '@apps/dashboard/src/shell/pending.js';
 import { goFile } from './files/model.js';
@@ -104,7 +106,7 @@ export function useReview(v: ItemPage | null) {
         }),
       )) as { url?: string; fix?: unknown; autoMerge?: unknown };
       shell.toast(
-        `${sentSaid[s.event]}${sent.fix ? '; ya está pedido atender los comentarios' : ''}${sent.autoMerge ? ' y pediste el auto-merge' : ''}.`,
+        `${sentSaid[s.event]}${sent.fix ? '; ya está pedido atender los comentarios' : ''}${sent.autoMerge ? ' y pediste el auto-merge' : ''}.${decision ? leftText(S.snap, id) : ''}`,
         sent.url,
       );
       // It comes back as a review, not a comment: the note goes once the item is read again.

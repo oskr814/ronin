@@ -93,7 +93,14 @@ export function prDocOf(change: ExternalChange, approval: Approval, talk: Change
     // The body, as GitHub shows it: without the markers around its text.
     reviews: all.filter((r) => reviewSaysSomething(r.body, r.state)).map((r) => ({ ...r, body: visibleMarkdown(r.body) })),
     decisions,
-    reviewers: reviewersOf({ author, decisions, wrote: all.map((r) => r.author), requested }),
+    reviewers: reviewersOf({
+      author,
+      decisions,
+      wrote: [...talk.reviews]
+        .sort((a, b) => a.at.getTime() - b.at.getTime())
+        .map((r) => ({ name: r.author?.login ?? '', ...(r.commitSha ? { sha: r.commitSha } : {}) })),
+      requested,
+    }),
     checks: checkViews(change),
     reviewDecision: approval.decision ? DECISIONS[approval.decision] : '',
     ...(approval.stale ? { staleApproval: true } : {}),

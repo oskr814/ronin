@@ -101,6 +101,7 @@ export function DraftFiles({
   band,
   none,
   annotate,
+  onLine,
 }: {
   item: SnapshotItem;
   anchor: string;
@@ -114,6 +115,8 @@ export function DraftFiles({
   none?: ReactNode;
   // A spec's draft (#772): comments to ronin on its files, sent together to its conversation.
   annotate?: { session: string };
+  // A line picked to comment on, where that's done elsewhere.
+  onLine?: (path: string, line: number) => void;
 }) {
   const [tree, setTree] = useTree();
   const [mode, setMode] = useState<'unified' | 'split'>('unified');
@@ -159,6 +162,7 @@ export function DraftFiles({
     deletePending: async () => {},
     showMore: async () => {},
     suggest: () => {},
+    ...(onLine ? { onLine } : {}),
     ...(annotate
       ? {
           onLine: (path: string, line: number, text: string, at: HTMLElement) =>
