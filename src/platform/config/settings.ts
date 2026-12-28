@@ -52,6 +52,7 @@ export const SETTINGS: SettingDef[] = [
   // Each is a process of the agent that stays up between messages (#1079).
   int('chat.maxLive', ['chatMaxLive'], 6, 1, 20),
   { key: 'metrics.enabled', path: ['metricsEnabled'], type: 'bool', default: false },
+  { key: 'reviews.enabled', path: ['reviewsEnabled'], type: 'bool', default: false },
   { key: 'requests.inDashboard', path: ['requestsInDashboard'], type: 'bool', default: false },
   // The team's clock; its key is from when only the explorations used it (#961).
   { key: 'explore.timezone', path: ['timezone'], type: 'text', default: 'America/Tegucigalpa', check: validTimezone },

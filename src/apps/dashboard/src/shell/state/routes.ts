@@ -45,7 +45,7 @@ export function openPortalPath(): boolean {
   else if (r) openMeeting(Number(r));
   else if (proj) openProject(`project:${proj}`);
   else if (location.pathname === '/reuniones') openMeetings();
-  else if (location.pathname === '/reviews') openReviews();
+  else if (location.pathname === '/reviews' && S.snap!.reviews) openReviews();
   else if (n) openRequest(Number(n));
   else if (location.pathname === '/pedidos') openRequests();
   else if (location.pathname === '/portal' && S.snap!.portalAdmin) openSettings('usuarios', null, 'portal');

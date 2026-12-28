@@ -21,8 +21,8 @@ function useSetValue() {
       if (Number.isNaN(value)) throw new Error('Tiene que ser un número entero.');
       const { setting } = (await ok(client.api.settings.values.$post({ json: { key, value } }))) as { setting: Setting };
       queryClient.setQueryData<Page>(['settings'], (d) => d && { ...d, valores: d.valores.map((s) => (s.key === key ? setting : s)) });
-      // The snapshot says whether the dashboard has Métricas.
-      if (key === 'metrics.enabled') void refresh();
+      // The snapshot says whether the dashboard has them.
+      if (key === 'metrics.enabled' || key === 'reviews.enabled') void refresh();
       // The accounts say whether the role Pedidos can be given.
       if (key === 'requests.inDashboard') void queryClient.invalidateQueries({ queryKey: ['portal-admin'] });
       shell.toast(value === null ? `${named[key]?.[0] ?? key}: vuelve al de por defecto (${word(setting.value)}).` : 'Guardado. Vale desde ahora.');
@@ -123,6 +123,7 @@ export function General({ d }: { d: Page }) {
       <Sec title="Chat">{row('chat.maxLive')}</Sec>
       <Sec title="Experimental" lead="En prueba: puede cambiar o desaparecer en una versión próxima.">
         {row('metrics.enabled')}
+        {row('reviews.enabled')}
         {onePerson ? null : row('requests.inDashboard')}
       </Sec>
     </>

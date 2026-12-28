@@ -86,6 +86,7 @@ const SNAP = {
   items: ITEMS,
   despliegues: true,
   metrics: true,
+  reviews: { asked: [], own: [], repos: [] },
   previews: [],
   github: [
     { repo: 'acme/tienda', fetchedAt: iso(1) },
@@ -258,6 +259,18 @@ describe('the shell, in React', () => {
     snap = { ...SNAP, access: { admin: false, repos: [{ repo: 'acme/tienda', role: 'todo' }] }, despliegues: false, metrics: false };
     await open('/metricas');
     expect(page()).toBe('lost');
+  });
+
+  it('has no Reviews until it is turned on, its address either', async () => {
+    // Arrange
+    snap = { ...SNAP, reviews: null };
+
+    // Act
+    await open('/reviews');
+
+    // Assert
+    expect(page()).toBe('lost');
+    expect(document.querySelector('[data-reviews]')).toBeNull();
   });
 
   it('has no Métricas until it is turned on, its address either', async () => {

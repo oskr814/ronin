@@ -14,6 +14,7 @@ import { REFRESH, specIssueOf } from '../actions/list.js';
 import { lastSessionOf } from '@domains/spec/store.js';
 import { refIssue, refNumbers } from '../detail.js';
 import { personOf } from '../files.js';
+import { withSince } from '../reviewers.js';
 import type { ActionView, ItemRef } from '../types.js';
 import { repoAppPaths } from '@domains/runtime/manifest.js';
 import { workOfChange } from '../works.js';
@@ -149,6 +150,8 @@ export async function detail(access: Access, id: string, login: string) {
   const work =
     ref.kind === 'work' && !ref.pending ? [openWorkKey({ connectionId: ref.tracker.connectionId, externalId: ref.tracker.id, repo, item: ref.id })] : [];
   touchViewing(getDb(), [...refNumbers(ref).map((n) => `${repo}#${n}`), ...work]);
+  const pr = ctx.detail.pr;
+
   return {
     ref: ctx.ref,
     // Its repo, from the model: a tracker's issue opened by its id doesn't say it.
@@ -156,6 +159,7 @@ export async function detail(access: Access, id: string, login: string) {
     ronin: config.githubLogin,
     roninBot: !(await roninIsPerson(getDb(), config.githubLogin)),
     ...ctx.detail,
+    ...(pr ? { pr: withSince(pr, ctx.gh?.prs.find((p) => p.number === pr.number)?.review) } : {}),
     linked: linkedOf(ctx),
     // Each one with where the page draws it: the head, the menu or a thread (#1081).
     actions: await actionsOf(ctx, { login, access }),

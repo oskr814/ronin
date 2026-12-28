@@ -10,6 +10,8 @@ export function Reviews() {
   const { reviews } = useSnapshot();
   const words = useCommonWords().change;
   const now = useNow();
+  if (!reviews) return null;
+
   const { asked, own } = reviews;
   const late = lateText(asked, now);
 

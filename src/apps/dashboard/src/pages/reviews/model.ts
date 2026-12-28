@@ -1,6 +1,6 @@
 import type { Snapshot } from '@apps/dashboard/src/api.js';
 
-export type Reviews = Snapshot['reviews'];
+export type Reviews = NonNullable<Snapshot['reviews']>;
 export type AskedReview = Reviews['asked'][number];
 export type OwnReview = Reviews['own'][number];
 export type RepoReviews = Reviews['repos'][number];

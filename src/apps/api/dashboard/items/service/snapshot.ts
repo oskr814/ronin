@@ -197,11 +197,13 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
     // The repos whose agents wait for their account's quota, and until when (#508).
     quotaWaits: entries.flatMap((entry) => quotaWaitsOf(entry, agents.get(entry.productRepo) ?? [], quotas)),
     items,
-    // The reviews asked of them, and whom their pull requests wait for.
-    reviews: reviewsOf(
-      login,
-      github.flatMap((gh) => (gh ? [{ repo: gh.repo, prs: gh.prs }] : [])),
-    ),
+    // The reviews asked of them, and whom their pull requests wait for. Experimental (Ajustes → General).
+    reviews: config.reviewsEnabled
+      ? reviewsOf(
+          login,
+          github.flatMap((gh) => (gh ? [{ repo: gh.repo, prs: gh.prs }] : [])),
+        )
+      : null,
     // The trackers' projects it shows, with their issues (#954).
     projects: await listedViews(repos, login),
     // Whether it can deploy (#158): an admin, with a repo that has deploy.

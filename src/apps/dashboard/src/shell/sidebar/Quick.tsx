@@ -47,7 +47,7 @@ export function quickEntries(): QuickEntry[] {
       count: snap.runner.queue.length,
       filters: true,
     },
-    snap.repos.length > 0 && {
+    Boolean(snap.reviews) && {
       name: 'Reviews',
       icon: icon(<path d="m5 12 5 5L19 7" />),
       data: { 'data-reviews': 'true' },

@@ -80,6 +80,7 @@ describe('values', () => {
       'tick.concurrency',
       'chat.maxLive',
       'metrics.enabled',
+      'reviews.enabled',
       'requests.inDashboard',
       'explore.timezone',
       'preview.prepareData',

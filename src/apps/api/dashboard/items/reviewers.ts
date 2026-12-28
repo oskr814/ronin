@@ -1,6 +1,6 @@
 import { sameLogin } from '@platform/integrations/contract/login.js';
 import type { ChangeDiscussion } from '@platform/integrations/contract/code-review.js';
-import type { Discussion, Reviewer } from './types.js';
+import type { Discussion, PrReview, Reviewer } from './types.js';
 
 // Where each reviewer of a PR stands, for its card on the page: who asked
 // for changes, whose review it waits for, who approved it and who only
@@ -33,6 +33,22 @@ export function reviewersOf({ author, decisions, wrote, requested }: Read): Revi
 }
 
 const inOrder = (reviewers: Reviewer[]) => [...reviewers].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+
+// Since when it waits for each one, from the list of open pull requests: the
+// page's own read doesn't say it.
+export function withSince<P extends Pick<Discussion, 'reviewers'>>(pr: P, listed: PrReview | undefined): P {
+  if (!listed || !pr.reviewers) return pr;
+
+  const at = (r: Reviewer) => (r.state === 'waiting' && !r.team ? listed.asked.find((a) => a.name !== null && sameLogin(a.name, r.name))?.at : null);
+
+  return {
+    ...pr,
+    reviewers: pr.reviewers.map((r) => {
+      const since = at(r);
+      return since ? { ...r, since } : r;
+    }),
+  };
+}
 
 // Someone's review just decided, before it's read again.
 export function withReviewer(reviewers: Reviewer[] | undefined, name: string, state: Reviewer['state']): Reviewer[] {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
 import { prReviewOf, reviewAfter, reviewsOf } from '../reviews.js';
-import type { OpenPr, PrReview } from '../types.js';
+import { withSince } from '../reviewers.js';
+import type { OpenPr, PrReview, Reviewer } from '../types.js';
 
 const NOW = Date.parse('2026-12-20T12:00:00Z');
 const REPO = 'northwind/shoppingcart';
@@ -133,6 +134,32 @@ describe('what each repo has waiting', () => {
 
     expect([asked, own]).toEqual([[], []]);
     expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0 }]);
+  });
+});
+
+describe('since when a pull request waits for each reviewer', () => {
+  it('takes it from the list, only for whom it still waits for', () => {
+    const listed: PrReview = {
+      createdAt: ago(10),
+      files: 1,
+      said: [],
+      asked: [
+        { name: 'Luis', at: ago(2) },
+        { name: 'carla', at: ago(3) },
+        { name: 'eva', at: null },
+      ],
+    };
+    const reviewers: Reviewer[] = [
+      { name: 'carla', state: 'changes' },
+      { name: 'luis', state: 'waiting' },
+      { name: 'eva', state: 'waiting' },
+      { name: 'Plataforma', state: 'waiting', team: true },
+    ];
+
+    const { reviewers: told } = withSince({ reviewers }, listed);
+
+    expect(told?.map((r) => r.since)).toEqual([undefined, ago(2), undefined, undefined]);
+    expect(withSince({ reviewers }, undefined).reviewers).toBe(reviewers);
   });
 });
 

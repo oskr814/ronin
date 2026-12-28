@@ -79,6 +79,25 @@ describe("the card of a pull request's review", () => {
     expect(rows()).toHaveLength(13);
   });
 
+  it('says how long each review has been waited for', () => {
+    const hours = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
+    const waiting: Reviewer[] = [
+      { name: 'luis', state: 'waiting', since: hours(50) },
+      { name: 'carla', state: 'waiting', since: hours(3) },
+      { name: 'eva', state: 'waiting' },
+    ];
+    const { container } = show({ reviewers: waiting }, []);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver los checks y los revisores' }));
+
+    expect(container.querySelector('.rv-top time')?.textContent).toBe('hace 2d');
+    expect([...container.querySelectorAll('.rv-list li')].slice(0, 3).map((li) => li.querySelector('.m')?.textContent)).toEqual([
+      'Pendientehace 2d',
+      'Pendientehace 3h',
+      'Pendiente',
+    ]);
+  });
+
   it('asks again whoever asked for changes, in one click', async () => {
     show({ reviewDecision: 'CHANGES_REQUESTED', reviewers: changes });
 
