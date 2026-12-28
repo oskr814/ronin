@@ -13,7 +13,7 @@ let choices: Choices;
 const REVIEWS = (people: string[], loads: Record<string, number>): Snapshot['reviews'] => ({
   asked: [],
   own: [],
-  repos: [{ repo: item().repo, fresh: 0, day: 0, old: 0, people }],
+  repos: [{ repo: item().repo, fresh: 0, day: 0, old: 0, unasked: 0, drafts: 0, people }],
   loads,
 });
 
@@ -77,6 +77,22 @@ describe('asking for the first review', () => {
     fireEvent.click(await within(card).findByRole('button', { name: 'Pedir a luis y marta' }));
 
     await waitFor(() => expect(posted).toEqual([{ decision: 'reviewers', ask: ['luis', 'marta'], drop: [] }]));
+  });
+
+  it('proposes only the repository’s team, goes on with the rest of it, and finds others by their name', async () => {
+    choices = { knows: ['bruno', 'luis'], people: ['bruno', 'luis', 'marta'], teams: [], team: ['luis', 'eva', 'iris', 'marcos', 'marina', 'ana-dev'] };
+    const { card } = show([], REVIEWS(['carla'], { marcos: 2, eva: 1 }));
+    await within(card).findByRole('button', { name: 'Pedir a luis' });
+    const listed = () => [...card.querySelectorAll('.rp-found button .nm, .rp-found p')].map((e) => e.textContent);
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Buscar a otra persona o a un equipo' }));
+    const first = listed();
+    fireEvent.change(within(card).getByRole('searchbox'), { target: { value: 'mar' } });
+    await within(card).findByRole('button', { name: /marta/ });
+
+    expect(chips(card).map(([name]) => name)).toEqual(['luis', 'iris', 'marina']);
+    expect(first).toEqual(['eva', 'marcos']);
+    expect(listed()).toEqual(['marcos', 'Fuera del equipo', 'marta']);
   });
 
   it('asks a team too, and takes it back', async () => {

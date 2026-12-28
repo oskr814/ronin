@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { useSession, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { useSettled } from '@apps/dashboard/src/lib/useSettled.js';
 import { Avatar } from '@apps/dashboard/src/pages/item/model.js';
-import { asTeam, FULL, has, isTeam, loadOf, loadText, shown, useChoices } from './reviewer-picker.js';
+import { FULL, has, isTeam, loadOf, loadText, searched, shown, useChoices } from './reviewer-picker.js';
 
 // The reviewers to ask, on the review's card: the ones proposed as chips that
 // are pressed or not, each with how many reviews wait for them, and a search
-// for anybody else.
+// for more: the rest of the repository's team, and anybody else by their name.
 
 const TYPING_MS = 250;
 const STEPS = [1, 2, 3];
@@ -30,10 +30,13 @@ const Load = ({ n }: { n: number }) => (
 
 function Search({ item, names, onPick, onClose }: { item: string; names: string[]; onPick: (name: string) => void; onClose: () => void }) {
   const loads = useSnapshot().reviews?.loads ?? {};
+  const me = useSession().me ?? '';
   const [text, setText] = useState('');
   const asked = useSettled(text.trim(), TYPING_MS);
   const q = useChoices(item, asked, true);
-  const found = [...(q.data?.people ?? []), ...(q.data?.teams ?? []).map(asTeam)].filter((name) => !has(names, name));
+  const team = useChoices(item, '', true).data?.team;
+  // While it searches, what's left from the search before isn't said to match.
+  const found = searched({ text: asked, found: team && q.isPlaceholderData ? undefined : q.data, team, loads, not: names, me });
   const searching = q.isFetching || asked !== text.trim();
 
   useEffect(() => {
@@ -55,6 +58,14 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
     };
   }, [onClose]);
 
+  const row = (name: string) => (
+    <button key={name} type="button" title={isTeam(name) ? 'Un equipo' : loadText(loadOf(loads, name))} onClick={() => onPick(name)}>
+      <Face name={name} />
+      <span className="nm">{shown(name)}</span>
+      {isTeam(name) ? <span className="m">equipo</span> : <Load n={loadOf(loads, name)} />}
+    </button>
+  );
+
   return (
     <div className="rp-search" role="dialog" aria-label="Buscar revisores">
       <input
@@ -69,16 +80,18 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
         onChange={(e) => setText(e.target.value)}
       />
       <div className="rp-found">
-        {found.map((name) => (
-          <button key={name} type="button" title={isTeam(name) ? 'Un equipo' : loadText(loadOf(loads, name))} onClick={() => onPick(name)}>
-            <Face name={name} />
-            <span className="nm">{shown(name)}</span>
-            {isTeam(name) ? <span className="m">equipo</span> : <Load n={loadOf(loads, name)} />}
-          </button>
-        ))}
-        {!found.length && (
+        {found.names.map(row)}
+        {found.outside.length > 0 && <p className="m">Fuera del equipo</p>}
+        {found.outside.map(row)}
+        {!found.names.length && !found.outside.length && (
           <p className="m" role="status">
-            {q.error ? `No se pudo buscar: ${q.error.message}` : searching ? 'Buscando…' : 'Nadie más coincide.'}
+            {q.error
+              ? `No se pudo buscar: ${q.error.message}`
+              : searching
+                ? 'Buscando…'
+                : team && !asked
+                  ? 'No queda nadie del equipo.'
+                  : 'Nadie más coincide.'}
           </p>
         )}
       </div>

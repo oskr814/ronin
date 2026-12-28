@@ -23,7 +23,7 @@ const REVIEWS: ReviewsData = {
     { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
-  repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, busiest: { name: 'luis', count: 4 }, people: [] }],
+  repos: [{ repo: REPO, fresh: 2, day: 1, old: 3, unasked: 2, drafts: 1, busiest: { name: 'luis', count: 4 }, people: [] }],
   loads: {},
   overloaded: { name: 'luis', count: 4, oldest: `${REPO}#6` },
 };
@@ -56,7 +56,7 @@ describe('Reviews', () => {
   });
 
   it('leaves out the repos with nothing waiting past the first ones', () => {
-    const idle = Array.from({ length: 9 }, (_, i) => ({ repo: `northwind/r${i}`, fresh: 0, day: 0, old: 0, people: [] }));
+    const idle = Array.from({ length: 9 }, (_, i) => ({ repo: `northwind/r${i}`, fresh: 0, day: 0, old: 0, unasked: 0, drafts: 0, people: [] }));
 
     const { container } = show({ ...REVIEWS, repos: [...idle, ...REVIEWS.repos] });
 
@@ -64,8 +64,28 @@ describe('Reviews', () => {
     expect(shown).toEqual(['shoppingcart', 'r0', 'r1', 'r2', 'r3']);
   });
 
+  it('says how many are open, and of those how many nobody was asked to review', () => {
+    const { container } = show(REVIEWS);
+
+    expect(container.querySelector('.rr-row:not(.rr-head) .rr-total')?.textContent).toBe('6 abiertos');
+    expect(container.querySelector('.rr-rest')?.textContent).toBe('2 sin review pedida · 1 borrador');
+  });
+
+  it('adds up what the repos have without a review asked, and says each one’s on its total', () => {
+    const other = { repo: 'northwind/recetas', fresh: 4, day: 0, old: 0, unasked: 3, drafts: 1, people: [] };
+
+    const { container } = show({ ...REVIEWS, repos: [...REVIEWS.repos, other] });
+
+    expect(container.querySelector('.legend .rr-rest')?.textContent).toBe('5 sin review pedida · 2 borradores');
+    expect([...container.querySelectorAll('.rr-total')].map((e) => e.getAttribute('title'))).toEqual([
+      '2 sin review pedida · 1 borrador',
+      '3 sin review pedida · 1 borrador',
+    ]);
+  });
+
   it('says whom each of their own waits for', () => {
-    show(REVIEWS);
+    const { container } = show(REVIEWS);
+    const rows = [...container.querySelectorAll('.arow .s')].map((row) => row.textContent);
 
     for (const text of [
       'luis y sofia solicitaron cambios',
@@ -74,7 +94,7 @@ describe('Reviews', () => {
       'sin review pedida',
       'falta aprobar los commits nuevos',
     ])
-      expect(screen.getByText(new RegExp(text))).toBeTruthy();
+      expect(rows.filter((row) => row?.includes(text))).toHaveLength(1);
   });
 
   it('shows what each repo has waiting, and who has too many', () => {
@@ -82,7 +102,7 @@ describe('Reviews', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ver el más antiguo' }));
 
-    expect(container.querySelector('.rr-total')?.textContent).toBe('6 pull requests');
+    expect(container.querySelector('.rr-total')?.textContent).toBe('6 abiertos');
     expect(screen.getByRole('img', { name: 'nuevos: 2, más de 1 día: 1, más de 3 días: 3' })).toBeTruthy();
     expect(container.querySelector('.rr-busy')?.textContent).toContain('luis necesita atención: 4 en cola.');
     expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#6`);
@@ -95,7 +115,7 @@ describe('Reviews', () => {
   });
 
   it('says when there is nothing, without the card of the repos', () => {
-    const { container } = show({ asked: [], own: [], repos: [{ repo: REPO, fresh: 0, day: 0, old: 0, people: [] }], loads: {} });
+    const { container } = show({ asked: [], own: [], repos: [{ repo: REPO, fresh: 0, day: 0, old: 0, unasked: 0, drafts: 0, people: [] }], loads: {} });
 
     expect(container.querySelector('.lead')?.textContent).toBe('Ninguna review te espera.');
     expect(container.querySelector('.rr-card')).toBeNull();

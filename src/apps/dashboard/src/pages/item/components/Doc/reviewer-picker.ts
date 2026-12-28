@@ -12,6 +12,8 @@ export interface Choices {
   // The first ones that match what's searched.
   people: string[];
   teams: string[];
+  // Who reviews this repository (Ajustes → its page), if it has a team that can be read. Only without a search.
+  team?: string[];
 }
 
 // A team goes among the names as the server takes it.
@@ -30,15 +32,50 @@ const unique = (names: string[]) => names.filter((name, i) => names.findIndex((n
 
 export const loadOf = (loads: Record<string, number>, name: string) => Object.entries(loads).find(([n]) => same(n, name))?.[1] ?? 0;
 
+const leastFirst = (names: string[], loads: Record<string, number>) => [...names].sort((a, b) => loadOf(loads, a) - loadOf(loads, b));
+
+interface Proposing {
+  knows: string[];
+  reviewing: string[];
+  team?: string[] | undefined;
+  loads: Record<string, number>;
+  not: string[];
+}
+
 // Proposed without searching: who knows that code, and then who takes part in
 // the repository's reviews, the least loaded first. Never just anybody: in a
-// big organization that would be a stranger.
-export function proposed({ knows, reviewing, loads, not }: { knows: string[]; reviewing: string[]; loads: Record<string, number>; not: string[] }): string[] {
-  const byLoad = [...reviewing].sort((a, b) => loadOf(loads, a) - loadOf(loads, b));
+// big organization that would be a stranger. With a team, only its people.
+export function proposed({ knows, reviewing, team, loads, not }: Proposing): string[] {
+  const first = team ? knows.filter((name) => has(team, name)) : knows;
 
-  return unique([...knows, ...byLoad])
+  return unique([...first, ...leastFirst(team ?? reviewing, loads)])
     .filter((name) => !has(not, name))
     .slice(0, PROPOSED);
+}
+
+interface Searching {
+  text: string;
+  // What the server found, and the repository's team.
+  found: Choices | undefined;
+  team: string[] | undefined;
+  loads: Record<string, number>;
+  // The ones already there, and whoever asks.
+  not: string[];
+  me: string;
+}
+
+// What the search lists. With a team, its people until something is written;
+// then whoever matches, theirs first and the rest apart (`outside`).
+export function searched({ text, found, team, loads, not, me }: Searching): { names: string[]; outside: string[] } {
+  const left = (names: string[]) => unique(names).filter((name) => !has(not, name));
+  const people = found?.people ?? [];
+  const teams = (found?.teams ?? []).map(asTeam);
+  if (!team) return { names: left([...people, ...teams]), outside: [] };
+  if (!text) return { names: left(leastFirst(team, loads)).filter((name) => !same(name, me)), outside: [] };
+
+  const matching = team.filter((name) => name.toLowerCase().includes(text.toLowerCase()) || has(people, name));
+
+  return { names: left([...matching, ...teams]), outside: left(people.filter((name) => !has(team, name))) };
 }
 
 // Chosen from the start: who knows that code, unless they have too many.

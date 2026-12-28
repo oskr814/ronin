@@ -7456,6 +7456,10 @@ button.brow:hover {
 .rr-most {
   color: var(--muted);
 }
+.rr-card .rr-rest {
+  margin-left: auto;
+  color: var(--muted);
+}
 .rr-most b {
   color: var(--ink-2);
 }

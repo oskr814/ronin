@@ -201,9 +201,22 @@ describe('what each repo has waiting', () => {
 
     const { repos, overloaded, loads } = read(prs);
 
-    expect(repos).toEqual([{ repo: REPO, fresh: 1, day: 1, old: 2, busiest: { name: 'luis', count: 2 }, people: ['carla', 'luis'] }]);
+    expect(repos).toEqual([{ repo: REPO, fresh: 1, day: 1, old: 3, unasked: 2, drafts: 0, busiest: { name: 'luis', count: 2 }, people: ['carla', 'luis'] }]);
     expect(loads).toEqual({ luis: 2, carla: 1 });
     expect(overloaded).toBeUndefined();
+  });
+
+  it('counts every open one, saying which are drafts and which nobody was asked to review', () => {
+    const { repos } = read([
+      pr(1, { asked: [{ name: 'luis', at: ago(0.5) }] }),
+      pr(2),
+      pr(3, {}, { reviewDecision: 'REVIEW_REQUIRED' }),
+      pr(4, {}, { reviewDecision: 'APPROVED' }),
+      pr(5, { asked: [{ name: 'luis', at: ago(0.5) }] }, { isDraft: true }),
+    ]);
+
+    const { fresh, day, old, unasked, drafts, busiest } = repos[0]!;
+    expect([fresh + day + old, unasked, drafts, busiest?.count]).toEqual([5, 2, 1, 1]);
   });
 
   it('names who has too many, with the one that has waited the longest', () => {
@@ -218,7 +231,7 @@ describe('what each repo has waiting', () => {
     const { asked, own, repos } = read([old]);
 
     expect([asked, own]).toEqual([[], []]);
-    expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0, people: [] }]);
+    expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0, unasked: 0, drafts: 0, people: [] }]);
   });
 });
 
