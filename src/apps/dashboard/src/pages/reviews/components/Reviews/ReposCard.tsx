@@ -1,6 +1,6 @@
 import { useCommonWords, useRepoColor, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
-import { totalOf, type RepoReviews, type Reviews } from '../../model.js';
+import { totalOf, type RepoReviews, type Reviews } from '@apps/dashboard/src/pages/reviews/model.js';
 
 const AGES = [
   ['fresh', 'Nuevos', 'var(--ok)'],

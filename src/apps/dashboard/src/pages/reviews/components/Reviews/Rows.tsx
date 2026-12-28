@@ -4,7 +4,7 @@ import { repoShort } from '@apps/dashboard/src/lib/format.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { since } from '@ui/time.js';
-import { askedText, OWN, type AskedReview, type OwnReview } from '../../model.js';
+import { askedText, OWN, type AskedReview, type OwnReview } from '@apps/dashboard/src/pages/reviews/model.js';
 
 interface RowProps {
   r: AskedReview | OwnReview;
