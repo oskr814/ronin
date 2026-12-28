@@ -138,6 +138,14 @@ describe('listActions', () => {
     expect(actions.find((a) => a.id === 'preview-stop')?.help).toContain('pausada');
   });
 
+  it("doesn't offer the auto-merge on another person's, but turning it off", () => {
+    const theirs = { authorRef: { id: 'u-beto', login: 'beto-dev' } };
+    const listed = (autoMerge: boolean) => ids(listActions(PR_REF, gh(), { fetchedAt: '', pr: discussion(849, { ...theirs, autoMerge }) }, 'Oskr814'));
+
+    expect(listed(false)).not.toContain('auto-merge-on');
+    expect(listed(true)).toContain('auto-merge-off');
+  });
+
   it('offers to stop a preview that is up, and auto-merge off when the model has it on (#970)', () => {
     const actions = listActions(
       PR_REF,

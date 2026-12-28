@@ -230,6 +230,21 @@ describe('an item’s page', () => {
     });
   });
 
+  it("only approves another person's pull request: they merge it", async () => {
+    // Arrange
+    const { merges: _, ...approve } = headAction('approve');
+    show({ detail: detail({ actions: [approve] }) });
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: /^Aprobar/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Aprobar' });
+
+    // Assert
+    expect(dialog.querySelector('.dt')?.textContent).toContain('Lo mergea quien lo abrió.');
+    expect(dialog.textContent).not.toContain('auto-merge');
+    expect(screen.queryByRole('button', { name: 'Aprobar y mergear' })).toBeNull();
+  });
+
   describe("an issue's questions (#661)", () => {
     const issueQuestions = [
       { text: '¿Cuentan los pacientes?', options: ['Sí', 'No, solo el personal'] },

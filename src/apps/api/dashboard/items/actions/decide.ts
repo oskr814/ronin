@@ -1,5 +1,7 @@
 import type { MergeReadiness } from '@domains/develop/merge.js';
+import { config } from '@platform/config/config.js';
 import { sameIdentity, type IdentityRef } from '@platform/integrations/contract/common.js';
+import { sameLogin } from '@platform/integrations/contract/login.js';
 import { toAskAgain } from '../reviewers.js';
 import type { Discussion, ListedAction } from '../types.js';
 
@@ -24,6 +26,15 @@ export interface ActionPerson {
 }
 
 const isOwn = (pr: Discussion, person: ActionPerson) => sameIdentity(pr.authorRef ?? null, person.identity);
+
+// Opened by another person: merging it, now or with the auto-merge, is up to
+// them. ronin's own are anyone's who may act, and so is one whose author the
+// integration doesn't say (a deleted account): nobody else would merge it.
+export function isSomeoneElses(pr: Pick<Discussion, 'author' | 'authorRef'>, { identity, ronin }: Pick<ActionPerson, 'identity' | 'ronin'>): boolean {
+  if (!pr.authorRef || sameIdentity(pr.authorRef, identity)) return false;
+
+  return ronin ? !sameIdentity(pr.authorRef, ronin) : !sameLogin(pr.author, config.githubLogin);
+}
 
 // The integration doesn't let an author approve their own; where ronin
 // writes with their account, the approval stays in ronin (#658). It's worth
@@ -60,6 +71,7 @@ export function refusalOf(id: DecideId, pr: Discussion, person: ActionPerson, me
   if (id === 'approve' && isOwn(pr, person) && needsOther(pr, person)) return 'La rama base pide la aprobación de otra persona.';
   if (id === 'ask-again' && !toAskAgain(pr, person.identity?.login).length) return 'Nadie más pidió cambios en el pull request.';
   if (id === 'request-changes' && isOwn(pr, person)) return 'No puedes pedir cambios en tu propio pull request.';
+  if (id === 'merge' && isSomeoneElses(pr, person)) return 'El pull request es de otra persona: lo mergea quien lo abrió.';
   if (id === 'merge' && !merge?.ready) return merge?.why ?? 'Todavía no se sabe si el pull request está listo para mergear.';
 
   return null;
@@ -115,21 +127,24 @@ const ORDER: DecideId[] = [
   'reply-comment',
 ];
 
-// Approving asks ronin for the merge too, but for one that can't be merged.
-function helpOf(id: DecideId, pr: Discussion): string {
+// Approving asks ronin for the merge too, but for one that can't be merged or is another person's.
+function helpOf(id: DecideId, pr: Discussion, merges: boolean): string {
   const { help } = WRITTEN[id];
 
-  return id === 'approve' && pr.mergeable !== 'CONFLICTING' ? `${help} Se mergea cuando pasen los checks.` : help;
+  return id === 'approve' && merges && pr.mergeable !== 'CONFLICTING' ? `${help} Se mergea cuando pasen los checks.` : help;
 }
 
 // `preview` is empty: none of them is a command left as a comment.
 export function decideActions(pr: Discussion | undefined, person: ActionPerson, merge: MergeReadiness | null = null): ListedAction[] {
   if (!pr) return [];
 
+  const merges = !isSomeoneElses(pr, person);
+
   return ORDER.filter((id) => refusalOf(id, pr, person, merge) === null).map((id) => ({
     id,
     ...WRITTEN[id],
-    help: helpOf(id, pr),
+    help: helpOf(id, pr, merges),
+    ...(id === 'approve' && merges ? { merges } : {}),
     target: pr.number,
     preview: '',
   }));
