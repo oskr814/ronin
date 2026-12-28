@@ -4,12 +4,14 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Row } from '@apps/dashboard/src/pages/settings/parts.js';
 import type { CodexLogin } from '@apps/dashboard/src/pages/settings/model.js';
+import { PasteAddress } from './PasteAddress.js';
 
 // A Codex account's login from Ajustes (#1019): ronin runs `codex login
 // --device-auth` with the account's folder and shows its link and its code;
 // the person enters it in the browser, and the page asks how it's going
 // until codex ends. Not a change of Ajustes: the page isn't drawn again
-// while it waits (it would forget the code), only what it reads.
+// while it waits (it would forget the code), only what it reads. Without a
+// code, what the page asks for is the address the browser ended at.
 
 const POLL_MS = 2_000;
 
@@ -78,7 +80,12 @@ export function LoginRow({ login, workspace, onEnd }: { login: CodexLogin; works
     if (state.step === 'waiting') return;
 
     if (state.step === 'done') shell.toast(`Guardado: la cuenta ${account} de Codex queda conectada a ${workspace}.`);
-    else if (state.step === 'expired') shell.toast('El código venció sin que se ingresara. Se puede volver a intentar.');
+    else if (state.step === 'expired')
+      shell.toast(
+        state.method === 'browser'
+          ? 'El inicio de sesión venció sin terminarse. Se puede volver a intentar.'
+          : 'El código venció sin que se ingresara. Se puede volver a intentar.',
+      );
     else if (state.step === 'failed') shell.toast(`No se pudo iniciar sesión en Codex. ${state.error ?? ''}`.trim());
     void read().then(onEnd);
     // Once, when the login ends: the rest is what it ended with.
@@ -95,6 +102,8 @@ export function LoginRow({ login, workspace, onEnd }: { login: CodexLogin; works
       .then(() => shell.toast('Código copiado.'))
       .catch(() => shell.toast('No se pudo copiar el código.'));
 
+  const waiting = state.expiresAt ? <small className="m">Esperando… vence en {left(state.expiresAt, now)}</small> : null;
+
   return (
     <Row
       label={`Codex · ${account}`}
@@ -105,24 +114,28 @@ export function LoginRow({ login, workspace, onEnd }: { login: CodexLogin; works
         </button>
       }
       wide={
-        <>
-          <div>
-            Abre{' '}
-            <a href={state.url} target="_blank" rel="noreferrer">
-              {state.url?.replace(/^https?:\/\//, '')}
-            </a>
-            , inicia sesión con la cuenta de ChatGPT e ingresa este código:
-          </div>
-          <div className="cx-code">
-            <b className="mono" data-intcodexcode>
-              {state.code}
-            </b>
-            <button className="btn-s" onClick={copy}>
-              Copiar
-            </button>
-            {state.expiresAt ? <small className="m">Esperando… vence en {left(state.expiresAt, now)}</small> : null}
-          </div>
-        </>
+        state.method === 'browser' ? (
+          <PasteAddress login={state} waiting={waiting} onAnswer={setState} />
+        ) : (
+          <>
+            <div>
+              Abre{' '}
+              <a href={state.url} target="_blank" rel="noreferrer">
+                {state.url?.replace(/^https?:\/\//, '')}
+              </a>
+              , inicia sesión con la cuenta de ChatGPT e ingresa este código:
+            </div>
+            <div className="cx-code">
+              <b className="mono" data-intcodexcode>
+                {state.code}
+              </b>
+              <button className="btn-s" onClick={copy}>
+                Copiar
+              </button>
+              {waiting}
+            </div>
+          </>
+        )
       }
     />
   );
