@@ -5,10 +5,9 @@ import { MoreActions } from '@apps/dashboard/src/lib/MoreActions.js';
 
 // The decisions a dev can take: for a big one, seeing how big it is in the
 // chat first (#1467), its spec, doing it directly or not doing it;
-// otherwise deploying it, with a review, another way, or not doing it.
+// otherwise doing it, another way, or not doing it.
 export function Choices({
   big,
-  canDeploy,
   item,
   opens,
   asks,
@@ -16,7 +15,6 @@ export function Choices({
   who,
 }: {
   big: boolean;
-  canDeploy: boolean;
   item?: string | null;
   opens?: ReactNode;
   asks: string[];
@@ -69,13 +67,6 @@ export function Choices({
       <MoreActions
         start
         items={[
-          {
-            id: 'deploy',
-            label: 'Aprobar y desplegar',
-            help: canDeploy ? 'Va a producción sin que nadie revise el código.' : 'Hace falta el permiso para desplegar este repositorio.',
-            disabled: !canDeploy,
-            onPick: () => setOpen('deploy'),
-          },
           {
             id: 'redirect',
             label: 'Hacerlo de otra forma',

@@ -10,6 +10,7 @@ import { sameLogin } from '@platform/integrations/contract/login.js';
 import { codeOf, type RepoCode } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import type { OwnApproval } from '@platform/state/local-state.js';
+import { approvalOf, type Approval } from './approvals.js';
 import { isRoninBranch } from '@platform/git/ronin-branch.js';
 import { openChangeNumbers } from './open-changes.js';
 
@@ -42,11 +43,14 @@ const STATES = { open: 'OPEN', closed: 'CLOSED', merged: 'MERGED' } as const;
 const DECISIONS = { approved: 'APPROVED', changes_requested: 'CHANGES_REQUESTED', review_required: 'REVIEW_REQUIRED' } as const;
 
 // The change as the tick has always read a pull request.
-export function statusOfChange(change: ExternalChange, runsCi = true): PullRequestStatus {
+export function statusOfChange(change: ExternalChange, approval: Approval, runsCi = true): PullRequestStatus {
   return {
     number: change.number,
     state: STATES[change.state],
-    reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
+    reviewDecision: approval.decision ? DECISIONS[approval.decision] : '',
+    approvedAt: approval.at,
+    staleApproval: approval.stale,
+    standing: approval.standing ? DECISIONS[approval.standing] : '',
     ...checksOfChange(change, runsCi),
     mergeable: change.mergeable === true,
     headRefName: change.branch,
@@ -65,7 +69,7 @@ async function statusesOf(repo: RepoCode, changes: ExternalChange[]): Promise<Pu
   const bare = changes.some((c) => c.checks.every((check) => check.name.startsWith('ronin/')));
   const ci = bare && repo.code.runsCi ? await repo.code.runsCi(repo.project) : true;
 
-  return changes.map((c) => statusOfChange(c, ci));
+  return Promise.all(changes.map(async (c) => statusOfChange(c, await approvalOf(c), ci)));
 }
 
 export async function activeCode(): Promise<RepoCode> {
@@ -240,7 +244,8 @@ export async function retargetDependents(mergedBranch: string, newBase: string):
 // The gate is here, not only in the docs: nothing merges without a person's
 // approval, on the host or given in ronin (#658: one's own pull request in
 // personal mode, which GitHub doesn't let its author approve) on the head
-// it is on now. That one skips the base's rules when the repo asks for it
+// it is on now. The host's counts while it's of the code there is now
+// (approvals.ts), whether or not the host dismisses the old ones. ronin's skips the base's rules when the repo asks for it
 // (mergeAsAdmin), for a rule that wants an approval on the host. Merged with
 // the connection's own account, on the head the gate looked at; then what
 // was stacked on it goes to its base.
@@ -253,33 +258,19 @@ export async function mergeApprovedPr(number: number, approved: { here?: OwnAppr
   const repo = await activeCode();
   const ref = repo.change(number);
   const change = await repo.code.getChange(ref);
-  const decision = change.reviewDecision ?? (approved.as ? await decisionWithoutRule(number) : null);
+  const approval = await approvalOf(change);
+  const decision = approval.decision ?? (approved.as ? approval.standing : null);
   const here = decision !== 'changes_requested' && approved.here?.sha === change.headSha;
   if (decision !== 'approved' && !here) {
-    throw new Error(`no se mergea el pull request #${number}: su revisión dice "${decision ?? ''}", no está aprobado`);
+    throw new Error(
+      `no se mergea el pull request #${number}: su revisión dice "${decision ?? ''}", no está aprobado${approval.stale ? ' con los commits de ahora' : ''}`,
+    );
   }
 
   const overrideRules = here && decision !== 'approved' && approved.admin === true;
   const as = overrideRules ? null : (approved.as ?? null);
   await repo.code.merge(ref, as, { expectedHeadSha: approved.sha ?? change.headSha, ...(overrideRules ? { overrideRules } : {}) });
   await retargetDependents(change.branch, change.base);
-}
-
-// What the reviews say where the base has no rule about them, and the host
-// decides nothing: each person's latest verdict, a comment leaving it
-// standing and a dismissal taking it away. null without any.
-export async function decisionWithoutRule(number: number): Promise<'approved' | 'changes_requested' | null> {
-  const repo = await activeCode();
-  const { reviews } = await repo.code.discussion(repo.change(number));
-  const latest = new Map<string, string>();
-  for (const review of [...reviews].sort((a, b) => a.at.getTime() - b.at.getTime())) {
-    if (review.author && review.state !== 'commented') latest.set(review.author.id, review.state);
-  }
-
-  const standing = [...latest.values()];
-  if (standing.includes('changes_requested')) return 'changes_requested';
-
-  return standing.includes('approved') ? 'approved' : null;
 }
 
 // Whether the account is the connection's own: ronin's. Without an identity

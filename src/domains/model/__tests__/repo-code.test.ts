@@ -5,10 +5,11 @@ import { fakeRepo, type FakeRepo } from './fake-repo.js';
 const REPO = 'northwind/shoppingcart';
 const PERSON = { id: '7', login: 'ana' };
 
-const state = vi.hoisted(() => ({ repo: null as unknown, modelOpen: [] as number[] }));
+const state = vi.hoisted(() => ({ repo: null as unknown, modelOpen: [] as number[], sameCode: false }));
 vi.mock('@platform/integrations/registry/code-of.js', () => ({ codeOf: async () => state.repo }));
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: 'northwind/shoppingcart' }) }));
 vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'dev' } }));
+vi.mock('@platform/git/product-git.js', () => ({ sameCodeMoved: async () => state.sameCode }));
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('../open-changes.js', () => ({ openChangeNumbers: async () => state.modelOpen }));
 
@@ -20,6 +21,7 @@ beforeEach(() => {
   repo = fakeRepo(REPO);
   state.repo = repo;
   state.modelOpen = [];
+  state.sameCode = false;
   clearBranchNames();
 });
 
@@ -145,6 +147,63 @@ describe('the pull requests of the active repo', () => {
     expect(refused).toContain('no está aprobado');
     expect((await repo.code.getChange(below)).state).toBe('merged');
     expect((await repo.code.getChange(above)).base).toBe('main');
+  });
+
+  it('does not merge an approval of other code, by itself or for a person, until it is approved again', async () => {
+    // Arrange
+    repo.code.world.requireApprovals(repo.project, 'main', 1);
+    const ref = await repo.open({ branch: 'ronin/5/slice-1', number: 10 });
+    const ana = { id: 'u-ana', login: 'ana' };
+    await repo.code.review(ref, { verdict: 'approve', body: '' }, ana);
+    await repo.code.world.push(repo.project, 'ronin/5/slice-1');
+
+    // Act
+    const status = await code.readPrStatus(10);
+    const alone = await code.mergeApprovedPr(10).catch((error: Error) => error.message);
+    const asked = await code.mergeApprovedPr(10, { as: ana }).catch((error: Error) => error.message);
+    await repo.code.review(ref, { verdict: 'approve', body: '' }, ana);
+    await code.mergeApprovedPr(10);
+
+    // Assert
+    expect(status).toMatchObject({ reviewDecision: 'REVIEW_REQUIRED', staleApproval: true, approvedAt: null });
+    expect([alone, asked]).toEqual([expect.stringContaining('con los commits de ahora'), expect.stringContaining('con los commits de ahora')]);
+    expect((await repo.code.getChange(ref)).state).toBe('merged');
+  });
+
+  it('keeps the approval when it is the same code on a newer base', async () => {
+    // Arrange
+    repo.code.world.requireApprovals(repo.project, 'main', 1);
+    const ref = await repo.open({ branch: 'ronin/5/slice-1', number: 10 });
+    await repo.code.review(ref, { verdict: 'approve', body: '' }, { id: 'u-ana', login: 'ana' });
+    await repo.code.world.push(repo.project, 'ronin/5/slice-1');
+    state.sameCode = true;
+
+    // Act
+    const status = await code.readPrStatus(10);
+    await code.mergeApprovedPr(10);
+
+    // Assert
+    expect(status).toMatchObject({ reviewDecision: 'APPROVED', staleApproval: false });
+    expect((await repo.code.getChange(ref)).state).toBe('merged');
+  });
+
+  it('counts where the base has no rule only for whoever asks for the merge, and on its code', async () => {
+    // Arrange: the fake numbers its commits, and the test before left the first ones as the same code.
+    repo.code.world.push(repo.project, 'main');
+    const ref = await repo.open({ branch: 'ronin/5/slice-1', number: 10 });
+    const ana = { id: 'u-ana', login: 'ana' };
+    await repo.code.review(ref, { verdict: 'approve', body: '' }, ana);
+
+    // Act
+    const alone = await code.mergeApprovedPr(10).catch(() => 'no');
+    await repo.code.world.push(repo.project, 'ronin/5/slice-1');
+    const stale = await code.mergeApprovedPr(10, { as: ana }).catch(() => 'no');
+    await repo.code.review(ref, { verdict: 'approve', body: '' }, ana);
+    await code.mergeApprovedPr(10, { as: ana });
+
+    // Assert
+    expect([alone, stale]).toEqual(['no', 'no']);
+    expect((await repo.code.getChange(ref)).state).toBe('merged');
   });
 
   it('skips the base rules only when the repo asks for it on an approval given in ronin', async () => {

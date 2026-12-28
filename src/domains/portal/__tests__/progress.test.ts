@@ -7,8 +7,6 @@ import type { RequestProgress } from '../tracker.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
 import { autoMergeOf } from '@domains/model/pr-flags.js';
 import { FakeCode } from '@platform/integrations/fakes/code.js';
-import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { NOT_CONNECTED } from '@platform/integrations/registry/code-of.js';
 import { pr, repoCodeOf } from './fake-repo-code.js';
 
 // The portal is in the database (#831).
@@ -57,9 +55,8 @@ const requestWorkProgress = vi.fn(async (_db: unknown, work: { id: string }) => 
 vi.mock('../tracker.js', () => ({ requestWorkProgress: (...args: [unknown, { id: string }]) => requestWorkProgress(...args) }));
 
 const { closedReply, dropCloseNote, noteClosing } = await import('../close-note.js');
-const { DECLINED_REPLY, DEPLOY_READY_REPLY, DONE_REPLY, FIX_READY_REPLY, FIXED_REPLY, followedRepos, PR_READY_REPLY, RESOLVED_REPLY, syncRequestProgress } =
+const { DECLINED_REPLY, DONE_REPLY, FIX_READY_REPLY, FIXED_REPLY, followedRepos, PR_READY_REPLY, RESOLVED_REPLY, syncRequestProgress } =
   await import('../progress.js');
-const { seal } = await import('@platform/crypto/sealed.js');
 
 const REPO = 'northwind/shoppingcart';
 const workOf = (n: number) => ({
@@ -133,40 +130,15 @@ describe('a portal request, by its work in the model (#838)', () => {
     expect((await getRequest(n))?.pr).toBe(950);
   });
 
-  it('a dev chose to deploy it (#353): its PR is approved as them, once, and their token goes', async () => {
-    (config.dashboard as { sessionSecret: string }).sessionSecret = 's'.repeat(40);
-    const token = seal('gho_inventado', config.dashboard.sessionSecret, 'dev-decision');
-    const n = await approvedRequest({ devDecision: { kind: 'deploy', by: 'ana-dev', at: '', token } });
+  it('a request decided to deploy without a review waits for one all the same, and its sealed session goes', async () => {
+    const n = await approvedRequest({ devDecision: { kind: 'deploy', by: 'ana-dev', at: '', token: 'sellado' } });
     at(901, 'in_review', [{ pr: 950, state: 'open' }]);
 
     await syncRequestProgress();
 
     const r = (await getRequest(n))!;
-    expect(personIdentity).toHaveBeenCalledWith('ana-dev');
-    expect((await code.getChange(code.changeRef({ repo: REPO }, 950))).reviews).toEqual([
-      expect.objectContaining({ author: { id: 'id-ana-dev', login: 'ana-dev' }, state: 'approved', body: expect.stringContaining(`P-${n}`) }),
-    ]);
+    expect((await code.getChange(code.changeRef({ repo: REPO }, 950))).reviews).toEqual([]);
     expect(r.devDecision).toEqual({ kind: 'deploy', by: 'ana-dev', at: '' });
-    expect(r.events?.slice(0, 2)).toEqual([
-      { kind: 'pr', number: 950, at: expect.any(String) },
-      { kind: 'pr-approved', number: 950, by: 'ana-dev', ok: true, at: expect.any(String) },
-    ]);
-    expect(r.messages.at(-1)?.text).toBe(DEPLOY_READY_REPLY);
-    expect((sendMail.mock.calls[0] as unknown as [{ text: string }])[0].text).toContain('ana-dev eligió aprobarlo y desplegarlo');
-  });
-
-  it('deploying it when the dev can no longer write as themselves, the PR waits for an approval and the request says so', async () => {
-    (config.dashboard as { sessionSecret: string }).sessionSecret = 's'.repeat(40);
-    const token = seal('gho_revocado', config.dashboard.sessionSecret, 'dev-decision');
-    const n = await approvedRequest({ devDecision: { kind: 'deploy', by: 'ana-dev', at: '', token } });
-    at(901, 'in_review', [{ pr: 950, state: 'open' }]);
-    personIdentity.mockRejectedValueOnce(new IntegrationError('unauthorized', NOT_CONNECTED));
-
-    await syncRequestProgress();
-
-    const r = (await getRequest(n))!;
-    expect(r.devDecision?.token).toBeUndefined();
-    expect(r.events?.[1]).toMatchObject({ kind: 'pr-approved', ok: false });
     expect(r.messages.at(-1)?.text).toBe(PR_READY_REPLY);
   });
 

@@ -24,7 +24,22 @@ const review = (body: string, minute: number) => ({
   at: new Date(Date.UTC(2026, 9, 21, 14, minute)),
 });
 
+const NONE = { decision: null, standing: null, at: null, stale: false };
+
 describe('prDocOf', () => {
+  it('waits again for whoever approved other code than the one it has', () => {
+    const talk = {
+      comments: [],
+      threads: [],
+      requested: { people: [], teams: [] },
+      reviews: [{ ...review('', 0), author: { id: '7', login: 'eva' }, state: 'approved' }],
+    } as unknown as ChangeDiscussion;
+
+    const doc = prDocOf(change, { decision: 'review_required', standing: null, at: null, stale: true }, talk, null);
+
+    expect(doc).toMatchObject({ reviewDecision: 'REVIEW_REQUIRED', staleApproval: true, decisions: [], reviewers: [{ name: 'eva', state: 'waiting' }] });
+  });
+
   it('leaves out a review that is only an HTML comment, and keeps the words around the marker of another', () => {
     const talk = {
       comments: [],
@@ -33,7 +48,7 @@ describe('prDocOf', () => {
       reviews: [review('<!-- review-bot:full-review:abc -->', 0), review('LGTM! 🚀\n<!-- pipeline: https://example.com/job/1 -->', 1)],
     } as unknown as ChangeDiscussion;
 
-    const doc = prDocOf(change, talk, null);
+    const doc = prDocOf(change, NONE, talk, null);
 
     expect(doc.reviews).toEqual([{ author: 'review-bot', body: 'LGTM! 🚀', state: 'COMMENTED', submittedAt: '2026-10-21T14:01:00.000Z', id: 'review:1' }]);
   });
@@ -55,7 +70,7 @@ describe('prDocOf', () => {
     } as unknown as ChangeDiscussion;
 
     // Act
-    const doc = prDocOf({ ...change, author: { id: '1', login: 'ana' } }, talk, null);
+    const doc = prDocOf({ ...change, author: { id: '1', login: 'ana' } }, NONE, talk, null);
 
     // Assert
     expect(doc.checks).toEqual([{ name: 'ci', outcome: 'passed' }]);

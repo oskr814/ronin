@@ -88,6 +88,7 @@ export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: str
       : { tone: 'ok', icon: 'done', text: 'Aprobado' };
 
   if (doc.isDraft) return { tone: 'idle', icon: 'waiting', text: 'En borrador' };
+  if (doc.staleApproval) return { tone: 'warn', icon: 'waiting', text: 'Falta aprobar los commits nuevos' };
 
   const mine = waiting.some((r) => !r.team && r.name.toLowerCase() === me.toLowerCase());
   if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review' };

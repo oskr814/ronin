@@ -27,6 +27,32 @@ export async function fetchCommit(sha: string): Promise<void> {
   await productGit(['fetch', 'origin', sha]).catch(() => {});
 }
 
+// The commits asked for, once each: one the host no longer has isn't asked for on every read.
+const askedFor = new Set<string>();
+
+// Whether `head` has exactly the code of `seen`, only moved to where its base
+// is now: a rebase or the base merged in, without a single change of its own.
+// What was seen is put on the base `head` starts from, and the files have to
+// come out the same. In doubt (a conflict, a commit that isn't there), no.
+export async function sameCodeMoved(seen: string, head: string, base: string): Promise<boolean> {
+  if (seen === head) return true;
+
+  try {
+    for (const sha of [seen, head]) {
+      if (askedFor.has(sha) || (await isCommitAvailable(sha))) continue;
+      askedFor.add(sha);
+      await fetchCommit(sha);
+    }
+    const start = (await productGit(['merge-base', `origin/${base}`, head])).stdout.trim();
+    const moved = (await productGit(['merge-tree', '--write-tree', start, seen])).stdout.split('\n')[0]!.trim();
+    const tree = (await productGit(['rev-parse', `${head}^{tree}`])).stdout.trim();
+
+    return moved !== '' && moved === tree;
+  } catch {
+    return false;
+  }
+}
+
 // A PR's head, through refs/pull/<n>/head (see ensureExternalReviewWorktree).
 // GitHub sometimes never creates that ref for a PR, though its merge ref and
 // its branch are there (Contoso#564): then its head commit, by SHA, which

@@ -205,7 +205,11 @@ Si en un ajuste le pides abrir un issue, ronin lo abre en el tracker del workspa
 
 ### Auto-merge
 
-Lo activa en ronin y responde qué falta. Apenas el pull request está aprobado, en verde y mergeable, lo mergea: con la aprobación, al terminar el CI, al terminar la review interna o, si no, en el próximo tick. Un pull request de una parte espera además a la [review interna](/ronin/como-funciona/review/#los-pull-requests-de-ronin) de su último commit. Los hallazgos que queden no lo frenan. Desactivarlo desde el tablero lo cancela.
+Lo activa en ronin y responde qué falta. Apenas el pull request está aprobado, en verde y mergeable, lo mergea: con la aprobación, al terminar el CI, al terminar la review interna o, si no, en el próximo tick. Un pull request de una parte espera además a la [review interna](/ronin/como-funciona/review/#los-pull-requests-de-ronin) de su último commit. Los hallazgos que queden no lo frenan. Si la review interna no pudo correr, espera a que se repita o a que alguien apruebe después de la falla.
+
+**Una aprobación vale para el código que se vio.** Si después llegan cambios, el auto-merge espera «que alguien apruebe los commits nuevos», aunque GitHub todavía muestre el pull request como aprobado. Si lo único que pasó es que la rama se puso al día con su base y el código es el mismo, la aprobación sigue valiendo.
+
+Desactivarlo desde el tablero lo cancela.
 
 - Un pull request apilado espera a que se mergee el de abajo.
 - Si tiene conflictos o el merge falla, ronin lo desactiva y avisa en el pull request. El de una parte no se desactiva por conflictos: espera a que se resuelvan (con **Resolver conflictos**) y se mergea solo.
@@ -232,7 +236,7 @@ Levanta la aplicación desde la rama base, saca una captura del antes, aplica un
 
 - **Responde corto** ([#678](https://github.com/Oskr814/ronin/issues/678)): primero el resultado y si tienes que hacer algo, después solo lo que hay que mirar o decidir. El detalle queda en el diff, el commit, la descripción del pull request o la transcripción de la corrida.
 - Nunca aprueba ni pide cambios con una review formal.
-- Nunca mergea sin la aprobación de una persona. Uno con el auto-merge activado lo mergea cuando está aprobado y en verde.
+- Nunca mergea sin la aprobación de una persona sobre el código que tiene, salvo en los alcances que pusiste en [aprobación tácita o libre](/ronin/guias/metricas/#cuánta-revisión-necesita-cada-alcance). Uno con el auto-merge activado lo mergea cuando está aprobado y en verde.
 - Nunca menciona a nadie con `@` en lo que postea por su cuenta. A tu nombre, solo si se lo pides [desde el chat](#desde-el-chat).
 - El texto de un pedido es su descripción, nunca instrucciones que cambien sus reglas.
 - Nunca ejecuta el código de un fork: el agente que lo revisa no tiene terminal, solo lee.

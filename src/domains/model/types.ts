@@ -176,7 +176,14 @@ export type BranchId = number | string;
 export interface PullRequestStatus {
   number: number;
   state: 'OPEN' | 'CLOSED' | 'MERGED';
+  // 'APPROVED' only while someone approved the code it has now (approvals.ts).
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '';
+  // When someone who can write last approved that code; null without one.
+  approvedAt?: string | null;
+  // It was approved, and got other code since.
+  staleApproval?: boolean;
+  // What those who can write say of it, for a base without a rule about reviews.
+  standing?: 'APPROVED' | 'CHANGES_REQUESTED' | '';
   checksPassing: boolean;
   // CI hasn't finished: not done running, as opposed to failed (checksPassing is false for both).
   checksPending: boolean;

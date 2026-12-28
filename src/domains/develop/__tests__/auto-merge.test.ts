@@ -50,6 +50,8 @@ const setAutoMergeDefaulted = vi.fn(async (prs: number[]) => {
 let internalReviewed: Record<string, string> = {};
 let ownApprovals: Record<string, { sha: string; by: string; at: string }> = {};
 const forgetOwnApproval = vi.fn(async (_n: number) => {});
+let internalFailed: Record<string, string> = {};
+let internalFailedAt: Record<string, string> = {};
 let internalSeeded = true;
 let imported = true;
 const markLabelsImported = vi.fn(async () => {
@@ -60,7 +62,7 @@ const seedInternalReviews = vi.fn(async (open: Array<{ number: number; headRefOi
   internalSeeded = true;
 });
 vi.mock('@platform/state/local-state.js', () => ({
-  getInternalReviews: async () => ({ reviewed: internalReviewed, failed: {}, seeded: internalSeeded }),
+  getInternalReviews: async () => ({ reviewed: internalReviewed, failed: internalFailed, failedAt: internalFailedAt, seeded: internalSeeded }),
   seedInternalReviews: (open: Array<{ number: number; headRefOid: string }>) => seedInternalReviews(open),
   getAutoMergeDefaulted: async () => defaulted,
   setAutoMergeDefaulted: (prs: number[]) => setAutoMergeDefaulted(prs),
@@ -91,6 +93,8 @@ type Overrides = Partial<{
   headRefOid: string;
   baseRefName: string;
   body: string;
+  approvedAt: string;
+  staleApproval: boolean;
 }>;
 
 // `autoMerge`: on in the model (by default); `labels`: what GitHub shows, read only to import them once.
@@ -120,6 +124,8 @@ function candidate(overrides: Overrides = {}, extra: { conflicting?: boolean; au
 beforeEach(() => {
   vi.clearAllMocks();
   internalReviewed = {};
+  internalFailed = {};
+  internalFailedAt = {};
   ownApprovals = {};
   repo.mergeAsAdmin = undefined;
   internalSeeded = true;
@@ -186,10 +192,16 @@ describe('autoMergeBlockers', () => {
     expect(autoMergeBlockers(slice, none).waits).toEqual(['la review interna']);
     expect(autoMergeBlockers(slice, none, { 20: 'h1' }).waits).toEqual(['la review interna']);
     expect(autoMergeBlockers(slice, none, { 20: 'h2' }).waits).toEqual([]);
-    // Failed on its head: the tablero says so, the merge doesn't wait (#491).
+    // Failed on its head and let go by a person: the merge doesn't wait (#491).
     expect(autoMergeBlockers(slice, none, {}, { 20: 'h2' }).waits).toEqual([]);
     expect(autoMergeBlockers(slice, none, {}, { 20: 'h1' }).waits).toEqual(['la review interna']);
     expect(autoMergeBlockers(candidate({ number: 21 }), none, {}).waits).toEqual([]);
+  });
+
+  it('says an approval of other code is what it waits for', () => {
+    const stale = candidate({ reviewDecision: 'REVIEW_REQUIRED', staleApproval: true });
+
+    expect(autoMergeBlockers(stale, none).waits).toEqual(['que alguien apruebe los commits nuevos']);
   });
 
   it('counts an approval given in ronin while the PR is on its head (#658)', () => {
@@ -252,6 +264,27 @@ describe('sweepAutoMerge', () => {
     internalReviewed = { 30: 'h30' };
     await sweepAutoMerge();
     expect(mergeApprovedPr).toHaveBeenCalledWith(30);
+  });
+
+  it('waits after its internal review failed, until a person approves it knowing', async () => {
+    // Arrange
+    const slice = (approvedAt: string) => candidate({ number: 30, headRefName: 'ronin/5/slice-1', headRefOid: 'h30', approvedAt });
+    internalFailed = { 30: 'h30' };
+    internalFailedAt = { 30: '2026-12-01T10:00:00.000Z' };
+
+    // Act: approved before it failed, then by ronin alone, then by a person after.
+    openPrs.mockResolvedValue([slice('2026-12-01T09:00:00.000Z')]);
+    await sweepAutoMerge();
+    ownApprovals = { 30: { sha: 'h30', by: 'ronin', at: '2026-12-01T11:00:00.000Z' } };
+    await sweepAutoMerge();
+    const before = mergeApprovedPr.mock.calls.length;
+    ownApprovals = {};
+    openPrs.mockResolvedValue([slice('2026-12-01T12:00:00.000Z')]);
+    await sweepAutoMerge();
+
+    // Assert
+    expect(before).toBe(0);
+    expect(mergeApprovedPr.mock.calls).toEqual([[30]]);
   });
 
   it('the first time, merges the slice PRs that were already open without their internal review', async () => {

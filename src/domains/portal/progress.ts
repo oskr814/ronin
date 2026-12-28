@@ -3,13 +3,12 @@ import { noteMergedChange } from '../develop/autonomy/outcomes.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
-import { codeOf, personIdentity } from '@platform/integrations/registry/code-of.js';
+import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import { teamTo } from '@platform/notify/notifications.js';
 import { getUser } from '@domains/access/accounts.js';
 import { saveResolved } from '../knowledge/knowledge.js';
 import { closedReply, FOLLOWED } from './close-note.js';
-import { deciderToken, dropDeciderToken } from './dev-decision.js';
 import { closedMail, doneMail, teamPrMail } from './mail.js';
 import { sendPortalMails } from './notify.js';
 import { addEvent, addRoninMessage, issueName, listRequests, RONINS, updateRequest, type PortalRequest } from './requests.js';
@@ -23,9 +22,7 @@ import { requestWorkProgress } from './tracker.js';
 //     change is the PR ronin opened. It gets auto-merge (it merges
 //     once a dev approves it and CI is green, auto-merge.ts) and the team
 //     hears it waits for them; merged, the person hears it goes out in the
-//     next release. When the dev who decided chose to deploy it (#353),
-//     ronin approves it as them right away, with the account they connected.
-//     Closed without merging, it's forgotten: the next change is the one.
+//     next release. Closed without merging, it's forgotten: the next change is the one.
 //   - The team's (and an approved one the team closed without its PR): when
 //     the work ends, the person hears it was solved (done) or that the team
 //     decided not to do it for now (discarded).
@@ -36,8 +33,6 @@ import { requestWorkProgress } from './tracker.js';
 
 export const PR_READY_REPLY = 'Ya hice el cambio. Ahora una persona del equipo lo revisa antes de publicarlo; te aviso por correo cuando esté listo.';
 export const DONE_REPLY = '¡Listo! El cambio ya está hecho y sale en la próxima actualización de la aplicación.';
-export const DEPLOY_READY_REPLY = 'Ya hice el cambio. Sale apenas pasen las pruebas automáticas; te aviso por correo cuando esté listo.';
-export const FIX_DEPLOY_REPLY = 'Ya corregí el error. El arreglo sale apenas pasen las pruebas automáticas; te aviso por correo cuando esté listo.';
 export const FIX_READY_REPLY =
   'Ya corregí el error. Ahora una persona del equipo revisa el arreglo antes de publicarlo; te aviso por correo cuando esté listo.';
 export const FIXED_REPLY = '¡Listo! El error ya está corregido y el arreglo sale en la próxima actualización de la aplicación.';
@@ -105,51 +100,19 @@ async function noteMerged(request: PortalRequest, pr: number): Promise<void> {
   });
 }
 
-// The PR of a request a dev chose to deploy (#353), approved as them: then
-// auto-merge merges it on green CI. Null when nobody chose that; false when
-// they can't write anymore (their account was revoked or
-// disconnected): the PR waits for an approval like any other. The sealed
-// token says they decided it with their session; the approval goes through
-// the code integration as their account (personIdentity), and the token
-// goes either way.
-async function approveAsDecider(request: PortalRequest, pr: number): Promise<boolean | null> {
-  if (request.devDecision?.kind !== 'deploy') return null;
-  const token = deciderToken(request);
-  let ok = false;
-  if (token) {
-    try {
-      const repo = await codeOf(request.repo);
-      const as = await personIdentity(request.devDecision.by, repo);
-      await repo.code.review(
-        repo.change(pr),
-        { verdict: 'approve', body: `Aprobado desde el tablero al decidir el pedido P-${request.number} del portal (Aprobar y desplegar).` },
-        as,
-      );
-      ok = true;
-      log.info(`portal: el pull request #${pr} del pedido P-${request.number} quedó aprobado a nombre de ${request.devDecision.by}`);
-    } catch (error) {
-      log.error(`portal: no se pudo aprobar el pull request #${pr} a nombre de ${request.devDecision.by}`, error);
-    }
-  }
-
-  await dropDeciderToken(request.number);
-
-  return ok;
-}
-
 // The PR ronin opened for it: auto-merge on, the person and the team hear it.
 // Its link is read first: failing, nothing is done and the next pass tries again.
 async function opened(request: PortalRequest, pr: number): Promise<void> {
   const code = await codeOf(request.repo);
   const { url } = await code.code.getChange(code.change(pr));
   await turnOnAutoMerge(pr, null);
-  const approved = await approveAsDecider(request, pr);
   const updated = await updateRequest(request.number, (r) => {
     if (!unchanged(r, request)) return undefined;
     r.pr = pr;
     addEvent(r, { kind: 'pr', number: pr });
-    if (approved !== null) addEvent(r, { kind: 'pr-approved', number: pr, by: r.devDecision!.by, ok: approved });
-    addRoninMessage(r, approved ? (r.status === 'fixing' ? FIX_DEPLOY_REPLY : DEPLOY_READY_REPLY) : r.status === 'fixing' ? FIX_READY_REPLY : PR_READY_REPLY);
+    // The sealed session of who chose to deploy it, when that approved the PR as them.
+    if (r.devDecision) delete r.devDecision.token;
+    addRoninMessage(r, r.status === 'fixing' ? FIX_READY_REPLY : PR_READY_REPLY);
     return r;
   });
   if (!updated) return;

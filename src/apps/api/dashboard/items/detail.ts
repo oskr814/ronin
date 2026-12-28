@@ -286,7 +286,7 @@ export function addReviewDecision(pr: Discussion, author: string, state: 'APPROV
 
   const reviewers = withReviewer(pr.reviewers, author, state === 'APPROVED' ? 'approved' : 'changes');
 
-  return { ...pr, reviewDecision, decisions: [...others, { author, state }], reviewers };
+  return { ...pr, reviewDecision, staleApproval: false, decisions: [...others, { author, state }], reviewers };
 }
 
 // A comment just posted from the dashboard, on the pages that show `number`:

@@ -35,6 +35,10 @@ export function latestReviews<R extends Review>(reviews: R[]): Map<string, R> {
   return latest;
 }
 
+// The latest approval or request for changes of each person: here, everyone can write.
+export const verdictsOf = (change: StoredChange) =>
+  [...latestReviews(change.reviews.filter((r) => r.state !== 'commented')).values()].map(({ ref: _ref, ...r }) => r);
+
 export function listChanges(fake: FakeCode, project: ProjectRef, filter: ChangeFilter = {}): ListedChange[] {
   fake.failures.check('listChanges');
   const state = filter.state ?? 'open';

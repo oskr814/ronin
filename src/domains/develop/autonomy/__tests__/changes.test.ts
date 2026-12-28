@@ -183,7 +183,7 @@ describe('the autonomy of a work change', () => {
     expect(recordOwnApproval).not.toHaveBeenCalled();
   });
 
-  it('waits for the internal review of its head, or for it to say it did not run (#1450)', async () => {
+  it('waits for the internal review of its head, and leaves it to a person if it could not run', async () => {
     await level('free');
     reviews.reviewed = { 41: 'sha0' };
 
@@ -191,7 +191,9 @@ describe('the autonomy of a work change', () => {
     reviews.failed = { 41: 'sha1' };
     const ended = await step();
 
-    expect([reviewing, ended]).toEqual(['reviewing', 'approved']);
+    expect([reviewing, ended]).toEqual(['reviewing', 'fallback']);
+    expect(said()).toEqual([expect.stringContaining('Queda para revisión: la review interna no pudo correr.')]);
+    expect(recordOwnApproval).not.toHaveBeenCalled();
   });
 
   it('goes back to review with a bug its review could not fix, said once', async () => {

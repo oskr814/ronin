@@ -29,7 +29,7 @@ vi.mock('@platform/notify/notifier.js', () => ({ sendMail: (...args: unknown[]) 
 vi.mock('@platform/config/repos.js', () => ({ loadRepos: async () => [{ productRepo: 'acme/tienda' }] }));
 vi.mock('@platform/agents/repo-context.js', () => ({ withActiveRepo: async (_e: unknown, fn: () => Promise<unknown>) => fn() }));
 
-const { deciderToken, devDecide, parseDevDecision } = await import('../dev-decision.js');
+const { devDecide, parseDevDecision } = await import('../dev-decision.js');
 const { roundsSinceRedirect } = await import('../requests.js');
 
 async function waiting(over: Partial<PortalRequest> = {}): Promise<number> {
@@ -53,30 +53,30 @@ beforeEach(async () => {
 
 describe("a dev's decision on a request (#353)", () => {
   it('reads the decision, and asks for a reason only to decline it', () => {
-    expect(parseDevDecision({ decision: 'deploy' })).toEqual({ decision: 'deploy' });
+    expect(parseDevDecision({ decision: 'review' })).toEqual({ decision: 'review' });
     expect(parseDevDecision({ decision: 'decline', reason: '  Ya no aplica  ' })).toEqual({ decision: 'decline', reason: 'Ya no aplica' });
     expect(() => parseDevDecision({ decision: 'decline', reason: ' ' })).toThrow(/motivo/);
-    expect(() => parseDevDecision({ decision: 'merge' })).toThrow(/deploy, review, decline o redirect/);
+    expect(() => parseDevDecision({ decision: 'merge' })).toThrow(/review, decline o redirect/);
+    // Approving its code before it's there isn't a decision anymore.
+    expect(() => parseDevDecision({ decision: 'deploy' })).toThrow(/review, decline o redirect/);
   });
 
-  it('deploy: approved for ronin, the token sealed until the PR, and the worker opens the issue', async () => {
+  it('review: approved for ronin, and the worker opens the issue', async () => {
     const n = await waiting();
     const launch = vi.fn(async () => {});
-    const r = await devDecide(n, { decision: 'deploy', by: 'ana-dev', token: 'gho_inventado' }, launch);
-    expect(r).toMatchObject({ status: 'approved', devDecision: { kind: 'deploy', by: 'ana-dev' } });
-    expect(r.devDecision?.token).not.toContain('gho_inventado');
-    expect(deciderToken(r)).toBe('gho_inventado');
-    expect(r.events?.at(-1)).toMatchObject({ kind: 'dev-decided', decision: 'deploy', by: 'ana-dev' });
+    const r = await devDecide(n, { decision: 'review', by: 'ana-dev' }, launch);
+    expect(r).toMatchObject({ status: 'approved', devDecision: { kind: 'review', by: 'ana-dev' } });
+    expect(r.events?.at(-1)).toMatchObject({ kind: 'dev-decided', decision: 'review', by: 'ana-dev' });
     expect(launch).toHaveBeenCalledWith(n);
     expect(sendMail).not.toHaveBeenCalled();
     await expect(devDecide(n, { decision: 'review', by: 'otro-dev' }, launch)).rejects.toThrow(/ya no espera/);
   });
 
-  it("review: a reported error's fix goes to 'fixing', without a token", async () => {
+  it("review: a reported error's fix goes to 'fixing'", async () => {
     const n = await waiting({ bug: { steps: 'pasos', reproductions: [] } });
     const r = await devDecide(
       n,
-      { decision: 'review', by: 'ana-dev', token: 'gho_inventado' },
+      { decision: 'review', by: 'ana-dev' },
       vi.fn(async () => {}),
     );
     expect(r.status).toBe('fixing');
@@ -172,11 +172,11 @@ describe("a dev's decision on a request (#353)", () => {
       answers: [{ question: '¿También en el reporte?', answer: 'Sí, en los dos.' }],
     });
     expect(parseDevDecision({ decision: 'decline', reason: 'No', answers })).toEqual({ decision: 'decline', reason: 'No' });
-    expect(() => parseDevDecision({ decision: 'deploy', answers: 'sí' })).toThrow(/answers/);
-    expect(parseDevDecision({ decision: 'deploy', note: ' Igual que en Reportes. ' })).toEqual({ decision: 'deploy', note: 'Igual que en Reportes.' });
+    expect(() => parseDevDecision({ decision: 'review', answers: 'sí' })).toThrow(/answers/);
+    expect(parseDevDecision({ decision: 'review', note: ' Igual que en Reportes. ' })).toEqual({ decision: 'review', note: 'Igual que en Reportes.' });
     expect(parseDevDecision({ decision: 'decline', reason: 'No', note: 'x' })).toEqual({ decision: 'decline', reason: 'No' });
     expect(() => parseDevDecision({ decision: 'review', note: 'x'.repeat(2001) })).toThrow(/nota/);
-    expect(() => parseDevDecision({ decision: 'deploy', answers: Array(21).fill({ question: 'q', answer: 'a' }) })).toThrow(/hasta 20/);
+    expect(() => parseDevDecision({ decision: 'review', answers: Array(21).fill({ question: 'q', answer: 'a' }) })).toThrow(/hasta 20/);
     const n = await waiting();
     const r = await devDecide(
       n,
@@ -191,13 +191,13 @@ describe("a dev's decision on a request (#353)", () => {
     const n = await waiting({ status: 'big', verdict: { kind: 'big', reason: 'Toca el servidor.', summary: 's', at: '' }, issue: { number: 109, url: '' } });
 
     // Act: both settled before looking, so neither rejects unheard while the other is awaited.
-    const [deploy, review] = await Promise.allSettled([
-      devDecide(n, { decision: 'deploy', note: 'Con el formato de siempre.', by: 'ana-dev', token: 'gho_inventado' }),
+    const [noted, review] = await Promise.allSettled([
+      devDecide(n, { decision: 'review', note: 'Con el formato de siempre.', by: 'ana-dev' }),
       devDecide(n, { decision: 'review', by: 'ana-dev' }),
     ]);
 
     // Assert
-    expect(deploy).toMatchObject({
+    expect(noted).toMatchObject({
       status: 'rejected',
       reason: { message: 'Un pedido grande se decide pidiendo su spec, haciéndolo directo o no haciéndolo.' },
     });
@@ -206,17 +206,5 @@ describe("a dev's decision on a request (#353)", () => {
       reason: { message: 'Un pedido grande se decide pidiendo su spec, haciéndolo directo o no haciéndolo.' },
     });
     expect((await getRequest(n))?.status).toBe('big');
-  });
-
-  it('deploy needs the session of who decides', async () => {
-    const n = await waiting();
-    await expect(
-      devDecide(
-        n,
-        { decision: 'deploy', by: 'ana-dev' },
-        vi.fn(async () => {}),
-      ),
-    ).rejects.toThrow(/sesión de GitHub/);
-    expect((await getRequest(n))?.status).toBe('awaiting-dev');
   });
 });

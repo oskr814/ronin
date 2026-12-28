@@ -45,7 +45,7 @@ function show(repo: string, { pr, issue, by }: Shown): () => void {
         }
         if (pr.as !== 'merged' && pr.as !== 'closed') {
           const reviewDecision = REVIEWED[pr.as];
-          return { ...gh, prs: gh.prs.map((p) => (p.number === pr.number ? { ...p, reviewDecision } : p)) };
+          return { ...gh, prs: gh.prs.map((p) => (p.number === pr.number ? { ...p, reviewDecision, staleApproval: false } : p)) };
         }
         return { ...gh, prs: gh.prs.filter((p) => p.number !== pr.number), closed: { ...gh.closed, [pr.number]: pr.as } };
       }),

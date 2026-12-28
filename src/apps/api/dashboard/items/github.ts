@@ -9,6 +9,7 @@ import { workNumber } from './issue-doc.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
 import { approvedHere, getBlocks, getOwnApprovals, type OwnApproval } from '@platform/state/local-state.js';
 import { log } from '@platform/logger.js';
+import { approvalOf } from '@domains/model/approvals.js';
 import { webUrl } from '@ui/web-url.js';
 import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { ReadCache } from '@platform/cache/read-cache.js';
@@ -88,7 +89,9 @@ const DECISIONS: Record<ReviewDecision, OpenPr['reviewDecision']> = {
 };
 
 // An open PR as the dashboard lists it, from the code contract (#970).
-function openPrOf(change: ExternalChange): OpenPr {
+async function openPrOf(change: ExternalChange): Promise<OpenPr> {
+  const approval = await approvalOf(change);
+
   return {
     number: change.number,
     title: change.title,
@@ -97,7 +100,9 @@ function openPrOf(change: ExternalChange): OpenPr {
     isDraft: change.draft,
     headRefName: change.branch,
     baseRefName: change.base,
-    reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
+    reviewDecision: approval.decision ? DECISIONS[approval.decision] : '',
+    ...(approval.stale ? { staleApproval: true } : {}),
+    ...(approval.standing ? { standing: approval.standing === 'approved' ? ('APPROVED' as const) : ('CHANGES_REQUESTED' as const) } : {}),
     checks: checkViews(change),
     mergeable: change.mergeable === null ? 'UNKNOWN' : change.mergeable ? 'MERGEABLE' : 'CONFLICTING',
     ...(change.headSha ? { headRefOid: change.headSha } : {}),
@@ -116,18 +121,16 @@ function numberIn(repo: string, key: string): number | null {
 // Approved in ronin on its head (#658): the same as on GitHub, for the
 // sidebar, Hoy and the decision bar.
 const withOwnApproval = (own: Record<number, OwnApproval>, pr: OpenPr): OpenPr =>
-  pr.reviewDecision !== 'CHANGES_REQUESTED' && approvedHere(own, pr) ? { ...pr, reviewDecision: 'APPROVED' } : pr;
+  pr.reviewDecision !== 'CHANGES_REQUESTED' && approvedHere(own, pr) ? { ...pr, reviewDecision: 'APPROVED', staleApproval: false } : pr;
 
-// Every open PR with its checks, and the issues of the repo each one closes.
+// Every open PR with its checks (of the active repo: whose git says if an
+// approval is still of its code), and the issues of the repo each one closes.
 async function openPrs(repo: string): Promise<{ prs: OpenPr[]; closing: Record<number, number[]> }> {
   const code = await codeOf(repo);
   const listed = await code.code.listChanges(code.project, { state: 'open', first: OPEN_PRS_LIMIT });
-  const prs: OpenPr[] = [];
+  const prs = await Promise.all(listed.map(openPrOf));
   const closing: Record<number, number[]> = {};
-  for (const change of listed) {
-    prs.push(openPrOf(change));
-    closing[change.number] = change.closes.flatMap((key) => numberIn(repo, key) ?? []);
-  }
+  for (const change of listed) closing[change.number] = change.closes.flatMap((key) => numberIn(repo, key) ?? []);
 
   return { prs, closing };
 }
@@ -400,8 +403,7 @@ export async function noteChange(entry: RepoEntry, change: ExternalChange): Prom
     return;
   }
 
-  const own = await withActiveRepo(entry, () => getOwnApprovals());
-  const read = withOwnApproval(own, openPrOf(change));
+  const read = await withActiveRepo(entry, async () => withOwnApproval(await getOwnApprovals(), await openPrOf(change)));
   patchGithub(repo, (github) => {
     const listed = github.prs.find((pr) => pr.number === change.number);
     if (!listed || JSON.stringify(listed) === JSON.stringify(read)) return github;

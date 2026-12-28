@@ -89,20 +89,18 @@ describe('merging, in the list', () => {
     expect(missing).toEqual(missing.map(() => undefined));
   });
 
-  it('is for an approval also where the base has no rule about reviews', async () => {
-    const none = await merging({ reviewDecision: '' });
-    const approved = await merging({ reviewDecision: '' }, { decisions: [{ author: 'ana', state: 'APPROVED' }] });
-    const disputed = await merging(
-      { reviewDecision: '' },
-      {
-        decisions: [
-          { author: 'ana', state: 'APPROVED' },
-          { author: 'carla', state: 'CHANGES_REQUESTED' },
-        ],
-      },
-    );
+  it('is for an approval of who can write, also where the base has no rule about reviews', async () => {
+    const none = await merging({ reviewDecision: '' }, { decisions: [{ author: 'visita', state: 'APPROVED' }] });
+    const approved = await merging({ reviewDecision: '', standing: 'APPROVED' });
+    const disputed = await merging({ reviewDecision: '', standing: 'CHANGES_REQUESTED' });
 
     expect([none, approved, disputed].map(Boolean)).toEqual([false, true, false]);
+  });
+
+  it('is not offered once the approved pull request has other code', async () => {
+    const stale = await merging({ reviewDecision: 'REVIEW_REQUIRED', staleApproval: true });
+
+    expect(stale).toBeUndefined();
   });
 
   it("waits for checks, but for a repo that doesn't run any", async () => {
