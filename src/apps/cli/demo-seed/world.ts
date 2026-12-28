@@ -15,6 +15,12 @@ export interface DemoSeed {
     by: string;
     branch: string;
     files: Record<string, string>;
+    body?: string;
+    // How its CI went: each check by name.
+    checks?: Array<{ name: string; state: 'success' | 'failure' | 'pending' }>;
+    reviews?: Array<{ by: string; event: 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT'; body: string }>;
+    // Whose review it waits for.
+    asked?: string[];
     threads?: Array<{ path: string; line: number; body: string; by: string }>;
   }>;
   // What the demo leaves out, and why.
@@ -140,7 +146,7 @@ async function seededWhole(simUrl: string, seed: DemoSeed, token: string): Promi
   return true;
 }
 
-async function seedPull(simUrl: string, seed: DemoSeed, pull: DemoSeed['pulls'][number], log: (line: string) => void): Promise<void> {
+export async function seedPull(simUrl: string, seed: DemoSeed, pull: DemoSeed['pulls'][number], log: (line: string) => void): Promise<void> {
   const repo = seed.repo.fullName;
 
   await call(simUrl, `subir la rama ${pull.branch}`, `/_sim/repos/${repo}/commits`, { branch: pull.branch, files: pull.files, message: pull.title });
@@ -148,10 +154,41 @@ async function seedPull(simUrl: string, seed: DemoSeed, pull: DemoSeed['pulls'][
     simUrl,
     `abrir el pull request «${pull.title}»`,
     `/repos/${repo}/pulls`,
-    { title: pull.title, head: pull.branch, base: 'main', body: '' },
+    { title: pull.title, head: pull.branch, base: 'main', body: pull.body ?? '' },
     { token: tokenOf(seed, pull.by) },
   );
   log(`Pull request #${data.number} «${pull.title}».`);
+
+  const author = { token: tokenOf(seed, pull.by) };
+  for (const check of pull.checks ?? [])
+    await call(
+      simUrl,
+      `poner el check ${check.name} en el pull request #${data.number}`,
+      `/repos/${repo}/statuses/${data.head.sha}`,
+      { state: check.state, context: check.name, target_url: `https://ci.example.com/${data.number}/${encodeURIComponent(check.name)}` },
+      author,
+    );
+  if (pull.checks?.length) log(`${pull.checks.length} checks.`);
+
+  for (const review of pull.reviews ?? []) {
+    await call(
+      simUrl,
+      `mandar la review de ${review.by} al pull request #${data.number}`,
+      `/repos/${repo}/pulls/${data.number}/reviews`,
+      { event: review.event, body: review.body },
+      { token: tokenOf(seed, review.by) },
+    );
+    log(`Review de ${review.by}.`);
+  }
+
+  if (pull.asked?.length)
+    await call(
+      simUrl,
+      `pedir la review del pull request #${data.number}`,
+      `/repos/${repo}/pulls/${data.number}/requested_reviewers`,
+      { reviewers: pull.asked },
+      author,
+    );
 
   for (const thread of pull.threads ?? []) {
     await call(

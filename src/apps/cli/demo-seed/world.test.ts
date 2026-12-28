@@ -43,7 +43,9 @@ describe('demo-seed world', () => {
       `/repos/${repo}/issues?state=all&per_page=100`,
     );
     const pulls = await rest<Array<{ number: number; title: string; user: { login: string } }>>(`/repos/${repo}/pulls?state=all`);
-    const comments = await rest<Array<{ path: string; body: string; user: { login: string } }>>(`/repos/${repo}/pulls/${pulls[0]!.number}/comments`);
+    const comments = await rest<Array<{ path: string; body: string; user: { login: string } }>>(
+      `/repos/${repo}/pulls/${pulls.find((p) => p.title === seed.pulls[0]!.title)!.number}/comments`,
+    );
     const readme = await rest<{ path: string }>(`/repos/${repo}/contents/README.md`);
     const onlyIssues = issues.filter((i) => !i.pull_request);
     expect(me.login).toBe('ronin-demo');
@@ -51,8 +53,24 @@ describe('demo-seed world', () => {
     expect(onlyIssues.map((i) => i.title).sort()).toEqual(seed.issues.map((i) => i.title).sort());
     expect(onlyIssues.filter((i) => i.state === 'closed')).toHaveLength(seed.issues.filter((i) => i.state === 'closed').length);
     expect(onlyIssues.find((i) => i.title === 'Agregar el filtro por estado')?.state).toBe('open');
-    expect(pulls.map((p) => [p.title, p.user.login])).toEqual(seed.pulls.map((p) => [p.title, p.by]));
+    expect(pulls.map((p) => [p.title, p.user.login]).sort()).toEqual(seed.pulls.map((p) => [p.title, p.by]).sort());
     expect(comments.map((c) => [c.path, c.body, c.user.login])).toEqual(seed.pulls[0]!.threads!.map((t) => [t.path, t.body, t.by]));
+  });
+
+  it('un pull request lleva su descripción, sus checks, sus reviews y a quién espera', async () => {
+    const seed = loadSeed();
+    const want = seed.pulls.find((p) => p.reviews && p.asked)!;
+
+    await seedWorld(gh.url, seed, DEMO_TOKEN);
+
+    const { pull, body } = gh.sim.pullsOf(seed.repo.fullName, want.branch)[0]!;
+    const { statuses } = await rest<{ statuses: Array<{ context: string; state: string }> }>(
+      `/repos/${seed.repo.fullName}/commits/${pull!.headSha}/status?per_page=100`,
+    );
+    expect(body).toBe(want.body);
+    expect(statuses.map((s) => `${s.context} ${s.state}`).sort()).toEqual(want.checks!.map((c) => `${c.name} ${c.state}`).sort());
+    expect(pull!.reviews.map((r) => r.user.login)).toEqual(want.reviews!.map((r) => r.by));
+    expect(pull!.requestedReviewers.map((u) => u.login)).toEqual(want.asked);
   });
 
   it('cada issue que sigue en flows existe y el repositorio tiene los archivos que cambia el claude guionado', () => {
@@ -66,7 +84,7 @@ describe('demo-seed world', () => {
     expect(seed.issues.find((i) => i.then === 'delegate')?.title).toBe('Agregar el filtro por estado');
     expect(changed.length).toBeGreaterThan(0);
     expect(changed.filter((path) => !(path in seed.repo.files))).toEqual([]);
-    expect(seed.people.map((p) => p.login).sort()).toEqual(['ana', 'beto']);
+    expect(seed.people.map((p) => p.login).sort()).toEqual(['ana', 'beto', 'carla', 'luis']);
   });
 
   it('una segunda vez lo dice y no crea nada más', async () => {

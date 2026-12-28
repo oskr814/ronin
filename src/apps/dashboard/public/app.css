@@ -2342,6 +2342,20 @@ select,
 .rv-list li {
   min-height: 32px;
 }
+.rv-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  color: var(--muted);
+}
+/* In the faces' column. */
+.rv-fold .chev-d {
+  width: 22px;
+}
+.rv-fold:hover {
+  color: var(--ink);
+}
 .rv-list .m {
   display: inline-flex;
   align-items: center;

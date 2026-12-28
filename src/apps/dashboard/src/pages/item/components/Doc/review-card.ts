@@ -29,6 +29,32 @@ export const CHECKED: Record<Check['outcome'], Said> = {
   failed: { tone: 'crit', icon: 'failed', text: 'Falló' },
 };
 
+// Up to these, one mark each in the bar; more, one stretch per outcome.
+const MARKS = 8;
+// Up to these, all of them listed; more, the ones that passed in one line.
+const LISTED = 4;
+const WORST_FIRST: Check['outcome'][] = ['failed', 'pending', 'passed'];
+
+// A pull request's checks, whatever their number: how many passed, the bar,
+// what's listed (what fails first) and what's folded.
+export function checksOf<C extends Check>(checks: C[]) {
+  const by = WORST_FIRST.map((outcome) => ({ outcome, of: checks.filter((c) => c.outcome === outcome) })).filter((g) => g.of.length);
+  const sorted = by.flatMap((g) => g.of);
+  const passed = checks.filter((c) => c.outcome === 'passed');
+  const folds = checks.length > LISTED && passed.length > 1;
+
+  return {
+    label: `Checks ${passed.length}/${checks.length}`,
+    worst: by[0]?.outcome ?? 'passed',
+    bar:
+      checks.length > MARKS
+        ? by.map((g) => ({ tone: CHECKED[g.outcome].tone, size: g.of.length }))
+        : sorted.map((c) => ({ tone: CHECKED[c.outcome].tone, size: 1 })),
+    listed: folds ? sorted.filter((c) => c.outcome !== 'passed') : sorted,
+    folded: folds ? passed : [],
+  };
+}
+
 export const SAID: Record<Reviewer['state'], Said> = {
   changes: { tone: 'crit', icon: 'changes', text: 'Cambios solicitados' },
   waiting: { tone: 'warn', icon: 'waiting', text: 'Pendiente' },

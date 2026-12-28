@@ -4,8 +4,8 @@ import { CheckName } from '@apps/dashboard/src/lib/CheckName.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
-import { Avatar, checksChip, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
-import { CHECKED, SAID, standingOf, type Icon, type Reviewer, type Tone } from './review-card.js';
+import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
+import { CHECKED, checksOf, SAID, standingOf, type Icon, type Reviewer, type Tone } from './review-card.js';
 
 // A pull request's review on its tab: where it stands with the step that
 // comes next, and under it its checks and its reviewers, one mark each. Open,
@@ -35,14 +35,16 @@ const Face = ({ r }: { r: Reviewer }) =>
     <Avatar login={r.name} />
   );
 
-// One mark each, under what it's about.
-const Bar = ({ tones }: { tones: string[] }) => (
+// One mark each, under what it's about; a stretch is as long as what it stands for.
+const Bar = ({ marks }: { marks: Array<{ tone: Tone; size: number }> }) => (
   <span className="rv-bar" aria-hidden="true">
-    {tones.map((tone, i) => (
-      <i key={i} className={tone} />
+    {marks.map(({ tone, size }, i) => (
+      <i key={i} className={tone} style={{ flexGrow: size }} />
     ))}
   </span>
 );
+
+type Checks = NonNullable<ItemPage['item']['pr']>['checks'];
 
 // How many faces fit on a phone.
 const FACES = 4;
@@ -66,10 +68,23 @@ function Reviewers({ reviewers }: { reviewers: Reviewer[] }) {
         {reviewers.length > FACES && <span className="m">+{reviewers.length - FACES}</span>}
         {!reviewers.length && <span className="m">Sin revisores</span>}
       </span>
-      {reviewers.length > 0 && <Bar tones={reviewers.map((r) => SAID[r.state].tone)} />}
+      {reviewers.length > 0 && <Bar marks={reviewers.map((r) => ({ tone: SAID[r.state].tone, size: 1 }))} />}
     </span>
   );
 }
+
+const CheckRow = ({ check }: { check: Checks[number] }) => (
+  <li>
+    <span className="av rv-check" aria-hidden="true">
+      <Mark icon="run" tone="idle" />
+    </span>
+    <CheckName check={check} />
+    <span className="m">
+      {CHECKED[check.outcome].text}
+      <Mark {...CHECKED[check.outcome]} />
+    </span>
+  </li>
+);
 
 // Asked again, all of them at once.
 function useAskAgain(v: ItemPage) {
@@ -98,6 +113,7 @@ function useAskAgain(v: ItemPage) {
 export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) {
   const session = useSession();
   const [open, setOpen] = useState(false);
+  const [passed, setPassed] = useState(false);
   const again = useAskAgain(v);
   const d = v.detail!.data!;
   // A review just sent is on the list's before the page is read again (shell/state/review.ts).
@@ -106,10 +122,9 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   // The list has the checks of its PR, not those of another part.
   const checks = listed?.checks ?? [];
   const reviewers = doc.reviewers ?? [];
-  const chip = checksChip(checks);
+  const told = checksOf(checks);
   // Whoever asks doesn't ask themself.
   const asked = reviewers.filter((r) => r.state === 'changes' && r.name.toLowerCase() !== session.me?.toLowerCase()).map((r) => r.name);
-  const worst = checks.some((c) => c.outcome === 'failed') ? 'failed' : checks.some((c) => c.outcome === 'pending') ? 'pending' : 'passed';
   const action = d.actions?.find((a) => a.id === 'ask-again');
   const standing = standingOf(doc, checks, { me: session.me ?? '', approves: Boolean(d.actions?.some((a) => a.id === 'approve')) });
 
@@ -125,13 +140,13 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
         )}
       </div>
       <button className="rv-sum" aria-expanded={open} aria-label="Ver los checks y los revisores" onClick={() => setOpen(!open)}>
-        {chip && (
+        {checks.length > 0 && (
           <span className="rv-part">
             <span className="rv-line">
-              <Mark {...CHECKED[worst]} />
-              <span>{chip[1][0]!.toUpperCase() + chip[1].slice(1)}</span>
+              <Mark {...CHECKED[told.worst]} />
+              <span>{told.label}</span>
             </span>
-            <Bar tones={checks.map((c) => CHECKED[c.outcome].tone)} />
+            <Bar marks={told.bar} />
           </span>
         )}
         <Reviewers reviewers={reviewers} />
@@ -151,18 +166,21 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
               </span>
             </li>
           ))}
-          {checks.map((check, i) => (
-            <li key={`check:${i}`}>
-              <span className="av rv-check" aria-hidden="true">
-                <Mark icon="run" tone="idle" />
-              </span>
-              <CheckName check={check} />
+          {told.listed.map((check, i) => (
+            <CheckRow key={`check:${i}`} check={check} />
+          ))}
+          {told.folded.length > 0 && (
+            <li>
+              <button type="button" className="rv-fold" aria-expanded={passed} onClick={() => setPassed(!passed)}>
+                <Chevron open={passed} />
+                {told.folded.length} checks pasaron
+              </button>
               <span className="m">
-                {CHECKED[check.outcome].text}
-                <Mark {...CHECKED[check.outcome]} />
+                <Mark {...CHECKED.passed} />
               </span>
             </li>
-          ))}
+          )}
+          {passed && told.folded.map((check, i) => <CheckRow key={`passed:${i}`} check={check} />)}
         </ul>
       )}
     </section>

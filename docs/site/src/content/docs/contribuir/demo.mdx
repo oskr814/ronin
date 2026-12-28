@@ -40,7 +40,7 @@ La demo es el proyecto de compose `ronin-demo` (`compose.demo.yml`): no comparte
 | `demo-admin` | `persona@gmail.com` | `demo-admin-1234` | Todo: es administrador. |
 | `demo-lectura` | `lectura@gmail.com` | `demo-lectura-1234` | Ver el workspace `northwind`, sin acciones. |
 
-El workspace `northwind` tiene un repositorio, `northwind/shoppingcart`, con issues y un pull request de dos personas inventadas, `ana` y `beto`. `demo-admin` tiene conectada la cuenta de GitHub de `ana`: lo que hace en el tablero (aprobar, comentar) lo firma ella en el simulador.
+El workspace `northwind` tiene un repositorio, `northwind/shoppingcart`, con issues y pull requests de cuatro personas inventadas: `ana`, `beto`, `carla` y `luis`. Uno tiene 14 checks (uno falla y dos siguen corriendo) y cambios pedidos; otro, todos los checks en verde, y espera la review de `ana`. `demo-admin` tiene conectada la cuenta de GitHub de `ana`: lo que hace en el tablero (aprobar, comentar) lo firma ella en el simulador.
 
 ## Qué hace al arrancar
 
@@ -76,7 +76,7 @@ docker compose -p ronin-demo -f compose.demo.yml exec ronin ls /data/mail
 
 ## Cambiar el guion y la semilla
 
-- **La semilla,** en `demo/seed.json`: el repositorio y sus archivos, las personas, los issues (con `then`: el que se delega, el que se comenta y el del spec) y los pull requests con sus hilos.
+- **La semilla,** en `demo/seed.json`: el repositorio y sus archivos, las personas, los issues (con `then`: el que se delega, el que se comenta y el del spec) y los pull requests, con su descripción, sus checks, sus reviews, a quién esperan y sus hilos.
 - **El guion,** en `demo/agent-script.json`: qué escribe el Claude de la demo en cada tipo de corrida (planificar, implementar, revisar, el spec…), con los archivos que cambia.
 
 Los dos van dentro de la imagen: el próximo `pnpm demo up` la construye con lo que cambiaste. Los datos siguen la regla de todo el repositorio: inventados, con los marcadores de [`AGENTS.md`](https://github.com/Oskr814/ronin/blob/main/AGENTS.md#el-repositorio-es-público).

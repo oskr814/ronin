@@ -5,7 +5,7 @@ import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.
 import { Item } from '@apps/dashboard/src/pages/item/Item.js';
 import type { Doc } from '@apps/dashboard/src/pages/item/model.js';
 import { detail, doc, headAction, item, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
-import { standingOf, type Reviewer } from './review-card.js';
+import { checksOf, standingOf, type Reviewer } from './review-card.js';
 
 const posted: unknown[] = [];
 
@@ -35,9 +35,9 @@ const changes: Reviewer[] = [
   { name: 'carla', state: 'approved' },
 ];
 
-function show(over: Partial<Doc>, actions = [headAction('ask-again')]) {
+function show(over: Partial<Doc>, actions = [headAction('ask-again')], ran: Array<{ name: string; outcome: 'passed' | 'pending' | 'failed' }> = checks) {
   const pr = doc({ number: 42, author: 'ana-dev', baseRefName: 'main', headRefName: 'ronin/41/telefono', ...over });
-  const read = itemRead({ doc: 'pr', item: { pr: { ...item().pr!, checks } }, detail: detail({ pr, actions }) });
+  const read = itemRead({ doc: 'pr', item: { pr: { ...item().pr!, checks: ran } }, detail: detail({ pr, actions }) });
 
   return showPage(<Item id={read.id} />, { shell: testShell(), snap: read.snap, data: read.data });
 }
@@ -58,6 +58,25 @@ describe("the card of a pull request's review", () => {
     expect(closed).toContain('Checks 2/2');
     expect(closed).toContain('luis solicitó cambios');
     expect(rows).toEqual([expect.stringContaining('luisCambios solicitados'), expect.stringContaining('carlaAprobó'), 'testPasó', 'lintPasó']);
+  });
+
+  it('with many checks lists what is left to look at, and folds the ones that passed', () => {
+    // Arrange
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      name: `paso ${i}`,
+      outcome: i === 7 ? ('failed' as const) : i === 3 ? ('pending' as const) : ('passed' as const),
+    }));
+    const { container } = show({}, [], many);
+    const rows = () => [...container.querySelectorAll('.rv-list li')].map((li) => li.textContent);
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Ver los checks y los revisores' }));
+    const folded = rows();
+    fireEvent.click(screen.getByRole('button', { name: '10 checks pasaron' }));
+
+    // Assert
+    expect(folded).toEqual(['paso 7Falló', 'paso 3Corriendo', '10 checks pasaron']);
+    expect(rows()).toHaveLength(13);
   });
 
   it('asks again whoever asked for changes, in one click', async () => {
@@ -96,5 +115,30 @@ describe('standingOf', () => {
     expect(of({ reviewers: waiting }, checks, { me: 'Luis', approves: true })).toBe('Pendiente tu review');
     expect(of({}, checks, { me: 'eva', approves: true })).toBe('Pendiente tu review');
     expect(of({ reviewDecision: 'REVIEW_REQUIRED' })).toBe('Falta la review de otra persona');
+  });
+});
+
+describe('checksOf', () => {
+  const of = (failed: number, pending: number, passed: number) =>
+    checksOf([
+      ...Array.from({ length: passed }, () => ({ outcome: 'passed' as const })),
+      ...Array.from({ length: pending }, () => ({ outcome: 'pending' as const })),
+      ...Array.from({ length: failed }, () => ({ outcome: 'failed' as const })),
+    ]);
+
+  it('gives each check its mark while they fit, and one stretch per outcome when they do not', () => {
+    expect(of(1, 0, 3).bar.map((m) => m.tone)).toEqual(['crit', 'ok', 'ok', 'ok']);
+    expect(of(1, 2, 11).bar).toEqual([
+      { tone: 'crit', size: 1 },
+      { tone: 'warn', size: 2 },
+      { tone: 'ok', size: 11 },
+    ]);
+  });
+
+  it('says how many passed, with the worst of them', () => {
+    expect([of(1, 2, 11).label, of(1, 2, 11).worst]).toEqual(['Checks 11/14', 'failed']);
+    expect(of(0, 1, 1).worst).toBe('pending');
+    expect(of(0, 0, 4).folded).toHaveLength(0);
+    expect(of(0, 0, 5).folded).toHaveLength(5);
   });
 });
