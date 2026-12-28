@@ -67,7 +67,7 @@ export function WorkspaceRunners({ slug }: { slug: string }) {
       <p className="lead">
         Máquinas para correr los trabajos de este workspace.{' '}
         {data.takesRuns
-          ? 'Implementan issues, revisan y arreglan cambios, y hacen el inventario de una exploración. Con cada corrida viajan sus credenciales, que quien controla la máquina puede ver.'
+          ? 'Implementan issues, y revisan y arreglan cambios. Con cada corrida viajan sus credenciales, que quien controla la máquina puede ver.'
           : 'Por ahora se conectan y muestran su estado: todo corre todavía en el nodo central.'}
         {data.version ? ` La versión del nodo central es la ${data.version}.` : ''}
       </p>

@@ -100,7 +100,7 @@ Las rutas de datos las fija `compose.yml` en esos volúmenes: lo que diga `.env`
 
    Abre el enlace que muestra, entra con la cuenta de Claude que corresponde y copia el token que imprime (empieza con `sk-ant-oat`, dura un año). Pégalo en el tablero, en [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), en el workspace → **Claude**, en la cuenta de esos repositorios. Sin token, las corridas de la cuenta no arrancan: el issue se bloquea y dice qué falta. ronin lo guarda cifrado y el tablero no lo vuelve a mostrar.
 
-   Unas pocas corridas todavía van como root (el asunto del commit de una exploración, por ejemplo) y usan la sesión de la cuenta. Para esas, inicia sesión también, una vez por cuenta. La de por defecto vive en `/claude/default`:
+   Unas pocas corridas todavía van como root y usan la sesión de la cuenta. Para esas, inicia sesión también, una vez por cuenta. La de por defecto vive en `/claude/default`:
 
    ```bash
    docker compose exec ronin claude
@@ -230,7 +230,7 @@ El runner espera hasta 45 minutos (`stop_grace_period` en `compose.yml`). Lo que
 
 ronin borra solo lo que deja, cada 6 horas:
 
-- **Las imágenes de una preview o de un prototipo** se borran al bajarlo. Las de la instancia de cada aplicación que usan la exploración y las corridas de código se quedan, para que la siguiente arranque desde la caché.
+- **Las imágenes de una preview o de un prototipo** se borran al bajarlo. Las de la instancia de cada aplicación que usan las corridas de código se quedan, para que la siguiente arranque desde la caché.
 - **La caché de builds** del Docker de ronin queda en `DOCKER_BUILD_CACHE_GB` (5 GB por defecto). También se borran las imágenes sin etiqueta y las de corridas que murieron antes de bajar sus servicios.
 - **Las copias de los datos de las previews** (los volúmenes `ronin-snap-…`, ver [`snapshot`](/ronin/referencia/app-json/#snapshot)): quedan las 2 más recientes de cada aplicación, y las que quedaron a medias se borran.
 - **Los worktrees de un repositorio que sale de los repositorios** se borran. El clon se queda, por si vuelve.

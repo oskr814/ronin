@@ -38,8 +38,6 @@ export const RONIN_TASK_LEVELS: Record<string, Level> = {
   'portal-interview': 'fast',
   // A question on lines selected in Archivos (#898): someone waits on the page.
   'pr-question': 'fast',
-  'explore-feedback': 'fast',
-  'explore-redo-after': 'fast',
   // Someone waiting on the page for each change (#752).
   'live-edit': 'fast',
   // A spec's prototype in HTML (#931): each change in seconds.
@@ -52,7 +50,6 @@ export const RONIN_TASK_LEVELS: Record<string, Level> = {
   'report-error': 'fast',
   // The chat (#1079): each person may choose another for theirs.
   chat: 'balanced',
-  'explore-inventory': 'balanced',
   'prepare-preview-data': 'balanced',
   'preview-seed-catalog': 'balanced',
   // Reading a repo's compose files, scripts and a failed step's log into a

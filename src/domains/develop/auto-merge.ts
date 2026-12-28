@@ -44,8 +44,8 @@ export interface AutoMergeCandidate {
 // resolved them, approved and green, and nobody merged it.
 //
 // ronin's own slice PRs get it by default (the repo's `autoMerge` in
-// repos.json, on unless set to false): an approval is then all it takes. Spec and
-// exploration PRs are left out, since each has its own merge — see
+// repos.json, on unless set to false): an approval is then all it takes. Spec
+// PRs are left out, since they have their own merge — see
 // autoMergeNewSlicePrs.
 
 export interface AutoMergeBlockers {

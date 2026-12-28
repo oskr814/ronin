@@ -26,7 +26,7 @@ const pr = (over: Partial<Discussion> = {}): Discussion => ({
   ...over,
 });
 const thread = (isResolved: boolean) => ({ path: 'a.ts', line: 1, isResolved, isOutdated: false, url: '', comments: [] });
-const ids = (over: Partial<Discussion> = {}, person = TEAM, exploration = false) => decideActions(pr(over), person, exploration).map((a) => a.id);
+const ids = (over: Partial<Discussion> = {}, person = TEAM) => decideActions(pr(over), person).map((a) => a.id);
 
 describe('decideActions', () => {
   it("offers approving, asking for changes and closing on someone else's, ronin's included", () => {
@@ -64,9 +64,8 @@ describe('decideActions', () => {
     expect(refusalOf('reply-comment', pr(), TEAM)).toBe('El pull request no tiene comentarios que responder.');
   });
 
-  it('offers nothing on one that is closed, nor a decision on an exploration, which has its own', () => {
+  it('offers nothing on one that is closed', () => {
     expect(ids({ state: 'MERGED', threads: [thread(false)] })).toEqual([]);
-    expect(ids({ threads: [thread(false)] }, TEAM, true)).toEqual(['resolve-thread', 'reply-comment']);
     expect(decideActions(undefined, TEAM)).toEqual([]);
   });
 
@@ -76,10 +75,9 @@ describe('decideActions', () => {
 });
 
 describe('refusalOf', () => {
-  it('says why a draft or an exploration does not change its state (#1198)', () => {
+  it('says why a draft does not change its state (#1198)', () => {
     expect(refusalOf('to-draft', pr({ isDraft: true }), TEAM)).toBe('El pull request ya es un borrador.');
     expect(refusalOf('to-ready', pr(), TEAM)).toBe('El pull request ya está listo para review.');
-    expect(refusalOf('edit-pr', pr(), TEAM, true)).toBe('El pull request de una exploración lo escribe el agente.');
   });
 
   it('says why it is not offered, and nothing when it is', () => {
@@ -105,8 +103,8 @@ describe('refusalOf', () => {
     const waiting = { ready: false, why: 'Todavía no se puede mergear. Falta: que terminen los checks.' };
     const ready = { ready: true, why: null };
 
-    expect(refusalOf('merge', pr(), TEAM, false, waiting)).toBe(waiting.why);
+    expect(refusalOf('merge', pr(), TEAM, waiting)).toBe(waiting.why);
     expect(refusalOf('merge', pr(), TEAM)).toBe('Todavía no se sabe si el pull request está listo para mergear.');
-    expect(refusalOf('merge', pr({ authorRef: PERSON }), TEAM, false, ready)).toBeNull();
+    expect(refusalOf('merge', pr({ authorRef: PERSON }), TEAM, ready)).toBeNull();
   });
 });

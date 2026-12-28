@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
-import type { ExplorationListRow, ExplorationRow } from '@domains/explorations/board.js';
 import type { Planning } from '@platform/integrations/contract/issues.js';
 import type { ItemDetail, ItemRun, ShownRun, Snapshot } from '../api.js';
 import { docOf, docTabsOf, hasPreview, headActions, reviewsDraft, type ItemAction } from '../lib/item.js';
@@ -12,14 +11,12 @@ import {
   commandsKey,
   detailQuery,
   DETAIL_EVERY_MS,
-  EXPLORATIONS_KEY,
   follow,
   getVersion,
   itemOf,
   projectColor,
   repoColor,
   knowItem,
-  readExplorations,
   runQuery,
   runsQuery,
   S,
@@ -29,8 +26,6 @@ import {
   readSnapshot,
   subscribe,
   viewOf,
-  xplOfItem,
-  xplRows,
   withPagePreview,
   wordsOfRepo,
 } from './state.js';
@@ -45,7 +40,6 @@ import { commonWords, wordsOf, type Words } from '@apps/dashboard/src/lib/words.
 // `useShell()`; what changes what they show (a tab, a run, the sidebar's
 // project) are the shell's own functions, exported here.
 
-export type { ExplorationListRow, ExplorationRow };
 export type SnapshotItem = Snapshot['items'][number];
 export type { ItemViewMode };
 export type { ItemDetail, ItemRun, ShownRun };
@@ -80,13 +74,6 @@ export interface ShellActions {
   // Reuniones (#62): the list, or a meeting's page.
   openMeetings(): void;
   openMeeting(n: number): void;
-  // Exploraciones (#155): the list of the apps, or an app's page (its
-  // exploration PR's when it has one).
-  openExplorations(): void;
-  openExploration(repo: string, app: string): void;
-  // Opens Explorar ahora for an app, a dialog the shell opens on top: the
-  // item's head opens it too.
-  exploreNow(repo: string, app: string): void;
   // ]p and [p: the next or the previous PR of ronin's that waits on a
   // decision, in the sidebar's order.
   movePr(step: 1 | -1): void;
@@ -103,7 +90,7 @@ export function useShell(): ShellActions {
 }
 
 // What the pages change of what the shell has open.
-export { changed, explored, isSlowLook, railKey, refresh, reread, reviewed, showDoc, showRun, showRuns, undoRailKey, unreviewed } from './state.js';
+export { changed, isSlowLook, railKey, refresh, reread, reviewed, showDoc, showRun, showRuns, undoRailKey, unreviewed } from './state.js';
 
 // ---------- what the pages read
 // The shell's state, again each time it changes.
@@ -209,7 +196,7 @@ export function useSettingsView(): SettingsView {
 
 // What the shell has open on top of the page (a dialog), when a key comes:
 // the page leaves the keys to it.
-export const shellLayer = (): 'dialog' | null => (S.newIssue || S.xnow ? 'dialog' : null);
+export const shellLayer = (): 'dialog' | null => (S.newIssue ? 'dialog' : null);
 
 // ---------- an item (#85)
 export interface ItemView {
@@ -234,8 +221,6 @@ export interface ItemView {
   // Pedir cambios, Mergear, Cerrar. A draft keeps the review panel instead.
   heads: ItemAction[];
   draftReview: boolean;
-  // An exploration PR's app (#155), whose page it is.
-  exploration: ExplorationRow | null;
 }
 
 const detailOf = (q: { data?: ItemDetail; error: Error | null }) => ({ data: q.data ?? null, error: q.error?.message ?? null });
@@ -272,8 +257,7 @@ export function useItem(key: string): ItemView | null {
     const d = detail.data;
     // Its preview's PR as its page read it: a part's issue's (#1002) isn't in the snapshot's item.
     const item = withPagePreview(listedItem, snap, d?.preview?.prNumber);
-    const exploration = xplOfItem(key, xplRows(snap));
-    const tabs = d ? docTabsOf(item, d, Boolean(exploration), wordsOfRepo(item.repo), hasRunFiles(runFiles)) : [];
+    const tabs = d ? docTabsOf(item, d, wordsOfRepo(item.repo), hasRunFiles(runFiles)) : [];
     return {
       item,
       detail: detailOf(detail),
@@ -287,7 +271,6 @@ export function useItem(key: string): ItemView | null {
       preview: hasPreview(item, listed, commands.data ?? []),
       heads: headActions(d),
       draftReview: Boolean(d) && reviewsDraft(item, d!),
-      exploration,
     };
     // `detail` and `listed` are read through detail.data, detail.error, runs.data and listedItem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -317,32 +300,3 @@ export const useKnownItem = (key: string): SnapshotItem | undefined => {
   useShellVersion();
   return itemOf(useSnapshot(), key);
 };
-
-// The finding an exploration PR's Fichas tab shows (#93), and whether it's
-// open (on a phone, over the list): the shell keeps it, since the address
-// carries it (?f=). Null before one was picked. The tab reads it when it
-// opens, and tells the shell when it changes.
-export const fichaOf = (key: string) => ({ ficha: S.ficha[key] ?? null, open: Boolean(S.fichaOpen[key]) });
-export { showFicha } from './state.js';
-
-// ---------- explorations (#155)
-export interface ExplorationsView {
-  rows: ExplorationRow[];
-  // What /api/explorations adds to each row, once read, or why it couldn't be.
-  list: ExplorationListRow[] | null;
-  error: string | null;
-  // The apps launched from here, by repo, until the snapshot sees them.
-  launched: Record<string, { app: string; at: number }>;
-}
-
-// The apps the repos explore, as the snapshot and the list the shell reads
-// for the sidebar have them: the same object until either changes.
-export function useExplorations(): ExplorationsView {
-  const snap = useSnapshot();
-  const list = useQuery({ queryKey: EXPLORATIONS_KEY, queryFn: readExplorations, enabled: false });
-  const launched = useShellValue(() => S.xpl.launched);
-  return useMemo(
-    () => ({ rows: xplRows(snap), list: list.data ?? null, error: list.error?.message ?? null, launched }),
-    [snap, list.data, list.error, launched],
-  );
-}

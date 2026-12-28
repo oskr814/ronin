@@ -22,7 +22,7 @@ export const PRIORITY = {
   // New work and work in flight that nobody is waiting on right now: a new
   // slice, a plan, fixing failing checks, a /spike or /spec, a meeting's notes.
   work: 20,
-  // Background: exploration, Novedades.
+  // Background: Novedades.
   background: 10,
 } as const;
 
@@ -49,8 +49,6 @@ const BY_KIND: Record<string, PriorityLevel> = {
   update: 'background',
   'chat-summary': 'background',
   'review-asks': 'background',
-  'explore-launch': 'background',
-  'exploration-pr': 'background',
 };
 
 // A kind not in the table counts as work.

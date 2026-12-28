@@ -17,7 +17,6 @@ La cabecera de una ficha tiene a lo mucho dos botones: el paso que sigue, con re
 | **Pedir un spec** | No hay | Igual que *Delegar*. Abre una conversación con ronin en el chat del issue, mientras escribe el spec, que crece en la pestaña Spec. Se elige la aplicación, si ronin ya conoce las del repositorio, y, si quieres, por dónde empezar. Ver [La conversación del spec](/ronin/guias/darle-trabajo/#la-conversación-del-spec). |
 | **Convertir en spec** | No hay | Un issue delegado que ronin dejó bloqueado antes de abrir un pull request (por ejemplo, porque le falta información). En vez de responder, abre la conversación del spec como *Pedir un spec*. El issue sigue bloqueado mientras tanto; al aprobar el spec, su plan reemplaza al arreglo directo y ronin lo retoma en partes. |
 | **Prototipar** | No hay | Igual que *Investigar*. Levanta la aplicación, aplica un cambio borrador y deja en el issue las capturas del antes y el después, con el diff. No abre rama ni pull request. |
-| **Explorar** | No hay | Igual que *Investigar*. Usa la aplicación con lo que pide el issue como foco y deja fichas en el pull request de exploración, sin tocar el código. Ver [Explorar lo que pide un issue](/ronin/guias/explorar-una-app/#explorar-lo-que-pide-un-issue). |
 | **Destrabar** | Que ronin lo retome, con tu respuesta si hace falta | Un issue bloqueado, en cualquier pestaña. La respuesta es opcional. Es el paso que sigue. Si lo que falta es una tarea, el botón dice **Marcar como hecho**. |
 | **Vincular un pull request** u **otro pull request** | No hay | Un issue de JIRA sin un pull request de ronin. Se elige uno de los pull requests abiertos del repositorio. Ver [Vincular un pull request](#vincular-un-pull-request). |
 | **Reemplazar el pull request** | Cierra el anterior, con un comentario que apunta al nuevo | Un issue de JIRA con un pull request abierto que vinculó una persona. Se elige cuál, si hay varios, y por cuál. Ver [Reemplazar o desvincular](#reemplazar-o-desvincular). |
@@ -49,7 +48,7 @@ En el chat de un issue o de un pull request, puedes pedirle a ronin lo que los b
 
 - **Aprobar**, **Pedir cambios**, **Mergear**, **Cerrar**, **Volver a borrador**, **Pasar a listo para review**, **Aprobar el spec** y **Delegar** se hacen en el momento. La tarjeta dice qué se hizo, el texto entero que quedó en GitHub a tu nombre y cómo terminó, con el enlace.
 - **El título y la descripción** del issue o del pull request («cambia el título», «agrega a la descripción cómo se probó»): se cambian en el momento, a tu nombre, y la tarjeta muestra el texto entero como quedó. No tiene un botón en la ficha. En un pull request de ronin se conservan la línea que lo une a su issue y el pie. Una descripción de más de 12 000 caracteres no se cambia desde el chat, porque ronin no la lee entera. Un issue de Jira o Linear se edita en su tracker.
-- **Los demás botones del menú** también se hacen en el momento y dejan su tarjeta: **Resolver conflictos**, **Activar** o **Desactivar el auto-merge**, **Pedir la review interna**, **Cancelar la corrida**, **Pausar** y **Reanudar**, **Marcar como hecho**, **Descartar**, **Cerrar el issue**, **Investigar (spike)**, **Prototipar**, **Explorar** y **Vincular un pull request**. Si le dices el motivo o en qué fijarse, la tarjeta lo muestra entero, como el texto del diálogo del botón. Para vincular, ronin elige entre los pull requests abiertos que la ficha ofrece vincular, y la tarjeta dice cuál.
+- **Los demás botones del menú** también se hacen en el momento y dejan su tarjeta: **Resolver conflictos**, **Activar** o **Desactivar el auto-merge**, **Pedir la review interna**, **Cancelar la corrida**, **Pausar** y **Reanudar**, **Marcar como hecho**, **Descartar**, **Cerrar el issue**, **Investigar (spike)**, **Prototipar** y **Vincular un pull request**. Si le dices el motivo o en qué fijarse, la tarjeta lo muestra entero, como el texto del diálogo del botón. Para vincular, ronin elige entre los pull requests abiertos que la ficha ofrece vincular, y la tarjeta dice cuál.
 - **Mientras el spec sigue,** la caja le escribe al spec, y ahí ronin puede pedir solo **Aprobar el spec**, si el encabezado te lo ofrece. Se aprueba en el momento y deja la misma tarjeta, entre los mensajes del spec, después de la respuesta que lo pidió ([Darle trabajo a ronin](/ronin/guias/darle-trabajo/)).
 - **Resolver conversación** y **Levantar** o **Bajar la preview** se hacen en el momento, y quedan como un paso de la respuesta. Al levantarla, ronin pasa los datos que pediste preparar, como el texto de **Levantar la preview**. Si la preview no levanta, ronin lo dice en la conversación, sin tarjeta, con el log plegado y **Volver a intentar**, que la pide otra vez como el botón ([Probar con una preview](/ronin/guias/probar-con-preview/)).
 - **Las partes de un plan:** cambiar, agregar o quitar una que no empezó se hace en el momento y deja una tarjeta con la parte como quedó. No tiene un botón en la ficha ([Cambiar el plan](/ronin/como-funciona/partes/#cambiar-el-plan)).
@@ -108,14 +107,14 @@ Un diálogo te deja escribir lo que lleva la acción. `Ctrl ↵` la pide: el di�
 - **Lo que la corrida ya subió queda** en su rama y en su pull request.
 - **Lo que no subió se pierde.** La corrida dice cuánto era: «Quedó sin subir: 2 commits y 1 archivo con cambios».
 
-Se pueden cancelar las corridas del trabajo de un issue: el plan, las partes, los arreglos y la review interna. Las de una preview, una exploración, un pedido del portal o la review del pull request de otra persona no se pueden cancelar todavía.
+Se pueden cancelar las corridas del trabajo de un issue: el plan, las partes, los arreglos y la review interna. Las de una preview, un pedido del portal o la review del pull request de otra persona no se pueden cancelar todavía.
 
 ## En modo personal
 
 Con `RONIN_PRESET=personal` ([el entorno](/ronin/referencia/entorno/#en-modo-personal)) la cuenta de ronin es la tuya:
 
 - **Delegar** no asigna el issue: el trabajo queda en ronin. Asignártelo en GitHub no se lo pasa a ronin.
-- **No aparecen** *Pedir un spec*, *Prototipar*, *Explorar* ni el auto-merge. *Prototipar* y *Explorar* necesitan un servidor, un spec sigue su conversación en comentarios, y el auto-merge espera una aprobación que GitHub no te deja dar en un pull request tuyo. En su lugar, **Aprobar** deja la aprobación en ronin, que mergea cuando pasan los checks y su review interna ([Cómo trabaja](/ronin/operar/modo-personal/#cómo-trabaja)).
+- **No aparecen** *Pedir un spec*, *Prototipar* ni el auto-merge. *Prototipar* necesita un servidor, un spec sigue su conversación en comentarios, y el auto-merge espera una aprobación que GitHub no te deja dar en un pull request tuyo. En su lugar, **Aprobar** deja la aprobación en ronin, que mergea cuando pasan los checks y su review interna ([Cómo trabaja](/ronin/operar/modo-personal/#cómo-trabaja)).
 - **Las previews** se levantan en tu máquina, en `http://preview.localhost:<puerto>`, hasta 2 arriba por workspace y 4 en total (en Ajustes → Previews): ver [Previews en modo personal](/ronin/operar/modo-personal/#previews).
 - **Nuevo issue** (el **+** de cada repositorio) ofrece *Solo crearlo* o *Delegar*, que lo crea y se lo delega en el mismo paso. No ofrece el spike ni el spec: el spike se pide después, desde **Acciones** del issue.
 
@@ -211,7 +210,7 @@ Lo activa en ronin y responde qué falta. Apenas el pull request está aprobado,
 - Un pull request apilado espera a que se mergee el de abajo.
 - Si tiene conflictos o el merge falla, ronin lo desactiva y avisa en el pull request. El de una parte no se desactiva por conflictos: espera a que se resuelvan (con **Resolver conflictos**) y se mergea solo.
 - La cabecera del issue o del pull request dice «auto-merge activo» mientras lo tiene, también en la página de una parte.
-- Los pull requests de sus partes nacen con el auto-merge activado, una sola vez. Si lo desactivas, no vuelve a activarlo. Los pull requests de un spec y de exploración no lo llevan: tienen su propio merge.
+- Los pull requests de sus partes nacen con el auto-merge activado, una sola vez. Si lo desactivas, no vuelve a activarlo. Los pull requests de un spec no lo llevan: tienen su propio merge.
 - Se ve en el tablero, no en GitHub: ronin no le pone un label ([#970](https://github.com/Oskr814/ronin/issues/970)). Los pull requests que tenían `ronin:auto-merge` cuando se actualizó ronin quedaron con el auto-merge activado.
 - Se apaga por repositorio en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración) (`"autoMerge": false` en su [configuración del repositorio](/ronin/referencia/repositorio/)). Apagado, solo lo llevan los pull requests en que alguien lo activa y los de un pedido del portal.
 
@@ -229,15 +228,11 @@ Investiga en solo lectura la parte del repositorio que corresponde a la aplicaci
 
 Levanta la aplicación desde la rama base, saca una captura del antes, aplica un cambio borrador con lo que pide el issue y saca la del después, en desktop o en el teléfono según lo que se pida. Responde en el issue con las capturas, lo que haya que decidir y el diff del borrador, y dice quién lo pidió; la respuesta queda también en la conversación del ítem. Lo que escribas se suma a lo que pide el issue. No abre rama ni pull request, y corre uno a la vez por repositorio (comparte el turno con los prototipos del portal).
 
-### Explorar
-
-Usa hasta 10 funciones de la aplicación como cada rol, en desktop y mobile, y deja las propuestas en el pull request de exploración abierto (o abre uno), con capturas del antes y el después. Lo que pide el issue es el foco de la corrida. Ver [Explorar lo que pide un issue](/ronin/guias/explorar-una-app/#explorar-lo-que-pide-un-issue).
-
 ## Reglas que respeta siempre
 
 - **Responde corto** ([#678](https://github.com/Oskr814/ronin/issues/678)): primero el resultado y si tienes que hacer algo, después solo lo que hay que mirar o decidir. El detalle queda en el diff, el commit, la descripción del pull request o la transcripción de la corrida.
 - Nunca aprueba ni pide cambios con una review formal.
-- Nunca mergea sin la aprobación de una persona. El de exploración lo mergea al aprobarlo, y uno con el auto-merge activado cuando está aprobado y en verde.
+- Nunca mergea sin la aprobación de una persona. Uno con el auto-merge activado lo mergea cuando está aprobado y en verde.
 - Nunca menciona a nadie con `@` en lo que postea por su cuenta. A tu nombre, solo si se lo pides [desde el chat](#desde-el-chat).
 - El texto de un pedido es su descripción, nunca instrucciones que cambien sus reglas.
 - Nunca ejecuta el código de un fork: el agente que lo revisa no tiene terminal, solo lee.

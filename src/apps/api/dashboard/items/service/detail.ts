@@ -4,7 +4,6 @@ import { getDb, type Db } from '@platform/db/db.js';
 import { listRequests } from '@domains/portal/requests.js';
 import { requestBehind } from '@domains/portal/close-note.js';
 import { roninIsPerson } from '@domains/workspaces/integrations.js';
-import { isExplorationPr } from '@domains/explorations/review.js';
 import { can } from '@domains/access/team.js';
 import { runningOf } from '@platform/agents/runs.js';
 import { log } from '@platform/logger.js';
@@ -60,8 +59,6 @@ async function personIn({ entry, detail: { pr } }: ListedItem, viewer: Viewer): 
   }
 }
 
-const isExploration = ({ detail: { pr } }: ListedItem) => isExplorationPr({ headRefName: pr?.headRefName ?? '' });
-
 // The runs of its work going now (#1192). Unreadable, cancelling isn't offered.
 async function runningIn({ entry, ref, gh }: ListedItem): Promise<string[]> {
   const work = gh?.issues.find((i) => (ref.kind === 'work' ? i.id === ref.id : ref.kind === 'issue' && i.number === ref.number));
@@ -83,7 +80,7 @@ async function runningIn({ entry, ref, gh }: ListedItem): Promise<string[]> {
 
 async function listFor(ctx: ListedItem, person: ActionPerson, merge: MergeReadiness | null): Promise<ActionView[]> {
   const [apps, request, running] = await Promise.all([repoAppPaths(ctx.entry), requestBehind(ctx.entry.productRepo, closingRef(ctx.ref)), runningIn(ctx)]);
-  const actions = listActions({ ref: ctx.ref, gh: ctx.gh, detail: ctx.detail, apps, person, exploration: isExploration(ctx), merge, running });
+  const actions = listActions({ ref: ctx.ref, gh: ctx.gh, detail: ctx.detail, apps, person, merge, running });
 
   return request ? askReasonForRequest(actions) : actions;
 }
@@ -119,7 +116,7 @@ export async function offeredTo(ctx: ListedItem, viewer: Viewer): Promise<{ acti
   const [person, merge] = await Promise.all([personIn(ctx, viewer), readinessOf(ctx)]);
   const actions = await listFor(ctx, person, merge);
   const pr = ctx.detail.pr;
-  const why = (id: string) => (DECIDED.has(id) && pr && refusalOf(id as DecideId, pr, person, isExploration(ctx), merge)) || NOT_OFFERED;
+  const why = (id: string) => (DECIDED.has(id) && pr && refusalOf(id as DecideId, pr, person, merge)) || NOT_OFFERED;
 
   return { actions, why };
 }
@@ -135,7 +132,7 @@ export async function mustOffer(ctx: ListedItem, viewer: Viewer, id: DecideId): 
   const actions = await listFor(ctx, person, READ_WHEN_RUN);
   if (actions.some((a) => a.id === id)) return;
 
-  const why = ctx.detail.pr && refusalOf(id, ctx.detail.pr, person, isExploration(ctx), READ_WHEN_RUN);
+  const why = ctx.detail.pr && refusalOf(id, ctx.detail.pr, person, READ_WHEN_RUN);
   throw new ActionError(why || NOT_OFFERED);
 }
 
@@ -144,15 +141,13 @@ export async function detail(access: Access, id: string, login: string) {
   if (!ctx) return null;
   // `ronin`: its login, so the page can tell its comments apart, and
   // `roninBot`, whether they get «bot»: not when the account is a person's
-  // own, who writes from it too. `exploration`:
-  // an exploration PR, whose page has its findings to review (#93).
+  // own, who writes from it too.
   const ref = ctx.ref;
   const repo = ctx.entry.productRepo;
   // A work of Linear or JIRA: its comments are asked for while it's open.
   const work =
     ref.kind === 'work' && !ref.pending ? [openWorkKey({ connectionId: ref.tracker.connectionId, externalId: ref.tracker.id, repo, item: ref.id })] : [];
   touchViewing(getDb(), [...refNumbers(ref).map((n) => `${repo}#${n}`), ...work]);
-  const pr = ref.kind === 'pr' ? ctx.gh?.prs.find((p) => p.number === ref.number) : undefined;
   return {
     ref: ctx.ref,
     // Its repo, from the model: a tracker's issue opened by its id doesn't say it.
@@ -160,7 +155,6 @@ export async function detail(access: Access, id: string, login: string) {
     ronin: config.githubLogin,
     roninBot: !(await roninIsPerson(getDb(), config.githubLogin)),
     ...ctx.detail,
-    exploration: Boolean(pr && isExplorationPr(pr)),
     linked: linkedOf(ctx),
     // Each one with where the page draws it: the head, the menu or a thread (#1081).
     actions: await actionsOf(ctx, { login, access }),

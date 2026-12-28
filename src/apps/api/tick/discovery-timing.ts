@@ -3,7 +3,7 @@ import { ms } from '@platform/timing-report.js';
 // What each part of a tick's discovery took (#1049): reading the tracker
 // (`ingest`), the works in progress (`inProgress`), ronin's open PRs
 // (`openPrs`) and each flow's jobs (`issues`, `review`, `issueCommands`,
-// `updates`, `exploration`). The flows run at once, so the parts can add up
+// `updates`). The flows run at once, so the parts can add up
 // to more than `discoveryMs`.
 
 // A discovery that took longer leaves a line saying where it went.

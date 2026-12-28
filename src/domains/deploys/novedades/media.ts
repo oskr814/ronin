@@ -7,8 +7,8 @@ import { log } from '@platform/logger.js';
 // images of each change's PR, downloaded with ronin's token (they're private
 // on GitHub) into ronin's data dir, where the portal serves them behind its
 // session. Only GitHub's own addresses, of this repo; only images; only so
-// big. The «before» of an exploration finding stays out: it shows the
-// problem, not what the update brings.
+// big. A «before» stays out: it shows the problem, not what the
+// update brings.
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const MAX_IMAGES_PER_ITEM = 4;

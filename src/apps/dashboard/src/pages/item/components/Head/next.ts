@@ -13,15 +13,15 @@ export interface HeadAction {
   // The key that asks for it, on its button.
   key?: string;
   danger?: boolean;
-  // The list's; without one, it's only the page's (finishing a review, an exploration's).
+  // The list's; without one, it's only the page's (finishing a review).
   action?: Action;
 }
 
 // The step that comes next, by order: what keeps the item from going on
 // first, then what a person decides on its pull request.
-const NEXT = ['retry-writes', 'resume-work', 'unblock', 'resolve-conflicts', 'approve-exploration', 'review', 'approve', 'approve-spec', 'merge', 'assign'];
+const NEXT = ['retry-writes', 'resume-work', 'unblock', 'resolve-conflicts', 'review', 'approve', 'approve-spec', 'merge', 'assign'];
 // With an agent on it, only what doesn't touch its work.
-const WHILE_RUNNING = new Set(['retry-writes', 'resume-work', 'approve-exploration', 'approve-spec']);
+const WHILE_RUNNING = new Set(['retry-writes', 'resume-work', 'approve-spec']);
 
 const ENDS = new Set(['cancel-run', 'discard-writes', 'discard-work', 'close-issue']);
 
@@ -49,7 +49,7 @@ export interface HeadOptions {
   can: boolean;
   // Importing it is the next step: its button is the page's (ImportButton).
   importing: boolean;
-  // Only the page's: the review of a draft or one started, and an exploration's.
+  // Only the page's: the review of a draft or one started.
   own: HeadAction[];
 }
 

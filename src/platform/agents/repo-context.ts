@@ -22,14 +22,6 @@ export interface RepoEntry {
   // pattern as claudeConfigDir. Consumers read
   // `activeRepo().worktreeBaseRef ?? config.worktreeBaseRef`.
   worktreeBaseRef?: string;
-  // Apps of this repo's ronin.app.json that ronin explores: in the dashboard's
-  // Exploraciones, with Explorar ahora, and every night — see
-  // domains/explorations/schedule.ts. Absent: no nightly exploration (/explore still
-  // works on demand).
-  explore?: string[];
-  // Apps of `explore` left out of the nightly exploration (#426): they stay in
-  // Exploraciones and are explored on demand only.
-  exploreNightlyOff?: string[];
   // Each app's bitácora (#412, #437): the apps whose portal runs leave it
   // out (on by default), and those whose previews use it (off by default).
   // `code`: the runs that change code read and write it, and the repo's own
@@ -38,12 +30,10 @@ export interface RepoEntry {
   // The models its tasks run with (#1137): its workspace's levels and
   // exceptions, with its agent's models. See config.ts's agentModelFor.
   agent?: AgentDefaults;
-  // Linear (#101). `explorationProject`: app → the tracker's project (name
-  // or id) the issues its exploration opens go to
-  // (domains/explorations/tracker.ts). `apiKeyEnv`: from repos.json, the env
+  // Linear (#101). `apiKeyEnv`: from repos.json, the env
   // var whose key became a connection (registry/credentials.ts); nothing
   // else reads it (#1294).
-  linear?: { apiKeyEnv?: string; explorationProject?: Record<string, string> };
+  linear?: { apiKeyEnv?: string };
   // The request portal (#114): the apps of ronin.app.json people can ask
   // small changes in, with the name and description they see there, and the
   // name of the repo's owner as the portal shows it ("Northwind"). Absent:

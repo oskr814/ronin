@@ -88,11 +88,6 @@ export const PAGE_CHAT_ACTIONS = {
       'Pide a ronin prototipar el issue, como Prototipar: levanta la aplicación con un cambio borrador y deja en el issue las capturas del antes y el después, sin rama ni pull request. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z.object({ text: focus('Qué mostrar, además de lo que dice el issue'), app: app.optional() }).strict(),
   },
-  'issue.explore': {
-    summary:
-      'Pide a ronin explorar la aplicación con el issue como foco, como Explorar: la usa como cada rol y deja fichas con el antes y el después. No cambia el código. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({ text: focus('En qué fijarse, además de lo que dice el issue'), app: app.optional() }).strict(),
-  },
   'work.link-pr': {
     summary:
       'Pide vincular al issue un pull request que ya existe en el repositorio, como Vincular un pull request: uno de los `prs` que da page.actions. ronin no lo trabaja. Se hace en el momento y queda una tarjeta con lo que se hizo.',
@@ -116,6 +111,5 @@ export const PAGE_CHAT_ACTION_OF = {
   'issue.close': { action: 'close-issue', card: true },
   'issue.spike': { action: 'spike', card: true },
   'issue.prototype': { action: 'prototype', card: true },
-  'issue.explore': { action: 'explore', card: true },
   'work.link-pr': { action: 'link-pr', card: true },
 } as const satisfies Record<keyof typeof PAGE_CHAT_ACTIONS, { action: string; card: boolean }>;

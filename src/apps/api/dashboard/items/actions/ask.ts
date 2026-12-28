@@ -75,8 +75,8 @@ export async function askRonin(
     log.info(`tablero: ${login} destrabó ${entry.productRepo}#${action.target} (comando ${command.id})`);
     return { command: done, existing: false };
   }
-  // A /spike, /spec, /prototype or /explore, read by the issue commands' flow as if it were written on the issue.
-  if (action.id === 'spike' || action.id === 'spec' || action.id === 'prototype' || action.id === 'explore') {
+  // A /spike, /spec or /prototype, read by the issue commands' flow as if it were written on the issue.
+  if (action.id === 'spike' || action.id === 'spec' || action.id === 'prototype') {
     const { command, existing } = await createCommand(db, {
       repo: entry.productRepo,
       number: action.target,

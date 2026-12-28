@@ -24,7 +24,6 @@ export type ActionId =
   | 'spike'
   | 'spec'
   | 'prototype'
-  | 'explore'
   | 'close-issue'
   | 'finish-work'
   | 'discard-work'

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { announce, useFlash } from '@apps/dashboard/src/lib/motion.js';
 import { RunDot } from '@apps/dashboard/src/lib/runs.js';
-import { capital, type Words } from '@apps/dashboard/src/lib/words.js';
+import type { Words } from '@apps/dashboard/src/lib/words.js';
 import { useWords } from '../hooks.js';
 import { Live } from '../Live.js';
 import { ProjectIcon } from '@apps/dashboard/src/lib/projects.js';
@@ -12,18 +12,10 @@ import { itemAge, itemLast, itemSub } from './itemText.js';
 import { SideRow } from './Rows.js';
 import { groupSlices, isSlicePage, SliceMark, workingSlice } from './SliceMark.js';
 
-const EXPLORE_ICON = (
-  <svg className="pin-ico" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="8" />
-    <path d="m15 9-2 4-4 2 2-4z" />
-  </svg>
-);
-
 // What an item is or how it stands, on its row and in the rail. The open
 // one's page says it's going on: it doesn't spin here too (#519). A blocked
 // group says so.
 export function ItemMark({ item }: { item: Item }) {
-  if (item.pinned) return EXPLORE_ICON;
   if (groupSlices(item).length && item.status !== 'blocked') return <ProjectIcon label="Issue con partes" />;
 
   return <RunDot state={item.status} still={S.sel === item.id} />;
@@ -80,10 +72,9 @@ export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
   const row = (
     <SideRow
       id={item.id}
-      className={`${item.pinned ? 'pinned' : ''}${flash ? ' flash' : ''}`}
+      className={flash ? 'flash' : ''}
       mark={<ItemMark item={item} />}
       title={item.title}
-      hint={item.pinned ? `${capital(w.change.one)} de exploración: sus fichas se revisan aquí` : undefined}
       current={current}
       age={
         slices.length ? (

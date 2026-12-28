@@ -23,7 +23,6 @@ export type MeetingDetail = InferResponseType<(typeof client.api.meetings)[':n']
 export type Snapshot = InferResponseType<typeof client.api.snapshot.$get, 200>;
 export type Today = InferResponseType<typeof client.api.today.$get, 200>;
 export type ItemDetail = InferResponseType<(typeof client.api.items)[':id']['detail']['$get'], 200>;
-export type Exploration = InferResponseType<(typeof client.api.items)[':id']['exploration']['$get'], 200>;
 export type ItemRun = InferResponseType<(typeof client.api.items)[':id']['$get'], 200>['runs'][number];
 // What was asked of ronin from the tablero on the item (#446).
 export type ItemCommand = InferResponseType<(typeof client.api.items)[':id']['$get'], 200>['commands'][number];

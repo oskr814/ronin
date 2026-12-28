@@ -56,14 +56,3 @@ export interface KnowledgeForRun {
   // starts it.
   empty?: true;
 }
-
-export type FindingDecisionKind = 'aprobar' | 'rechazar';
-
-export interface FindingDecision {
-  ficha: string;
-  decision: FindingDecisionKind;
-  reason: string | null;
-  by: string;
-  at: string;
-  applied: boolean;
-}

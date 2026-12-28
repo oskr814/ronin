@@ -9,9 +9,6 @@ import type { Discussion, ListedAction } from '../types.js';
 
 export type DecideId = 'approve' | 'request-changes' | 'merge' | 'close-pr' | 'to-draft' | 'to-ready' | 'edit-pr' | 'resolve-thread' | 'reply-comment';
 
-// What a draft takes too (#1198): its state and its text. Not an exploration's, which ronin writes.
-const ANY_OPEN = new Set<DecideId>(['to-draft', 'to-ready', 'edit-pr']);
-
 export interface ActionPerson {
   // With the repo's `acciones` permission.
   can: boolean;
@@ -40,13 +37,12 @@ export function isApproved(pr: Pick<Discussion, 'reviewDecision' | 'decisions'>)
 
 // Why it isn't offered, for who asks for it anyway; null when it is.
 // `merge`: whether the PR can be merged now, null when it isn't known.
-export function refusalOf(id: DecideId, pr: Discussion, person: ActionPerson, exploration = false, merge: MergeReadiness | null = null): string | null {
+export function refusalOf(id: DecideId, pr: Discussion, person: ActionPerson, merge: MergeReadiness | null = null): string | null {
   if (pr.state !== 'OPEN') return 'El pull request ya no está abierto.';
   if (id === 'resolve-thread') return pr.threads?.some((t) => !t.isResolved) ? null : 'El pull request no tiene conversaciones sin resolver.';
   // Answering a comment (#1080): from the chat, whoever may act on an open PR.
   if (id === 'reply-comment')
     return pr.comments.length || pr.reviews?.some((r) => r.body) || pr.threads?.length ? null : 'El pull request no tiene comentarios que responder.';
-  if (exploration) return ANY_OPEN.has(id) ? 'El pull request de una exploración lo escribe el agente.' : 'Una exploración se aprueba desde sus fichas.';
   if (id === 'to-draft') return pr.isDraft ? 'El pull request ya es un borrador.' : null;
   if (id === 'to-ready') return pr.isDraft ? null : 'El pull request ya está listo para review.';
   if (id === 'edit-pr') return null;
@@ -102,10 +98,10 @@ function helpOf(id: DecideId, pr: Discussion): string {
 }
 
 // `preview` is empty: none of them is a command left as a comment.
-export function decideActions(pr: Discussion | undefined, person: ActionPerson, exploration = false, merge: MergeReadiness | null = null): ListedAction[] {
+export function decideActions(pr: Discussion | undefined, person: ActionPerson, merge: MergeReadiness | null = null): ListedAction[] {
   if (!pr) return [];
 
-  return ORDER.filter((id) => refusalOf(id, pr, person, exploration, merge) === null).map((id) => ({
+  return ORDER.filter((id) => refusalOf(id, pr, person, merge) === null).map((id) => ({
     id,
     ...WRITTEN[id],
     help: helpOf(id, pr),

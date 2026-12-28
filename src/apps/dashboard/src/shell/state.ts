@@ -6,8 +6,6 @@
 export {
   SNAPSHOT_EVERY_MS,
   DETAIL_EVERY_MS,
-  XPL_PAGE_EVERY_MS,
-  XPL_EVERY_MS,
   queryClient,
   SNAPSHOT_KEY,
   detailKey,
@@ -15,7 +13,6 @@ export {
   commandsKey,
   originKey,
   runKey,
-  EXPLORATIONS_KEY,
   S,
   saveScope,
   subscribe,
@@ -55,15 +52,13 @@ export {
 } from './state/items.js';
 export type { TrackerIssue, TrackerQueue } from './state/items.js';
 export { movePr, reviewed, unreviewed } from './state/review.js';
-export { toast, toggleKeysHelp, openNewIssue, closeNewIssue, sendNewIssue, openExploreNow, closeExploreNow } from './state/overlays.js';
-export { xplRows, xplList, xplCounts, xplToDecide, xplOfItem, itemPath, itemUrl, readExplorations, loadExplorations, explored } from './state/explorations.js';
+export { toast, toggleKeysHelp, openNewIssue, closeNewIssue, sendNewIssue } from './state/overlays.js';
+export { itemPath, itemUrl } from './state/paths.js';
 export {
   chooseFilter,
   toHome,
   goHome,
   back,
-  openExplorations,
-  openExploration,
   openRequests,
   openRequest,
   openProject,
@@ -79,21 +74,7 @@ export {
   openSliceOf,
   select,
 } from './state/navigation.js';
-export {
-  detailQuery,
-  runsQuery,
-  runQuery,
-  follow,
-  loadDetail,
-  loadRuns,
-  showRun,
-  showRuns,
-  showDoc,
-  showFicha,
-  reread,
-  readSnapshot,
-  refresh,
-} from './state/reading.js';
+export { detailQuery, runsQuery, runQuery, follow, loadDetail, loadRuns, showRun, showRuns, showDoc, reread, readSnapshot, refresh } from './state/reading.js';
 export { isSlowLook, watchFocus } from './state/look.js';
 export { closeWhole, openWhole, wholeOf, wholeUrl, type Whole } from './state/whole.js';
 export { openPortalPath, currentItemId, itemFromPath, followPath, boot, logout } from './state/routes.js';

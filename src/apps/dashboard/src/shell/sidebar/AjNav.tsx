@@ -9,7 +9,7 @@ export function ajSections(): string[] {
   const snap = S.snap!;
   if (!snap.access.admin) return OWN;
 
-  return [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'exploracion', 'previews', 'instalacion', 'registro'];
+  return [...OWN, 'general', 'workspaces', 'usuarios', ...(snap.integrations ? [] : ['repos']), 'previews', 'instalacion', 'registro'];
 }
 
 // Ajustes' own: Tu cuenta, and Administración for admins.

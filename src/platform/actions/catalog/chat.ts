@@ -362,7 +362,7 @@ export const CHAT_ACTIONS = {
   },
   'today.attention': {
     summary:
-      'Dice lo que necesita a alguien en el workspace, como Hoy lo muestra a la persona: lo bloqueado y por qué, lo que espera su review o su merge, la exploración y las previews, cada uno con su enlace. Se hace en el momento.',
+      'Dice lo que necesita a alguien en el workspace, como Hoy lo muestra a la persona: lo bloqueado y por qué, lo que espera su review o su merge y las previews, cada uno con su enlace. Se hace en el momento.',
     input: z.object({}).strict(),
   },
   // What ronin couldn't do (#1143): kept in `chat_gaps` by the session

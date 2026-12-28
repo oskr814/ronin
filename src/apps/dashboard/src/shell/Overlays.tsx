@@ -3,15 +3,14 @@ import { createPortal } from 'react-dom';
 import { useCommonWords } from './hooks.js';
 import { lazyNamed } from './lazy.js';
 import { capital, type Words } from '../lib/words.js';
-import { closeExploreNow, LINK_ENTRY, S, toggleKeysHelp } from './state.js';
+import { LINK_ENTRY, S, toggleKeysHelp } from './state.js';
 import { isGithubUrl } from '@apps/dashboard/src/lib/github-web.js';
 
-// The two dialogs nobody sees on opening the dashboard, each its own file (#504).
-const ExploreNow = lazyNamed(() => import('../pages/explorations/ExploreNow.js'), 'ExploreNow');
+// The dialog nobody sees on opening the dashboard, its own file (#504).
 const NewIssue = lazyNamed(() => import('./NewIssue.js'), 'NewIssue');
 
 // What opens on top of the page, on the body: a note, the keys' help, a new
-// issue, Explorar ahora, and the notice to log in again in another tab.
+// issue, and the notice to log in again in another tab.
 
 // What went well comes with a check; what couldn't be done, without.
 export const toastDone = (message: string) => !/^(No se pudo|Ningún|Sin cambios)/.test(message);
@@ -76,7 +75,7 @@ const keysHelp = (w: Words): Array<[string, Array<[string, string]>]> => [
     'Moverse',
     [
       ['1 – 9', 'Ir a una pestaña'],
-      ['j / k', 'Siguiente / anterior sección, comentario, archivo o ficha'],
+      ['j / k', 'Siguiente / anterior sección, comentario o archivo'],
       ['d / u', 'Media página abajo / arriba'],
       ['gg / G', 'Al inicio / al final'],
       [']p / [p', `Siguiente / anterior ${w.change.one} del agente que espera una decisión`],
@@ -170,19 +169,5 @@ export function NewIssueLayer() {
     <Suspense fallback={null}>
       <NewIssue />
     </Suspense>
-  );
-}
-
-// Explorar ahora (pages/explorations/ExploreNow.tsx), on its own: the app's
-// page and its exploration PR's head open it.
-export function ExploreNowLayer() {
-  if (!S.xnow) return null;
-  return createPortal(
-    <div id="xlayer">
-      <Suspense fallback={null}>
-        <ExploreNow repo={S.xnow.repo} app={S.xnow.app} onClose={closeExploreNow} />
-      </Suspense>
-    </div>,
-    document.body,
   );
 }

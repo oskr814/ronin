@@ -7,7 +7,6 @@ import type { ItemRef } from '../types.js';
 
 export const NO_ITEM = { error: 'ese ítem no es un issue ni un pull request de un repositorio del tablero' };
 export const NO_PR = { error: 'ese ítem no tiene un pull request de un repositorio del tablero' };
-export const NO_EXPLORATION = { error: 'ese ítem no es un pull request de exploración abierto de un repositorio del tablero' };
 export const MAX_BODY = 16 * 1024;
 
 // A change only as JSON: a form from another site can't send it, on top of

@@ -191,14 +191,13 @@ describe('listActions', () => {
     expect(actions[6].help).toContain('#849 queda abierto');
   });
 
-  it("offers an issue ronin doesn't manage to assign it, and a spike, a prototype or an exploration on one of the repo's apps", () => {
+  it("offers an issue ronin doesn't manage to assign it, and a spike or a prototype on one of the repo's apps", () => {
     const actions = listActions(NEW_REF, unmanaged(), undefined, 'Oskr814', APPS);
-    expect(ids(actions)).toEqual(['assign', 'spike', 'spec', 'prototype', 'explore', 'close-issue']);
+    expect(ids(actions)).toEqual(['assign', 'spike', 'spec', 'prototype', 'close-issue']);
     expect(actions[0]).toMatchObject({ primary: true, target: 901, text: { required: false }, preview: '…' });
     expect(actions[1]).toMatchObject({ apps: APPS, preview: '@ronin-agent /spike {app} …' });
     expect(actions[2]).toMatchObject({ apps: APPS, text: { required: false }, preview: '@ronin-agent /spec {app} …' });
     expect(actions[3]).toMatchObject({ apps: APPS, text: { required: false }, preview: '@ronin-agent /prototype {app} …' });
-    expect(actions[4]).toMatchObject({ apps: APPS, text: { required: false }, preview: '@ronin-agent /explore {app} …' });
   });
 
   it('offers a spike and a spec, without an app to choose, while the repo has no manifest', () => {
@@ -217,7 +216,6 @@ describe('listActions', () => {
     expect(issue[1].apps).toBeUndefined();
     expect(issue[2]).toMatchObject({ opens: 'spec', command: 'pedir un spec' });
     expect(ids(work)).toContain('spec');
-    expect(ids(work)).not.toContain('explore');
     for (const list of [issue, work, blocked]) expect(list.find((a) => a.id === 'spec')?.apps).toBeUndefined();
   });
 
@@ -246,8 +244,8 @@ describe('listActions', () => {
     const work = listActions(WORK_REF, linear, { fetchedAt: '', work: WORK_DOC }, 'Oskr814', APPS);
 
     // Assert
-    expect(ids(issue)).toEqual(['spike', 'prototype', 'explore', 'approve-spec', 'close-issue']);
-    expect(ids(work)).toEqual(['explore', 'discard-work']);
+    expect(ids(issue)).toEqual(['spike', 'prototype', 'approve-spec', 'close-issue']);
+    expect(ids(work)).toEqual(['discard-work']);
   });
 
   it('offers approving a spec of the specs git with a draft, while ronin is not answering (#1141)', () => {
@@ -288,9 +286,9 @@ describe('listActions', () => {
     const inSpecsGit = ids(listActions(NEW_REF, local, undefined, 'Oskr814', APPS));
 
     // Assert
-    expect(open).toEqual(['spike', 'prototype', 'explore', 'close-issue']);
-    expect(opening).toEqual(['spike', 'prototype', 'explore', 'close-issue']);
-    expect(inSpecsGit).toEqual(['spike', 'prototype', 'explore', 'approve-spec', 'close-issue']);
+    expect(open).toEqual(['spike', 'prototype', 'close-issue']);
+    expect(opening).toEqual(['spike', 'prototype', 'close-issue']);
+    expect(inSpecsGit).toEqual(['spike', 'prototype', 'approve-spec', 'close-issue']);
   });
 
   it("offers delegating, a spike and a spec in a repo without apps, and the work's actions once the model has it (no label decides it, #970)", () => {
@@ -310,7 +308,7 @@ describe('listActions', () => {
     expect(ids(listActions({ kind: 'issue', number: 844 }, waiting, undefined, 'Oskr814'))).toEqual(['discard-work']);
   });
 
-  it('offers an imported issue that nobody delegated what one ronin does not have: delegating it, a spike, a spec, a prototype or an exploration', () => {
+  it('offers an imported issue that nobody delegated what one ronin does not have: delegating it, a spike, a spec or a prototype', () => {
     // Arrange
     const imported = { ...gh().issues[0], status: 'other' as const, undelegated: true as const };
     const ref = { kind: 'issue' as const, number: 844 };
@@ -320,7 +318,7 @@ describe('listActions', () => {
     const delegated = listActions(ref, gh({ issues: [{ ...imported, undelegated: undefined }] }), undefined, 'Oskr814', APPS);
 
     // Assert
-    expect(ids(actions)).toEqual(['assign', 'spike', 'spec', 'prototype', 'explore', 'discard-work']);
+    expect(ids(actions)).toEqual(['assign', 'spike', 'spec', 'prototype', 'discard-work']);
     expect(actions[0]).toMatchObject({ primary: true, label: 'Delegar', target: 844 });
     expect(ids(delegated)).toEqual(['discard-work']);
   });
@@ -337,7 +335,7 @@ describe('listActions', () => {
     const nothingLeft = listed({ as: 'done', stop: 'Ya se hicieron todas sus partes' });
 
     // Assert
-    expect(ids(discarded)).toEqual(['assign', 'spike', 'prototype', 'explore', 'close-issue']);
+    expect(ids(discarded)).toEqual(['assign', 'spike', 'prototype', 'close-issue']);
     expect(discarded[0]).toMatchObject({ label: 'Retomar', primary: true, target: 844, resumes: { onChange: false } });
     expect(onChange[0]).toMatchObject({ label: 'Retomar', resumes: { onChange: true } });
     expect(onChange[0].help).toContain('sigue con el pull request que quedó abierto');
@@ -360,7 +358,7 @@ describe('listActions', () => {
     expect(ids(closed)).toEqual([]);
   });
 
-  it('offers a work of another tracker that nobody delegated what an issue nobody took has: delegating it, a spec or an exploration', () => {
+  it('offers a work of another tracker that nobody delegated what an issue nobody took has: delegating it or a spec', () => {
     const linear = gh({
       issues: [{ id: 'tienda/ENG-12', key: 'ENG-12', title: '', url: '', status: 'other' as const, slices: [], undelegated: true as const }],
     });
@@ -374,7 +372,7 @@ describe('listActions', () => {
       APPS,
     );
 
-    expect(ids(actions)).toEqual(['assign', 'spec', 'explore', 'discard-work']);
+    expect(ids(actions)).toEqual(['assign', 'spec', 'discard-work']);
     expect(actions[0]).toMatchObject({ primary: true, label: 'Delegar' });
     expect(actions[0]).not.toHaveProperty('target');
     expect(ids(delegated)).toEqual(['discard-work']);
@@ -440,10 +438,10 @@ describe('listActions', () => {
 describe('listActions on an issue of another tracker not yet delegated', () => {
   const pending = (repos: string[]) => ({ ...WORK_REF, pending: { workspace: 'tienda', repos } });
 
-  it('offers delegating it, and a spec and an exploration where the repo has apps, none with a comment', () => {
+  it('offers delegating it, and a spec, neither with a comment', () => {
     const actions = listActions(pending(['acme/product']), gh(), { fetchedAt: '', work: WORK_DOC }, 'oskr814', APPS);
 
-    expect(ids(actions)).toEqual(['assign', 'spec', 'explore']);
+    expect(ids(actions)).toEqual(['assign', 'spec']);
     expect(actions.every((a) => a.target === undefined && !a.direct)).toBe(true);
     expect(actions[0].repos).toBeUndefined();
     expect(actions[0].help).toContain('comentarios de Linear');

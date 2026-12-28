@@ -1,7 +1,6 @@
-// Exploration's clock (exploreTimezone): the nightly window, the date of a
-// run, the week of its PR follow the team's time, not the server's (often
-// UTC). Only exploration uses it — everything else, logs included, keeps the
-// server's time.
+// The team's clock (config.timezone): the day of a request, of a release's
+// tag or of a quota follows the team's time, not the server's (often UTC).
+// Everything else, logs included, keeps the server's time.
 
 // The wall clock in `timezone` at `date`: its calendar day and minutes past midnight.
 export function wallClock(date: Date, timezone: string): { day: string; minutes: number } {

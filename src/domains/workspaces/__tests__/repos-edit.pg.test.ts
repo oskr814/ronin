@@ -84,22 +84,13 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
     expect(Object.keys((await file())[0].portal.apps)).toEqual(['tienda']);
   });
 
-  it('turns nightly exploration, deploys and the project of its issues on and off', async () => {
-    await edit({ app: { id: 'backoffice', explore: true } });
+  it('turns deploys on and off', async () => {
     await edit({ deploy: { on: true, selective: true } });
-    await edit({ app: { id: 'backoffice', project: 'Mejoras de backoffice' } });
     expect((await file())[0]).toMatchObject({
-      explore: ['backoffice'],
       deploy: { selective: true },
-      linear: { explorationProject: { backoffice: 'Mejoras de backoffice' } },
     });
-    await edit({ app: { id: 'backoffice', explore: false } });
     await edit({ deploy: { on: false } });
-    await edit({ app: { id: 'backoffice', project: null } });
-    const sc = (await file())[0];
-    expect(sc.explore).toBeUndefined();
-    expect(sc.deploy).toBeUndefined();
-    expect(sc.linear).toBeUndefined();
+    expect((await file())[0].deploy).toBeUndefined();
   });
 
   it('turns the bitácora off in the portal and on in the previews, app by app (#437)', async () => {
@@ -121,19 +112,6 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
     await edit({ knowledgeCode: false });
     expect((await file())[0].knowledge).toBeUndefined();
     await expect(edit({ knowledgeCode: 'sí' })).rejects.toThrow(/sí o no/);
-  });
-
-  it('turns the nightly exploration off without taking the app out of the exploration (#426)', async () => {
-    await expect(edit({ app: { id: 'backoffice', nightly: false } })).rejects.toThrow(/primero prende/);
-    await edit({ app: { id: 'backoffice', explore: true } });
-    await edit({ app: { id: 'backoffice', nightly: false } });
-    expect((await file())[0]).toMatchObject({ explore: ['backoffice'], exploreNightlyOff: ['backoffice'] });
-    await edit({ app: { id: 'backoffice', nightly: true } });
-    expect((await file())[0].exploreNightlyOff).toBeUndefined();
-    await edit({ app: { id: 'backoffice', nightly: false } });
-    await edit({ app: { id: 'backoffice', explore: false } });
-    expect((await file())[0].explore).toBeUndefined();
-    expect((await file())[0].exploreNightlyOff).toBeUndefined();
   });
 
   it("sets the automatic deploy's tag pattern (#353), only with picked PRs and a pattern that works", async () => {

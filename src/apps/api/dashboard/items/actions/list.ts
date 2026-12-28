@@ -37,7 +37,6 @@ const DIRECT: ReadonlySet<ActionId> = new Set([
   'spike',
   'spec',
   'prototype',
-  'explore',
   'internal-review',
   'retry-writes',
   'discard-writes',
@@ -45,13 +44,13 @@ const DIRECT: ReadonlySet<ActionId> = new Set([
 const isDirect = (id: ActionId) => DIRECT.has(id) && getDb() !== null;
 
 // What personal mode (#503) doesn't offer: what needs a server
-// (explorations, prototypes), a spec, which goes on in comments and by
+// (prototypes), a spec, which goes on in comments and by
 // assignment, and auto-merge, which waits for an approval the dev can't give
 // their own PR. Previews it does offer since #596, on the dev's 127.0.0.1.
-const ONLY_EVERYTHING: ReadonlySet<ActionId> = new Set(['spec', 'prototype', 'explore']);
+const ONLY_EVERYTHING: ReadonlySet<ActionId> = new Set(['spec', 'prototype']);
 const NOT_OWN_ACCOUNT: ReadonlySet<ActionId> = new Set(['auto-merge-on', 'auto-merge-off']);
 // What the installation doesn't offer (#617): taking only what's delegated,
-// a spec, a prototype or an exploration; with the dev's own account, auto-merge.
+// a spec or a prototype; with the dev's own account, auto-merge.
 const offered = (id: ActionId) => !(install().takes === 'delegated' && ONLY_EVERYTHING.has(id)) && !(install().ownAccount && NOT_OWN_ACCOUNT.has(id));
 
 // What an item's list is made from. Only actionsOf (service/detail.ts) puts
@@ -64,8 +63,6 @@ export interface ListContext {
   apps?: Record<string, string>;
   // Who asks: the same item offers each person their own.
   person: ActionPerson;
-  // Its PR is an exploration's (#93), with its own approval.
-  exploration?: boolean;
   // Its work's own runs going now (#1192).
   running?: string[];
   // Whether its PR can be merged now (service/merge.ts); without it, merging isn't offered.
@@ -117,7 +114,6 @@ const CONFIRM: Record<ActionId, boolean> = {
   spike: true,
   spec: true,
   prototype: true,
-  explore: true,
   'close-issue': true,
   'finish-work': true,
   'discard-work': true,
@@ -154,7 +150,7 @@ export function listActions(ctx: ListContext): ActionView[] {
 
   const listed = [
     ...withSpec(baseActions(ctx), ctx.ref, ctx.gh),
-    ...decideActions(ctx.detail?.pr, ctx.person, ctx.exploration, ctx.merge),
+    ...decideActions(ctx.detail?.pr, ctx.person, ctx.merge),
     ...commentAction(ctx.detail),
     ...editIssueAction(ctx.detail),
   ];
@@ -443,15 +439,6 @@ function baseActions({ ref, gh, detail, apps: paths = {}, running = [] }: ListCo
           label: 'Qué mostrar, además de lo que dice el issue (opcional)',
           placeholder: 'Por ejemplo: el botón arriba a la derecha, en el teléfono',
         },
-      });
-      before.push({
-        id: 'explore',
-        label: 'Explorar',
-        command: '/explore',
-        target: ref.number,
-        apps,
-        help: 'Usa la aplicación como cada rol con lo que pide el issue como foco, y deja fichas con el antes y el después en el pull request de exploración. No lo toma ni cambia el código.',
-        text: { required: false, label: 'En qué fijarse, además de lo que dice el issue (opcional)', placeholder: 'Por ejemplo: sobre todo en el teléfono' },
       });
     }
     actions.unshift(...(detail?.ended ? resumedInstead(before, detail.ended, ref.number) : before));

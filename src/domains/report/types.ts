@@ -15,7 +15,7 @@ export interface IssueDraft {
 export type Proposal = Pick<IssueDraft, 'title' | 'steps' | 'cause'>;
 
 // Where the person was: the pages of the dashboard (pages.ts).
-export type ReportPage = 'today' | 'item' | 'requests' | 'meetings' | 'deploys' | 'metrics' | 'explorations' | 'settings' | 'project';
+export type ReportPage = 'today' | 'item' | 'requests' | 'meetings' | 'deploys' | 'metrics' | 'settings' | 'project';
 
 export type Browser = 'Chrome' | 'Edge' | 'Firefox' | 'Safari' | 'Otro navegador';
 

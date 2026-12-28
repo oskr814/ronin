@@ -13,9 +13,6 @@ export const JOB_CAPS: Record<string, number> = {
   get 'external-review'() {
     return config.externalReviewConcurrency;
   },
-  // Both write the same week's exploration checkout.
-  'exploration-pr': 1,
-  'explore-launch': 1,
 };
 
 // A unit of a run's work and what it touches. `lock` is held while it runs
@@ -38,7 +35,7 @@ export function issueJob(kind: string, issue: BranchId, run: () => Promise<void>
 
 // Jobs that never run an agent — they launch a worker — so they don't take
 // a slot of the quota, and never wait behind three long `claude -p` runs.
-const NO_SLOT_KINDS = new Set(['explore-launch', 'prototype-launch']);
+const NO_SLOT_KINDS = new Set(['prototype-launch']);
 
 // The job as it runs: holding its lock, then a slot of the runner-wide
 // quota (shared with every other process, see locks.ts's withSlots) — the

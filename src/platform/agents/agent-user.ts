@@ -27,8 +27,8 @@ export { asAgent, TEMP_DIRS, type AgentUser } from './own-user.js';
 // run's `claude` started (actions/peer.ts). Now nothing of a run's is
 // writable by another, and nothing of a user survives its lease.
 //
-// What outlives a run — a preview's checkout and its dev servers, an
-// exploration's app, a prototype's, a conflict's checkout — gets a user of
+// What outlives a run — a preview's checkout and its dev servers, a
+// prototype's app, a conflict's checkout — gets a user of
 // its own for as long as the checkout lives (`checkout`), and the runs that
 // work in it go as that user (agent-task.ts): they share the checkout by
 // design. The lease is released when the checkout is torn down

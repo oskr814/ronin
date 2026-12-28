@@ -1,12 +1,9 @@
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { lazyNamed } from '@apps/dashboard/src/shell/lazy.js';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { railKey, reread, shellLayer, showDoc, undoRailKey, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { ActionDialog, menuKey, type Asked } from './Actions.js';
 import { decideAction, decideKey, useDecide, type DecideKind } from './Decide.js';
 import type { FilesKeys } from './files/Files.js';
 import { useFiles } from './files/model.js';
-import type { FichaKeys } from './Fichas.js';
-import type { FichaAsked } from './findingCards.js';
 import { Head } from './Head.js';
 import { Looking } from './components/Head/Looking.js';
 import { KEY_SEQ_MS, markUnit, moveUnit } from './Keys.js';
@@ -25,12 +22,9 @@ import { HeadButtons, useOwnActions, usePageAction } from './components/Head/Hea
 import { headActionsOf, type HeadAction } from './components/Head/next.js';
 import { specOwnFiles } from '@apps/dashboard/src/lib/item.js';
 
-// The dialog of a ficha's action, its own file (#504).
-const FichaDialog = lazyNamed(() => import('./FichaDialog.js'), 'FichaDialog');
-
 // An item's page (#85): an issue's or a PR's, with its head, its activity
-// and its tabs (the issue, the PR, Archivos, Corridas; an exploration PR's
-// Fichas and Inventario), or a run's transcript. What's read of the item
+// and its tabs (the issue, the PR, Archivos, Corridas),
+// or a run's transcript. What's read of the item
 // (useItem) is in the cache the shell reads too; the page draws all of it,
 // and has the keys while it's open.
 
@@ -53,11 +47,6 @@ export function Item({ id }: { id: string }) {
   const menuFocus = useRef(false);
   const [asked, setAsked] = useState<Asked | null>(null);
   const dialogBusy = useRef(false);
-  // An exploration PR's dialog (a finding's, or the whole PR's), and the
-  // keys its Fichas tab takes.
-  const [fasked, setFasked] = useState<FichaAsked | null>(null);
-  const fichaBusy = useRef(false);
-  const fichaKeys: FichaKeys = useRef(null);
   const decide = useDecide(v);
   const review = useReview(v);
   const seq = useRef<{ key: string | null; timer: number }>({ key: null, timer: 0 });
@@ -85,12 +74,11 @@ export function Item({ id }: { id: string }) {
       decide.close();
       review.open('head');
     },
-    exploration: (action) => setFasked({ action }),
   });
   const pickHead = (action: HeadAction) => {
     if (action.action) return pick(action.action);
     setMenu(false);
-    if (v) pageAction(v, action.id);
+    if (v) pageAction(action.id);
   };
   // What its head offers: the next step, and the rest in Acciones.
   const own = useOwnActions(v);
@@ -113,8 +101,8 @@ export function Item({ id }: { id: string }) {
 
   // The keys, before the shell's (which has what it opens on top): what
   // the page takes doesn't reach the shell.
-  const live = useRef({ v, menu, asked, decide, review, fasked, rest, pickHead });
-  live.current = { v, menu, asked, decide, review, fasked, rest, pickHead };
+  const live = useRef({ v, menu, asked, decide, review, rest, pickHead });
+  live.current = { v, menu, asked, decide, review, rest, pickHead };
   useEffect(() => {
     const navigate = (event: KeyboardEvent, v: ItemPage): boolean => {
       const prev = seq.current.key;
@@ -168,7 +156,7 @@ export function Item({ id }: { id: string }) {
         box.focus();
         return true;
       }
-      if ((event.key === 'j' || event.key === 'k') && tab !== 'files' && tab !== 'fichas') {
+      if ((event.key === 'j' || event.key === 'k') && tab !== 'files') {
         event.preventDefault();
         kunit = moveUnit(tab, `${v.item.id}:${tab}`, kunit, event.key === 'j' ? 1 : -1);
         return true;
@@ -176,18 +164,12 @@ export function Item({ id }: { id: string }) {
       return false;
     };
     const onKey = (event: KeyboardEvent) => {
-      const { v, menu, asked, decide, review, fasked, rest, pickHead } = live.current;
+      const { v, menu, asked, decide, review, rest, pickHead } = live.current;
       if (!v || document.getElementById('keys-help')) return;
       if (shellLayer()) return;
       // ronin's questions in the spec take their keys (1–N, ← →) while the focus is in them (#1219).
       if (document.activeElement?.closest('.ask.qblock')) return;
       const taken = () => event.stopPropagation();
-      // A finding's dialog: Escape closes it, unless it's sending; its text has the rest.
-      if (fasked) {
-        if (event.key !== 'Escape') return;
-        if (!fichaBusy.current) setFasked(null);
-        return taken();
-      }
       const typing = event.metaKey || event.ctrlKey || event.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
       const page = v.view === 'ficha';
       // An open adjustment or closing first: what's typed is for its text.
@@ -247,13 +229,6 @@ export function Item({ id }: { id: string }) {
         setMenu(false);
         review.close();
         decide.open(kind);
-        return taken();
-      }
-      // On an exploration PR's findings: j/k go through them, a marks one as
-      // looked at, c and r open its dialog (#93).
-      if (page && v.doc === 'fichas' && !typing && !asked && !menu && !decide.p && ['j', 'k', 'a', 'c', 'r'].includes(event.key)) {
-        event.preventDefault();
-        fichaKeys.current?.(event.key);
         return taken();
       }
       // ? is the shell's (the whole dashboard's).
@@ -326,7 +301,7 @@ export function Item({ id }: { id: string }) {
     />
   );
   // Where there are no tabs to show it in; the rest have it in Corridas (Tab.tsx).
-  if (v.view === 'tx' && (v.item.kind === 'other' || v.exploration))
+  if (v.view === 'tx' && v.item.kind === 'other')
     return (
       <>
         <Transcript v={v} cancel={cancel} pick={pick} />
@@ -367,15 +342,8 @@ export function Item({ id }: { id: string }) {
         rest say it in the head's chip and in Corridas (#518, #1078). */}
       {v.item.kind === 'other' && <Activity v={v} />}
       <Questions key={id} v={v} />
-      {v.item.kind !== 'other' && (
-        <Tab v={v} files={files.q} review={review} keys={filesKeys} ask={setFasked} fichaKeys={fichaKeys} cancel={cancel} pick={pick} />
-      )}
+      {v.item.kind !== 'other' && <Tab v={v} files={files.q} review={review} keys={filesKeys} cancel={cancel} pick={pick} />}
       {dialog}
-      {fasked && (
-        <Suspense fallback={null}>
-          <FichaDialog key={`${fasked.action}:${fasked.ficha?.key ?? ''}`} v={v} asked={fasked} busy={fichaBusy} close={() => setFasked(null)} />
-        </Suspense>
-      )}
     </>
   );
 }

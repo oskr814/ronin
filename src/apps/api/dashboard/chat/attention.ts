@@ -11,8 +11,8 @@ type Item = Snapshot['items'][number];
 
 export interface AttentionEntry {
   // blocked: waits on an answer; failing: its PR's checks fail; review: ronin's PR waits on a review or a
-  // merge; exploration: its PR is open; preview: one is up.
-  kind: 'blocked' | 'failing' | 'review' | 'exploration' | 'preview';
+  // merge; preview: one is up.
+  kind: 'blocked' | 'failing' | 'review' | 'preview';
   id: string | null;
   title: string;
   // Why, as Hoy says it.
@@ -42,7 +42,6 @@ export function attentionOf(snap: Pick<Snapshot, 'items' | 'previews'>, repos: s
   const blocked = found.blocked.map((i) => entry('blocked', i, i.block?.reason ?? 'Espera a una persona'));
   const failing = found.failing.map((i) => entry('failing', i, 'checks fallando'));
   const review = found.review.map((i) => entry('review', i, i.pr!.reviewDecision === 'APPROVED' ? 'aprobado, falta el merge' : 'espera tu review'));
-  const exploration = found.exploration.map((i) => entry('exploration', i, 'fichas para revisar'));
   const previews = found.previews.map((p): AttentionEntry => {
     const item = items.find((i) => i.repo === p.repo && (i.number === p.prNumber || i.slices?.some((s) => s.prNumber === p.prNumber)));
 
@@ -55,7 +54,7 @@ export function attentionOf(snap: Pick<Snapshot, 'items' | 'previews'>, repos: s
     };
   });
 
-  return [...blocked, ...failing, ...review, ...exploration, ...previews];
+  return [...blocked, ...failing, ...review, ...previews];
 }
 
 export async function attentionFor(access: Access, login: string, repos: string[]): Promise<AttentionEntry[]> {

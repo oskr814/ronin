@@ -37,7 +37,7 @@ export interface AppUser {
   username: string;
   password: string;
   // Free text the team adds about who uses this role and how ("bodega lo
-  // usa desde el teléfono") — exploration reads it as context.
+  // usa desde el teléfono") — an agent reads it as context.
   notes?: string;
 }
 
@@ -48,8 +48,7 @@ export interface Viewport {
 }
 
 export interface AppDefinition {
-  // The app's own directory in the repo — what exploration diffs to find
-  // out which of its functions changed.
+  // The app's own directory in the repo.
   path: string;
   // `env`: variables of a service that replace the ones its compose file
   // sets, with the manifest's templates: a compose that pins the API's URL
@@ -58,7 +57,7 @@ export interface AppDefinition {
   compose?: { files: string[]; env?: Record<string, Record<string, string>> };
   steps: AppStep[];
   baseUrl: string;
-  // Where a logged-in user lands; exploration starts there.
+  // Where a logged-in user lands: where the smoke check starts.
   homePath?: string;
   users: AppUser[];
   login: LoginStep[];

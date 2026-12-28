@@ -19,9 +19,7 @@ export type Flow =
   | 'issues'
   | 'review'
   | 'issue-commands'
-  | 'updates'
-  | 'exploration'
-  | 'nightly';
+  | 'updates';
 
 // What an event handler's run covers: its flows, and of their jobs only the
 // ones touching one of `resources` (issue-N, pr-N, updates — see locks.ts).

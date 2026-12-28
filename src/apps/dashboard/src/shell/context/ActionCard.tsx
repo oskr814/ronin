@@ -5,7 +5,7 @@ import { Card } from '@ui/components/conversation/Card.js';
 import { changeVars } from '@apps/dashboard/src/lib/preview-vars.js';
 import { useShell } from '../hooks.js';
 import { draftOf, NamedVars, type NamedValues } from '../vars/NamedVars.js';
-import { itemPath } from '../state/explorations.js';
+import { itemPath } from '../state/paths.js';
 
 // What ronin did from the page in the chat (#1081): done at once (#1334), a
 // card with what was done, whole what went out in the person's name, and how

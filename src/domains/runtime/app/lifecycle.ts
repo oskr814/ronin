@@ -46,8 +46,7 @@ async function serviceEnv(app: AppDefinition, names: string[], ctx: TemplateCont
 
 const namesOf = (vars: AppVars = {}) => Object.keys(vars).sort();
 
-// Brings the app up in `dir` (any checkout of the product repo: an
-// exploration worktree today, a slice's own worktree later). On failure it
+// Brings the app up in `dir` (any checkout of the product repo). On failure it
 // tears down whatever it already started before rethrowing.
 export async function appUp(dir: string, appName: string, options: AppUpOptions = {}): Promise<AppSession> {
   const app = await loadAppDefinition(dir, appName, options.manifest);

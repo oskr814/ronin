@@ -1,20 +1,18 @@
 import type { ReactNode } from 'react';
-import { useSession, useShell, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
+import { useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { deciding } from '@apps/dashboard/src/pages/item/Decide.js';
 import type { ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { reviewLabel } from '@apps/dashboard/src/pages/item/Review.js';
 import { ActionsMenu } from '../Actions/ActionsMenu.js';
-import { githubUrl } from '../Item/model.js';
 import type { HeadAction } from './next.js';
 
 // The head's buttons: the next step, filled and first, and Acciones with the
 // rest. What each one does is the page's (Item.tsx).
 
 // The actions the list doesn't have, since they aren't asked of the server:
-// finishing a review, or an exploration's (#93).
+// finishing a review.
 export function useOwnActions(v: ItemPage | null): HeadAction[] {
   const w = useWords()(v?.item.repo ?? '');
-  const session = useSession();
   if (!v) return [];
   const own: HeadAction[] = [];
   const pending = v.files.pending.length;
@@ -25,16 +23,6 @@ export function useOwnActions(v: ItemPage | null): HeadAction[] {
       label: pending ? `Terminar revisión (${pending})` : reviewLabel(v, w),
       help: pending ? 'Manda tus comentarios, con tu decisión.' : 'Con un resumen y, si quieres, tu decisión.',
     });
-
-  if (v.detail?.data?.exploration) {
-    own.push(
-      { id: 'approve-exploration', label: 'Finalizar', help: `Termina la revisión: aprueba las fichas que quedan y mergea ${w.change.the}.` },
-      { id: 'general', label: 'Comentario general', help: 'Sobre varias fichas a la vez.' },
-    );
-    if (v.exploration && session.can(v.item.repo, 'acciones'))
-      own.push({ id: 'explore-now', label: 'Explorar ahora', help: `Otra corrida de exploración de ${v.exploration.app}.` });
-    if (githubUrl(v.item)) own.push({ id: 'open-pr', label: `Abrir ${w.change.the} en GitHub`, help: 'En otra pestaña.' });
-  }
 
   return own;
 }
@@ -88,16 +76,10 @@ export function HeadButtons({
   );
 }
 
-// Which page action an exploration's or a review's button asks for.
-export function usePageAction(open: { review: () => void; exploration: (action: 'general' | 'approve') => void }) {
-  const shell = useShell();
-
-  return (v: ItemPage, id: string): boolean => {
+// Which page action a review's button asks for.
+export function usePageAction(open: { review: () => void }) {
+  return (id: string): boolean => {
     if (id === 'review' || id === 'start-review') open.review();
-    else if (id === 'approve-exploration') open.exploration('approve');
-    else if (id === 'general') open.exploration('general');
-    else if (id === 'explore-now' && v.exploration) shell.exploreNow(v.item.repo, v.exploration.app);
-    else if (id === 'open-pr') window.open(githubUrl(v.item)!, '_blank', 'noopener');
     else return false;
 
     return true;

@@ -1,6 +1,5 @@
 // Brings an app of a product repo up (or down) from its ronin.app.json, on
-// a detached worktree of the repo's base branch — the same way exploration
-// runs it. See docs/DESIGN.md §11.2.
+// a detached worktree of the repo's base branch. See docs/DESIGN.md §11.2.
 //
 //   pnpm app up    --repo northwind/shoppingcart --app backoffice [--ref origin/develop]
 //   pnpm app smoke --repo northwind/shoppingcart --app backoffice [--ref …] [--keep]
@@ -65,7 +64,7 @@ await withActiveRepo(entry, async () => {
 
   const running = command === 'smoke' && !values.ref ? await attachApp(dir) : null;
   // In the image, the checkout is an agent's clone: the app runs as its
-  // user, as a preview or an exploration does, never as root.
+  // user, as a preview does, never as root.
   const session = running ?? (await upAsItsUser(await ensureAppWorktree(appName, values.ref)));
   if (command === 'up') {
     printSession(session);

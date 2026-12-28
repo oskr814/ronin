@@ -346,7 +346,6 @@
       }
     ],
     "despliegues": false,
-    "exploraciones": [],
     "previews": [
       {
         "repo": "acme/tienda",
@@ -845,7 +844,6 @@
     "usage": [],
     "items": [],
     "despliegues": false,
-    "exploraciones": [],
     "previews": [],
     "github": [
       {

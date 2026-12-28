@@ -23,7 +23,6 @@ import { detail, lookAt, snapshot, todayWithCycles, warmFiles, workRef } from '.
 import { actionsRoutes } from './routes/actions.js';
 import { branchesRoutes } from './routes/branches.js';
 import { decisionRoutes } from './routes/decision.js';
-import { itemExplorationRoutes } from './routes/exploration.js';
 import { filesRoutes } from './routes/files.js';
 import { repoFilesRoutes } from './routes/repo-files.js';
 import { previewVarsRoutes } from './routes/preview-vars.js';
@@ -49,13 +48,11 @@ import { MAX_BODY, NO_ITEM } from './routes/shared.js';
 //   GET  /api/items/<id>/files/content?path= one of those files at the PR's head, for the lines around its hunks
 //   GET  /api/items/<id>/run-files?seen=     what its run going on has changed so far, not in its PR yet (#1345)
 //   GET  /api/items/<id>/files/mine          the person's own: the files they marked as viewed, and their pending review
-//   GET  /api/items/<id>/exploration         an exploration PR's findings and their threads, to review them (#93)
 //   POST /api/items/<id>/actions             asks for one of those (items/actions.ts)
 //   POST /api/items/<id>/agent               its work goes on with another agent of its workspace, its own out of quota
 //   POST /api/items/<id>/comment             a comment on its issue or its PR, as the person
 //   POST /api/items/<id>/decision            on a PR ronin opened: approve and merge it, ask for an adjustment, or close it, as the person (#195)
 //   POST /api/items/<id>/files/actions       a comment, a reply, resolving a thread, marking a file viewed, the review, as the person
-//   POST /api/items/<id>/exploration/<what>  on its findings: actions on one, a general comment, the approval, as the person
 //   GET  /api/items/<id>/files/questions     what's asked of its PR's companion about selected lines, and the answers (#898)
 //   POST /api/items/<id>/files/questions     one more, answered by the companion
 //   POST /api/items/<id>/files/watch         Archivos is open: the companion stays up
@@ -67,7 +64,7 @@ import { MAX_BODY, NO_ITEM } from './routes/shared.js';
 // about neither; URI-encoded as one segment.
 //
 // Each group of an item's routes lives in routes/ (files, presentation,
-// companion, actions, decision, exploration), mounted by itemsRoutes with .route() so
+// companion, actions, decision), mounted by itemsRoutes with .route() so
 // their types reach DashboardApi.
 
 // How long the board waits for a repo's read of GitHub when the base has
@@ -185,7 +182,6 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
       .route('/', findingsRoutes())
       .route('/', companionRoutes())
       .route('/', commitsRoutes())
-      .route('/', itemExplorationRoutes({ wake }))
       .route('/', actionsRoutes({ wake }))
       .route('/', branchesRoutes())
       .route('/', previewVarsRoutes())

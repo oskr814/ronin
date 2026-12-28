@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { acceptSubject, branchSubjects, languageOf, styleOf, subjectRule } from './commit-style.js';
+import { branchSubjects, languageOf, styleOf, subjectRule } from './commit-style.js';
 
 describe('styleOf', () => {
   it('reads a conventional-commits history, squash suffixes and scopes included', () => {
@@ -54,18 +54,6 @@ describe('languageOf', () => {
         'feat(webapp): put the app shell on a fixed rail',
       ]),
     ).toBe('en');
-  });
-});
-
-describe('acceptSubject', () => {
-  const prefix = 'docs(exploration): ';
-  it('takes a single line with the prefix, stripping quotes', () => {
-    expect(acceptSubject('"docs(exploration): add findings on owner self-deletion"\n', prefix)).toBe('docs(exploration): add findings on owner self-deletion');
-  });
-  it('rejects a wrong prefix, an empty description or an overlong line', () => {
-    expect(acceptSubject('feat: add findings', prefix)).toBeUndefined();
-    expect(acceptSubject('docs(exploration): x', prefix)).toBeUndefined();
-    expect(acceptSubject(`docs(exploration): ${'a'.repeat(120)}`, prefix)).toBeUndefined();
   });
 });
 

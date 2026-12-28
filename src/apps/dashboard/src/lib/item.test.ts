@@ -13,7 +13,7 @@ describe('docTabsOf', () => {
   it('gives each linked change open or merged its tab, next to the one the page opens on', () => {
     const d = detail(linked([212, 'open'], [190, 'merged'], [150, 'closed']));
 
-    const tabs = docTabsOf(ISSUE, d, false);
+    const tabs = docTabsOf(ISSUE, d);
 
     expect(tabs.map(([k]) => k)).toEqual(['pr', 'pr:190', 'issue', 'files', 'corridas']);
     expect(tabs[1][1]).toBe('Pull request #190');
@@ -22,7 +22,7 @@ describe('docTabsOf', () => {
   it('from the fourth, lists them in a single tab', () => {
     const d = detail(linked([212, 'open'], [213, 'open'], [214, 'open'], [190, 'merged']));
 
-    const tabs = docTabsOf(ISSUE, d, false);
+    const tabs = docTabsOf(ISSUE, d);
 
     expect(tabs).toEqual([
       ['prs', 'Pull requests'],
@@ -35,7 +35,7 @@ describe('docTabsOf', () => {
   it('leaves out the Issue tab when there is neither an issue nor a work to show (#1001)', () => {
     const d = { pr: { number: 212 } } as unknown as ItemDetail;
 
-    const tabs = docTabsOf(ISSUE, d, false);
+    const tabs = docTabsOf(ISSUE, d);
 
     expect(tabs.map(([k]) => k)).toEqual(['pr', 'files', 'corridas']);
   });
@@ -47,7 +47,7 @@ describe('docTabsOf, with a spec', () => {
     const item = { ...ISSUE, spec: { id: 's1', working: false } } as Snapshot['items'][number];
     const d = { issue: { number: 123 }, spec: { id: 's1', status: 'open', outcome: null } } as unknown as ItemDetail;
 
-    const tabs = docTabsOf(item, d, false);
+    const tabs = docTabsOf(item, d);
 
     expect(tabs.map(([k]) => k)).toEqual(['spec', 'issue', 'files', 'corridas']);
   });
@@ -55,7 +55,7 @@ describe('docTabsOf, with a spec', () => {
   it('keeps it first once approved, with the pull requests of its slices', () => {
     const d = { issue: { number: 123 }, pr: { number: 212 }, spec: { id: 's1', status: 'closed', outcome: 'merged' } } as unknown as ItemDetail;
 
-    const tabs = docTabsOf(ISSUE, d, false);
+    const tabs = docTabsOf(ISSUE, d);
 
     expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'files', 'corridas']);
   });
@@ -70,7 +70,7 @@ describe('docTabsOf, with a spec', () => {
     const d = { issue: { number: 123 }, pr: { number: 212 }, spec: { id: 's1', status: 'closed', outcome: 'merged' } } as unknown as ItemDetail;
 
     // Act
-    const tabs = docTabsOf(item, d, false);
+    const tabs = docTabsOf(item, d);
 
     // Assert
     expect(tabs.map(([k]) => k)).toEqual(['spec', 'issue', 'corridas']);
@@ -86,7 +86,7 @@ describe('docTabsOf, with a spec', () => {
     const d = { issue: { number: 123 }, pr: { number: 212 }, spec: { id: 's1', status: 'closed', outcome: 'merged', local: true } } as unknown as ItemDetail;
 
     // Act
-    const tabs = docTabsOf(item, d, false);
+    const tabs = docTabsOf(item, d);
 
     // Assert
     expect(tabs.map(([k]) => k)).toEqual(['spec', 'files', 'corridas']);
@@ -98,7 +98,7 @@ describe('docTabsOf, with a spec', () => {
     const d = { issue: { number: 123 }, pr: { number: 212 }, spec: { id: 's1', status: 'closed', outcome: 'merged', local: true } } as unknown as ItemDetail;
 
     // Act
-    const tabs = docTabsOf(item, d, false);
+    const tabs = docTabsOf(item, d);
 
     // Assert
     expect(tabs.map(([k]) => k)).toEqual(['spec', 'pr', 'issue', 'files', 'corridas']);
@@ -107,7 +107,7 @@ describe('docTabsOf, with a spec', () => {
   it('has none for a stopped one: its draft was deleted', () => {
     const d = { issue: { number: 123 }, spec: { id: 's1', status: 'closed', outcome: 'stopped' } } as unknown as ItemDetail;
 
-    const tabs = docTabsOf(ISSUE, d, false);
+    const tabs = docTabsOf(ISSUE, d);
 
     expect(tabs.map(([k]) => k)).toEqual(['issue', 'corridas']);
   });

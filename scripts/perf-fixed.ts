@@ -67,7 +67,6 @@ const snapshot = {
   quotaWaits: [],
   items,
   despliegues: false,
-  exploraciones: [],
   previews: [],
   github: [{ repo: REPO, fetchedAt: NOW }],
   apps: { [REPO]: ['web'] },
@@ -112,7 +111,6 @@ const issueDetail = {
       },
     ],
   },
-  exploration: false,
   actions: [],
   pedido: null,
 };
@@ -156,7 +154,6 @@ const prDetail = {
     author: 'otra-dev',
     comments: [],
   },
-  exploration: false,
   actions: [],
   pedido: null,
 };

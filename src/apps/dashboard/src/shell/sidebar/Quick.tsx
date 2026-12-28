@@ -1,17 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  chooseFilter,
-  goHome,
-  openDeploys,
-  openExplorations,
-  openMetrics,
-  openMeetings,
-  openRequests,
-  queryClient,
-  S,
-  xplRows,
-  xplToDecide,
-} from '../state.js';
+import { chooseFilter, goHome, openDeploys, openMetrics, openMeetings, openRequests, queryClient, S } from '../state.js';
 import { AjNav } from './AjNav.js';
 import { QuickList, REQUESTS_ICON, type QuickEntry } from './QuickList.js';
 
@@ -88,19 +76,6 @@ export function quickEntries(): QuickEntry[] {
       on: at('despliegues'),
       go: () => openDeploys(),
       count: depGoing() ? 'en curso' : '',
-    },
-    xplRows().length > 0 && {
-      name: 'Exploraciones',
-      icon: icon(
-        <>
-          <circle cx="11" cy="11" r="6" />
-          <path d="m20 20-4.5-4.5M14 8l-2 4-4 2 2-4z" />
-        </>,
-      ),
-      data: { 'data-xpl-page': 'true' },
-      on: ['exploraciones', 'exploracion'].includes(S.page ?? '') && !S.filter,
-      go: () => openExplorations(),
-      count: xplToDecide() || '',
     },
     Boolean(snap.metrics) && {
       name: 'Métricas',

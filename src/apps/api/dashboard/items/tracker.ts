@@ -6,7 +6,7 @@ import type { ExternalWork, WorkType } from '@platform/integrations/contract/iss
 import type { ExternalRef } from '@platform/integrations/contract/common.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
 import { adoptTrackerWork } from '@domains/model/tracker-work.js';
-import { createCommand, type Command } from '@platform/commands/store.js';
+import type { Command } from '@platform/commands/store.js';
 import { delegateWork } from '@domains/model/resume.js';
 import { modelWrites } from '@domains/model/writes.js';
 import { repoOfIssue } from '@domains/model/projects/repo.js';
@@ -113,8 +113,8 @@ export function pendingRepo(
   return asked.repo ?? own;
 }
 
-// What's done with one of them from its page (#699): delegated, a spec or
-// an exploration asked, as the person, in `entry` (one of its workspace's
+// What's done with one of them from its page (#699): delegated, or a spec
+// asked, as the person, in `entry` (one of its workspace's
 // repos). The work enters the model, and its page is the work's from then on.
 export async function runPendingAction(
   entry: RepoEntry,
@@ -125,11 +125,7 @@ export async function runPendingAction(
 ): Promise<{ key: string; workId: string; command?: Command; existing?: boolean }> {
   const { workspace } = ref.pending;
   const done =
-    action.id === 'assign'
-      ? await delegateTrackerIssue(entry, workspace, ref.tracker.id, login, { base: ask.base, run: ask.run, context: ask.text })
-      : action.id === 'explore' && ask.app
-        ? await exploreTrackerIssue(entry, workspace, ref.tracker.id, login, { app: ask.app, ...(ask.text ? { text: ask.text } : {}) })
-        : null;
+    action.id === 'assign' ? await delegateTrackerIssue(entry, workspace, ref.tracker.id, login, { base: ask.base, run: ask.run, context: ask.text }) : null;
   if (!done) throw new ActionError('Esa acción no está disponible para este ítem ahora.');
   return done;
 }
@@ -254,34 +250,6 @@ export async function delegateTrackerIssue(
   log.info(`tablero: ${login} le delegó ${ext.key} a ronin, en ${entry.productRepo}${base ? `, sobre ${base}` : ''}`);
 
   return { key: ext.key, workId: id };
-}
-
-// An /explore on one of the tracker's issues (#501, B7e), from the sidebar:
-// its work enters the model without delegating it, and the request waits as
-// a command of the work for the tick to start the exploration, with what
-// the issue asks for as its focus. `text`: what to look at besides.
-export async function exploreTrackerIssue(
-  entry: RepoEntry,
-  workspace: string,
-  issueId: string,
-  login: string,
-  ask: { app: string; text?: string },
-): Promise<{ key: string; workId: string; command: Command; existing: boolean }> {
-  const db = getDb();
-
-  const ext = await trackerIssue(entry, workspace, issueId);
-  const { id } = await adoptTrackerWork(db, entry.productRepo, ext, login);
-  const { command, existing } = await createCommand(db, {
-    repo: entry.productRepo,
-    workId: id,
-    kind: 'explore',
-    args: { app: ask.app, ...(ask.text ? { text: ask.text } : {}) },
-    requestedBy: login,
-    dedupeKey: `explore:work:${id}`,
-  });
-  log.info(`tablero: ${login} pidió explorar ${ask.app} con foco en ${ext.key}, en ${entry.productRepo} (comando ${command.id})`);
-
-  return { key: ext.key, workId: id, command, existing };
 }
 
 // One of the workspace's tracker issues, open, for one of its repos.

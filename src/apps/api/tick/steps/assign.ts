@@ -45,8 +45,7 @@ export function needsMoreInfo(agentResult: string): boolean {
 }
 
 // What a person delegated from the dashboard (items/actions.ts, Delegar a
-// ronin), or ronin handed itself (an exploration's finding, an issue a
-// review opened): a work ready in the model, the only way an issue reaches
+// ronin), or ronin handed itself (an issue a review opened): a work ready in the model, the only way an issue reaches
 // ronin since #838. Assigning one to ronin's account on GitHub starts
 // nothing. The work is fixed as its own single slice, and only when the
 // agent judges there's enough context to act on (the 'fix-issue' prompt's

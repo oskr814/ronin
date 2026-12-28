@@ -20,9 +20,6 @@ vi.mock('../files.js', () => ({
   expireFiles: (repo: string, n: number, opts?: { wait?: boolean }) => expired.push(`files ${repo}#${n}${waits(opts)}`),
   expireReviewsOf: (repo: string, n: number) => expired.push(`mine ${repo}#${n}`),
 }));
-vi.mock('@domains/explorations/review.js', () => ({
-  expireExploration: (repo: string, n: number, opts?: { wait?: boolean }) => expired.push(`exploration ${repo}#${n}${waits(opts)}`),
-}));
 
 const { applyGithubChange, applyLiveEvent, githubChangeOf } = await import('../freshness.js');
 const { notifyChange } = await import('@platform/events/changes.js');
@@ -46,7 +43,7 @@ describe('what a webhook changes on the dashboard', () => {
   it("a review: the sidebar, the page, the files and everyone's own", () => {
     expired.length = 0;
     applyGithubChange(githubChangeOf('pull_request_review', { repository, pull_request: { number: 12 } }, TRACKED)!);
-    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12', 'files acme/tienda#12', 'exploration acme/tienda#12', 'mine acme/tienda#12']);
+    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12', 'files acme/tienda#12', 'mine acme/tienda#12']);
   });
 
   it('one merged: out of the open ones at once, before it is read again (#1171)', () => {
@@ -78,7 +75,7 @@ describe('what the event bus changes on the dashboard', () => {
 
     applyLiveEvent({ type: 'command', repo: 'acme/tienda', number: 12, status: 'done' });
 
-    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12 (waits)', 'files acme/tienda#12 (waits)', 'exploration acme/tienda#12 (waits)']);
+    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12 (waits)', 'files acme/tienda#12 (waits)']);
   });
 
   it("the companion's changes: the PR's files, read again and waited for, and its commits (#1028)", () => {
@@ -117,15 +114,13 @@ describe('what the event bus changes on the dashboard', () => {
       'files acme/tienda#7 (waits)',
       'page acme/tienda#12 (waits)',
       'files acme/tienda#12 (waits)',
-      'exploration acme/tienda#7 (waits)',
-      'exploration acme/tienda#12 (waits)',
     ]);
   });
 
   it('nothing for another event, or one without a repo', () => {
     expired.length = 0;
 
-    applyLiveEvent({ type: 'ficha', repo: 'acme/tienda', number: 12 });
+    applyLiveEvent({ type: 'spec', repo: 'acme/tienda', number: 12 });
     applyLiveEvent({ type: 'chat' });
 
     expect(expired).toEqual([]);

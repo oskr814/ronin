@@ -8,8 +8,8 @@ import { log } from '@platform/logger.js';
 // The budget of apps up at once in the installation (#898, part 4):
 // config.appsMaxUp, for every kind of app ronin brings up. Previews come
 // first: one never waits, it pauses the oldest preview in its way
-// (domains/previews/preview/room.ts). A prototype, a reproduction or an
-// exploration waits its turn here until the previews and the others up
+// (domains/previews/preview/room.ts). A prototype or a reproduction
+// waits its turn here until the previews and the others up
 // leave room for it, and holds it until its app is down.
 //
 // Each turn held is a lock row (scope `apps`, name app-<i>) with the lease

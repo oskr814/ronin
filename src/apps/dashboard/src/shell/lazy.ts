@@ -1,7 +1,7 @@
 import { lazy, type ComponentType } from 'react';
 
 // What doesn't have to come with the dashboard when it opens (#504): the
-// pages besides Hoy and an item's, and in an item, Archivos and the fichas.
+// pages besides Hoy and an item's, and in an item, Archivos.
 // Each one is its own file (dist/public/dashboard/chunks/), asked for when
 // it's first shown. So nobody waits for it either, preloadPages asks for all
 // of them once the dashboard is up and the browser is idle: by the time

@@ -26,8 +26,8 @@ export function runWorker(failed: string, main: () => Promise<void>, onFailure?:
 
 // The GitHub token of the code connection, as the processes that start
 // workers keep it: with ronin's GitHub App (#610), an installation token
-// that runs out in an hour, so a worker that goes on for longer (an
-// exploration, a meeting) mints it again as they do.
+// that runs out in an hour, so a worker that goes on for longer (a
+// meeting) mints it again as they do.
 async function freshGithubToken(): Promise<void> {
   const db = getDb();
   const { refreshGithubToken, watchGithubToken } = await import('../integrations/registry/boot.js');

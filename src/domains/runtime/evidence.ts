@@ -3,7 +3,7 @@ import { EVIDENCE_BRANCH } from './evidence-store.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { host } from '@platform/host/host.js';
 
-// The screenshots ronin publishes (exploration, prototypes, a spec's prototypes)
+// The screenshots ronin publishes (prototypes, a spec's prototypes)
 // as the dashboard shows them. Their GitHub links only load with a GitHub
 // session, which an <img> on this page never carries, so they're read from
 // the product repo's own clone instead: publishEvidence commits them there

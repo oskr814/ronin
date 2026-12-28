@@ -1,11 +1,11 @@
 ---
 title: "ronin.app.json"
-description: "El manifiesto que dice cómo levantar cada aplicación, para previews, prototipos y exploración, y cómo preparar el entorno del agente: lo guarda y lo repara ronin, y un ronin.app.json en el repositorio es solo su punto de partida."
+description: "El manifiesto que dice cómo levantar cada aplicación, para previews y prototipos, y cómo preparar el entorno del agente: lo guarda y lo repara ronin, y un ronin.app.json en el repositorio es solo su punto de partida."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-El manifiesto de aplicaciones dice cómo levantar cada aplicación de un repositorio en un worktree aislado. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos, la [exploración](/ronin/guias/explorar-una-app/) y el portal. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
+El manifiesto de aplicaciones dice cómo levantar cada aplicación de un repositorio en un worktree aislado. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos y el portal. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
 
 **Lo guarda ronin, no el repositorio.** Es información que le sirve a ronin, no al equipo: su agente lo escribe y lo arregla cuando una preview no levanta ([abajo](#lo-mantiene-ronin)), y queda en ronin con sus versiones. Un `ronin.app.json` en la raíz del repositorio es solo el punto de partida, mientras ronin no guarda uno. Sus comandos corren en el runner con la misma confianza que el `CLAUDE.md` del repositorio.
 
@@ -47,12 +47,12 @@ El formato es el mismo para los dos:
 
 | Campo | Qué es |
 |---|---|
-| `path` | La carpeta de la aplicación en el repositorio. La exploración la usa para saber qué funciones cambiaron, y una preview sin aplicación para saber cuál levantar cuando hay varias. |
+| `path` | La carpeta de la aplicación en el repositorio. Una preview sin aplicación la usa para saber cuál levantar cuando hay varias. |
 | `compose.files` | Los compose de la aplicación. ronin los levanta con los puertos publicados remapeados a puertos libres, para no chocar con el stack de desarrollo de nadie. |
 | `compose.env` | Opcional. Variables por servicio del compose, que reemplazan a las de su `environment` ([abajo](#variables-de-un-servicio-del-compose)). |
 | `steps` | Cómo levantarla, en orden (abajo). |
 | `baseUrl` | Dónde responde la aplicación una vez arriba. |
-| `homePath` | Adónde llega un usuario logueado. La exploración empieza ahí. |
+| `homePath` | Adónde llega un usuario logueado. |
 | `users` | Un usuario de prueba por rol: `role`, `username`, `password` y, opcional, `notes` sobre quién usa ese rol y cómo. **Siempre de seed, nunca reales.** |
 | `login` | Los pasos del login en el navegador (Playwright): `goto`, `fill`, `click`, `waitForUrl`, `waitFor`. `{{username}}` y `{{password}}` se llenan por usuario. Conviene que termine en un `waitFor` o `waitForUrl` de algo que solo se ve adentro: con el primer usuario, ronin comprueba cada preview antes de entregarla, y si esa espera pasa, da el login por bueno. |
 | `viewports` | Opcional. `desktop` y `mobile`, con `width`, `height` e `isMobile`. Por defecto, 1440×900 y 390×844. |

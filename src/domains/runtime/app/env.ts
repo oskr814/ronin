@@ -26,7 +26,7 @@ export function appEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
 // A compose project per app, not per run: the images it builds (the API's
 // Dockerfile, for one) are tagged with the project name, so a stable name
 // keeps them cached between runs. One instance of each app at a time, unless
-// the caller names its own (a /preview runs one per PR, next to exploration).
+// the caller names its own (a /preview runs one per PR).
 export function appProjectName(appName: string, instance?: string): string {
   const slug = [activeRepo().productRepo, appName, instance]
     .filter(Boolean)

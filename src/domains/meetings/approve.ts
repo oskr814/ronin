@@ -106,7 +106,7 @@ function cycleId(ctx: Pick<Planning, 'cycles'> | null, cycle: ProposedCycle | ''
 }
 
 const when = (iso?: string) =>
-  iso ? new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: config.exploreTimezone }) : null;
+  iso ? new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric', timeZone: config.timezone }) : null;
 
 // Where it came from, at the end of what's created: never the notes themselves.
 export function origin(meeting: Meeting, login: string): string {
