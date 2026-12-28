@@ -496,7 +496,7 @@ describe('an item’s page', () => {
     cleanup();
     const preparing = show({ item: { preview: { ...preview, preparing: true } } }).container.querySelector('#pvchip .chip')?.textContent;
 
-    expect(up).toEqual([['Pull request #42', 'Issue', 'Archivos7', 'Corridas'], 'chip ok']);
+    expect(up).toEqual([['Pull request #42', 'Issue', 'Corridas', 'Archivos7'], 'chip ok']);
     expect(preparing).toBe('preview lista, preparando los datos ↗');
   });
 
@@ -738,7 +738,7 @@ describe('an item’s page', () => {
     });
 
     // Assert
-    expect([...container.querySelectorAll('.doctab')].map((t) => t.textContent)).toEqual(['Pull request #42', 'Archivos', 'Corridas']);
+    expect([...container.querySelectorAll('.doctab')].map((t) => t.textContent)).toEqual(['Pull request #42', 'Corridas', 'Archivos']);
     expect(tab()).toBe('Pull request #42');
     expect([...container.querySelectorAll('.psec h3')].map((h) => h.textContent)).toEqual(['Qué se pidió', 'Decisiones propias']);
   });
@@ -1198,7 +1198,7 @@ describe('an item’s page', () => {
 
       expect(chip?.querySelector('a')?.textContent).toBe('preview lista ↗');
       expect(chip?.querySelector('a')?.getAttribute('href')).toBe(up.url);
-      expect(tabs).toEqual(['Pull request #42', 'Issue', 'Archivos', 'Corridas']);
+      expect(tabs).toEqual(['Pull request #42', 'Issue', 'Corridas', 'Archivos']);
       expect(none.querySelector('#pvchip')).toBeNull();
     });
 

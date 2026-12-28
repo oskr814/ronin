@@ -60,6 +60,12 @@ export function rangeSince(view: CommitsView, sha: string | undefined): string |
   return ref && rangeCommits(view, ref) ? ref : null;
 }
 
+export function commitsSince(view: CommitsView | undefined, sha: string | undefined): number {
+  const ref = view && rangeSince(view, sha);
+
+  return ref ? (rangeCommits(view, ref)?.length ?? 0) : 0;
+}
+
 // The commit of the person's last review of the PR, as its page read it.
 // Part of Reviews, which is asked for in Ajustes.
 export function useMyReview(item: string): string | undefined {

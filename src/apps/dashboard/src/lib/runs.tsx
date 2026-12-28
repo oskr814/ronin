@@ -131,11 +131,17 @@ export function clock(ms: number): string {
 }
 
 export const Dot = ({ cls }: { cls: string }) => <span className={`dot ${cls}`} aria-hidden="true" />;
+// Waiting for someone: a clock, as a review that waits has (ReviewMark.tsx).
+const Clock = () => (
+  <svg className="dot-clock" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3 2" />
+  </svg>
+);
+
 // `still`: going on, but told as such somewhere else on the screen, which
 // is the one that spins (#519). One loader per thing going on.
-export const RunDot = ({ state, still = false }: { state: string; still?: boolean }) => (
-  <Dot cls={still && state === 'running' ? 'run' : (RUN_STATE[state] ?? RUN_STATE.error)[0]} />
-);
+export const RunDot = ({ state, still = false }: { state: string; still?: boolean }) =>
+  state === 'waiting' ? <Clock /> : <Dot cls={still && state === 'running' ? 'run' : (RUN_STATE[state] ?? RUN_STATE.error)[0]} />;
 
 // How long it's been going: the shell's clock (tickClocks) moves every
 // [data-since] each second; this only writes the first.

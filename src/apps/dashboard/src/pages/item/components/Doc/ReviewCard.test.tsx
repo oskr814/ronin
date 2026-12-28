@@ -5,6 +5,7 @@ import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.
 import { Item } from '@apps/dashboard/src/pages/item/Item.js';
 import type { Doc } from '@apps/dashboard/src/pages/item/model.js';
 import { detail, doc, headAction, item, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
+import { commitsSince } from '@apps/dashboard/src/pages/item/files/commits.js';
 import { checksOf, standingOf, type Reviewer } from './review-card.js';
 
 const posted: unknown[] = [];
@@ -112,6 +113,14 @@ describe("the card of a pull request's review", () => {
     expect(screen.queryByRole('button', { name: 'Volver a pedir review' })).toBeNull();
     expect(container.querySelector('.head .state')!.textContent).toContain('ana-dev lo abrió');
     expect(container.querySelector('.head .state')!.textContent).not.toContain('checks');
+  });
+});
+
+describe('the commits since a review', () => {
+  const view = { commits: ['a1', 'b2', 'c3'].map((sha) => ({ sha, subject: '', author: '', date: '' })), unsent: [], more: false };
+
+  it('counts the ones after it, none without it or before they are read', () => {
+    expect([commitsSince(view, 'a1'), commitsSince(view, 'c3'), commitsSince(view, 'zz'), commitsSince(undefined, 'a1')]).toEqual([2, 0, 0, 0]);
   });
 });
 
