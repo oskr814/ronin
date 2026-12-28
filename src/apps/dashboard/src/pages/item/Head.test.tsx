@@ -140,7 +140,7 @@ describe("the chips of the head's state", () => {
     ];
 
     show({
-      doc: 'files',
+      doc: 'corridas',
       item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'],
     });
     fireEvent.click(screen.getByTitle('Checks de #42'));
@@ -159,7 +159,7 @@ describe("the chips of the head's state", () => {
     ];
 
     show({
-      doc: 'files',
+      doc: 'corridas',
       item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'],
     });
     fireEvent.click(screen.getByTitle('Checks de #42'));
@@ -174,7 +174,7 @@ describe("the chips of the head's state", () => {
     const pr = { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks };
 
     // Act
-    const { container } = show({ doc: 'files', item: { kind: 'pr', number: 42, pr } as ItemRead['item'], runs: [ended] });
+    const { container } = show({ doc: 'corridas', item: { kind: 'pr', number: 42, pr } as ItemRead['item'], runs: [ended] });
     const shown = chips(container);
 
     // Assert

@@ -70,7 +70,7 @@ describe('Archivos while a run writes code', () => {
   it('says so when it has changed nothing yet, and when ronin is reviewing it', async () => {
     // Act
     show([]);
-    await screen.findByText(/Todavía no cambió ningún archivo/);
+    await screen.findByText(/La corrida está leyendo el código/);
     const empty = text();
     cleanup();
     show([file('a.ts')], { taskType: 'review-pr' });
