@@ -3,6 +3,7 @@ import { runAgentTask } from '@platform/agents/agent-task.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
+import type { RunApp } from '@platform/actions/executors.js';
 import { checkoutAgent } from '@domains/runtime/app.js';
 import type { AppSession, TemplateContext } from '@domains/runtime/types.js';
 import { appStack } from '@domains/runtime/services.js';
@@ -15,9 +16,10 @@ import { refreshWorkshop } from '@platform/agents/workshop.js';
 import { config } from '@platform/config/config.js';
 import { previewDatabase } from './database.js';
 import { withOutputDir } from './output.js';
-import { dataPlan, type DataScript } from './script.js';
+import { replay, saveData, savedData, stepsHash, stillServes, writtenBy, type ReadyData, type SavedData, type SavedEntry } from './saved.js';
+import { dataPlan, seedIsEnough, type DataPlan, type DataScript } from './script.js';
 import { measure } from './timings.js';
-import { writeData } from './write.js';
+import { pieceLine, writeData, type DataPiece } from './write.js';
 import { previewVarsOf } from '@domains/runtime/preview-vars.js';
 import type { DataTimings, PreviewData } from '../types.js';
 
@@ -69,8 +71,20 @@ const stringLines = (value: unknown) =>
 // The app's stack for app.exec. What a container writes in the checkout
 // goes back to the agent's user, when the checkout is its own; what comes
 // back has none of the values of the preview's variables.
-export async function previewStack(dir: string, prNumber: number) {
-  return appStack(dir, await checkoutAgent(dir), () => previewVarsOf(prNumber));
+// `onWrite`: gets the SQL that changed something.
+export async function previewStack(dir: string, prNumber: number, onWrite?: (entry: SavedEntry) => void): Promise<RunApp> {
+  const stack = appStack(dir, await checkoutAgent(dir), () => previewVarsOf(prNumber));
+  if (!onWrite) return stack;
+
+  return {
+    async exec(service, command, oneOff, stdin) {
+      const ran = await stack.exec(service, command, oneOff, stdin);
+      const written = ran.exitCode === 0 ? writtenBy({ service, command, oneOff, ...(stdin !== undefined ? { stdin } : {}) }) : null;
+      if (written) onWrite(written);
+
+      return ran;
+    },
+  };
 }
 
 export function describeServices(ctx: TemplateContext): string {
@@ -84,13 +98,27 @@ export function describeServices(ctx: TemplateContext): string {
 // The cheat sheet ronin appends to its own PRs says nothing about the data.
 export const ownBody = (body: string) => body.split(HELP_FOOTER_MARKER)[0];
 
-// The data of a new preview that needs no agent (dataPlan): «Cómo probar»
-// asks for nothing beyond the base seed and nobody asked for more after
-// /preview. Null when the PR's script or the agents have to run.
-export function seedOnlyData(body: string, instruction?: string): PreviewData | null {
-  const plan = dataPlan(ownBody(body), { ...(instruction ? { instruction } : {}), always: config.previewPrepareDataAlways });
+// What a new preview's data comes from: the SQL kept for this PR, when it's
+// still what it needs; what dataPlan says otherwise.
+async function dataSource(prNumber: number, appName: string, body: string, instruction?: string): Promise<{ plan: DataPlan; saved: SavedData | null }> {
+  const own = ownBody(body);
+  const plan = dataPlan(own, { ...(instruction ? { instruction } : {}), always: config.previewPrepareDataAlways });
+  const saved = await savedData(prNumber, appName).catch((error) => {
+    log.error(`preview pull request #${prNumber}: no se pudo leer el SQL de sus datos`, error);
+    return null;
+  });
+  const serves = saved && stillServes(saved, { stepsHash: stepsHash(own), seedOnly: seedIsEnough(own), ...(instruction ? { instruction } : {}) });
 
-  return plan.kind === 'seed' ? { preparado: [], noPreparado: [], seedOnly: true } : null;
+  return { plan, saved: serves ? saved : null };
+}
+
+// The data of a new preview that has nothing to run: the PR asks for
+// nothing beyond the base seed, and neither did anybody. Null when the SQL
+// kept, the PR's script or an agent has to.
+export async function seedOnlyData(prNumber: number, appName: string, body: string, instruction?: string): Promise<PreviewData | null> {
+  const { plan, saved } = await dataSource(prNumber, appName, body, instruction);
+
+  return plan.kind === 'seed' && !saved ? { preparado: [], noPreparado: [], seedOnly: true } : null;
 }
 
 // What the PR changes against its base.
@@ -118,14 +146,20 @@ export async function prepareData(opts: {
   const { prNumber, pr, session, instruction } = opts;
   const timings = opts.timings ?? {};
   const { dir } = session;
-  const plan = dataPlan(ownBody(pr.body), { ...(instruction ? { instruction } : {}), always: config.previewPrepareDataAlways });
-  if (plan.kind === 'seed') {
+  const { plan, saved } = await dataSource(prNumber, session.appName, pr.body, instruction);
+  if (plan.kind === 'seed' && !saved) {
     log.info(`preview pull request #${prNumber}: se prueba con los seeds base, sin agente`);
 
     return { preparado: [], noPreparado: [], seedOnly: true };
   }
 
   try {
+    if (saved)
+      return await measure(
+        () => replayed(opts, saved),
+        (ms) => (timings.dataScriptMs = ms),
+      );
+
     // The PR's own data script (#898, part 5b), of one opened before ronin
     // kept the SQL itself: run as is, no agent.
     const script = plan.kind === 'script' ? plan.script : null;
@@ -135,7 +169,12 @@ export async function prepareData(opts: {
           (ms) => (timings.dataScriptMs = ms),
         )
       : null;
-    if (script && ran?.ok) return { preparado: scriptData(script), noPreparado: [] };
+    if (script && ran?.ok) {
+      const data = { preparado: scriptData(script), noPreparado: [] };
+      await keep(opts, [{ sql: script.sql, via: { service: script.service, command: script.command, oneOff: false } }], data);
+
+      return data;
+    }
 
     const failure = ran && !ran.ok ? ran.output : undefined;
 
@@ -171,7 +210,56 @@ async function writtenData(opts: PrepareOptions, broken: { script: DataScript; f
     ...(await knowledgeForPreview(session.appName)),
   });
 
-  return written?.data ?? null;
+  if (!written) return null;
+
+  await keep(opts, written.pieces.map(entryOf), written.data);
+
+  return written.data;
+}
+
+// For the next time it comes up from scratch. Never fails the data.
+async function keep(opts: PrepareOptions, entries: SavedEntry[], data: ReadyData): Promise<void> {
+  const { prNumber, pr, session, instruction } = opts;
+  await saveData(prNumber, session.appName, { stepsHash: stepsHash(ownBody(pr.body)), instruction: instruction?.trim() || null, entries, data }).catch(
+    (error) => log.error(`preview pull request #${prNumber}: no se pudo guardar el SQL de sus datos`, error),
+  );
+}
+
+export const entryOf = ({ what, where, sql }: DataPiece): SavedEntry => ({ what, ...(where ? { where } : {}), sql });
+
+const CHAT_ENTRY = 'Lo que se cambió desde el chat';
+
+// The SQL kept, run again on the new base. What fails now (the schema moved
+// on) goes to the agent, and only that.
+async function replayed(opts: PrepareOptions, saved: SavedData): Promise<PreviewData> {
+  const { prNumber, pr, session } = opts;
+  const db = await previewDatabase(session.dir);
+  const { done, failed } = await replay(session.dir, db, saved.entries);
+  log.info(`preview pull request #${prNumber}: ${done.length} de ${saved.entries.length} datos guardados corrieron otra vez, sin agente`);
+  const { seedOnly: _, ...data } = saved.data;
+  if (failed.length === 0) return saved.entries.length > 0 && data.preparado.length === 0 && !data.base ? { ...data, preparado: [CHAT_ENTRY] } : data;
+
+  const pieces = failed.map(({ entry, error }) => ({
+    piece: { what: entry.what ?? CHAT_ENTRY, ...(entry.where ? { where: entry.where } : {}), sql: entry.sql || entry.via!.command },
+    error,
+  }));
+  const lines = new Set(pieces.map(({ piece }) => pieceLine(piece)));
+  const kept = { ...data, preparado: data.preparado.filter((line) => !lines.has(line)) };
+  const again = db
+    ? await writeData({ prNumber, pr, body: ownBody(pr.body), session, db, failed: pieces }).catch((error) => {
+        log.error(`preview pull request #${prNumber}: no se pudieron corregir los datos guardados`, error);
+        return null;
+      })
+    : null;
+  if (!again)
+    return { ...kept, noPreparado: [...kept.noPreparado, ...pieces.map(({ piece, error }) => `${piece.what}: ${error.split('\n')[0]!.slice(0, 200)}`)] };
+
+  const now = { ...kept, preparado: [...kept.preparado, ...again.data.preparado], noPreparado: [...kept.noPreparado, ...again.data.noPreparado] };
+  await saveData(prNumber, session.appName, { ...saved, entries: [...done, ...again.pieces.map(entryOf)], data: now }).catch((error) =>
+    log.error(`preview pull request #${prNumber}: no se pudo guardar el SQL de sus datos`, error),
+  );
+
+  return now;
 }
 
 // By an agent on the app's stack, which finds out what it needs.

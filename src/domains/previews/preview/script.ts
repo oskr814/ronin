@@ -1,6 +1,7 @@
 import { TEST_STEPS_TITLE } from '@platform/agents/prompts.js';
 
-// The data script of a PR (#898, part 5b): the agent that wrote the code
+// The data script of a PR opened before ronin kept the SQL itself (#898,
+// part 5b; #1586): the agent that wrote the code
 // leaves, in «Cómo probar», the SQL that inserts what its «Datos» ask for
 // on top of the base seed, headed by where it runs:
 //

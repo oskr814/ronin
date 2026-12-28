@@ -60,7 +60,7 @@ describe('timingsLine', () => {
     const line = timingsLine(timings);
 
     expect(line).toBe(
-      'tiempos al levantarla: pasos compose 2m45s, baseUrl 4s; URL a los 3m17s; script de datos 2s; agente de datos 2m36s; datos listos a los 11m14s',
+      'tiempos al levantarla: pasos compose 2m45s, baseUrl 4s; URL a los 3m17s; datos guardados 2s; agente de datos 2m36s; datos listos a los 11m14s',
     );
   });
 

@@ -9,6 +9,7 @@ export { takeAppTurn } from './budget.js';
 export { parseTeamNotes } from './team-notes.js';
 export {
   VAR_NAME,
+  appComposeFile,
   appDown,
   appPause,
   appRerun,
@@ -66,7 +67,6 @@ export {
   type VarsChange,
 } from './preview-vars.js';
 export { PrototypeDeclined, distinctPairs, makePrototype } from './prototype.js';
-export { seedEntries, type TreeEntry } from './seed-files.js';
 export { appStack, runServices, stackQuery } from './services.js';
 export { composeServices } from './compose-services.js';
 export type {

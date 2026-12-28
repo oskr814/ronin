@@ -6,6 +6,7 @@ import { sweepPreviewChats } from '../live-edit/launch.js';
 import { acquirePreviewLock, launchPreviewWorker, legacyPreviewDirs, previewWorkerBusy, releasePreviewLock } from './dirs.js';
 import { openChangeHeads } from './change.js';
 import { pauseAndTell } from './room.js';
+import { dropSavedData, savedDataPrs } from './saved.js';
 import { pausePreview, stopPreview } from './start.js';
 import { listPreviewStates, patchPreview, readPreviewOf } from './state.js';
 import { lookAtServices } from './watch.js';
@@ -53,11 +54,11 @@ export async function sweepPreviews(now: Date = new Date()): Promise<void> {
   const previews = await listPreviewStates();
   const legacy = await legacyPreviewDirs();
   await sweepPreviewVars(now);
-  if (previews.length === 0 && legacy.length === 0) return;
+  if (previews.length === 0 && legacy.length === 0) return forgetOldData();
 
   // What's left of previews from before the workshop goes.
   for (const pr of legacy) await withLock(pr, () => stopPreview(pr));
-  if (previews.length === 0) return;
+  if (previews.length === 0) return forgetOldData();
 
   const heads = await openChangeHeads(previews.map((s) => s.prNumber));
   const updating = new Set<number>();
@@ -69,6 +70,7 @@ export async function sweepPreviews(now: Date = new Date()): Promise<void> {
     if (head === undefined) {
       log.info(`preview pull request #${pr}: el pull request ya no está abierto, bajando su preview`);
       await withLock(pr, () => stopPreview(pr));
+      await dropSavedData([pr]);
     } else if (state.status === 'up' && !(await pauseIfDue(state, now)) && state.sha !== head && state.held?.sha !== head) {
       // One that couldn't follow this commit already said why: only a newer one is tried.
       log.info(`preview pull request #${pr}: quedó atrás de ${head.slice(0, 7)}, sigue al pull request`);
@@ -80,6 +82,8 @@ export async function sweepPreviews(now: Date = new Date()): Promise<void> {
   const up = (await listPreviewStates()).filter((s) => s.status === 'up' && heads.has(s.prNumber));
   for (const state of up) if (!updating.has(state.prNumber)) await lookAtServices(state);
 
+  await forgetOldData();
+
   // Every preview up has its chat (#898, part 6c).
   const db = getDb();
   if (!db) return;
@@ -88,6 +92,24 @@ export async function sweepPreviews(now: Date = new Date()): Promise<void> {
     activeRepo().productRepo,
     up.map((s) => ({ pr: s.prNumber, ...(s.by ? { by: s.by } : {}) })),
   );
+}
+
+// The data kept for PRs without a preview, once they're merged or closed.
+// It costs a query to the code host, so at most once an hour.
+const FORGET_EVERY_MS = 60 * 60_000;
+const forgotten = new Map<string, number>();
+
+async function forgetOldData(): Promise<void> {
+  const { productRepo } = activeRepo();
+  if (Date.now() - (forgotten.get(productRepo) ?? 0) < FORGET_EVERY_MS) return;
+
+  forgotten.set(productRepo, Date.now());
+  const withPreview = new Set((await listPreviewStates()).map((s) => s.prNumber));
+  const saved = (await savedDataPrs()).filter((pr) => !withPreview.has(pr));
+  if (saved.length === 0) return;
+
+  const open = await openChangeHeads(saved);
+  await dropSavedData(saved.filter((pr) => !open.has(pr)));
 }
 
 // True when it paused the preview.

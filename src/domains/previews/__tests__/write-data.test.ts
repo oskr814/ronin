@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { declarationsOf } from '../preview/code-values.js';
-import { databaseIn } from '../preview/database.js';
+import { changedNothing, databaseIn } from '../preview/database.js';
 import { renderSheet, schemaGroups, type Structure } from '../preview/sheet.js';
 import { appSettings, parseDataAnswer } from '../preview/write.js';
 
@@ -31,11 +31,26 @@ describe('parseDataAnswer', () => {
       ],
       missing: ['El correo: es externo'],
       base: ['Cliente demo, en Clientes'],
+      gone: [],
     });
   });
 
+  it('reads what an adjustment changes, takes away or has to look at', () => {
+    // Arrange
+    const raw = '-- cambio: El pedido 7 quedó vencido | Pedidos\nUPDATE 1;\n-- quita: Pedido 7 abierto';
+
+    // Act
+    const answer = parseDataAnswer(raw);
+    const look = parseDataAnswer('-- mirar: de dónde sale el error');
+
+    // Assert
+    expect(answer.pieces).toEqual([{ what: 'El pedido 7 quedó vencido', where: 'Pedidos', sql: 'UPDATE 1;', change: true }]);
+    expect(answer.gone).toEqual(['Pedido 7 abierto']);
+    expect(look.look).toBe('de dónde sale el error');
+  });
+
   it('takes «nada» as nothing to write, and anything else as an error', () => {
-    expect(parseDataAnswer('-- nada')).toEqual({ pieces: [], missing: [], base: [] });
+    expect(parseDataAnswer('-- nada')).toEqual({ pieces: [], missing: [], base: [], gone: [] });
     expect(() => parseDataAnswer('No puedo ayudar con eso')).toThrow(/no trae datos/);
   });
 });
@@ -151,5 +166,18 @@ describe('appSettings', () => {
 
     // Assert
     expect(settings).toEqual(['VITE_TENANT=demo']);
+  });
+});
+
+describe('changedNothing', () => {
+  it.each([
+    ['INSERT INTO a SELECT 1;', 'INSERT 0 0', true],
+    ['UPDATE a SET b = 1;', 'BEGIN\nUPDATE 0\nCOMMIT', true],
+    ['UPDATE a SET b = 1; UPDATE c SET d = 1;', 'UPDATE 0\nUPDATE 2', false],
+    ['INSERT INTO a VALUES (1) ON CONFLICT DO NOTHING;', 'INSERT 0 0', false],
+    ['WITH x AS (INSERT INTO a VALUES (1) RETURNING id) INSERT INTO b SELECT id FROM x;', 'INSERT 0 0', false],
+    ['SELECT 1;', ' 1', false],
+  ])('%s → %s', (sql, output, expected) => {
+    expect(changedNothing(sql, output)).toBe(expected);
   });
 });

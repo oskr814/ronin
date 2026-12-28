@@ -15,7 +15,7 @@ export interface PreviewDatabase {
 const IMAGE = /(^|\/)(postgres|postgis|pgvector|timescaledb|timescaledb-ha|supabase\/postgres)(:|@|$)/;
 
 // As its own image takes them. Run by the container's sh, which has them.
-const PSQL = 'psql -X -q -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}"';
+const PSQL = 'psql -X -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}"';
 
 interface ComposeService {
   image?: string;
@@ -39,7 +39,7 @@ export async function previewDatabase(dir: string): Promise<PreviewDatabase | nu
 
 // A query, each row of what it returns a JSON value.
 export async function queryRows<T>(dir: string, db: PreviewDatabase, sql: string): Promise<T[]> {
-  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -At`, sql);
+  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -q -At`, sql);
   if (exitCode !== 0) throw new Error(`no se pudo leer la base: ${output.slice(-500)}`);
 
   return output
@@ -54,5 +54,18 @@ const TIMEOUT = "SET LOCAL statement_timeout = '60s';\n";
 export async function runPiece(dir: string, db: PreviewDatabase, sql: string): Promise<{ ok: true } | { ok: false; error: string }> {
   const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -1`, `${TIMEOUT}${sql}\n`);
 
-  return exitCode === 0 ? { ok: true } : { ok: false, error: output.trim().slice(-800) };
+  if (exitCode !== 0) return { ok: false, error: output.trim().slice(-800) };
+
+  return changedNothing(sql, output) ? { ok: false, error: 'corrió, pero no cambió ninguna fila: lo que busca no está' } : { ok: true };
+}
+
+// Every INSERT, UPDATE and DELETE of it touched no row: what it looked up
+// isn't there. Not when it says itself that it may already exist, nor when
+// one inside a WITH, which psql doesn't count, may have.
+export function changedNothing(sql: string, output: string): boolean {
+  if (/\bon\s+conflict\b|\bnot\s+exists\b|\(\s*(insert|update|delete)\b|\bdo\s+\$/i.test(sql)) return false;
+
+  const counts = [...output.matchAll(/^(?:INSERT 0|UPDATE|DELETE|MERGE) (\d+)$/gm)].map((m) => Number(m[1]));
+
+  return counts.length > 0 && counts.every((n) => n === 0);
 }

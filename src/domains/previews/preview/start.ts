@@ -232,7 +232,7 @@ export async function startPreview(
   const { session, appName, instruction, note } = up;
 
   // When the base seed is enough, the data goes with the URL: no agent.
-  const seeded = config.previewPrepareData ? seedOnlyData(at.body, instruction) : null;
+  const seeded = config.previewPrepareData ? await seedOnlyData(prNumber, appName, at.body, instruction) : null;
   let result: PreviewResult;
   try {
     const { published, url } = await publish(session);

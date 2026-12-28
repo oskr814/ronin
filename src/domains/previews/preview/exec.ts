@@ -4,6 +4,7 @@ import { loadRepos } from '@platform/config/repos.js';
 import { can, teamAccess } from '@domains/access/team.js';
 import { checkoutAgent } from '@domains/runtime/app.js';
 import { appStack } from '@domains/runtime/services.js';
+import { addToSaved, writtenBy } from './saved.js';
 import { readPreviewOf } from './state.js';
 import { previewVarsOf } from '@domains/runtime/preview-vars.js';
 
@@ -22,5 +23,10 @@ export async function execInPreview(prNumber: number, by: string, input: ActionI
 
   const { service, command, oneOff, stdin } = input;
 
-  return appStack(preview.dir, await checkoutAgent(preview.dir), () => previewVarsOf(prNumber)).exec(service, command, oneOff, stdin);
+  const ran = await appStack(preview.dir, await checkoutAgent(preview.dir), () => previewVarsOf(prNumber)).exec(service, command, oneOff, stdin);
+  // What changed the data comes back when the preview is brought up from scratch (#1586).
+  const written = ran.exitCode === 0 ? writtenBy({ service, command, oneOff, ...(stdin !== undefined ? { stdin } : {}) }) : null;
+  if (written) await addToSaved(prNumber, preview.appName, [written]);
+
+  return ran;
 }

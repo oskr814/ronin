@@ -46,11 +46,17 @@ export function appStack(dir: string, owner: AgentUser | null, vars: () => Promi
 // doesn't write.
 const QUERY_OUTPUT_MAX = 16 * 1024 * 1024;
 
-export async function stackQuery(dir: string, service: string, command: string, sql: string): Promise<{ exitCode: number; output: string }> {
+export async function stackQuery(dir: string, service: string, command: string, sql: string, oneOff = false): Promise<{ exitCode: number; output: string }> {
   const stack = await appCompose(dir);
   if (!stack) throw new Error(`la aplicación de ${dir} no tiene un stack de compose`);
 
-  return inContainer([...stack.args, 'exec', '-T', service], command, { cwd: dir, checkoutDir: dir, owner: null, stdin: sql, outputMax: QUERY_OUTPUT_MAX });
+  return inContainer([...stack.args, ...(oneOff ? ['run', '--rm', '-T'] : ['exec', '-T']), service], command, {
+    cwd: dir,
+    checkoutDir: dir,
+    owner: null,
+    stdin: sql,
+    outputMax: QUERY_OUTPUT_MAX,
+  });
 }
 
 export function runServices(opts: { checkoutDir: string; owner: AgentUser | null }): RunServices {

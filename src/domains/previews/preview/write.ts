@@ -2,13 +2,15 @@ import { runAgentTask } from '@platform/agents/agent-task.js';
 import { log } from '@platform/logger.js';
 import type { AppSession } from '@domains/runtime/types.js';
 import { previewTask, type PreviewTask } from '../prompts.js';
-import type { PreviewData } from '../types.js';
 import type { PreviewChange } from './change.js';
 import { codeValues } from './code-values.js';
 import { runPiece, type PreviewDatabase } from './database.js';
 import { prFiles } from './manifest.js';
 import { withOutputDir } from './output.js';
+import type { ReadyData } from './saved.js';
 import { databaseSheet } from './sheet.js';
+
+type WriteTask = Extract<PreviewTask, { type: 'write-preview-data' }>;
 
 // The data of a preview, written in one go (#1586): an agent without tools
 // gets the shape of the database, the values the code declares and what the
@@ -21,6 +23,8 @@ export interface DataPiece {
   what: string;
   where?: string;
   sql: string;
+  // Changes or takes away what was there, and adds nothing to the list.
+  change?: true;
 }
 
 export interface DataAnswer {
@@ -29,18 +33,24 @@ export interface DataAnswer {
   missing: string[];
   // The seeded records to try the PR with, when they're enough.
   base: string[];
+  // When adjusting: the lines of the data that no longer hold, and what has
+  // to be found out in the app before touching anything.
+  gone: string[];
+  look?: string;
 }
 
-const MARK = /^--[^\S\n]*(dato|no|base):[^\S\n]*(.*)$/i;
+const LISTS = { no: 'missing', base: 'base', quita: 'gone' } as const;
+const MARK = /^--[^\S\n]*(dato|cambio|no|base|quita|mirar):[^\S\n]*(.*)$/i;
 
 export function parseDataAnswer(raw: string): DataAnswer {
-  const answer: DataAnswer = { pieces: [], missing: [], base: [] };
-  let piece: { head: string; lines: string[] } | null = null;
+  const answer: DataAnswer = { pieces: [], missing: [], base: [], gone: [] };
+  let piece: { head: string; change: boolean; lines: string[] } | null = null;
   const close = () => {
     if (!piece) return;
     const [what, where] = piece.head.split(/\s+\|\s+/);
     const sql = piece.lines.join('\n').trim();
-    if (sql) answer.pieces.push({ what: what!.trim(), ...(where?.trim() ? { where: where.trim() } : {}), sql });
+    if (sql)
+      answer.pieces.push({ what: what!.trim(), ...(where?.trim() ? { where: where.trim() } : {}), sql, ...(piece.change ? { change: true as const } : {}) });
     piece = null;
   };
 
@@ -55,13 +65,15 @@ export function parseDataAnswer(raw: string): DataAnswer {
 
     close();
     const text = mark[2]!.trim();
-    if (mark[1]!.toLowerCase() === 'dato') piece = { head: text, lines: [] };
-    else if (text) answer[mark[1]!.toLowerCase() === 'no' ? 'missing' : 'base'].push(text);
+    const kind = mark[1]!.toLowerCase();
+    if (kind === 'dato' || kind === 'cambio') piece = { head: text, change: kind === 'cambio', lines: [] };
+    else if (kind === 'mirar') answer.look = text;
+    else if (text) answer[LISTS[kind as keyof typeof LISTS]].push(text);
   }
   close();
 
-  if (!answer.pieces.length && !answer.missing.length && !answer.base.length && !/^\s*--\s*nada\b/im.test(raw))
-    throw new Error(`la respuesta no trae datos: ${raw.trim().slice(0, 120)}`);
+  const said = answer.pieces.length + answer.missing.length + answer.base.length + answer.gone.length > 0 || answer.look !== undefined;
+  if (!said && !/^\s*--\s*nada\b/im.test(raw)) throw new Error(`la respuesta no trae datos: ${raw.trim().slice(0, 120)}`);
 
   return answer;
 }
@@ -95,7 +107,14 @@ export function appSettings(app: Pick<AppSession['app'], 'steps'>): string[] {
   return [...new Set(all.filter(([name]) => !SECRET.test(name)).map(([name, value]) => `${name}=${value}`))];
 }
 
-// Null when the database can't be told in a sheet: the long way, then.
+export interface Written {
+  data: ReadyData;
+  pieces: DataPiece[];
+  gone: string[];
+}
+
+// Null when the database can't be told in a sheet, or something has to be
+// looked at in the app first: the long way, then.
 export async function writeData(opts: {
   prNumber: number;
   pr: Pick<PreviewChange, 'title' | 'base' | 'headSha'>;
@@ -106,12 +125,14 @@ export async function writeData(opts: {
   instruction?: string;
   // What failed of the SQL kept for this PR, to put it right.
   failed?: FailedPiece[];
-  knowledge?: Extract<PreviewTask, { type: 'write-preview-data' }>['knowledge'];
-}): Promise<{ data: Exclude<PreviewData, { error: string }>; pieces: DataPiece[] } | null> {
+  // Asked of the data it already has.
+  adjust?: WriteTask['adjust'];
+  knowledge?: WriteTask['knowledge'];
+}): Promise<Written | null> {
   const { prNumber, pr, session, db } = opts;
   const { app, dir } = session;
   const settings = appSettings(app);
-  const sheet = await databaseSheet(dir, db, [opts.body, opts.instruction ?? '', ...settings].join('\n'));
+  const sheet = await databaseSheet(dir, db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? '', ...settings].join('\n'));
   if (!sheet) return null;
 
   const code = await codeValues(pr.headSha, app.path, await prFiles(pr));
@@ -127,6 +148,7 @@ export async function writeData(opts: {
           title: pr.title,
           body: opts.body,
           ...(opts.instruction ? { instruction: opts.instruction } : {}),
+          ...(opts.adjust ? { adjust: opts.adjust } : {}),
           ...(opts.knowledge ? { knowledge: opts.knowledge } : {}),
           users: app.users,
           settings,
@@ -139,6 +161,8 @@ export async function writeData(opts: {
 
   const raw = await ask(opts.failed?.length ? { written: '', failed: opts.failed } : undefined);
   const answer = parseDataAnswer(raw);
+  if (answer.look !== undefined) return null;
+
   const { done, failed } = await runPieces(dir, db, answer.pieces);
   let lost = failed;
   if (failed.length) {
@@ -154,5 +178,7 @@ export async function writeData(opts: {
 
   const noPreparado = [...answer.missing, ...lost.map(({ piece, error }) => `${piece.what}: ${error.split('\n')[0]!.slice(0, 200)}`)];
 
-  return { data: { preparado: done.map(pieceLine), noPreparado, ...(answer.base.length ? { base: answer.base } : {}) }, pieces: done };
+  const preparado = done.filter((piece) => !piece.change).map(pieceLine);
+
+  return { data: { preparado, noPreparado, ...(answer.base.length ? { base: answer.base } : {}) }, pieces: done, gone: answer.gone };
 }
