@@ -84,27 +84,25 @@ async function exploredAdjust(prNumber: number, pr: PreviewChange, state: Previe
   // Its commit may live only in the workshop (changes not sent yet).
   const diff = await prDiff({ ...pr, headSha: state.sha }).catch(() => ({ mergeBase: `origin/${pr.base}`, stat: '' }));
   const raw = await withOutputDir(prNumber, 'adjust', async (outputDir) =>
-    withRunGroup(previewRunGroup(prNumber), async () =>
-      runAgentTask(
-        previewTask({
-          type: 'prepare-preview-data',
-          prNumber,
-          checkoutDir: session.dir,
-          outputDir,
-          title: pr.title,
-          body: ownBody(pr.body),
-          adjust: request,
-          previous: previousOf(state.data),
-          diff,
-          appName: session.appName,
-          appPath: session.app.path,
-          ...(await knowledgeForPreview(session.appName, outputDir)),
-          baseUrl: session.baseUrl,
-          services: describeServices(session.ctx),
-          app: await previewStack(session.dir, prNumber, (entry) => written.push(entry)),
-          users: session.app.users,
-        }),
-      ),
+    runAgentTask(
+      previewTask({
+        type: 'prepare-preview-data',
+        prNumber,
+        checkoutDir: session.dir,
+        outputDir,
+        title: pr.title,
+        body: ownBody(pr.body),
+        adjust: request,
+        previous: previousOf(state.data),
+        diff,
+        appName: session.appName,
+        appPath: session.app.path,
+        ...(await knowledgeForPreview(session.appName, outputDir)),
+        baseUrl: session.baseUrl,
+        services: describeServices(session.ctx),
+        app: await previewStack(session.dir, prNumber, (entry) => written.push(entry)),
+        users: session.app.users,
+      }),
     ),
   );
   const adjusted = parseAdjustedData(raw);
@@ -125,7 +123,10 @@ export async function adjustPreviewData(prNumber: number, pr: PreviewChange, req
   let kept: PreviewData | undefined;
   try {
     const session = await runningApp(prNumber, state);
-    const adjusted = (await writtenAdjust(prNumber, pr, state, session, request)) ?? (await exploredAdjust(prNumber, pr, state, session, request));
+    const adjusted = await withRunGroup(
+      previewRunGroup(prNumber),
+      async () => (await writtenAdjust(prNumber, pr, state, session, request)) ?? (await exploredAdjust(prNumber, pr, state, session, request)),
+    );
     kept = { preparado: adjusted.preparado, noPreparado: adjusted.noPreparado };
 
     return adjusted;
