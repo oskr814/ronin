@@ -6,12 +6,13 @@ import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { usePopup } from '@apps/dashboard/src/lib/popup.js';
 import { useShell, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { decideAction, deciding, type Decide } from '@apps/dashboard/src/pages/item/Decide.js';
-import { GhPill, ghStateOf, itemParam, pillOf, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
+import { GhPill, ghStateOf, itemParam, Pill, pillOf, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 
 // The state of the item's pull request, and what changes it (#1198), as
 // GitHub has it: back to a draft, ready for review, closing it. On an
 // issue's page it's its open pull request's; a spec's keeps the issue's
-// own, since each part has its page. With nothing to change, only the state.
+// own, since each part has its page. With nothing to change, only the state:
+// a merged or closed one's too, where the page shows it.
 
 type Move = 'draft' | 'ready';
 
@@ -36,9 +37,13 @@ export function StateChip({ v, decide, parts }: { v: ItemPage; decide: Decide; p
   });
   const close = decideAction(v, 'close');
 
+  const stands = ghStateOf(v.item, d);
+  // Its tabs tell of the pull request; an issue of another tracker has no state of its own to show.
+  const ended = pr && pr.state !== 'OPEN' && (v.doc === 'pr' || (!parts && (v.doc === 'files' || !stands)));
+  if (ended) return <Pill kind="pr" state={pr.state === 'MERGED' ? 'merged' : 'closed'} repo={v.item.repo} />;
   if (!pr || (!moves.length && !close)) return <GhPill item={v.item} d={d} />;
 
-  const own = ghStateOf(v.item, d) ?? 'open';
+  const own = stands ?? 'open';
   const ofPr = v.item.kind === 'pr' || (own === 'open' && !parts);
   const state = ofPr ? ((going ? going === 'draft' : pr.isDraft) ? 'draft' : 'open') : own;
   const kind = ofPr ? 'pr' : v.item.kind;

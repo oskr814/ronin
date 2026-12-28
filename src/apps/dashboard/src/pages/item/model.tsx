@@ -78,12 +78,16 @@ export const pillOf = (kind: string, state: string, w: Words): [string, string, 
 // The item's state as GitHub's pill at the head of its page: "Abierto",
 // "Cerrado", "Mergeado"…
 export function GhPill({ item, d }: { item: SnapshotItem; d: ItemDetail | null | undefined }) {
-  const w = useWords()(item.repo);
-  const state = ghStateOf(item, d);
-  const info = state ? pillOf(item.kind, state, w) : undefined;
+  return <Pill kind={item.kind} state={ghStateOf(item, d)} repo={item.repo} />;
+}
+
+export function Pill({ kind, state, repo }: { kind: string; state: string | undefined; repo: string }) {
+  const w = useWords()(repo);
+  const info = state ? pillOf(kind, state, w) : undefined;
+
   return info ? (
     <span className={`ghs ${info[0]}`} title={info[2]}>
-      <GhIcon kind={item.kind} state={state} />
+      <GhIcon kind={kind} state={state} />
       {info[1]}
     </span>
   ) : null;

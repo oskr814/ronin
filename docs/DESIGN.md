@@ -669,7 +669,7 @@ Una página para ver qué está haciendo ronin sin recorrer GitHub issue por iss
   **El punto y el ícono (#129).** El punto de color dice lo que hace ronin: corriendo, esperando, bloqueado o un error. Un issue bloqueado queda en su lugar de la lista, con el punto rojo: no tiene grupo propio. El ícono junto al número dice cómo está el ítem en GitHub, con los íconos y colores de GitHub (Octicons, en `web/vendor/octicons.js`, MIT):
   - **Issues:** abierto (verde), cerrado como completado (check morado) y cerrado como no planeado (círculo gris tachado).
   - **PRs:** abierto (verde), draft (gris), mergeado (morado) y cerrado sin mergear (rojo).
-  - **Dónde aparece:** en la barra lateral, en las slices (la pendiente, que todavía no tiene PR, sigue con su punto) y en _Necesitan tu atención_. En la ficha va además como la pastilla de GitHub ("Abierto", "Cerrado", "Mergeado"…).
+  - **Dónde aparece:** en la barra lateral, en las slices (la pendiente, que todavía no tiene PR, sigue con su punto) y en _Necesitan tu atención_. En la ficha va además como la pastilla de GitHub ("Abierto", "Cerrado", "Mergeado"…). En la ficha de un issue es la de su PR mientras está abierto y, mergeado o cerrado, en las pestañas del PR y de _Archivos_; la pestaña del issue dice la del issue, y en uno de Linear o JIRA, que no tiene estado en GitHub, siempre la del PR.
   - **De dónde sale:** los abiertos, de la lectura cacheada del repo. Los cerrados, de una sola consulta GraphQL por lectura (`listRecentlyClosed`: los últimos 100 issues y PRs cerrados, con `stateReason`, que el `gh` 2.45 no trae). Uno más viejo, abierto con _Abrir #N_, toma el estado de su ficha.
   - **Accesibilidad:** cada ícono lleva el estado en palabras (`aria-label` y `title`).
 

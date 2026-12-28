@@ -456,6 +456,40 @@ describe("the head's buttons (#1081)", () => {
     expect(container.querySelector('.head .state')!.textContent).not.toContain('#42 en borrador');
   });
 
+  it('says its pull request was merged or closed, as it said it was open, and the issue on its own tab', () => {
+    // Arrange
+    const pill = (doc: string, over: Parameters<typeof pr>[0], item: ItemRead['item'] = { github: 'completed' }) => {
+      const { container, unmount } = show({ doc, item: { pr: undefined, ...item }, detail: detail({ pr: pr(over), actions: [] }) });
+      const chip = container.querySelector('.head .ghs');
+      const said = [chip?.className, chip?.getAttribute('title')];
+      unmount();
+
+      return said;
+    };
+
+    // Act
+    const shown = [pill('pr', { state: 'MERGED' }), pill('files', { state: 'MERGED' }), pill('pr', { state: 'CLOSED' }), pill('issue', { state: 'MERGED' })];
+
+    // Assert
+    expect(shown).toEqual([
+      ['ghs done', 'Pull request mergeado'],
+      ['ghs done', 'Pull request mergeado'],
+      ['ghs closed', 'Pull request cerrado sin mergear'],
+      ['ghs done', 'Issue cerrado como completado'],
+    ]);
+  });
+
+  it("says it on any tab of another tracker's issue, which has no state of its own", () => {
+    // Arrange
+    const read = detail({ issue: undefined, pr: pr({ state: 'MERGED' }), actions: [] } as never);
+
+    // Act
+    const { container } = show({ doc: 'runs', item: { number: undefined, key: 'ENG-12', pr: undefined, github: undefined }, detail: read });
+
+    // Assert
+    expect(container.querySelector('.head .ghs')?.getAttribute('title')).toBe('Pull request mergeado');
+  });
+
   it('is only the state for who cannot change it', () => {
     const { container } = show({ detail: detail({ pr: pr(), actions: [] }) });
 
