@@ -70,6 +70,9 @@ export interface ExternalChange {
   checks: Check[];
   // The latest of each person.
   reviews: Review[];
+  // The latest approval or request for changes of each person who can write
+  // in the repo, whatever they commented after: the ones that count to merge.
+  verdicts: Review[];
   reviewDecision: ReviewDecision | null;
   // null while the integration is still working it out.
   mergeable: boolean | null;

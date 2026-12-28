@@ -22,7 +22,7 @@ import { IntegrationError } from '../contract/errors.js';
 import { ChangeLog, Failures, FakeClock, fakeActor, notFound, type Clock, type FakeOptions } from './common.js';
 import type { FakeCi, StoredChange, StoredComment, StoredCommit } from './code/types.js';
 import { FakeCodeWorld } from './code/world.js';
-import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fileAt, listChanges, latestReviews, treeAt } from './code/content.js';
+import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fileAt, listChanges, latestReviews, treeAt, verdictsOf } from './code/content.js';
 import { closeChange, commentAs, commentNumber, commentRef, discussion, reply, resolveThread, review, threadOf } from './code/review.js';
 import { FakePendingReviews, FakeReactions, FakeViewedFiles } from './code/person.js';
 import { FakeCiJobs, FakeReleases } from './code/ci.js';
@@ -461,7 +461,7 @@ export class FakeCode implements CodeIntegration {
     const required = this.requiredApprovals.get(change.repo)?.get(change.base) ?? 0;
     if (required === 0) return null;
 
-    const standing = [...latestReviews(change.reviews.filter((r) => r.state !== 'commented')).values()].map((r) => r.state);
+    const standing = verdictsOf(change).map((r) => r.state);
     if (standing.includes('changes_requested')) return 'changes_requested';
 
     return standing.filter((state) => state === 'approved').length >= required ? 'approved' : 'review_required';
@@ -484,6 +484,7 @@ export class FakeCode implements CodeIntegration {
       draft: change.draft,
       checks: [...(this.checks.get(headSha)?.values() ?? [])].map((c) => ({ ...c })),
       reviews: [...latestReviews(change.reviews).values()].map(({ ref: _ref, ...r }) => r),
+      verdicts: verdictsOf(change),
       reviewDecision: this.reviewDecision(change),
       mergeable: change.state === 'open' ? change.mergeable : null,
       autoMerge: change.autoMergeBy !== null,

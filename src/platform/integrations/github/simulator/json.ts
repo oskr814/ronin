@@ -387,11 +387,21 @@ function rollupNode(sim: GithubSimulator, repo: SimRepo, sha: string) {
 
 const mergeableNode = (mergeable: boolean | null) => (mergeable === null ? 'UNKNOWN' : mergeable ? 'MERGEABLE' : 'CONFLICTING');
 
+const reviewNode = (r: SimReview) => ({
+  author: actorNode(r.user),
+  state: r.state,
+  body: r.body,
+  submittedAt: iso(r.submittedAt),
+  commit: { oid: r.commitId },
+});
+
 export function pullNode(sim: GithubSimulator, item: SimItem & { pull: SimPull }) {
   const { pull } = item;
   const repo = sim.repo(item.repo);
   const latest = new Map<string, SimReview>();
   for (const r of pull.reviews) if (r.state !== 'PENDING') latest.set(r.user.login, r);
+  const opinions = new Map<string, SimReview>();
+  for (const r of pull.reviews) if (r.state !== 'PENDING' && r.state !== 'COMMENTED' && r.user.permission === 'write') opinions.set(r.user.login, r);
   const paths = pullPaths(sim, item);
 
   return {
@@ -424,15 +434,8 @@ export function pullNode(sim: GithubSimulator, item: SimItem & { pull: SimPull }
     // Without git the simulator keeps no files: a pull request changes one.
     changedFiles: paths ? paths.length : 1,
     isCrossRepository: false,
-    latestReviews: {
-      nodes: [...latest.values()].map((r) => ({
-        author: actorNode(r.user),
-        state: r.state,
-        body: r.body,
-        submittedAt: iso(r.submittedAt),
-        commit: { oid: r.commitId },
-      })),
-    },
+    latestReviews: { nodes: [...latest.values()].map(reviewNode) },
+    latestOpinionatedReviews: { nodes: [...opinions.values()].map(reviewNode) },
     commits: { nodes: [{ commit: { oid: pull.headSha, statusCheckRollup: rollupNode(sim, repo, pull.headSha) } }] },
   };
 }

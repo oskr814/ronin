@@ -2,8 +2,9 @@ import type { ExternalChange, ReviewDecision } from '@platform/integrations/cont
 import type { ChangeComment, ChangeDiscussion, SubmittedReviewState } from '@platform/integrations/contract/code-review.js';
 import { reviewSaysSomething, visibleMarkdown } from '@platform/integrations/contract/change-body.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
-import type { RepoEntry } from '@platform/agents/repo-context.js';
+import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { log } from '@platform/logger.js';
+import { approvalOf, type Approval } from '@domains/model/approvals.js';
 import { prFiles } from './files.js';
 import { checkViews, noteChange } from './github.js';
 import { reviewersOf } from './reviewers.js';
@@ -54,7 +55,7 @@ export function reviewerDecisions(reviews: Array<{ author: string; state: string
 
 // The page's PR from what the contract reads. `paths`: its files, when
 // they were read.
-export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: string[] | null): Discussion {
+export function prDocOf(change: ExternalChange, approval: Approval, talk: ChangeDiscussion, paths: string[] | null): Discussion {
   const all = talk.reviews.map((r) => ({
     author: r.author?.login ?? '',
     body: r.body,
@@ -64,7 +65,13 @@ export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: s
   }));
 
   const author = change.author?.login ?? '';
-  const decisions = reviewerDecisions(all);
+  const decided = reviewerDecisions(all);
+  // Approved, and other code came: whoever approved is waited for again.
+  const decisions = approval.stale ? decided.filter((d) => d.state !== 'APPROVED') : decided;
+  const again = approval.stale
+    ? talk.reviews.flatMap((r) => (r.author && decided.some((d) => d.state === 'APPROVED' && d.author === r.author!.login) ? [r.author] : []))
+    : [];
+  const requested = { ...talk.requested, people: [...talk.requested.people, ...again] };
 
   return {
     number: change.number,
@@ -86,9 +93,10 @@ export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: s
     // The body, as GitHub shows it: without the markers around its text.
     reviews: all.filter((r) => reviewSaysSomething(r.body, r.state)).map((r) => ({ ...r, body: visibleMarkdown(r.body) })),
     decisions,
-    reviewers: reviewersOf({ author, decisions, wrote: all.map((r) => r.author), requested: talk.requested }),
+    reviewers: reviewersOf({ author, decisions, wrote: all.map((r) => r.author), requested }),
     checks: checkViews(change),
-    reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
+    reviewDecision: approval.decision ? DECISIONS[approval.decision] : '',
+    ...(approval.stale ? { staleApproval: true } : {}),
     threads: talk.threads.map((t) => ({
       path: t.path,
       line: t.line ?? t.originalLine,
@@ -120,5 +128,7 @@ export async function readPrDoc(entry: RepoEntry, number: number): Promise<Discu
   // Its checks and its state, in the sidebar and in what its merge waits for.
   await noteChange(entry, change).catch((error: unknown) => log.error(`tablero: no se pudo poner al día ${entry.productRepo}#${number} en la lista`, error));
 
-  return { ...prDocOf(change, talk, files), mainBranch: rootBranchOf(entry) };
+  const approval = await withActiveRepo(entry, () => approvalOf(change));
+
+  return { ...prDocOf(change, approval, talk, files), mainBranch: rootBranchOf(entry) };
 }

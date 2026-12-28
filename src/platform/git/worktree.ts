@@ -12,7 +12,7 @@ import { branchFromWorktreeDirName, externalReviewWorktreeDirFor, worktreeDirFor
 // commits and pins in product-git.ts, and the agent's user's clones in
 // agent-clones.ts.
 export { branchFromWorktreeDirName, externalReviewWorktreeDirFor, worktreeDirFor } from './worktree-dirs.js';
-export { fetchCommit, fetchPrHead, isCommitAvailable, pinReviewedSha, pruneReviewedPins } from './product-git.js';
+export { fetchCommit, fetchPrHead, isCommitAvailable, pinReviewedSha, pruneReviewedPins, sameCodeMoved } from './product-git.js';
 export { agentCloneAt, agentPrCloneDirFor, ensureAgentPrClone, leasedCloneAt, removeAgentPrClone } from './agent-clones.js';
 
 // Asks the OS for a free ephemeral port (bind to 0, read back what it

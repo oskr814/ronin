@@ -300,6 +300,20 @@ export function describeCodeContract(name: string, makeHarness: () => Promise<Co
       expect(pushed).not.toBe(sha);
     });
 
+    it('keeps the verdict of who can write, and its commit, after they comment and after a push', async () => {
+      const { ref, sha, branch } = await open();
+      await h.world.approve(ref, h.person);
+      await h.world.push(branch);
+
+      await code.review(ref, { verdict: 'comment', body: 'Una mirada más' }, h.person);
+
+      const change = await code.getChange(ref);
+      expect(change.reviews.map((r) => r.state)).toEqual(['commented']);
+      expect(change.verdicts).toEqual([
+        expect.objectContaining({ author: expect.objectContaining({ login: h.person.login }), state: 'approved', commitSha: sha }),
+      ]);
+    });
+
     it('dice rate_limited con cuándo se reinicia, y se reintenta', async () => {
       const { ref } = await open();
       const resetAt = await h.world.rateLimitNext();

@@ -202,7 +202,7 @@ describe('portal prototype', () => {
     expect(sendMail).toHaveBeenCalledOnce();
     expect((sendMail.mock.calls[0] as unknown as [{ subject: string; text: string }])[0]).toMatchObject({
       subject: expect.stringMatching(/^\[ronin\] Pedido P-\d+ para decidir/),
-      text: expect.stringContaining('Aprobar y desplegar'),
+      text: expect.stringContaining('Aprobar con revisión'),
     });
     expect((await getRequest(approve))?.events?.at(-1)).toMatchObject({ kind: 'mail', to: 'team' });
 

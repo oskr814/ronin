@@ -198,6 +198,8 @@ export interface Discussion {
   // A PR's: the verdict, and where each reviewer stands.
   reviewDecision?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '';
   decisions?: Array<{ author: string; state: 'APPROVED' | 'CHANGES_REQUESTED' }>;
+  // It was approved, and got other code since: that approval isn't in them.
+  staleApproval?: boolean;
   // Everyone on its review, whose review it waits for too (reviewers.ts).
   reviewers?: Reviewer[];
   // Its checks, for one the list doesn't have yet, or a part's (list.ts).
@@ -219,6 +221,10 @@ export interface OpenPr {
   headRefName: string;
   baseRefName: string;
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '';
+  // It was approved, and got other code since (domains/model/approvals.ts).
+  staleApproval?: boolean;
+  // What those who can write say, for a base without a rule about reviews.
+  standing?: 'APPROVED' | 'CHANGES_REQUESTED' | '';
   // `url`: only a web address (webUrl), when whoever publishes the check gives one.
   checks: Array<{ name: string; outcome: 'passed' | 'pending' | 'failed'; url?: string }>;
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';

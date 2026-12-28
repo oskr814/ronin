@@ -229,7 +229,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       ) : (
         'Se mergea en el próximo tick.'
       );
-    // It doesn't hold the merge back (#491): said before approving.
+    // Approving after it failed lets it go (auto-merge.ts, letGo): said before.
     const unreviewed = v.detail?.data?.internalReviewFailed ? (
       <span className="warn">
         {' '}

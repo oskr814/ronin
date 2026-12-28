@@ -411,9 +411,8 @@ describe('Pedidos, in React', () => {
     expect(document.querySelectorAll('.cmp .cmp-side')).toHaveLength(1);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(document.querySelector('.cmp')).toBeNull();
-    more('Aprobar y desplegar');
-    expect(screen.getByText(/lo aprueba a tu nombre/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    // Nobody approves its code before it's there.
+    expect(screen.queryByText('Aprobar y desplegar')).toBeNull();
     more('No hacerlo');
     const send = () => screen.getAllByRole('button', { name: 'No hacerlo' }).at(-1) as HTMLButtonElement;
     expect(send().disabled).toBe(true);
@@ -482,7 +481,6 @@ describe('Pedidos, in React', () => {
 
     // Assert
     expect(screen.queryByRole('button', { name: 'Aprobar con revisión' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Aprobar y desplegar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Hacerlo de otra forma' })).toBeNull();
     await waitFor(() => expect(decided).toEqual([{ item: 'acme/tienda#109', app: 'web', text: 'Primero el filtro.' }]));
     await waitFor(() => expect(shell.openItem).toHaveBeenCalledWith('acme/tienda#109'));

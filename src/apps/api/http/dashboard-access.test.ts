@@ -308,7 +308,7 @@ describe('a session that sees only some repos', () => {
   });
 
   it('decides a request waiting for the team only in its repos, with the permission each decision needs (#353)', async () => {
-    const { createRequest, getRequest, updateRequest } = await import('@domains/portal/requests.js');
+    const { createRequest, updateRequest } = await import('@domains/portal/requests.js');
     const waiting = async (repo: string) => {
       const r = await createRequest({ userId: 'u', repo, app: 'web', text: 'Un ajuste', images: [] });
       await updateRequest(r.number, (x) => {
@@ -328,23 +328,11 @@ describe('a session that sees only some repos', () => {
       admin: false,
       repos: [{ repo: SC, role: 'todo' as const, perms: { notas: false, aprobar: false, acciones: true, desplegar: false } }],
     };
-    const deploy = await call(`/api/requests/${sc}/decision`, 'POST', { decision: 'deploy' }, actionsOnly);
-    expect([deploy.status, deploy.body.error]).toEqual([403, expect.stringMatching(/desplegar/)]);
     expect((await call(`/api/requests/${sc}/decision`, 'POST', { decision: 'decline' }, actionsOnly)).body.error).toMatch(/motivo/);
     const reviewed = await call(`/api/requests/${sc}/decision`, 'POST', { decision: 'review' }, actionsOnly);
     expect(reviewed.body).toMatchObject({ status: 'approved', devDecision: { kind: 'review', by: 'valeria' } });
     expect(launchPortalWorker).toHaveBeenCalledWith(sc);
     expect((await call(`/api/requests/${sc}/decision`, 'POST', { decision: 'review' }, actionsOnly)).body.error).toMatch(/ya no espera/);
-    // Deploying it keeps the token sealed, never in what the page reads.
-    const other = await waiting(SC);
-    const deployer = {
-      admin: false,
-      repos: [{ repo: SC, role: 'todo' as const, perms: { notas: false, aprobar: false, acciones: true, desplegar: true } }],
-    };
-    const deployed = await call(`/api/requests/${other}/decision`, 'POST', { decision: 'deploy' }, deployer);
-    expect(deployed.body.devDecision).toEqual({ kind: 'deploy', by: 'valeria', at: expect.any(String) });
-    expect(JSON.stringify(deployed.body)).not.toContain('gho_v');
-    expect((await getRequest(other))?.devDecision?.token).toMatch(/^s1\./);
   });
 
   it('closes a request without an issue only in its repos, with the repo actions and a reason (#404)', async () => {

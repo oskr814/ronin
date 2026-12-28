@@ -1,12 +1,11 @@
 import { firstName, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
 
-export type Kind = 'deploy' | 'review' | 'decline' | 'redirect' | 'spec' | 'direct';
+export type Kind = 'review' | 'decline' | 'redirect' | 'spec' | 'direct';
 
 // The scopes of #739, as a dev reads them.
 export const SCOPE_NAME: Record<string, string> = { A1: 'menor', A2: 'acotado', A3: 'estructural', A4: 'del equipo' };
 
 export const SENDING: Record<Kind, string> = {
-  deploy: 'Aprobando…',
   review: 'Aprobando…',
   decline: 'Cerrando…',
   redirect: 'Enviando…',

@@ -257,6 +257,7 @@ describe('toEntries / fromEntries', () => {
       checksPendingCounts: { 30: 2 },
       lastReviewedSha: { 31: 'abc' },
       internalReviewedSha: { 32: 'def' },
+      internalReviewFailedAt: { 33: '2026-11-02T00:00:00.000Z' },
       internalReviewFailed: { 33: 'fed' },
       internalReviewUnfixed: { 32: 'def' },
       internalReviewSeeded: true,

@@ -118,10 +118,13 @@ async function reviewEnded(pr: SeenPr): Promise<boolean> {
   return reviewed[pr.number] === pr.headRefOid || failed[pr.number] === pr.headRefOid;
 }
 
-// What it couldn't fix, on this head or still there from one before.
+// What it couldn't fix, on this head or still there from one before; or that
+// it failed: nobody looked at that code, and ronin doesn't approve it alone.
 const UNFIXED = 'queda un error o un riesgo importante sin corregir';
+const UNREVIEWED = 'la review interna no pudo correr';
 async function unfixedOn(db: Db, repo: string, pr: SeenPr): Promise<string[]> {
-  const { unfixed } = await getInternalReviews();
+  const { unfixed, failed } = await getInternalReviews();
+  if (failed[pr.number] === pr.headRefOid) return [UNREVIEWED];
 
   return unfixed[pr.number] === pr.headRefOid || (await hasUnfixed(db, repo, pr.number)) ? [UNFIXED] : [];
 }

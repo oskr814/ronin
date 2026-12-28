@@ -1,6 +1,6 @@
 import type { ChangeState } from '@platform/db/schema.js';
 import type { IdentityRef } from '../contract/common.js';
-import type { Check, Review, ReviewDecision } from '../contract/code.js';
+import type { Check, ExternalChange, Review, ReviewDecision } from '../contract/code.js';
 
 // What GithubCode (code.ts) asks GitHub for and how it reads the answer: the
 // GraphQL text of a pull request and its mutations, the shapes GitHub answers
@@ -8,11 +8,14 @@ import type { Check, Review, ReviewDecision } from '../contract/code.js';
 
 const AUTHOR = `login ... on User { databaseId } ... on Bot { databaseId } ... on Mannequin { databaseId }`;
 
+const REVIEW = `author { ${AUTHOR} } state body submittedAt commit { oid }`;
+
 // What ronin reads of a pull request, in one read or in many at once.
 export const PULL_REQUEST_FIELDS = `id number title body url state isDraft headRefName headRefOid baseRefName mergeable reviewDecision createdAt updatedAt changedFiles isCrossRepository
   author { ${AUTHOR} }
   autoMergeRequest { enabledBy { ${AUTHOR} } }
-  latestReviews(first: 100) { nodes { author { ${AUTHOR} } state body submittedAt commit { oid } } }
+  latestReviews(first: 100) { nodes { ${REVIEW} } }
+  latestOpinionatedReviews(first: 100, writersOnly: true) { nodes { ${REVIEW} } }
   commits(last: 1) {
     nodes {
       commit {
@@ -68,6 +71,14 @@ export interface ActorNode {
   databaseId?: number;
 }
 
+export interface ReviewNode {
+  author: ActorNode | null;
+  state: string;
+  body: string;
+  submittedAt: string | null;
+  commit: { oid: string } | null;
+}
+
 export interface PullRequestNode {
   id: string;
   number: number;
@@ -87,7 +98,9 @@ export interface PullRequestNode {
   isCrossRepository: boolean;
   author: ActorNode | null;
   autoMergeRequest: { enabledBy: ActorNode | null } | null;
-  latestReviews: { nodes: { author: ActorNode | null; state: string; body: string; submittedAt: string | null; commit: { oid: string } | null }[] };
+  latestReviews: { nodes: ReviewNode[] };
+  // Only an approval, a request for changes or its dismissal, of who can write.
+  latestOpinionatedReviews: { nodes: ReviewNode[] };
   commits: { nodes: { commit: { oid: string; statusCheckRollup: { contexts: { nodes: RollupContext[] } } | null } }[] };
 }
 
@@ -159,7 +172,7 @@ function checkRunStateOf(status: string, conclusion: string | null): Check['stat
 
 // Only an approval or a request for changes, or a plain comment: dismissed
 // and pending reviews don't count.
-export function reviewOf(node: PullRequestNode['latestReviews']['nodes'][number]): Review[] {
+function reviewOf(node: ReviewNode): Review[] {
   const state =
     node.state === 'APPROVED' ? 'approved' : node.state === 'CHANGES_REQUESTED' ? 'changes_requested' : node.state === 'COMMENTED' ? 'commented' : null;
   const author = identityOf(node.author);
@@ -168,10 +181,18 @@ export function reviewOf(node: PullRequestNode['latestReviews']['nodes'][number]
   return [{ author, state, body: node.body, at: new Date(node.submittedAt), commitSha: node.commit?.oid ?? '' }];
 }
 
-export function decisionOf(decision: PullRequestNode['reviewDecision']): ReviewDecision | null {
+function decisionOf(decision: PullRequestNode['reviewDecision']): ReviewDecision | null {
   if (decision === 'APPROVED') return 'approved';
   if (decision === 'CHANGES_REQUESTED') return 'changes_requested';
   if (decision === 'REVIEW_REQUIRED') return 'review_required';
 
   return null;
+}
+
+export function reviewsOf(node: PullRequestNode): Pick<ExternalChange, 'reviews' | 'verdicts' | 'reviewDecision'> {
+  return {
+    reviews: node.latestReviews.nodes.flatMap(reviewOf),
+    verdicts: node.latestOpinionatedReviews.nodes.flatMap(reviewOf),
+    reviewDecision: decisionOf(node.reviewDecision),
+  };
 }

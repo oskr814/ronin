@@ -59,9 +59,7 @@ export function useDecision(d: Detail, item: string | null | undefined, f: Facts
             ? `La propuesta de P-${d.number} se rehace con tu enfoque; ${who} la ve antes de que vuelva a decidirse.`
             : kind === 'direct'
               ? `P-${d.number} se está haciendo en ${issue}.`
-              : kind === 'deploy'
-                ? `Aprobaste P-${d.number}: se hace, ${w.change.the} se aprueba a tu nombre y se mergea con el CI en verde.`
-                : `Aprobaste P-${d.number}: se hace y ${w.change.the} espera la aprobación de un dev.`,
+              : `Aprobaste P-${d.number}: se hace y ${w.change.the} espera la aprobación de un dev.`,
       );
     } catch (e) {
       setSending(false);

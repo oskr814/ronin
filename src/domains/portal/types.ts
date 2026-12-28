@@ -235,8 +235,8 @@ export interface PortalRequest extends RequestRecord {
   priority?: Priority;
   // What a dev decided while it was 'awaiting-dev' (#353): who and when, the
   // reason given not doing it, what they answered and noted approving it,
-  // and — deploying it — their GitHub token,
-  // sealed (dev-decision.ts), until ronin approves the PR as them.
+  // and — when it could be deployed without a review — their GitHub token,
+  // sealed: nothing uses it now, and it goes when its PR opens.
   devDecision?: {
     kind: DevDecisionKind;
     by: string;

@@ -1,5 +1,4 @@
 import { config } from '@platform/config/config.js';
-import { seal, unseal } from '@platform/crypto/sealed.js';
 import { log } from '@platform/logger.js';
 import { getDb } from '@platform/db/db.js';
 import { branchIdOf } from '@domains/model/stack.js';
@@ -20,17 +19,14 @@ import {
   RequestError,
   updateRequest,
   type DevAnswer,
-  type DevDecisionKind,
   type PortalRequest,
 } from './requests.js';
 
 // A dev decides a request before ronin makes it (#353): a prototype the
 // person approved, or a reported error's small fix (#137), waits in
 // 'awaiting-dev' until someone of the team, from its page on the tablero:
-//   - deploy: ronin opens the issue and the PR, approves the PR as the dev
-//     (follow.ts, with their token sealed here) and merges it on green CI;
 //   - review: ronin opens the issue and the PR, which waits for a dev's
-//     approval, as before;
+//     approval: nobody approves code before it's there;
 //   - decline: the request closes with the reason, which the person gets in
 //     those words; no issue.
 // Approving it, the dev may answer what ronin left to decide before
@@ -45,11 +41,9 @@ import {
 const MAX_REASON = 2000;
 // What the proposal leaves to decide, and what the person did not answer (#1467).
 const MAX_ANSWERS = 20;
-// What the dev's token is sealed for (platform/crypto/sealed.ts).
-const PURPOSE = 'dev-decision';
 
 export interface DevDecisionInput {
-  decision: DevDecisionKind;
+  decision: 'review' | 'decline' | 'redirect';
   // Why not, for the person: required declining it.
   reason?: string;
   // Approving it: the dev's answers, only the answered ones (#413).
@@ -60,15 +54,13 @@ export interface DevDecisionInput {
   approach?: string;
   // ronin deciding it itself, by its app and scope's level (#739).
   autonomy?: 'tacit' | 'free';
-  // Who decides (their GitHub login) and, deploying it, their token.
+  // Who decides (their GitHub login).
   by: string;
-  token?: string;
 }
 
 export function parseDevDecision(body: Record<string, unknown>): Pick<DevDecisionInput, 'decision' | 'reason' | 'answers' | 'note' | 'approach'> {
   const decision = body.decision;
-  if (decision !== 'deploy' && decision !== 'review' && decision !== 'decline' && decision !== 'redirect')
-    throw new RequestError('decision: deploy, review, decline o redirect');
+  if (decision !== 'review' && decision !== 'decline' && decision !== 'redirect') throw new RequestError('decision: review, decline o redirect');
   if (decision === 'redirect') {
     const approach = typeof body.approach === 'string' ? body.approach.trim() : '';
     if (!approach) throw new RequestError('Escribe cómo hacerlo: ronin rehace la propuesta desde ahí.');
@@ -125,13 +117,11 @@ const decisionOf = (input: DevDecisionInput, at: Date): NonNullable<PortalReques
   ...(input.reason ? { reason: input.reason } : {}),
   ...(input.answers?.length ? { answers: input.answers } : {}),
   ...(input.note ? { note: input.note } : {}),
-  ...(input.decision === 'deploy' ? { token: seal(input.token!, config.dashboard.sessionSecret, PURPOSE) } : {}),
   ...(input.approach ? { approach: input.approach } : {}),
   ...(input.autonomy ? { autonomy: input.autonomy } : {}),
 });
 
 export async function devDecide(n: number, input: DevDecisionInput, launch = launchPortalWorker): Promise<PortalRequest> {
-  if (input.decision === 'deploy' && !input.token) throw new RequestError('Hace falta tu sesión de GitHub para aprobar el pull request a tu nombre.');
   const seen = await getRequest(n);
   if (seen?.status === 'big') return decideBig(seen, input);
 
@@ -143,7 +133,7 @@ export async function devDecide(n: number, input: DevDecisionInput, launch = lau
     // points left for the dev, ronin would have handed it over to answer
     // them: approving it without a note agrees, answered or not.
     if (r.shadow && input.by !== 'ronin') {
-      const approves = (input.decision === 'deploy' || input.decision === 'review') && !input.note;
+      const approves = input.decision === 'review' && !input.note;
       r.shadow.agreed = r.shadow.points ? approves : r.shadow.wouldRelease === (approves && !input.answers?.length);
     }
     addEvent(r, { kind: 'dev-decided', decision: input.decision, by: input.by, ...(input.approach ? { approach: input.approach } : {}) }, at);
@@ -185,16 +175,4 @@ async function decideBig(seen: PortalRequest, input: DevDecisionInput): Promise<
 async function stopSpecOf(r: PortalRequest, by: string): Promise<void> {
   const open = await specGoingOn(r);
   if (open) await stopSpec(getDb(), open, by);
-}
-
-// The token of the dev who chose to deploy it, while ronin still needs it;
-// null once used, or when it doesn't open (another secret).
-export const deciderToken = (r: PortalRequest): string | null =>
-  r.devDecision?.token ? unseal(r.devDecision.token, config.dashboard.sessionSecret, PURPOSE) : null;
-
-// Used, or useless: it's dropped from the request.
-export async function dropDeciderToken(n: number): Promise<void> {
-  await updateRequest(n, (r) => {
-    if (r.devDecision) delete r.devDecision.token;
-  });
 }
