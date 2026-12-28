@@ -12,8 +12,22 @@
     }
   },
   "people": [
-    { "login": "ana", "token": "ghp_sim_demo_ana" },
-    { "login": "beto", "token": "ghp_sim_demo_beto" }
+    {
+      "login": "ana",
+      "token": "ghp_sim_demo_ana"
+    },
+    {
+      "login": "beto",
+      "token": "ghp_sim_demo_beto"
+    },
+    {
+      "login": "carla",
+      "token": "ghp_sim_demo_carla"
+    },
+    {
+      "login": "luis",
+      "token": "ghp_sim_demo_luis"
+    }
   ],
   "issues": [
     {
@@ -61,7 +75,167 @@
           "body": "¿Qué pasa si lo guardado no es JSON válido? Aquí se rompería la página.",
           "by": "ana"
         }
+      ],
+      "body": "## Qué cambia\n\nEl carrito se guarda en el navegador y vuelve a aparecer al abrir la tienda otra vez. Hasta ahora se perdía al cerrar la pestaña.\n\n## Para revisar\n\n- Se guarda en `localStorage`: no pasa de un dispositivo a otro.\n- El precio se guarda con la línea, así que puede quedar viejo si cambia el catálogo.\n\n## Cómo se verificó\n\nA mano, en Chrome y Firefox: agregar dos productos, cerrar la pestaña y volver a entrar.\n"
+    },
+    {
+      "title": "Aplicar cupones de descuento en el carrito",
+      "by": "ana",
+      "branch": "cupones-de-descuento",
+      "files": {
+        "src/cupones/cupon.ts": "export interface Cupon {\n  codigo: string;\n  // Porcentaje sobre los productos, o un monto fijo.\n  descuento: { tipo: 'porcentaje' | 'monto'; valor: number };\n  vence: string | null;\n  minimo: number;\n}\n\nexport function vigente(cupon: Cupon, hoy: Date): boolean {\n  return cupon.vence === null || new Date(cupon.vence) >= hoy;\n}\n",
+        "src/cupones/aplicar.ts": "import { total, type Linea } from '../carrito/carrito.js';\nimport { vigente, type Cupon } from './cupon.js';\n\nexport type Rechazo = 'vencido' | 'minimo';\n\nexport function aplicar(lineas: Linea[], cupon: Cupon, hoy: Date): { total: number; descuento: number } | { rechazo: Rechazo } {\n  const antes = total(lineas);\n  if (!vigente(cupon, hoy)) return { rechazo: 'vencido' };\n  if (antes < cupon.minimo) return { rechazo: 'minimo' };\n\n  const { tipo, valor } = cupon.descuento;\n  const descuento = Math.min(antes, tipo === 'porcentaje' ? (antes * valor) / 100 : valor);\n\n  return { total: antes - descuento, descuento };\n}\n",
+        "src/cupones/aplicar.test.ts": "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { aplicar } from './aplicar.js';\n\nconst lineas = [{ producto: 'Taza', precio: 100, cantidad: 2 }];\nconst hoy = new Date('2026-12-01');\n\ntest('descuenta un porcentaje', () => {\n  const cupon = { codigo: 'DIEZ', descuento: { tipo: 'porcentaje' as const, valor: 10 }, vence: null, minimo: 0 };\n\n  assert.deepEqual(aplicar(lineas, cupon, hoy), { total: 180, descuento: 20 });\n});\n\ntest('nunca deja el total en negativo', () => {\n  const cupon = { codigo: 'GRANDE', descuento: { tipo: 'monto' as const, valor: 500 }, vence: null, minimo: 0 };\n\n  assert.deepEqual(aplicar(lineas, cupon, hoy), { total: 0, descuento: 200 });\n});\n",
+        "src/carrito/resumen.ts": "import { aplicar } from '../cupones/aplicar.js';\nimport type { Cupon } from '../cupones/cupon.js';\nimport { total, type Linea } from './carrito.js';\n\nexport function resumen(lineas: Linea[], cupon?: Cupon, hoy = new Date()): string {\n  const con = cupon ? aplicar(lineas, cupon, hoy) : null;\n  if (con && 'total' in con) return `${lineas.length} productos, total ${con.total} (descuento ${con.descuento})`;\n\n  return `${lineas.length} productos, total ${total(lineas)}`;\n}\n"
+      },
+      "body": "## Qué cambia\n\nEn el carrito se puede escribir un cupón y ver el descuento antes de pagar. Es la primera parte de las promociones de fin de año: después sigue el panel para crear los cupones.\n\n- **Dos tipos de cupón:** un porcentaje sobre los productos o un monto fijo.\n- **Cuándo no se acepta:** si venció o si la compra no llega al mínimo. El carrito dice cuál de los dos fue y conserva lo escrito.\n- **El resumen** muestra el descuento aparte del total, también en el correo de confirmación.\n\n| Cupón | Compra | Descuento | Total |\n|---|---|---|---|\n| `DIEZ` (10 %) | 200 | 20 | 180 |\n| `GRANDE` (monto de 500) | 200 | 200 | 0 |\n| `MINIMO300` | 200 | No se acepta | 200 |\n\n## Para revisar\n\n- El descuento se calcula sobre los productos, **sin el envío**. En el pedido no quedó claro si el envío también se descuenta.\n- Solo se acepta un cupón por compra. Sumar varios pide decidir en qué orden se aplican.\n- `aplicar()` recibe la fecha en vez de leerla, para poder probar los vencimientos.\n\n## Cómo se verificó\n\nTests de los dos tipos de cupón y del total que no baja de cero. A mano, con el carrito a 375 px y en escritorio. Sin probar: un cupón que vence con el carrito abierto.\n\n<details>\n<summary>Cómo probar</summary>\n\n1. Agregar dos tazas al carrito.\n2. Escribir `DIEZ`: el total baja de 200 a 180.\n3. Escribir `MINIMO300`: dice que la compra no llega al mínimo.\n\n</details>\n",
+      "checks": [
+        {
+          "name": "e2e / chromium",
+          "state": "failure"
+        },
+        {
+          "name": "e2e / webkit",
+          "state": "pending"
+        },
+        {
+          "name": "preview / deploy",
+          "state": "pending"
+        },
+        {
+          "name": "lint",
+          "state": "success"
+        },
+        {
+          "name": "format",
+          "state": "success"
+        },
+        {
+          "name": "typecheck",
+          "state": "success"
+        },
+        {
+          "name": "unit / node 24",
+          "state": "success"
+        },
+        {
+          "name": "unit / node 26",
+          "state": "success"
+        },
+        {
+          "name": "integration / postgres",
+          "state": "success"
+        },
+        {
+          "name": "e2e / firefox",
+          "state": "success"
+        },
+        {
+          "name": "build / web",
+          "state": "success"
+        },
+        {
+          "name": "build / api",
+          "state": "success"
+        },
+        {
+          "name": "security / dependencies",
+          "state": "success"
+        },
+        {
+          "name": "bundle size",
+          "state": "success"
+        }
+      ],
+      "reviews": [
+        {
+          "by": "luis",
+          "event": "REQUEST_CHANGES",
+          "body": "Va muy bien. Falta una cosa antes de aprobar: un cupón vencido se rechaza, pero no hay un test que lo cubra, y es el caso que más va a pasar en enero.\n\nTambién conviene redondear el descuento: con 10 % sobre 99,95 quedan más de dos decimales."
+        },
+        {
+          "by": "beto",
+          "event": "COMMENT",
+          "body": "Probé los tres cupones de la tabla y dan lo que dice. ¿El correo de confirmación ya muestra el descuento o va en la parte que sigue?"
+        }
+      ],
+      "asked": ["carla"],
+      "threads": [
+        {
+          "path": "src/cupones/aplicar.ts",
+          "line": 13,
+          "body": "Aquí falta redondear a centavos: `99.95 * 10 / 100` da `9.995`.",
+          "by": "luis"
+        }
       ]
+    },
+    {
+      "title": "Avisar en la ficha cuando queda poco stock",
+      "by": "carla",
+      "branch": "aviso-de-stock",
+      "files": {
+        "src/productos/stock.ts": "const POCO = 5;\n\nexport function avisoDeStock(unidades: number): string | null {\n  if (unidades <= 0) return 'Sin stock';\n  if (unidades > POCO) return null;\n\n  return unidades === 1 ? 'Queda 1' : `Quedan ${unidades}`;\n}\n",
+        "src/productos/stock.test.ts": "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { avisoDeStock } from './stock.js';\n\ntest('avisa desde cinco unidades', () => {\n  assert.equal(avisoDeStock(6), null);\n  assert.equal(avisoDeStock(5), 'Quedan 5');\n  assert.equal(avisoDeStock(1), 'Queda 1');\n  assert.equal(avisoDeStock(0), 'Sin stock');\n});\n"
+      },
+      "body": "## Qué cambia\n\nLa ficha de un producto dice cuántas unidades quedan cuando son cinco o menos, y «Sin stock» cuando no hay. Antes la persona se enteraba al pagar.\n\n## Para revisar\n\n- El límite de cinco es fijo. Si cada categoría necesita el suyo, conviene moverlo al catálogo.\n- El número es el del momento en que se abre la ficha: no cambia solo mientras está abierta.\n\n## Cómo se verificó\n\nTests con 6, 5, 1 y 0 unidades. A mano, en la ficha de un producto con 3 unidades.\n",
+      "checks": [
+        {
+          "name": "lint",
+          "state": "success"
+        },
+        {
+          "name": "format",
+          "state": "success"
+        },
+        {
+          "name": "typecheck",
+          "state": "success"
+        },
+        {
+          "name": "unit / node 24",
+          "state": "success"
+        },
+        {
+          "name": "unit / node 26",
+          "state": "success"
+        },
+        {
+          "name": "integration / postgres",
+          "state": "success"
+        },
+        {
+          "name": "e2e / chromium",
+          "state": "success"
+        },
+        {
+          "name": "e2e / firefox",
+          "state": "success"
+        },
+        {
+          "name": "e2e / webkit",
+          "state": "success"
+        },
+        {
+          "name": "build / web",
+          "state": "success"
+        },
+        {
+          "name": "build / api",
+          "state": "success"
+        },
+        {
+          "name": "security / dependencies",
+          "state": "success"
+        }
+      ],
+      "reviews": [
+        {
+          "by": "beto",
+          "event": "COMMENT",
+          "body": "El texto se entiende bien. Le dejo la aprobación a ana, que conoce el catálogo."
+        }
+      ],
+      "asked": ["ana"]
     }
   ]
 }

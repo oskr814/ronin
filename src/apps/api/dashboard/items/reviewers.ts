@@ -1,0 +1,50 @@
+import { sameLogin } from '@platform/integrations/contract/login.js';
+import type { ChangeDiscussion } from '@platform/integrations/contract/code-review.js';
+import type { Discussion, Reviewer } from './types.js';
+
+// Where each reviewer of a PR stands, for its card on the page: who asked
+// for changes, whose review it waits for, who approved it and who only
+// commented. One asked again after deciding is waited for: what they said
+// before is on the conversation.
+
+const DECIDED = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes' } as const;
+const ORDER: Reviewer['state'][] = ['changes', 'waiting', 'approved', 'commented'];
+
+interface Read {
+  author: string;
+  decisions: NonNullable<Discussion['decisions']>;
+  // Who sent a review of any kind.
+  wrote: string[];
+  requested: ChangeDiscussion['requested'];
+}
+
+export function reviewersOf({ author, decisions, wrote, requested }: Read): Reviewer[] {
+  const found = new Map<string, Reviewer>();
+  const put = (name: string, state: Reviewer['state']) => {
+    if (name && !sameLogin(name, author)) found.set(name.toLowerCase(), { name, state });
+  };
+
+  for (const name of wrote) put(name, 'commented');
+  for (const d of decisions) put(d.author, DECIDED[d.state]);
+  for (const person of requested.people) if (person.login) put(person.login, 'waiting');
+  const teams = requested.teams.map((name): Reviewer => ({ name, state: 'waiting', team: true }));
+
+  return inOrder([...found.values(), ...teams]);
+}
+
+const inOrder = (reviewers: Reviewer[]) => [...reviewers].sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+
+// Someone's review just decided, before it's read again.
+export function withReviewer(reviewers: Reviewer[] | undefined, name: string, state: Reviewer['state']): Reviewer[] {
+  return inOrder([...(reviewers ?? []).filter((r) => r.team || !sameLogin(r.name, name)), { name, state }]);
+}
+
+// Whose review can be asked again: those who asked for changes, but for whoever asks.
+export const toAskAgain = (pr: Pick<Discussion, 'reviewers'>, login: string | null | undefined): string[] =>
+  (pr.reviewers ?? []).filter((r) => r.state === 'changes' && !(login && sameLogin(r.name, login))).map((r) => r.name);
+
+export function askedAgain(pr: Discussion, by: string): Discussion {
+  const asked = toAskAgain(pr, by);
+
+  return { ...pr, reviewers: asked.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), pr.reviewers ?? []) };
+}

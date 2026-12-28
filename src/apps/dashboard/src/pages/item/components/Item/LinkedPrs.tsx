@@ -26,7 +26,7 @@ export function LinkedPrTab({ item, pr }: { item: SnapshotItem; pr: Linked }) {
   const ref = w.change.ref(pr.number);
 
   return (
-    <div className="page">
+    <div className="page full-w">
       <a className="other" href={pr.url} target="_blank" rel="noopener">
         {pr.title ?? ref}{' '}
         <span className="m">
@@ -53,7 +53,7 @@ export function LinkedPrList({ item, linked }: { item: SnapshotItem; linked: Lin
   const w = useWords()(item.repo);
 
   return (
-    <div className="page">
+    <div className="page full-w">
       <div className="kidsx">
         {linked.map((p) => (
           <div key={p.number} className={`sl ${p.state === 'closed' ? 'pending' : ''}`}>

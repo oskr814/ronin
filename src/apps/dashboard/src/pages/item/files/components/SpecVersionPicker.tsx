@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { useEffect, useRef, useState } from 'react';
 import { ago } from '@ui/time.js';
 import type { SpecVersion } from '@apps/dashboard/src/lib/spec.js';
@@ -82,7 +83,8 @@ export function SpecVersionPicker({
     <div className="cmt-nav">
       <span className="cmt-pick" ref={box}>
         <button type="button" className="btn-s" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {versionLabel(versions, chosen)} ▾
+          {versionLabel(versions, chosen)}
+          <Chevron open={open} />
         </button>
         {open && (
           <div className="menu" role="menu" aria-label="Qué versión">

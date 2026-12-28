@@ -78,6 +78,9 @@ const OPEN_PRS_LIMIT = 300;
 
 const OUTCOMES: Record<Check['state'], OpenPr['checks'][number]['outcome']> = { success: 'passed', skipped: 'passed', failure: 'failed', pending: 'pending' };
 
+export const checkViews = (change: Pick<ExternalChange, 'checks'>): OpenPr['checks'] =>
+  change.checks.map((c) => ({ name: c.name, outcome: OUTCOMES[c.state], ...(webUrl(c.url) ? { url: c.url } : {}) }));
+
 const DECISIONS: Record<ReviewDecision, OpenPr['reviewDecision']> = {
   approved: 'APPROVED',
   changes_requested: 'CHANGES_REQUESTED',
@@ -95,7 +98,7 @@ function openPrOf(change: ExternalChange): OpenPr {
     headRefName: change.branch,
     baseRefName: change.base,
     reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
-    checks: change.checks.map((c) => ({ name: c.name, outcome: OUTCOMES[c.state], ...(webUrl(c.url) ? { url: c.url } : {}) })),
+    checks: checkViews(change),
     mergeable: change.mergeable === null ? 'UNKNOWN' : change.mergeable ? 'MERGEABLE' : 'CONFLICTING',
     ...(change.headSha ? { headRefOid: change.headSha } : {}),
     ...(change.fromFork ? { fork: true as const } : {}),
@@ -297,6 +300,8 @@ const cache = new ReadCache<GithubRead>({
   },
   label: (repo) => `el repositorio ${repo}`,
   ttlMs: reconcileMs,
+  // Not ten minutes saying GitHub doesn't answer after a cut of one.
+  retryMs: () => config.dashboard.githubTtlSeconds * 1000,
   reconciled: (repo, before, after) => sayMissed(repo, before.error ? [] : repoDiff(before, after)),
   failed: (previous, error) => ({
     ...(previous ?? nothingRead('')),

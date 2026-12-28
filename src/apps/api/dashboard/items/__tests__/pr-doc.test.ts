@@ -9,6 +9,7 @@ const change = {
   body: '',
   state: 'open',
   draft: false,
+  checks: [{ name: 'ci', state: 'success' }],
   mergeable: true,
   base: 'main',
   branch: 'b',
@@ -28,11 +29,42 @@ describe('prDocOf', () => {
     const talk = {
       comments: [],
       threads: [],
+      requested: { people: [], teams: [] },
       reviews: [review('<!-- review-bot:full-review:abc -->', 0), review('LGTM! 🚀\n<!-- pipeline: https://example.com/job/1 -->', 1)],
     } as unknown as ChangeDiscussion;
 
     const doc = prDocOf(change, talk, null);
 
     expect(doc.reviews).toEqual([{ author: 'review-bot', body: 'LGTM! 🚀', state: 'COMMENTED', submittedAt: '2026-10-21T14:01:00.000Z', id: 'review:1' }]);
+  });
+
+  it('says where each reviewer stands, whoever is asked again waited for and never its author', () => {
+    // Arrange
+    const by = (login: string, state: string, minute: number) => ({ ...review('', minute), author: { login }, state });
+    const talk = {
+      comments: [],
+      threads: [],
+      reviews: [
+        by('eva', 'approved', 0),
+        by('luis', 'changes_requested', 1),
+        by('carla', 'changes_requested', 2),
+        by('sofia', 'commented', 3),
+        by('ana', 'commented', 4),
+      ],
+      requested: { people: [{ id: '3', login: 'Carla' }], teams: ['Plataforma'] },
+    } as unknown as ChangeDiscussion;
+
+    // Act
+    const doc = prDocOf({ ...change, author: { id: '1', login: 'ana' } }, talk, null);
+
+    // Assert
+    expect(doc.checks).toEqual([{ name: 'ci', outcome: 'passed' }]);
+    expect(doc.reviewers).toEqual([
+      { name: 'luis', state: 'changes' },
+      { name: 'Carla', state: 'waiting' },
+      { name: 'Plataforma', state: 'waiting', team: true },
+      { name: 'eva', state: 'approved' },
+      { name: 'sofia', state: 'commented' },
+    ]);
   });
 });

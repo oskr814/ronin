@@ -49,6 +49,8 @@ export type ActionId =
   // A review asked of someone (#1146): only in the chat.
   | 'ask-review'
   // Out of review and back (#1198), and its text, which only the chat changes; the issue's too.
+  // Asking again whoever asked for changes, once they're made.
+  | 'ask-again'
   | 'to-draft'
   | 'to-ready'
   | 'edit-pr'
@@ -80,9 +82,9 @@ export interface ActionView {
   id: ActionId;
   label: string;
   // Where the page draws it: next to the title, in its Acciones menu, on
-  // each thread, the box under the conversation (Comentar) or the chip of its
-  // state (#1198). `chat`: nowhere, only the chat asks for it.
-  place: 'head' | 'menu' | 'thread' | 'composer' | 'state' | 'chat';
+  // each thread, the box under the conversation (Comentar), the chip of its
+  // state (#1198) or the card of its review. `chat`: nowhere, only the chat asks for it.
+  place: 'head' | 'menu' | 'thread' | 'composer' | 'state' | 'review' | 'chat';
   // Asked in the chat, it waits for the person to confirm it on a card (#1081).
   confirm: boolean;
   // How it's written on GitHub, to recognize it.
@@ -145,6 +147,12 @@ export type ActionDraft = Omit<ListedAction, 'preview'>;
 // `flows`: which of the run's flows, the issues' by default.
 export type Wake = (repo: string, resources: string[], flows?: string[]) => Promise<void>;
 
+export interface Reviewer {
+  name: string;
+  state: 'changes' | 'waiting' | 'approved' | 'commented';
+  team?: true;
+}
+
 // An issue's or a PR's half of an item's page (#85), as the dashboard
 // draws it: its body and its general comments, oldest first. A PR adds its
 // branches, whether it merges cleanly, its reviews and its review threads.
@@ -190,6 +198,10 @@ export interface Discussion {
   // A PR's: the verdict, and where each reviewer stands.
   reviewDecision?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | '';
   decisions?: Array<{ author: string; state: 'APPROVED' | 'CHANGES_REQUESTED' }>;
+  // Everyone on its review, whose review it waits for too (reviewers.ts).
+  reviewers?: Reviewer[];
+  // Its checks, for one the list doesn't have yet, or a part's (list.ts).
+  checks?: OpenPr['checks'];
   // A PR's: the paths it changes (the first 100), and how many there are.
   files?: string[];
   changedFiles?: number;

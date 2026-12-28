@@ -270,7 +270,7 @@ const unfold = (name: RegExp) => fireEvent.click(within(document.querySelector<H
 
 // One of what's under Acciones, next to the decision's button.
 const more = (name: string) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Acciones ▾' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Acciones' }));
   fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(name) }));
 };
 

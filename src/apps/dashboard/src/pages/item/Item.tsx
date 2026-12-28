@@ -343,7 +343,7 @@ export function Item({ id }: { id: string }) {
         rest say it in the head's chip and in Corridas (#518, #1078). */}
       {v.item.kind === 'other' && <Activity v={v} />}
       <Questions key={id} v={v} />
-      {v.item.kind !== 'other' && <Tab v={v} files={files.q} review={review} keys={filesKeys} cancel={cancel} pick={pick} />}
+      {v.item.kind !== 'other' && <Tab v={v} files={files.q} review={review} keys={filesKeys} cancel={cancel} pick={pick} headNext={next !== null} />}
       {dialog}
       {bringing === id && <ImportAsked {...toImport} onClose={() => setBringing(null)} />}
     </>

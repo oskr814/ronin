@@ -1,0 +1,97 @@
+import type { Doc, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
+
+// What the card of a pull request's review says (ReviewCard.tsx).
+
+export type Reviewer = NonNullable<Doc['reviewers']>[number];
+export type Tone = 'ok' | 'warn' | 'crit' | 'idle';
+export type Icon = 'changes' | 'waiting' | 'done' | 'failed' | 'commented' | 'run';
+interface Check {
+  outcome: 'passed' | 'pending' | 'failed';
+}
+type Checks = Check[];
+
+interface Said {
+  tone: Tone;
+  icon: Icon;
+  text: string;
+}
+
+// On its PR's tab, while it's open. A spec's page tells of its parts.
+export function showsReviewCard(v: ItemPage): boolean {
+  const d = v.detail?.data;
+
+  return v.doc === 'pr' && d?.pr?.state === 'OPEN';
+}
+
+export const CHECKED: Record<Check['outcome'], Said> = {
+  passed: { tone: 'ok', icon: 'done', text: 'Pasó' },
+  pending: { tone: 'warn', icon: 'waiting', text: 'Corriendo' },
+  failed: { tone: 'crit', icon: 'failed', text: 'Falló' },
+};
+
+// Up to these, one mark each in the bar; more, one stretch per outcome.
+const MARKS = 8;
+// Up to these, all of them listed; more, the ones that passed in one line.
+const LISTED = 4;
+const WORST_FIRST: Check['outcome'][] = ['failed', 'pending', 'passed'];
+
+// A pull request's checks, whatever their number: how many passed, the bar,
+// what's listed (what fails first) and what's folded.
+export function checksOf<C extends Check>(checks: C[]) {
+  const by = WORST_FIRST.map((outcome) => ({ outcome, of: checks.filter((c) => c.outcome === outcome) })).filter((g) => g.of.length);
+  const sorted = by.flatMap((g) => g.of);
+  const passed = checks.filter((c) => c.outcome === 'passed');
+  const folds = checks.length > LISTED && passed.length > 1;
+
+  return {
+    label: `Checks ${passed.length}/${checks.length}`,
+    worst: by[0]?.outcome ?? 'passed',
+    bar:
+      checks.length > MARKS
+        ? by.map((g) => ({ tone: CHECKED[g.outcome].tone, size: g.of.length }))
+        : sorted.map((c) => ({ tone: CHECKED[c.outcome].tone, size: 1 })),
+    listed: folds ? sorted.filter((c) => c.outcome !== 'passed') : sorted,
+    folded: folds ? passed : [],
+  };
+}
+
+export const SAID: Record<Reviewer['state'], Said> = {
+  changes: { tone: 'crit', icon: 'changes', text: 'Cambios solicitados' },
+  waiting: { tone: 'warn', icon: 'waiting', text: 'Pendiente' },
+  approved: { tone: 'ok', icon: 'done', text: 'Aprobó' },
+  commented: { tone: 'idle', icon: 'commented', text: 'Comentó' },
+};
+
+function names(reviewers: Reviewer[]): string {
+  const all = reviewers.map((r) => r.name);
+
+  return all.length > 2 ? `${all[0]} y ${all.length - 1} más` : all.join(' y ');
+}
+
+// Where it stands, by what holds it back first. `me`: whoever looks at it;
+// `approves`: they may approve it.
+export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: string; approves: boolean }): Said {
+  const reviewers = doc.reviewers ?? [];
+  const of = (state: Reviewer['state']) => reviewers.filter((r) => r.state === state);
+  const waiting = of('waiting');
+  const failed = checks.filter((c) => c.outcome === 'failed').length;
+
+  if (doc.mergeable === 'CONFLICTING') return { tone: 'crit', icon: 'failed', text: `Conflictos con ${doc.baseRefName ?? 'la base'}` };
+  if (of('changes').length || (doc.reviewDecision === 'CHANGES_REQUESTED' && !waiting.length))
+    return { tone: 'crit', icon: 'changes', text: 'Cambios solicitados' };
+  if (failed) return { tone: 'crit', icon: 'failed', text: failed === 1 ? 'Un check falla' : `${failed} checks fallan` };
+
+  const approved = doc.reviewDecision ? doc.reviewDecision === 'APPROVED' : of('approved').length > 0 && !waiting.length;
+  if (approved)
+    return checks.some((c) => c.outcome === 'pending')
+      ? { tone: 'warn', icon: 'waiting', text: 'Aprobado, faltan los checks' }
+      : { tone: 'ok', icon: 'done', text: 'Aprobado' };
+
+  if (doc.isDraft) return { tone: 'idle', icon: 'waiting', text: 'En borrador' };
+
+  const mine = waiting.some((r) => !r.team && r.name.toLowerCase() === me.toLowerCase());
+  if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review' };
+  if (waiting.length) return { tone: 'warn', icon: 'waiting', text: `Esperando review de ${names(waiting)}` };
+
+  return { tone: 'warn', icon: 'waiting', text: 'Falta la review de otra persona' };
+}

@@ -61,6 +61,8 @@ route('POST', `${REPO}/pulls/(\\d+)/reviews`, (ctx) => {
   return { body: reviewJson(item, review) };
 });
 
+route('GET', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => ({ body: { users: pullOf(ctx).pull.requestedReviewers.map(userJson), teams: [] } }));
+
 // All of them or none, as GitHub does.
 route('POST', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
   const item = pullOf(ctx);

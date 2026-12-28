@@ -16,7 +16,7 @@ import { log } from '../logger.js';
 //   in with `update`, so nobody waits for it at all.
 // - A read that fails keeps the previous one, with the error (`failed`), so
 //   the page can say its GitHub data is old; it's tried again on the next
-//   request after `ttlMs`.
+//   request after `retryMs`, or `ttlMs` if that's sooner.
 // - Entries nobody asked for in `forgetMs` are dropped, so the cache
 //   doesn't grow with every item ever opened.
 //
@@ -42,6 +42,8 @@ export interface ReadCacheOptions<T> {
   // Where from, for the log too: GitHub without it.
   from?: string;
   ttlMs: () => number;
+  // How long a failure is kept, where `ttlMs` is long.
+  retryMs?: () => number;
   forgetMs?: number;
   // What changed with nobody looking (not asked for in IN_USE_MS) is read
   // again in the background for `forMs` since it was last asked for, at most
@@ -70,6 +72,8 @@ interface Entry<T> {
   // The last save under way: the next one waits for it.
   saving: Promise<void>;
   readAt: number;
+  // Its last read failed: what it serves is the previous one, with the error.
+  broken: boolean;
   // When its last read landed, though it's stale since (`readAt` is 0 then).
   landedAt: number;
   // Its turn to be read in the background.
@@ -130,6 +134,7 @@ export class ReadCache<T> {
     this.sweep(now);
     const entry = this.entries.get(key) ?? {
       readAt: 0,
+      broken: false,
       landedAt: 0,
       usedAt: now,
       generation: 0,
@@ -152,7 +157,8 @@ export class ReadCache<T> {
       entry.loading ??= this.load(key, entry);
       return entry.loading.then(() => this.get(key, read, { tags, changedSince, now, ttlMs, failed, looked, ...(first ? { first } : {}) }));
     }
-    if (entry.data !== undefined && !entry.behind && now - entry.readAt < ttlMs && entry.readAt >= changedSince) return Promise.resolve(entry.data);
+    const keepMs = entry.broken ? Math.min(ttlMs, this.options.retryMs?.() ?? ttlMs) : ttlMs;
+    if (entry.data !== undefined && !entry.behind && now - entry.readAt < keepMs && entry.readAt >= changedSince) return Promise.resolve(entry.data);
     const reading = entry.reading ?? this.refresh(key, entry, !looked && entry.readAt > 0 && entry.readAt >= changedSince);
     // Never read, here or in the base: what's coming, if it comes in time.
     if (entry.data === undefined && first) return within(reading, first.waitMs, first.meanwhile);
@@ -307,6 +313,7 @@ export class ReadCache<T> {
         if (current()) {
           if (aged && !entry.old && !entry.again && before !== undefined && entry.data === before) this.options.reconciled?.(key, before, data);
           entry.data = data;
+          entry.broken = false;
           entry.readAt = Date.now();
           entry.landedAt = entry.readAt;
           entry.behind = false;
@@ -322,7 +329,8 @@ export class ReadCache<T> {
         const data = entry.failed(entry.data, (error as Error).message.split('\n')[0] ?? '', error);
         if (current()) {
           entry.data = data;
-          // Tried again on the next request after the TTL, not on every one of them.
+          entry.broken = true;
+          // Tried again on the next request after a while, not on every one of them.
           entry.readAt = Date.now();
           entry.landedAt = entry.readAt;
           entry.behind = false;

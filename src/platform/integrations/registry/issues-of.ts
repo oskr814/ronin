@@ -35,6 +35,8 @@ export interface IssuesOfOptions {
 
 export interface IssuesOf {
   issuesOf(repo: string): Promise<RepoIssues>;
+  // Only which one it is ('github', 'linear', 'jira'), without calling it.
+  trackerOf(repo: string): Promise<string>;
   // A workspace's connection changed (Ajustes): read again.
   forget(): void;
 }
@@ -103,6 +105,8 @@ export function createIssuesOf(opts: IssuesOfOptions): IssuesOf {
       };
     },
 
+    trackerOf: async (repo) => (await connectionOf(repo)).integration,
+
     forget() {
       known.clear();
     },
@@ -120,6 +124,10 @@ function processIssuesOf(): IssuesOf {
 // The issues integration of the repo, through the process's registry.
 export function issuesOf(repo: string): Promise<RepoIssues> {
   return processIssuesOf().issuesOf(repo);
+}
+
+export function trackerOf(repo: string): Promise<string> {
+  return processIssuesOf().trackerOf(repo);
 }
 
 // A workspace's issues connection changed: the next issuesOf reads it again.

@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { useState, type ReactNode } from 'react';
 import { usePopup } from '@apps/dashboard/src/lib/popup.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
@@ -46,13 +47,14 @@ export function ChipMenu({
             {label} ↗
           </a>
           <button aria-haspopup="dialog" aria-expanded={open} aria-label={name} title={name} onClick={onToggle}>
-            ▾
+            <Chevron open={open} />
           </button>
         </span>
       ) : (
         <button className={`chip ${cls} goped`} aria-haspopup="dialog" aria-expanded={open} title={name} onClick={onToggle}>
           {live && <Dot cls="live" />}
-          {label} ▾
+          {label}
+          <Chevron open={open} />
         </button>
       )}
       {open && (

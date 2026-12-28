@@ -1,8 +1,9 @@
 import { type ReactNode } from 'react';
 import { useProjectColor, useRepoColor, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
+import { when } from '@apps/dashboard/src/lib/format.js';
 import { DecidedNote, DecideDrop, type Decide } from './Decide.js';
-import { Chips, entryRun, itemRef, runEntries, runNames, runsOf, type ItemPage } from './model.js';
+import { Avatar, Chips, entryRun, itemRef, runEntries, runNames, runsOf, type Doc, type ItemPage } from './model.js';
 import { ReviewPanel, type Review } from './Review.js';
 import { FollowButton } from '@apps/dashboard/src/lib/follows.js';
 import { groupSlices, sliceOfPage, slicesFact, workingSlice } from '@apps/dashboard/src/shell/sidebar/SliceMark.js';
@@ -11,6 +12,8 @@ import { SliceCrumb, SliceNeeds } from './components/Item/SliceChips.js';
 import { openLinkedFact } from './components/Item/LinkedPrs.js';
 import { StateChip } from './components/Item/StateChip.js';
 import { TrackerChip } from './components/Item/TrackerChips.js';
+import { PrBranches } from './components/Doc/PrBranches.js';
+import { showsReviewCard } from './components/Doc/review-card.js';
 
 // The head of an item's page (#85): what it is, its buttons (the next step
 // and Acciones, components/Head/HeadButtons.tsx), and where it stands.
@@ -29,6 +32,19 @@ function ProjectChip({ v }: { v: ItemPage }) {
     </span>
   );
 }
+
+// Who opened its pull request, when, and its branches.
+const OpenedBy = ({ doc }: { doc: Doc }) => (
+  <>
+    <span className="opened-by">
+      <Avatar login={doc.author} />
+      <span>
+        <b>{doc.author}</b> lo abrió {when(doc.createdAt)}
+      </span>
+    </span>
+    <PrBranches doc={doc} />
+  </>
+);
 
 // Waiting has no chip of its own (#1231): what it waits for says it (a
 // review, the notice of a quota or a block), not «esperando a alguien».
@@ -90,12 +106,18 @@ export function Head({
   if (prDoc?.mergeable === 'CONFLICTING') chips.push(['crit', `${ofPr}conflictos con ${prDoc.baseRefName}`]);
   // After the checks' chip.
   const reviewed: Array<[string, string]> = [];
-  if (pr?.reviewDecision === 'APPROVED') reviewed.push(['ok', `${ofPr}aprobado`]);
+  // On its PR's tab, the card of its review tells its checks and who reviewed it, and the head who opened it and its branches.
+  const carded = showsReviewCard(v);
+  if (carded) {
+    // Nothing of it here.
+  } else if (pr?.reviewDecision === 'APPROVED') reviewed.push(['ok', `${ofPr}aprobado`]);
   else if (pr?.reviewDecision === 'CHANGES_REQUESTED') reviewed.push(['warn', `${ofPr}cambios pedidos`]);
   // It didn't block the PR (#491): it's said here, and Acciones asks for it again.
   if (d?.internalReviewFailed) reviewed.push(['warn', `${ofPr}la review interna no corrió`]);
   // Its PR waits for a review (the list's note says so, #1231): said as who it waits for, its number is its tab's.
   const reviewing = pr?.number ?? (item.kind === 'pr' ? item.number : undefined);
+  // One's own, where the base asks for someone else's approval, waits for them.
+  const yours = !d || !prDoc || d.actions?.some((a) => a.id === 'approve') !== false;
   const waitsReview = reviewing !== undefined && item.note === `esperando review en #${reviewing}` && item.status !== 'running' && !item.paused;
   // A spec with parts (#1231): its PR is its part's, whose page tells its review. Its own says which part waits, and its checks with the part's number.
   const parts = item.kind === 'issue' && groupSlices(item).length > 0;
@@ -103,14 +125,15 @@ export function Head({
   // Whether it merges on its own once ready, which the PR's tab no longer says (#1231).
   if (prDoc?.state === 'OPEN' && prDoc.autoMerge) reviewed.push(['ok', `${ofPr}auto-merge activo`]);
   if (parts) reviewed.length = 0;
-  if (waitsReview) reviewed.unshift(['warn', waiting ? `la parte ${waiting.index + 1} espera tu review` : 'espera tu review']);
+  if (waitsReview && !carded)
+    reviewed.unshift(['warn', waiting ? `la parte ${waiting.index + 1} espera tu review` : yours ? 'espera tu review' : 'espera review']);
   const facts: string[] = [];
   const merged = slicesFact(item);
   if (merged) facts.push(merged);
   // A draft is the chip of its state (#1198).
   const drafted = pr?.isDraft && !parts && item.note === `#${pr.number} en borrador`;
   if (item.note && item.status !== 'running' && !item.paused && !waitsReview && !drafted) facts.push(item.note);
-  if (item.kind === 'pr' && pr?.author) facts.push(`de ${pr.author}`);
+  if (item.kind === 'pr' && pr?.author && !carded) facts.push(`de ${pr.author}`);
   const several = openLinkedFact(d?.linked ?? [], w, d?.work?.tracker ?? null);
   if (several) facts.push(several);
   // The list decides it (#1081).
@@ -162,7 +185,8 @@ export function Head({
         )}
         <ProjectChip v={v} />
         <Chips chips={chips} />
-        <ChecksChip item={item} prefix={waiting ? `parte ${waiting.index + 1}: ` : ofPr} />
+        {carded && <OpenedBy doc={prDoc!} />}
+        {!carded && <ChecksChip item={item} prefix={waiting ? `parte ${waiting.index + 1}: ` : ofPr} />}
         <Chips chips={reviewed} />
         {decides && pending > 0 && <span className="chip run">✎ {pending} en Archivos</span>}
         {facts.map((f, i) => (

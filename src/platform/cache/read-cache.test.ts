@@ -62,6 +62,32 @@ describe("the dashboard's read cache (#368)", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('tries a failed read again after `retryMs`, though what it reads well is kept longer', async () => {
+    // Arrange
+    const cache = new ReadCache<{ v: number; error?: string }>({
+      label: (k) => k,
+      ttlMs: () => 10 * TTL,
+      retryMs: () => TTL,
+      failed: (previous, error) => ({ ...(previous ?? { v: -1 }), error }),
+    });
+    const read = vi.fn(async () => ({ v: 1 })).mockRejectedValueOnce(new Error('sin red'));
+    const settled = () => new Promise((r) => setTimeout(r, 0));
+
+    // Act
+    const cut = await cache.get('k', read, { now: T });
+    await cache.get('k', read, { now: T + TTL / 2 });
+    const early = read.mock.calls.length;
+    await cache.get('k', read, { now: T + 2 * TTL });
+    await settled();
+    const back = await cache.get('k', read, { now: T + 3 * TTL });
+
+    // Assert
+    expect(cut).toEqual({ v: -1, error: 'sin red' });
+    expect(early).toBe(1);
+    expect(back).toEqual({ v: 1 });
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it('after a write the person will look at, reads again at once and makes the next request wait for it', async () => {
     const cache = newCache();
     const { read, answer } = reads();
