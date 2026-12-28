@@ -67,7 +67,8 @@ export function askedAgain(pr: Discussion, by: string): Discussion {
   return { ...pr, reviewers: asked.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), pr.reviewers ?? []) };
 }
 
-// Whose review is asked, and whose isn't any more.
+// Whose review is asked, and whose isn't any more: people by their login, and
+// teams as `team:<name>`.
 export interface ReviewersChange {
   ask: string[];
   drop: string[];
@@ -75,11 +76,17 @@ export interface ReviewersChange {
 
 // As many as GitHub takes for one pull request.
 const MAX_ASKED = 15;
-const LOGIN = /^[\w-]{1,100}$/;
+const REVIEWER = /^([\w-]{1,100}|team:[\w.-]{1,100})$/;
+
+const TEAM = 'team:';
+export const teamOf = (name: string): string | null => (name.startsWith(TEAM) ? name.slice(TEAM.length) : null);
+
+// Apart, as the integration takes them.
+export const splitTeams = (names: string[]) => ({ people: names.filter((n) => teamOf(n) === null), teams: names.flatMap((n) => teamOf(n) ?? []) });
 
 export function reviewersChange(body: Record<string, unknown>): ReviewersChange | null {
   const list = (value: unknown) =>
-    Array.isArray(value) && value.length <= MAX_ASKED && value.every((v) => typeof v === 'string' && LOGIN.test(v)) ? (value as string[]) : null;
+    Array.isArray(value) && value.length <= MAX_ASKED && value.every((v) => typeof v === 'string' && REVIEWER.test(v)) ? (value as string[]) : null;
   const ask = list(body.ask ?? []);
   const drop = list(body.drop ?? []);
 
@@ -87,7 +94,12 @@ export function reviewersChange(body: Record<string, unknown>): ReviewersChange 
 }
 
 export function withReviewers(pr: Discussion, { ask, drop }: ReviewersChange): Discussion {
-  const left = (pr.reviewers ?? []).filter((r) => r.team || r.state !== 'waiting' || !drop.some((name) => sameLogin(name, r.name)));
+  const [asked, dropped] = [splitTeams(ask), splitTeams(drop)];
+  const has = (names: string[], name: string) => names.some((n) => sameLogin(n, name));
+  const left = (pr.reviewers ?? []).filter((r) =>
+    r.team ? !has([...dropped.teams, ...asked.teams], r.name) : r.state !== 'waiting' || !has(dropped.people, r.name),
+  );
+  const teams = asked.teams.map((name): Reviewer => ({ name, state: 'waiting', team: true }));
 
-  return { ...pr, reviewers: ask.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), left) };
+  return { ...pr, reviewers: asked.people.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), inOrder([...left, ...teams])) };
 }

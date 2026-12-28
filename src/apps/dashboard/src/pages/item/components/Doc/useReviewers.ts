@@ -3,7 +3,7 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { useSession, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { names as listed } from '@apps/dashboard/src/pages/reviews/model.js';
-import { askLabel, changeReviewers, firstChoice, has, proposed, reviewingIn, useChangingReviewers, useChoices } from './reviewer-picker.js';
+import { askLabel, changeReviewers, firstChoice, has, isTeam, proposed, reviewingIn, shown, useChangingReviewers, useChoices } from './reviewer-picker.js';
 
 // Choosing a pull request's reviewers on its card: asking for the first
 // review, right there when it has none, or changing them, from Acciones.
@@ -71,21 +71,21 @@ export function useReviewers(v: ItemPage, { missing }: { missing: boolean }) {
     chosen,
     label: changing && waiting.length ? 'Guardar' : askLabel(chosen),
     ready: ask.length + drop.length > 0,
-    undoable: undo.length > 0 && undo.every((name) => has(waiting, name)),
+    undoable: undo.length > 0 && undo.every((name) => isTeam(name) || has(waiting, name)),
     toggle(name: string) {
       if (!has(names, name)) setAdded([...added, name]);
       setPressed({ ...pressed, [name]: !has(chosen, name) });
     },
     cancel: reset,
     async send() {
-      const done = drop.length ? 'Se cambiaron los revisores.' : `Se pidió la review a ${listed(ask)}.`;
+      const done = drop.length ? 'Se cambiaron los revisores.' : `Se pidió la review a ${listed(ask.map(shown))}.`;
       if (!(await put({ ask, drop }, done))) return;
 
       setUndo(drop.length ? [] : ask);
       reset();
     },
     async takeBack() {
-      if (await put({ ask: [], drop: undo }, `Ya no se espera la review de ${listed(undo)}.`)) setUndo([]);
+      if (await put({ ask: [], drop: undo }, `Ya no se espera la review de ${listed(undo.map(shown))}.`)) setUndo([]);
     },
   };
 }

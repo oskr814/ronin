@@ -210,7 +210,7 @@ operation('ChangesList', (ctx) => {
     ...pullNode(ctx.sim, i),
     closingIssuesReferences: closingIssues(ctx, i),
     mergeCommit: i.pull.mergeCommitSha ? { oid: i.pull.mergeCommitSha } : null,
-    reviewRequests: { nodes: i.pull.requestedReviewers.map((u) => ({ requestedReviewer: actorNode(u) })) },
+    reviewRequests: { nodes: askedNodes(i) },
     timelineItems: { nodes: i.pull.reviewRequests.map((r) => ({ createdAt: r.at.toISOString(), requestedReviewer: actorNode(r.user) })) },
   }));
 
@@ -231,6 +231,11 @@ operation('ChangeTexts', (ctx) => {
   };
 });
 
+const askedNodes = (item: SimItem & { pull: SimPull }) => [
+  ...item.pull.requestedReviewers.map((u) => ({ requestedReviewer: actorNode(u) })),
+  ...item.pull.requestedTeams.map((slug) => ({ requestedReviewer: { __typename: 'Team', slug } })),
+];
+
 // It doesn't know who wrote each line: it suggests nobody.
 operation('ReviewerChoices', (ctx) => {
   pullOfNumber(ctx);
@@ -248,9 +253,24 @@ operation('ReviewerChoices', (ctx) => {
   };
 });
 
-operation('ReviewAsks', (ctx) => ({
-  repository: { pullRequest: { reviewRequests: { nodes: pullOfNumber(ctx).pull.requestedReviewers.map((u) => ({ requestedReviewer: actorNode(u) })) } } },
-}));
+operation('ReviewAsks', (ctx) => ({ repository: { pullRequest: { reviewRequests: { nodes: askedNodes(pullOfNumber(ctx)) } } } }));
+
+const isPull = (item: SimItem): item is SimItem & { pull: SimPull } => item.pull !== null;
+
+// Only the search the adapter makes (AskedOf): by name, or through a team.
+operation('AskedOf', (ctx) => {
+  const query = String(ctx.variables.query);
+  const login = /review-requested:(\S+)/.exec(query)?.[1]?.toLowerCase();
+  const repos = [...query.matchAll(/repo:(\S+)/g)].map((m) => m[1]!);
+  const waitsFor = (i: SimItem & { pull: SimPull }) =>
+    i.pull.requestedReviewers.some((u) => u.login.toLowerCase() === login) ||
+    i.pull.requestedTeams.some((slug) => ctx.sim.teams.get(`${i.repo.split('/')[0]}/${slug}`)?.some((u) => u.login.toLowerCase() === login));
+  const found = repos.flatMap((repo) =>
+    [...ctx.sim.repo(repo).items.values()].filter((i): i is SimItem & { pull: SimPull } => isPull(i) && i.state === 'open' && waitsFor(i)),
+  );
+
+  return { search: { nodes: found.map((i) => ({ number: i.number, repository: { nameWithOwner: i.repo } })) } };
+});
 
 // ── Threads ──
 

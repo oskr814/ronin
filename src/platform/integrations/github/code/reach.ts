@@ -3,7 +3,7 @@ import type { ExternalRef, IdentityRef } from '@platform/integrations/contract/c
 import { IntegrationError, isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { repoOf } from '../shared.js';
 import type { GithubCodeCore } from './core.js';
-import { REVIEW_ASKS, REVIEWER_CHOICES, type ReviewAsks, type ReviewerChoices } from './queries.js';
+import { ASKED_OF, type AskedOf, REVIEW_ASKS, REVIEWER_CHOICES, type ReviewAsks, type ReviewerChoices } from './queries.js';
 
 // Whom a mention reaches (#1198): GitHub notifies who can read the
 // repository, and says nothing of the rest. In a public one, anybody with an
@@ -30,7 +30,7 @@ async function canRead(core: GithubCodeCore, repo: string, login: string): Promi
 }
 
 // Asked for by name (#1146). GitHub refuses all of them if one can't be.
-export async function requestReview(core: GithubCodeCore, ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<string[]> {
+export async function requestReview(core: GithubCodeCore, ref: ExternalRef, logins: string[], as: IdentityRef | null, teams: string[] = []): Promise<string[]> {
   const { repo, number } = core.parseRef(ref);
   const client = await core.clientOf(as);
   const pull = await core.restPull(client, repo, number);
@@ -39,22 +39,32 @@ export async function requestReview(core: GithubCodeCore, ref: ExternalRef, logi
   const { data } = await client.rest<{ requested_reviewers?: Array<{ login: string }> }>(
     'POST',
     `/repos/${repo.fullName}/pulls/${number}/requested_reviewers`,
-    { reviewers: logins },
+    { reviewers: logins, ...(teams.length ? { team_reviewers: teams } : {}) },
   );
 
   return (data.requested_reviewers ?? []).map((r) => r.login);
 }
 
-export async function unrequestReview(core: GithubCodeCore, ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<void> {
+export async function unrequestReview(core: GithubCodeCore, ref: ExternalRef, logins: string[], as: IdentityRef | null, teams: string[] = []): Promise<void> {
   const { repo, number } = core.parseRef(ref);
   const client = await core.clientOf(as);
 
-  await client.rest('DELETE', `/repos/${repo.fullName}/pulls/${number}/requested_reviewers`, { reviewers: logins });
+  await client.rest('DELETE', `/repos/${repo.fullName}/pulls/${number}/requested_reviewers`, {
+    reviewers: logins,
+    ...(teams.length ? { team_reviewers: teams } : {}),
+  });
 }
 
-export async function reviewerChoices(core: GithubCodeCore, ref: ExternalRef, query: string): Promise<{ knows: IdentityRef[]; people: IdentityRef[] }> {
+export async function reviewerChoices(
+  core: GithubCodeCore,
+  ref: ExternalRef,
+  query: string,
+): Promise<{ knows: IdentityRef[]; people: IdentityRef[]; teams: string[] }> {
   const { repo, number } = core.parseRef(ref);
-  const data = await core.client.graphql<ReviewerChoices>(REVIEWER_CHOICES, { owner: repo.owner, name: repo.name, number, query });
+  const [data, teams] = await Promise.all([
+    core.client.graphql<ReviewerChoices>(REVIEWER_CHOICES, { owner: repo.owner, name: repo.name, number, query }),
+    query ? teamsOf(core, repo.fullName, query) : [],
+  ]);
   const found = data.repository;
   if (!found?.pullRequest) throw new IntegrationError('not_found', `GitHub: no hay un pull request ${repo.fullName}#${number}`);
 
@@ -63,7 +73,41 @@ export async function reviewerChoices(core: GithubCodeCore, ref: ExternalRef, qu
   return {
     knows: found.pullRequest.suggestedReviewers.flatMap((s) => (s ? [who(s.reviewer)] : [])),
     people: found.assignableUsers.nodes.map(who),
+    teams,
   };
+}
+
+// The teams with access to the repository. A token that can't read them, or
+// a person's repository, has none.
+async function teamsOf(core: GithubCodeCore, repo: string, query: string): Promise<string[]> {
+  try {
+    const teams = await core.client.paginate<{ slug: string; name: string }>(`/repos/${repo}/teams`);
+
+    return teams.filter((t) => `${t.slug} ${t.name}`.toLowerCase().includes(query.toLowerCase())).map((t) => t.slug);
+  } catch (error) {
+    if (isIntegrationError(error, 'not_found') || isIntegrationError(error, 'forbidden')) return [];
+
+    throw error;
+  }
+}
+
+// As many repositories as fit in one search.
+const REPOS_PER_SEARCH = 20;
+
+// GitHub's `review-requested` finds what was asked of their teams too.
+export async function askedOf(core: GithubCodeCore, projects: ProjectRef[], login: string): Promise<Array<{ repo: string; number: number }>> {
+  const groups = Array.from({ length: Math.ceil(projects.length / REPOS_PER_SEARCH) }, (_, i) =>
+    projects.slice(i * REPOS_PER_SEARCH, (i + 1) * REPOS_PER_SEARCH),
+  );
+  const found = await Promise.all(
+    groups.map((group) =>
+      core.client.graphql<AskedOf>(ASKED_OF, {
+        query: ['is:pr is:open', `review-requested:${login}`, ...group.map((p) => `repo:${repoOf(p.repo).fullName}`)].join(' '),
+      }),
+    ),
+  );
+
+  return found.flatMap(({ search }) => search.nodes.flatMap((n) => (n?.repository ? [{ repo: n.repository.nameWithOwner, number: n.number! }] : [])));
 }
 
 export async function reviewAsks(core: GithubCodeCore, ref: ExternalRef): Promise<{ people: IdentityRef[]; teams: string[] }> {

@@ -100,6 +100,8 @@ export interface SimPull {
   reviews: SimReview[];
   // Asked to review it, and not done yet.
   requestedReviewers: SimUser[];
+  // The teams asked, by their slug.
+  requestedTeams: string[];
   // Every time someone was asked, oldest first.
   reviewRequests: Array<{ user: SimUser; at: Date }>;
   // Every comment on the diff, oldest first; each is also in its thread.

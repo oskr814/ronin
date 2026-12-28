@@ -216,3 +216,11 @@ export interface ReviewAsks {
     pullRequest: { reviewRequests: { nodes: Array<{ requestedReviewer: { login?: string; databaseId?: number; slug?: string } | null }> } } | null;
   } | null;
 }
+
+export const ASKED_OF = `query AskedOf($query: String!) {
+  search(type: ISSUE, first: 100, query: $query) { nodes { ... on PullRequest { number repository { nameWithOwner } } } }
+}`;
+
+export interface AskedOf {
+  search: { nodes: Array<{ number?: number; repository?: { nameWithOwner: string } } | null> };
+}

@@ -27,16 +27,17 @@ const change = (body: object, pr: Partial<Discussion> = {}) =>
 beforeEach(() => {
   h.done = [];
   h.code = {
-    requestReview: async (_ref: unknown, names: string[], as: { login: string }) => void h.done.push(`${as.login} pide ${names.join()}`),
+    requestReview: async (_ref: unknown, names: string[], as: { login: string }, teams: string[]) =>
+      void h.done.push(`${as.login} pide ${[...names, ...teams.map((t) => `equipo ${t}`)].join()}`),
     unrequestReview: async (_ref: unknown, names: string[], as: { login: string }) => void h.done.push(`${as.login} quita ${names.join()}`),
   };
 });
 
 describe('changing the reviewers', () => {
   it('asks the new ones first, and then stops waiting for the others', async () => {
-    await change({ ask: ['carla', 'eva'], drop: ['luis'] });
+    await change({ ask: ['carla', 'team:pagos'], drop: ['luis'] });
 
-    expect(h.done).toEqual(['ana-dev pide carla,eva', 'ana-dev quita luis']);
+    expect(h.done).toEqual(['ana-dev pide carla,equipo pagos', 'ana-dev quita luis']);
   });
 
   it('takes nobody off when the new one cannot be asked', async () => {
@@ -62,8 +63,13 @@ describe('changing the reviewers', () => {
       { name: 'eva', state: 'approved' },
     ];
 
-    const { reviewers: shown } = withReviewers({ ...PR, reviewers }, { ask: ['carla'], drop: ['Luis', 'eva'] });
+    const { reviewers: shown } = withReviewers({ ...PR, reviewers }, { ask: ['carla', 'team:pagos'], drop: ['Luis', 'eva'] });
 
-    expect(shown?.map((r) => `${r.team ? 'equipo ' : ''}${r.name} ${r.state}`)).toEqual(['equipo luis waiting', 'carla waiting', 'eva approved']);
+    expect(shown?.map((r) => `${r.team ? 'equipo ' : ''}${r.name} ${r.state}`)).toEqual([
+      'equipo luis waiting',
+      'equipo pagos waiting',
+      'carla waiting',
+      'eva approved',
+    ]);
   });
 });

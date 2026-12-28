@@ -202,17 +202,20 @@ export interface CodeIntegration extends Connection<CodeCapabilities>, ChangeCon
   // with null, as the connection: all of them or none. Whom the integration
   // doesn't take (who opened it, who has no access): invalid; a closed one:
   // conflict. Returns everyone whose review it waits for now. Where it has it.
-  requestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<string[]>;
+  requestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null, teams?: string[]): Promise<string[]>;
   // Takes the ask back; of someone it doesn't wait for: nothing.
-  unrequestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<void>;
+  unrequestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null, teams?: string[]): Promise<void>;
   // Whom it waits for: people, and teams by their name in the address.
   reviewAsks?(ref: ExternalRef): Promise<{ people: IdentityRef[]; teams: string[] }>;
   // A team's people. `not_found` or `forbidden` when it can't be read.
   teamMembers?(project: ProjectRef, team: string): Promise<IdentityRef[]>;
   // Whom a review can be asked of, by what's searched ('' for anybody): the
   // first ones, since a big organization has thousands. `knows`: the ones the
-  // integration suggests, because they worked on that code.
-  reviewerChoices?(ref: ExternalRef, query: string): Promise<{ knows: IdentityRef[]; people: IdentityRef[] }>;
+  // integration suggests, because they worked on that code. `teams`: by their
+  // name in the address, none when they can't be read.
+  reviewerChoices?(ref: ExternalRef, query: string): Promise<{ knows: IdentityRef[]; people: IdentityRef[]; teams: string[] }>;
+  // The open changes that wait for someone's review, asked by name or through a team they're in.
+  askedOf?(projects: ProjectRef[], login: string): Promise<Array<{ repo: string; number: number }>>;
   // The API calls its credential has left (#508); null if it can't say.
   quota(): Promise<QuotaView | null>;
   // Whether the project runs CI at all. false: its changes never get

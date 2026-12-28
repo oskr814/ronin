@@ -348,6 +348,19 @@ describe('GithubCode: la conversación de un pull request', () => {
     expect(gh.one(`POST ${PULLS}/7/requested_reviewers`)).toMatchObject({ token: 'token-de-ana', body: { reviewers: ['luis-qa'] } });
   });
 
+  it('pide la review a un equipo, y busca lo que espera a alguien en varios repositorios', async () => {
+    gh.on(`GET ${PULLS}/7`, { body: restPull(7) });
+    gh.on(`POST ${PULLS}/7/requested_reviewers`, { status: 201, body: restPull(7) });
+    gh.on('graphql AskedOf', { body: { search: { nodes: [{ number: 7, repository: { nameWithOwner: REPO } }, null, {}] } } });
+
+    await code.requestReview(ref, [], ANA, ['pagos']);
+    const waiting = await code.askedOf([{ repo: REPO }, { repo: 'northwind/notas' }], 'ana-dev');
+
+    expect(gh.one(`POST ${PULLS}/7/requested_reviewers`).body).toEqual({ reviewers: [], team_reviewers: ['pagos'] });
+    expect(waiting).toEqual([{ repo: REPO, number: 7 }]);
+    expect(gh.one('graphql AskedOf').variables).toEqual({ query: `is:pr is:open review-requested:ana-dev repo:${REPO} repo:northwind/notas` });
+  });
+
   it('dice a quién espera, con los equipos por su dirección, y quiénes son de un equipo', async () => {
     const nodes = [{ requestedReviewer: { login: 'beto-dev', databaseId: 5 } }, { requestedReviewer: { slug: 'pagos' } }, { requestedReviewer: null }];
     gh.on('graphql ReviewAsks', { body: { repository: { pullRequest: { reviewRequests: { nodes } } } } });

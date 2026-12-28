@@ -11,7 +11,14 @@ export interface Choices {
   knows: string[];
   // The first ones that match what's searched.
   people: string[];
+  teams: string[];
 }
+
+// A team goes among the names as the server takes it.
+const TEAM = 'team:';
+export const asTeam = (slug: string) => `${TEAM}${slug}`;
+export const isTeam = (name: string) => name.startsWith(TEAM);
+export const shown = (name: string) => (isTeam(name) ? name.slice(TEAM.length) : name);
 
 const PROPOSED = 3;
 // From this many waiting, the server says they need attention (items/reviews.ts, BUSY).
@@ -41,7 +48,9 @@ export const firstChoice = (knows: string[], shown: string[], loads: Record<stri
 export function askLabel(names: string[]): string {
   if (!names.length) return 'Elige a alguien';
 
-  return `Pedir a ${names.length > 2 ? `${names.length} personas` : names.join(' y ')}`;
+  if (names.length <= 2) return `Pedir a ${names.map(shown).join(' y ')}`;
+
+  return `Pedir a ${names.length} ${names.some(isTeam) ? 'revisores' : 'personas'}`;
 }
 
 export const loadText = (n: number) => (n ? `${n} ${n === 1 ? 'review pendiente' : 'reviews pendientes'}` : 'Sin reviews pendientes');

@@ -61,7 +61,13 @@ route('POST', `${REPO}/pulls/(\\d+)/reviews`, (ctx) => {
   return { body: reviewJson(item, review) };
 });
 
-route('GET', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => ({ body: { users: pullOf(ctx).pull.requestedReviewers.map(userJson), teams: [] } }));
+const teamJson = (slug: string) => ({ slug, name: slug });
+
+route('GET', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => ({
+  body: { users: pullOf(ctx).pull.requestedReviewers.map(userJson), teams: pullOf(ctx).pull.requestedTeams.map(teamJson) },
+}));
+
+const teamsAsked = (ctx: RestContext) => (Array.isArray(ctx.body.team_reviewers) ? ctx.body.team_reviewers.map(String) : []);
 
 // All of them or none, as GitHub does.
 route('POST', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
@@ -80,6 +86,11 @@ route('POST', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
 
     return user;
   });
+  const teams = teamsAsked(ctx);
+  const org = item.repo.split('/')[0];
+  if (teams.some((slug) => !ctx.sim.teams.has(`${org}/${slug}`))) throw new SimHttpError(422, 'Could not resolve to a node with the global id of the team.');
+
+  item.pull.requestedTeams = [...new Set([...item.pull.requestedTeams, ...teams])];
   const waiting = item.pull.requestedReviewers;
   const asked = users.filter((u) => !waiting.some((w) => w.login === u.login));
   waiting.push(...asked);
@@ -95,8 +106,16 @@ route('DELETE', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
 
   const logins = Array.isArray(ctx.body.reviewers) ? ctx.body.reviewers.map((l) => String(l).toLowerCase()) : [];
   item.pull.requestedReviewers = item.pull.requestedReviewers.filter((u) => !logins.includes(u.login.toLowerCase()));
+  item.pull.requestedTeams = item.pull.requestedTeams.filter((slug) => !teamsAsked(ctx).includes(slug));
 
   return { body: pullJson(ctx.sim, item, ctx.api, true) };
+});
+
+route('GET', `${REPO}/teams`, (ctx) => {
+  const org = `${ctx.params[0]}/`;
+  const slugs = [...ctx.sim.teams.keys()].filter((key) => key.startsWith(org)).map((key) => key.slice(org.length));
+
+  return paginated(slugs, ctx.query, teamJson);
 });
 
 route('GET', '/orgs/([^/]+)/teams/([^/]+)/members', (ctx) => {

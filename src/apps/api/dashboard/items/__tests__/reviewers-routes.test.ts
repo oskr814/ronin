@@ -25,14 +25,16 @@ const get = (n: number, q = '', env: object = ADMIN) =>
   reviewersRoutes().request(`/${encodeURIComponent(`northwind/shoppingcart#${n}`)}/reviewers${q}`, { method: 'GET' }, env);
 
 beforeEach(() => {
-  choices.mockReset().mockResolvedValue({ knows: [{ id: '2', login: 'luis' }], people: ['ana', 'luis', 'carla'].map((login) => ({ id: login, login })) });
+  choices
+    .mockReset()
+    .mockResolvedValue({ knows: [{ id: '2', login: 'luis' }], people: ['ana', 'luis', 'carla'].map((login) => ({ id: login, login })), teams: ['pagos'] });
 });
 
 describe('whom a review can be asked of', () => {
   it('says who knows the code and who matches, but for the author', async () => {
     const res = await get(27, '?q=%20a%20');
 
-    expect(await res.json()).toEqual({ knows: ['luis'], people: ['luis', 'carla'] });
+    expect(await res.json()).toEqual({ knows: ['luis'], people: ['luis', 'carla'], teams: ['pagos'] });
     expect(choices).toHaveBeenCalledWith({ id: '#27' }, 'a');
   });
 

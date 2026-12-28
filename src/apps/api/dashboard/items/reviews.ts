@@ -1,7 +1,7 @@
 import type { ExternalChange } from '@platform/integrations/contract/code.js';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
 import { sameLogin } from '@platform/integrations/contract/login.js';
-import type { ReviewersChange } from './reviewers.js';
+import { splitTeams, type ReviewersChange } from './reviewers.js';
 import type { OpenPr, PrReview } from './types.js';
 
 // The reviews of the repos someone sees, for Hoy and Reviews: the ones asked
@@ -49,11 +49,18 @@ export function reviewAskedAgain(review: PrReview, by: string, at: string): PrRe
 
 // Others asked, or not any more, before it's read again.
 export function reviewersMoved(review: PrReview, { ask, drop }: ReviewersChange, at: string): PrReview {
+  const [asked, dropped] = [splitTeams(ask), splitTeams(drop)];
   const has = (names: string[], name: string) => names.some((n) => sameLogin(n, name));
-  const kept = review.asked.filter((a) => a.name === null || !has(drop, a.name));
-  const fresh = ask.filter((name) => !kept.some((a) => a.name !== null && sameLogin(a.name, name)));
+  const kept = review.asked.filter((a) => a.name === null || !has(dropped.people, a.name));
+  const fresh = asked.people.filter((name) => !kept.some((a) => a.name !== null && sameLogin(a.name, name)));
 
-  return { ...review, asked: [...kept, ...fresh.map((name) => ({ name, at }))] };
+  // A team has no name here: as many less as were taken off.
+  const teams = kept.filter((a) => a.name === null).slice(dropped.teams.length);
+
+  return {
+    ...review,
+    asked: [...kept.filter((a) => a.name !== null), ...teams, ...fresh.map((name) => ({ name, at })), ...asked.teams.map(() => ({ name: null, at }))],
+  };
 }
 
 // Someone's review just sent, before it's read again.
@@ -82,6 +89,8 @@ export interface AskedReview extends Row {
   // since that review (<from>..<to>), if there are.
   again?: true;
   moved?: string;
+  // Asked of a team they're in, not of them.
+  team?: true;
 }
 
 export interface OwnReview extends Row {
@@ -131,14 +140,16 @@ const askedAt = (pr: Reviewed, ask: PrReview['asked'][number]) => ask.at ?? pr.r
 // Its head isn't the one they reviewed. A read kept from before doesn't say which.
 const movedSince = (pr: Reviewed, said: PrReview['said'][number]) => Boolean(said.sha && pr.headRefOid && said.sha !== pr.headRefOid);
 
-function askedOf(login: string, repo: string, pr: Reviewed): AskedReview[] {
-  const ask = pr.review.asked.find((a) => a.name !== null && sameLogin(a.name, login));
+function askedOf(login: string, repo: string, pr: Reviewed, waiting: Set<string>): AskedReview[] {
+  const byName = pr.review.asked.find((a) => a.name !== null && sameLogin(a.name, login));
+  const byTeam = !sameLogin(pr.author, login) && waiting.has(`${repo}#${pr.number}`.toLowerCase()) ? pr.review.asked.find((a) => a.name === null) : undefined;
+  const ask = byName ?? byTeam;
   if (!ask) return [];
 
   const mine = pr.review.said.find((s) => sameLogin(s.name, login));
   const again = mine ? { again: true as const, ...(movedSince(pr, mine) ? { moved: `${mine.sha}..${pr.headRefOid}` } : {}) } : {};
 
-  return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...again }];
+  return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...again, ...(byName ? {} : { team: true as const }) }];
 }
 
 function ownOf(repo: string, pr: Reviewed): OwnReview {
@@ -214,7 +225,12 @@ function repoOf(repo: string, prs: Reviewed[], loads: Load[], now: number): Repo
   };
 }
 
-export function reviewsOf(login: string, reads: Read[], now = Date.now()): Reviews {
+// The repos with something that waits for a team.
+export const askingTeams = (reads: Read[]): string[] =>
+  reads.filter(({ prs }) => prs.some((pr) => !pr.isDraft && pr.review?.asked.some((a) => a.name === null))).map((r) => r.repo);
+
+// `waiting`: the ones that wait for them, a team's too (team-asks.ts).
+export function reviewsOf(login: string, reads: Read[], now = Date.now(), waiting = new Set<string>()): Reviews {
   const asked: AskedReview[] = [];
   const own: OwnReview[] = [];
   const repos: RepoReviews[] = [];
@@ -226,7 +242,7 @@ export function reviewsOf(login: string, reads: Read[], now = Date.now()): Revie
       pr.review.asked.flatMap((a) => (a.name === null ? [] : [{ id: `${repo}#${pr.number}`, name: a.name, since: askedAt(pr, a) }])),
     );
 
-    asked.push(...ready.flatMap((pr) => askedOf(login, repo, pr)));
+    asked.push(...ready.flatMap((pr) => askedOf(login, repo, pr, waiting)));
     own.push(...ready.filter((pr) => sameLogin(pr.author, login)).map((pr) => ownOf(repo, pr)));
     repos.push(repoOf(repo, ready, loads, now));
     all.push(...loads);
