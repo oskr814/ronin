@@ -201,6 +201,8 @@ export interface Discussion {
   decisions?: Array<{ author: string; state: 'APPROVED' | 'CHANGES_REQUESTED' }>;
   // Everyone on its review, whose review it waits for too (reviewers.ts).
   reviewers?: Reviewer[];
+  // Its checks, for one the list doesn't have yet, or a part's (list.ts).
+  checks?: OpenPr['checks'];
   // A PR's: the paths it changes (the first 100), and how many there are.
   files?: string[];
   changedFiles?: number;

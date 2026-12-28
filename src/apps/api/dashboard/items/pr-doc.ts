@@ -5,7 +5,7 @@ import { codeOf } from '@platform/integrations/registry/code-of.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { log } from '@platform/logger.js';
 import { prFiles } from './files.js';
-import { noteChange } from './github.js';
+import { checkViews, noteChange } from './github.js';
 import { reviewersOf } from './reviewers.js';
 import type { Discussion } from './types.js';
 import { rootBranchOf } from './actions/branches.js';
@@ -87,6 +87,7 @@ export function prDocOf(change: ExternalChange, talk: ChangeDiscussion, paths: s
     reviews: all.filter((r) => reviewSaysSomething(r.body, r.state)).map((r) => ({ ...r, body: visibleMarkdown(r.body) })),
     decisions,
     reviewers: reviewersOf({ author, decisions, wrote: all.map((r) => r.author), requested: talk.requested }),
+    checks: checkViews(change),
     reviewDecision: change.reviewDecision ? DECISIONS[change.reviewDecision] : '',
     threads: talk.threads.map((t) => ({
       path: t.path,

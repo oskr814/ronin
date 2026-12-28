@@ -119,8 +119,8 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   // A review just sent is on the list's before the page is read again (shell/state/review.ts).
   const listed = v.item.pr?.number === d.pr!.number ? v.item.pr : undefined;
   const doc = { ...d.pr!, reviewDecision: listed?.reviewDecision || d.pr!.reviewDecision };
-  // The list has the checks of its PR, not those of another part.
-  const checks = listed?.checks ?? [];
+  // The list's are read more often, but it doesn't have a pull request just opened, nor each part's.
+  const checks = listed?.checks ?? doc.checks ?? [];
   const reviewers = doc.reviewers ?? [];
   const told = checksOf(checks);
   // Whoever asks doesn't ask themself.

@@ -9,6 +9,7 @@ const change = {
   body: '',
   state: 'open',
   draft: false,
+  checks: [{ name: 'ci', state: 'success' }],
   mergeable: true,
   base: 'main',
   branch: 'b',
@@ -57,6 +58,7 @@ describe('prDocOf', () => {
     const doc = prDocOf({ ...change, author: { id: '1', login: 'ana' } }, talk, null);
 
     // Assert
+    expect(doc.checks).toEqual([{ name: 'ci', outcome: 'passed' }]);
     expect(doc.reviewers).toEqual([
       { name: 'luis', state: 'changes' },
       { name: 'Carla', state: 'waiting' },
