@@ -10,6 +10,8 @@ import { SettingsError, record } from './settings.js';
 import { repoApps, repoOwnManifest } from '@domains/runtime/manifest.js';
 import { isAllowed } from '@platform/agents/egress/hosts.js';
 import { seenHosts, type SeenHost } from '@platform/agents/egress/seen.js';
+import { DEFAULT_REVIEWS } from '@platform/config/repo-reviewers.js';
+import { applyReviewersChange, withTeamRead } from './repo-reviewers.js';
 import { applyEgressChange } from './repo-egress.js';
 import { applyManifestChange } from './repo-manifest.js';
 import { patternProblem } from '@platform/git/tag-pattern.js';
@@ -18,7 +20,7 @@ import { EFFORTS, MODELS } from '@platform/config/settings.js';
 // Ajustes → Repos (#174, stage 5), admins only:
 //   GET  /api/settings/repos                  each repo, with what can be changed from here
 //   POST /api/settings/repos/<owner>/<repo>   one change: { baseRef } | { portalName } | { app: { id, portal?, name?, description? } }
-//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { egressHosts } | { notifyTo }
+//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { egressHosts } | { reviewers: { team, max?, exclude? } | null } | { notifyTo }
 //                                            | { appManifest: text | null, why? } | { appManifestRevert: at }   the manifest ronin keeps (#925, repo-manifest.ts)
 //
 // Each repo's entry lives in the database (#662), in its project: what
@@ -92,6 +94,8 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
           mergeAsAdmin: entry.mergeAsAdmin === true,
           knowledgeCode: entry.knowledge?.code === true,
           concurrency: entry.concurrency ?? null,
+          // Who reviews what the agent opens; only shown with Reviews on.
+          reviewers: config.reviewsEnabled ? { chosen: entry.reviewers ?? null, max: DEFAULT_REVIEWS } : null,
           // Where its agents go out to: the ones added, and the ones they went to that aren't.
           egress: {
             blocks: entry.egressBlock === true,
@@ -266,6 +270,7 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
   }
 
   applyEgressChange(raw, body, changes);
+  applyReviewersChange(raw, body, changes);
 
   if (body.autoMerge !== undefined) {
     if (typeof body.autoMerge !== 'boolean') throw new SettingsError('Auto-merge: es sí o no.');
@@ -320,7 +325,7 @@ export async function editRepo(admin: string, repo: string, body: Record<string,
   const entry = entries.find((e) => e.productRepo === repo);
   if (!entry) throw new SettingsError('Ese repositorio no está en ronin.', { status: 404 });
   const manifest = await repoApps(entry);
-  const changes = await editInDb(repo, body, manifest, admin);
+  const changes = await editInDb(repo, await withTeamRead(repo, body), manifest, admin);
   for (const change of changes) await record({ login: admin, what: `Repositorios · ${repo} · ${change.what}`, from: change.from, to: change.to });
   if (changes.length) log.info(`repositorios: ${admin} cambió ${repo}: ${changes.map((c) => c.what).join(', ')}`);
   return { changed: changes.length };

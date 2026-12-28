@@ -1,6 +1,7 @@
 import { stagedRef } from '@platform/actions/executors.js';
 import { replayHeld } from '@platform/actions/stage.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
+import { loadRepos } from '@platform/config/repos.js';
 import { getDb } from '@platform/db/db.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
@@ -10,6 +11,7 @@ import { dropStaged, presentationDue, reviewDue, stagedById, stagedFor, type Sta
 import { modelWrites } from '@domains/model/writes.js';
 import type { TrackingIssue } from '@domains/model/types.js';
 import { recordStagedReview, reviewStaged } from '@domains/review/internal.js';
+import { assignReviewer } from '@domains/review/assign.js';
 import { followUp } from '@domains/review/findings/store.js';
 import { presentOwnPr } from '@domains/review/present/own.js';
 import { keepStagedFindings, keepStagedPresentation, presentStaged } from '@domains/review/present/staged.js';
@@ -107,6 +109,7 @@ export async function publishStaged(issue: TrackingIssue, staged: StagedChange):
       await recordStagedReview(opened.number, staged.review).catch((error) =>
         log.error(`${nameOf(issue)}: no se pudo anotar la review interna en #${opened.number}`, error),
       );
+    await assigned(issue, opened.number).catch((error) => log.error(`${nameOf(issue)}: no se pudo asignar quién revisa #${opened.number}`, error));
     await presented(opened.number, staged).catch((error) => log.error(`${nameOf(issue)}: no se pudo dejar la presentación de #${opened.number}`, error));
   } else log.info(`${nameOf(issue)}: subida la rama de la parte ${staged.position}, sin pull request pedido`);
 
@@ -146,6 +149,14 @@ async function presented(pr: number, staged: StagedChange): Promise<void> {
 
   if (staged.review?.sha === staged.sha) await keepStagedFindings(pr, staged);
   await presentOwnPr(pr, staged.sha);
+}
+
+// Who reviews it, if the repo has a team for it.
+async function assigned(issue: TrackingIssue, pr: number): Promise<void> {
+  if (!activeRepo().reviewers) return;
+
+  const repos = (await loadRepos()).map((r) => r.productRepo);
+  await assignReviewer(getDb(), { entry: activeRepo(), repos, pr, workId: issue.workId ?? null });
 }
 
 // What the repository said, for a person.

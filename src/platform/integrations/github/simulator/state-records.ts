@@ -30,6 +30,8 @@ export class SimRecords {
   readonly git: SimGit | null;
   readonly autoCheck: SimAutoCheck | null;
   private readonly users = new Map<string, SimUser>();
+  // Each organization's teams, by <org>/<slug>.
+  readonly teams = new Map<string, SimUser[]>();
   private readonly tokens = new Map<string, SimUser>();
   private nextId = 1000;
 
@@ -90,6 +92,13 @@ export class SimRecords {
     if (!user) throw new Error(`simulador: no hay un usuario ${login}`);
 
     return user;
+  }
+
+  addTeam(org: string, slug: string, logins: string[]): void {
+    this.teams.set(
+      `${org}/${slug}`,
+      logins.map((login) => this.user(login)),
+    );
   }
 
   // Whom something can be assigned to, or a review asked of.

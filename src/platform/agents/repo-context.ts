@@ -3,6 +3,14 @@ import { join } from 'node:path';
 import { refreshBranchNames } from '../git/branch-names.js';
 import type { Level, LevelMap } from '../config/levels.js';
 
+// One person of `team` (its name in the integration's address), of the ones
+// with fewer than `max` reviews waiting, and none of `exclude`.
+export interface ReviewAssignment {
+  team: string;
+  max: number;
+  exclude: string[];
+}
+
 export interface RepoEntry {
   productRepo: string;
   productRepoPath: string;
@@ -57,6 +65,8 @@ export interface RepoEntry {
   // true: the other sites are turned down. Absent: they're only written
   // down, as in the repos from before it (a new one starts with it).
   egressBlock?: boolean;
+  // Who reviews what the agent opens (domains/review/assign.ts). Absent: nobody is asked.
+  reviewers?: ReviewAssignment;
   // How many agent tasks of this repo run at once (platform/locks/locks.ts's slots):
   // each repo has its own queue, so one with a lot assigned never holds
   // another back. Absent: General's (Ajustes → General).

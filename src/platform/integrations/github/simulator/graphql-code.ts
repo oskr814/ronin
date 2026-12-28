@@ -248,6 +248,10 @@ operation('ReviewerChoices', (ctx) => {
   };
 });
 
+operation('ReviewAsks', (ctx) => ({
+  repository: { pullRequest: { reviewRequests: { nodes: pullOfNumber(ctx).pull.requestedReviewers.map((u) => ({ requestedReviewer: actorNode(u) })) } } },
+}));
+
 // ── Threads ──
 
 operation('ChangeThreads', (ctx) => ({ repository: { pullRequest: { reviewThreads: threadsOf(ctx, pullOfNumber(ctx)) } } }));

@@ -76,6 +76,7 @@ Si algo falla en el camino, la página dice qué. Una App creada y sin instalar 
 1. **Crea la App** desde la organización (*Settings → Developer settings → GitHub Apps → New GitHub App*):
    - *Webhook URL*: `https://<tu-dominio>/api/webhooks/github`, con un *Webhook secret* que inventes;
    - *Repository permissions*: *Contents*, *Issues* y *Pull requests* en lectura y escritura; *Commit statuses* en escritura; *Checks* y *Actions* en lectura. Opcional, *Workflows* en escritura, para que ronin pueda cambiar `.github/workflows/`;
+   - *Organization permissions*, opcional: *Members* en lectura, para [asignar quién revisa](/ronin/operar/ajustes/#quién-revisa);
    - *Subscribe to events*: *Issues*, *Issue comment*, *Pull request*, *Pull request review*, *Pull request review comment*, *Check suite*, *Check run*, *Status* y *Push*.
 2. **Genera la clave privada** (*Private keys → Generate a private key*).
 3. **Instálala** en la organización, solo para los repositorios que atiende ronin. El número al final de la dirección de la instalación (`…/installations/<número>`) es su id.

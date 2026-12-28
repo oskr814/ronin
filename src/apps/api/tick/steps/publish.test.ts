@@ -11,9 +11,10 @@ import type { TrackingIssue } from '@domains/model/types.js';
 // and ronin's clone of it with the staged commit under its ref.
 
 let repoPath = '';
+let chosen: { reviewers?: object } = {};
 vi.mock('@platform/agents/repo-context.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@platform/agents/repo-context.js')>()),
-  activeRepo: () => ({ productRepo: 'northwind/shoppingcart', productRepoPath: repoPath }),
+  activeRepo: () => ({ productRepo: 'northwind/shoppingcart', productRepoPath: repoPath, ...chosen }),
 }));
 const openChange = vi.fn(async (..._args: unknown[]) => ({ number: 52, url: 'https://github.com/northwind/shoppingcart/pull/52' }));
 vi.mock('@domains/model/writes.js', () => ({ modelWrites: () => ({ openChange }) }));
@@ -62,6 +63,9 @@ vi.mock('@platform/actions/stage.js', async (importOriginal) => ({
   replayHeld: (...args: unknown[]) => replayHeld(...args),
 }));
 const followUp = vi.fn(async (_db: unknown, a: { said: { fixed: string[] } }) => ({ fixed: a.said.fixed, still: [] }));
+const assignReviewer = vi.fn(async (..._args: unknown[]) => ['luis']);
+vi.mock('@domains/review/assign.js', () => ({ assignReviewer: (...args: unknown[]) => assignReviewer(...args) }));
+vi.mock('@platform/config/repos.js', () => ({ loadRepos: async () => [{ productRepo: 'northwind/shoppingcart' }, { productRepo: 'northwind/notas' }] }));
 vi.mock('@domains/review/findings/store.js', () => ({ followUp: (db: unknown, a: { said: { fixed: string[] } }) => followUp(db, a) }));
 const presentOwnPr = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@domains/review/present/own.js', () => ({ presentOwnPr: (...args: unknown[]) => presentOwnPr(...args) }));
@@ -113,6 +117,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   model.staged = [];
   model.after = null;
+  chosen = {};
 });
 
 describe('publishing what a run staged (#1220)', () => {
@@ -129,6 +134,18 @@ describe('publishing what a run staged (#1220)', () => {
     expect(openChange).toHaveBeenCalledWith(9, 0, { branch: 'ronin/9/slice-1', base: 'main', title: 'Parte 1', body: 'Cuerpo', draft: false, closes: true });
     expect(dropStaged).toHaveBeenCalledWith({}, '41');
     expect(await git(repoPath, 'for-each-ref', 'refs/ronin/staged')).toBe('');
+  });
+
+  it('asks for its review where the repo chose who, and goes out all the same if that fails', async () => {
+    const { staged } = await setup();
+    chosen = { reviewers: { team: 'web', max: 4, exclude: [] } };
+    assignReviewer.mockRejectedValueOnce(new Error('sin permiso'));
+
+    const done = await publishStaged(ISSUE, staged);
+
+    expect(done).toBe(true);
+    expect(assignReviewer).toHaveBeenCalledWith({}, expect.objectContaining({ repos: ['northwind/shoppingcart', 'northwind/notas'], pr: 52, workId: null }));
+    expect(dropStaged).toHaveBeenCalled();
   });
 
   it('pushes reviewed commits to the pull request they are for, opening nothing, and closes what they fixed (#1256)', async () => {

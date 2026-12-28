@@ -348,6 +348,18 @@ describe('GithubCode: la conversación de un pull request', () => {
     expect(gh.one(`POST ${PULLS}/7/requested_reviewers`)).toMatchObject({ token: 'token-de-ana', body: { reviewers: ['luis-qa'] } });
   });
 
+  it('dice a quién espera, con los equipos por su dirección, y quiénes son de un equipo', async () => {
+    const nodes = [{ requestedReviewer: { login: 'beto-dev', databaseId: 5 } }, { requestedReviewer: { slug: 'pagos' } }, { requestedReviewer: null }];
+    gh.on('graphql ReviewAsks', { body: { repository: { pullRequest: { reviewRequests: { nodes } } } } });
+    gh.on(`GET /orgs/${REPO.split('/')[0]}/teams/pagos/members?per_page=100`, { body: [{ id: 5, login: 'beto-dev' }] });
+
+    const asks = await code.reviewAsks(ref);
+    const people = await code.teamMembers({ repo: REPO }, 'pagos');
+
+    expect(asks).toEqual({ people: [{ id: '5', login: 'beto-dev' }], teams: ['pagos'] });
+    expect(people).toEqual([{ id: '5', login: 'beto-dev' }]);
+  });
+
   it('cierra un pull request abierto, deja uno cerrado y no cierra uno mergeado', async () => {
     gh.on(`GET ${PULLS}/7`, { body: restPull(7) });
     gh.on(`PATCH ${PULLS}/7`, { body: restPull(7, { state: 'closed' }) });

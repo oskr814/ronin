@@ -29,6 +29,7 @@ export function handleAdmin(sim: GithubSimulator, req: IncomingMessage, res: Ser
     if (req.method !== 'POST') throw new AdminError(404, 'No existe esa ruta');
 
     if (url.pathname === '/_sim/users') return reply(res, 200, createUser(sim, body));
+    if (url.pathname === '/_sim/teams') return reply(res, 200, createTeam(sim, body));
     if (url.pathname === '/_sim/repos') return reply(res, 200, createRepo(sim, body));
 
     const commits = REPO.exec(url.pathname);
@@ -54,6 +55,19 @@ function createUser(sim: GithubSimulator, body: Record<string, unknown>): { toke
   const { token: created } = sim.addUser(login, { ...(token ? { token } : {}), ...(permission ? { permission } : {}) });
 
   return { token: created };
+}
+
+function createTeam(sim: GithubSimulator, body: Record<string, unknown>): { members: number } {
+  const [org, slug] = [text(body.org), text(body.slug)];
+  if (!org || !slug) throw new AdminError(422, 'Faltan la organización y el equipo');
+
+  const logins = Array.isArray(body.members) ? body.members.map(String) : [];
+  const unknown = logins.find((login) => !sim.findUser(login));
+  if (unknown) throw new AdminError(422, `No existe el usuario ${unknown}`);
+
+  sim.addTeam(org, slug, logins);
+
+  return { members: logins.length };
 }
 
 function createRepo(sim: GithubSimulator, body: Record<string, unknown>): { sha: string } {

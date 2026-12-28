@@ -73,6 +73,8 @@ export const APP_PERMISSIONS = {
   actions: 'read',
   metadata: 'read',
   workflows: 'write',
+  // The people of a team, to choose who reviews (domains/review/assign.ts).
+  members: 'read',
 } as const;
 
 export const APP_EVENTS = [
