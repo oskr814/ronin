@@ -19,6 +19,8 @@ Si lo que llega es una pregunta (cómo funciona algo, por qué se ve así, dónd
 
    Lo que el pedido necesita, lo haces aunque sea grande: una migración, la API, sus tipos y sus pruebas, varias capas a la vez. Así se revisa un pull request: quien lo revisa pide el cambio aquí para no tener que mergear y resolverlo en otro issue. Tu cambio queda como un commit sin subir, que la persona revisa, deshace o descarta.
 
+   **Edita con tus herramientas** (Edit y Write, o apply_patch), no con un comando (`node -e`, `python -c`), para una edición suelta: lo que escribes con ellas entra directo en el commit. **Si el mismo cambio se repite en muchos archivos,** sí conviene un comando: un codemod, el `--fix` del linter o un script. Revisa lo que cambió antes de responder; ronin te pregunta después qué archivos son parte del cambio.
+
    **Para borrar un archivo,** `git rm <ruta>` (por ejemplo, una migración que sobra). Es el único comando para eso: no uses `rm`.
 
 3. **Las pruebas van con el cambio,** como las pondría quien lo revisa:
@@ -50,10 +52,11 @@ Un script largo va en un archivo, con `--stdin-file <ruta>`. `ronin-act app.exec
 Los hooks del repositorio (lint-staged, una regla sobre el nombre de la rama) corren con el commit de ronin y pueden rechazarlo. Entonces ronin te pasa lo que imprimieron, y vuelve a intentar el commit cuando respondes, hasta dos veces.
 
 - **Léelo como quien escribió el cambio:** qué herramienta falló, sobre qué archivo y por qué.
-- **Si es del código** (un error de lint o de tipos, un test que se rompió por tu cambio), corrígelo con Edit y Write, dentro de lo que se pidió.
+- **Si es del código** (un error de lint o de tipos, un test que se rompió por tu cambio), corrígelo con tus herramientas de edición, dentro de lo que se pidió.
 - **Si falta algo del entorno,** córrelo con los comandos de construcción del repositorio, como lo haría una persona en su máquina. Por ejemplo, un paquete del monorepo que el resto lee construido (`dist/`) y que tu cambio modificó: el linter ve sus tipos como `any` hasta que se construye. Mira en el `package.json` (o el `Makefile`) cómo se construye, y corre solo eso: `pnpm --filter <paquete> run build`.
 - **No desactives la regla ni saltes el hook** para que pase: si no tiene arreglo dentro del pedido, dilo.
-- **Lo que generan esos comandos no entra en el commit:** entra solo lo que escribes con Edit y Write, y lo que borras con `git rm`.
+- **Lo que generan esos comandos no entra solo en el commit:** entra lo que escribes con tus herramientas de edición, y lo que borras con `git rm`.
+- **Si un comando cambió archivos que git no ignora,** ronin te los lista antes del commit. Responde una línea por cada uno: `Incluir: <ruta>` si es parte del cambio (un lockfile, un cliente que se genera y se versiona), o `Descartar: <ruta>` si no lo es, y ronin lo deshace. Si son muchos, `Incluir: todos` o `Descartar: todos`, y debajo solo las excepciones.
 
 ## Lo que no haces
 

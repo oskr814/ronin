@@ -14,6 +14,8 @@ import { join } from 'node:path';
 export interface FakeCodexTurn {
   // Requests to ronin before the turn ends (approvals), each answered.
   requests?: Array<{ method: string; params: unknown }>;
+  // Files a command of the agent writes, by their path in the run's folder: no fileChange says so.
+  writes?: Record<string, string>;
   // Notifications, in order (item/started, item/completed…).
   notifications?: Array<{ method: string; params: unknown }>;
   status?: 'completed' | 'failed' | 'interrupted';
@@ -91,6 +93,7 @@ if (process.argv[2] === 'app-server') {
       send({ id, method: r.method, params: r.params });
       await answered;
     }
+    for (const [file, text] of Object.entries(turn.writes ?? {})) fs.writeFileSync(file, text);
     for (const n of turn.notifications ?? []) send(n);
     send({ method: 'turn/completed', params: { threadId: thread, turn: { id: turnId, status: turn.status ?? 'completed', error: turn.error ?? null } } });
   };
