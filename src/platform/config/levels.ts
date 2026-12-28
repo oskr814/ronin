@@ -34,7 +34,8 @@ export type LevelMap = Partial<Record<Level, LevelModel>>;
 // The tasks ronin runs with a level of its own: shown in each workspace as
 // «de ronin», which may change it or take it away.
 export const RONIN_TASK_LEVELS: Record<string, Level> = {
-  'preview-data-delta': 'fast',
+  // SQL from the shape of the database, someone waiting on it (#1586).
+  'write-preview-data': 'fast',
   'portal-interview': 'fast',
   // A question on lines selected in Archivos (#898): someone waits on the page.
   'pr-question': 'fast',
@@ -51,7 +52,6 @@ export const RONIN_TASK_LEVELS: Record<string, Level> = {
   // The chat (#1079): each person may choose another for theirs.
   chat: 'balanced',
   'prepare-preview-data': 'balanced',
-  'preview-seed-catalog': 'balanced',
   // Reading a repo's compose files, scripts and a failed step's log into a
   // manifest that brings its app up (#925): checked by trying it.
   'preview-app-manifest': 'balanced',

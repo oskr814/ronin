@@ -12,7 +12,9 @@
 // The parts live in preview/: dirs.ts (its worker and its lock), publish.ts
 // (tailscale or this machine), state.ts (pr_previews), limits.ts and room.ts
 // (how many are up), manifest.ts (which manifest and which app),
-// checkout.ts (the workshop), data.ts (the data to try the PR with),
+// checkout.ts (the workshop), data.ts (the data to try the PR with), written
+// in one go by write.ts from the database's shape (database.ts, sheet.ts)
+// and the values its code declares (code-values.ts),
 // adjust.ts (what's asked of it while it's up),
 // start.ts (up, paused and down), update.ts (moving to a new commit, and
 // back from a pause), sweep.ts and replies.ts.
@@ -30,7 +32,7 @@ export {
 export { keepPreviewUp, listPreviewStates, pausePreviewTtl, pointPreviewAt, previewOrigin, publishedPreviewPorts, readPreviewOf } from './preview/state.js';
 export type { PreviewData, PreviewPublication, PreviewResult, PreviewState, PreviewUser } from './types.js';
 export { chooseManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './preview/manifest.js';
-export { parseDataDecision, parsePreviewData } from './preview/data.js';
+export { parsePreviewData } from './preview/data.js';
 export { pausePreview, startPreview, stopPreview } from './preview/start.js';
 export { planInPlaceUpdate, reloadPreviewVars, resumePreview, updatePreview } from './preview/update.js';
 export { adjustPreviewData, alreadyUp } from './preview/adjust.js';

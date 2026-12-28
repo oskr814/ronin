@@ -21,7 +21,7 @@ describe('timingRows', () => {
       { step: 'baseUrl', ms: 3_000, outcome: 'ran' },
     ],
     urlMs: 16_000,
-    dataDeltaMs: 20_000,
+    dataAgentMs: 20_000,
   };
 
   it('lists the steps, then the phases that happened', () => {
@@ -32,7 +32,7 @@ describe('timingRows', () => {
       ['pnpm install', 12_000, 'ok', undefined],
       ['La aplicación responde', 3_000, 'ok', undefined],
       ['URL lista', 16_000, 'ok', 'desde el inicio'],
-      ['Revisión de los commits nuevos', 20_000, 'ok', undefined],
+      ['Preparación de los datos', 20_000, 'ok', undefined],
     ]);
   });
 

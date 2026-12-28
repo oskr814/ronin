@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dataPlan, dataScriptOf, seedIsEnough, validScriptCommand } from '../preview/script.js';
+import { dataPlan, dataScriptOf, datosOf, seedIsEnough, testSteps, validScriptCommand } from '../preview/script.js';
 
 const body = (sql: string) =>
   [
@@ -82,7 +82,6 @@ describe('seedIsEnough', () => {
     ['them in a list', ['**Datos:**', '- Los del seed base']],
     ['other words for it', ['**Datos:**', '- Solo los usuarios del seed.']],
     ['nothing needed', ['**Datos:**', 'No hacen falta.']],
-    ['no «Datos» at all', []],
   ])('is true for %s', (_case, datos) => {
     // Arrange
     const body = steps(datos);
@@ -109,7 +108,7 @@ describe('seedIsEnough', () => {
     expect(enough).toBe(false);
   });
 
-  it('is false without «Cómo probar»: the agent deduces it from the diff', () => {
+  it('is true without «Cómo probar»: nothing is deduced from the diff', () => {
     // Arrange
     const body = 'Arregla el filtro de pedidos.';
 
@@ -117,7 +116,70 @@ describe('seedIsEnough', () => {
     const enough = seedIsEnough(body);
 
     // Assert
+    expect(enough).toBe(true);
+  });
+
+  it('is false with steps and no «Datos»: the agent says whether they need any', () => {
+    // Arrange
+    const body = steps([]);
+
+    // Act
+    const enough = seedIsEnough(body);
+
+    // Assert
     expect(enough).toBe(false);
+  });
+});
+
+describe('testSteps', () => {
+  const under = (heading: string, datos: string) =>
+    [
+      '## Qué entrega',
+      'Un filtro.',
+      '',
+      heading,
+      '',
+      datos,
+      '- Un pedido vencido',
+      '',
+      '```bash',
+      '# no es un título',
+      '```',
+      '',
+      '### Pasos',
+      '1. Abrir /pedidos.',
+      '',
+      '## Notas',
+      'Nada.',
+    ].join('\n');
+
+  it.each([
+    ['## Cómo probar', '**Datos:**'],
+    ['## Cómo probar:', '**Datos**:'],
+    ['## cómo probar', '### Datos'],
+  ])('reads it under a heading: %s with %s', (heading, datos) => {
+    // Arrange
+    const body = under(heading, datos);
+
+    // Act
+    const found = testSteps(body)!;
+
+    // Assert
+    expect(found).toContain('1. Abrir /pedidos.');
+    expect(found).not.toContain('Notas');
+    expect(datosOf(found)).toContain('- Un pedido vencido');
+    expect(datosOf(found)).not.toContain('Abrir');
+  });
+
+  it('knows the base seed is enough under a heading', () => {
+    // Arrange
+    const body = '## Cómo probar\n\n**Datos:** Los del seed base.\n\n**Pasos:**\n1. Abrir /pedidos.';
+
+    // Act
+    const enough = seedIsEnough(body);
+
+    // Assert
+    expect(enough).toBe(true);
   });
 });
 
@@ -164,11 +226,11 @@ describe('dataPlan', () => {
     expect(plan).toEqual({ kind: 'agent' });
   });
 
-  it('runs the agent for a PR without «Cómo probar»', () => {
+  it('keeps the base seed for a PR without «Cómo probar»', () => {
     // Act
     const plan = dataPlan('Arregla el filtro de pedidos.');
 
     // Assert
-    expect(plan).toEqual({ kind: 'agent' });
+    expect(plan).toEqual({ kind: 'seed' });
   });
 });

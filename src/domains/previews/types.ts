@@ -123,16 +123,14 @@ export interface PreviewTimings {
   // Until the URL was handed over.
   urlMs?: number;
   // The agents and the PR's script that prepare its data (data.ts).
-  seedCatalogMs?: number;
   dataScriptMs?: number;
-  dataDeltaMs?: number;
   dataAgentMs?: number;
   // Until its data was ready (or couldn't be).
   dataMs?: number;
 }
 
-// The data phases of PreviewTimings, as prepareData and completeData measure them.
-export type DataTimings = Pick<PreviewTimings, 'seedCatalogMs' | 'dataScriptMs' | 'dataDeltaMs' | 'dataAgentMs'>;
+// The data phases of PreviewTimings, as prepareData measures them.
+export type DataTimings = Pick<PreviewTimings, 'dataScriptMs' | 'dataAgentMs'>;
 
 export type PreviewUser = Pick<AppUser, 'role' | 'username' | 'password'>;
 
@@ -176,9 +174,8 @@ export type PreviewUpdate =
   | { kind: 'current' }
   // Same app, same stack, ports and data; `rerun` names the manifest steps
   // that ran again (none when the dev servers took the change on their own).
-  // `data`: what was added for the new commits; `dataKept`: why what was
-  // there still covers them (see completeData).
-  | { kind: 'in-place'; from: string; sha: string; url: string; rerun: string[]; data?: PreviewData; dataKept?: string }
+  // Its data stays as it was.
+  | { kind: 'in-place'; from: string; sha: string; url: string; rerun: string[] }
   // Not followed, because of `reason`: it stays on `from`, with its data.
   // It's never brought up from scratch on its own (#919).
   | { kind: 'held'; from: string; sha: string; reason: string };

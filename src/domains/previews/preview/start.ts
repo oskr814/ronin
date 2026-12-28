@@ -11,7 +11,7 @@ import { parsePortRange } from '../reservations.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
 import { manifestDraft } from './draft.js';
-import { prepareData, saveData, seedOnlyData } from './data.js';
+import { prepareData, seedOnlyData } from './data.js';
 import { legacyPreviewDirFor } from './dirs.js';
 import { makeRoom } from './room.js';
 import { NoManifestError, prFiles, previewManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './manifest.js';
@@ -291,7 +291,6 @@ export async function startPreview(
     return result;
   }
   if (seeded) {
-    await saveData(session, seeded).catch((error) => log.error(`preview pull request #${prNumber}: no se pudieron guardar los datos`, error));
     await recordTimings(prNumber, { dataMs: Date.now() - began.getTime() }, true);
 
     return result;

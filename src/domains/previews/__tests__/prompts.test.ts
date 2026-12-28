@@ -156,17 +156,6 @@ describe('runAgentTask — prepare-preview-data', () => {
     expect(skill).toMatch(/Nunca escribas en GitHub/);
   });
 
-  it('on an update, gives only the new commits and what was already there', async () => {
-    const { prompt } = await buildTask({
-      ...task,
-      diff: { mergeBase: 'old123', stat: ' 1 file changed' },
-      previous: { preparado: ['Cliente demo con 30 catálogos'], noPreparado: [] },
-    });
-    expect(prompt).toContain('git diff old123..HEAD');
-    expect(prompt).toContain('<<<PREVIOUS_START>>>\nPreparado:\n- Cliente demo con 30 catálogos\nNo preparado:\n- (nada)');
-    expect(skill).toMatch(/nunca borres ni rehagas lo que dejó la corrida anterior/);
-  });
-
   it('adjusts the data of a preview that is up, from what it has and what was asked (#1073)', async () => {
     // Arrange
     const { instruction: _, ...rest } = task;
@@ -178,7 +167,6 @@ describe('runAgentTask — prepare-preview-data', () => {
     expect(prompt).toMatch(/^Usa la skill ronin:prepare-data, para ajustar los datos\./);
     expect(prompt).toContain('<<<REQUEST_START>>>\nborra al cliente demo\n<<<REQUEST_END>>>');
     expect(prompt).toContain('<<<PREVIOUS_START>>>\nPreparado:\n- Cliente demo');
-    expect(prompt).not.toContain('Los commits nuevos');
     expect(actions?.allowed).toEqual(['app.exec']);
     expect(skill).toContain('## Ajustar los datos');
     expect(skill).toContain('"ajustado"');
@@ -192,7 +180,7 @@ describe('runAgentTask — prepare-preview-data', () => {
   });
 });
 
-describe('runAgentTask — prepare-preview-data with a catalog', () => {
+describe('runAgentTask — prepare-preview-data, what else it is given', () => {
   const task = {
     type: 'prepare-preview-data' as const,
     prNumber: 818,
@@ -209,13 +197,6 @@ describe('runAgentTask — prepare-preview-data with a catalog', () => {
     users: [],
   };
 
-  it('hands it fenced, and says not to explore the schema again', async () => {
-    const { prompt } = await buildTask({ ...task, catalog: 'clientes:\n  total: 8' });
-
-    expect(prompt).toContain('<<<CATALOG_START>>>\nclientes:\n  total: 8\n<<<CATALOG_END>>>');
-    expect(skill).toMatch(/confía en ellos, no explores el esquema/);
-  });
-
   // #898, part 5b: the PR's data script failed; the agent starts from it.
   it('hands the output of a failed data script, fenced', async () => {
     // Arrange
@@ -227,12 +208,6 @@ describe('runAgentTask — prepare-preview-data with a catalog', () => {
     // Assert
     expect(prompt).toContain('<<<SCRIPT_OUTPUT_START>>>\nERROR:  column "due" does not exist\n<<<SCRIPT_OUTPUT_END>>>');
     expect(prompt).toContain('Parte de ese script: corrígelo y córrelo');
-  });
-
-  it('says nothing about a catalog without one', async () => {
-    const { prompt } = await buildTask(task);
-
-    expect(prompt).not.toContain('CATALOG_START');
   });
 
   it('gives the app’s bitácora, fenced, with where its detail is, only when its previews use it (#437)', async () => {
@@ -252,66 +227,48 @@ describe('runAgentTask — prepare-preview-data with a catalog', () => {
   });
 });
 
-describe('runAgentTask — preview-seed-catalog', () => {
+describe('runAgentTask — write-preview-data (#1586)', () => {
   const task = {
-    type: 'preview-seed-catalog' as const,
+    type: 'write-preview-data' as const,
     prNumber: 818,
     appName: 'backoffice',
-    appPath: 'apps/backoffice',
     checkoutDir: '/tmp/worktrees/preview-pr-818',
-    outputPath: '/tmp/worktrees/preview-pr-818/.ronin-app/seed-catalog.yaml',
-    baseUrl: 'http://127.0.0.1:5173',
-    services: '- web:80 → http://127.0.0.1:41234',
-    app: { exec: vi.fn() },
-    users: [{ role: 'Admin', username: 'admin@x.com', password: 'password' }],
+    outputDir: '/tmp/out',
+    title: 'fix: mostrar todos los catálogos',
+    body: '## Cómo probar\n\n**Datos:**\n- un cliente con 12 catálogos',
+    users: [{ role: 'Admin', username: 'admin@example.com', password: 'password' }],
+    settings: ['VITE_TENANT=demo'],
+    sheet: '# esquema "public"\n\n## clientes (3 filas)',
+    code: '### estados.ts\nenum Estado { Vencido }',
   };
 
-  it('runs in the preview checkout, read only, and writes YAML to its output', async () => {
-    const { prompt, checkout, actions } = await buildTask(task);
+  it('is a plain call without tools nor actions, with all it needs in the prompt', async () => {
+    // Act
+    const prepared = await buildTask(task);
 
-    expect(checkout).toEqual({ kind: 'dir', dir: '/tmp/worktrees/preview-pr-818' });
-    expect(actions?.allowed).toEqual(['app.exec']);
-    expect(prompt).toMatch(/^Usa la skill ronin:prepare-data, para el catálogo del seed base\./);
-    expect(skill).toMatch(/no crees, cambies ni borres datos/);
-    expect(prompt).toContain('Admin: admin@x.com / password');
-    expect(prompt).toContain(`el YAML del catálogo: ${task.outputPath}`);
+    // Assert
+    expect(prepared.noTools).toBe(true);
+    expect(prepared.actions).toBeUndefined();
+    expect(prepared.checkout).toEqual({ kind: 'dir', dir: task.checkoutDir });
+    expect(prepared.prompt).toContain('- un cliente con 12 catálogos');
+    expect(prepared.prompt).toContain('<<<SETTINGS_START>>>\nVITE_TENANT=demo\n<<<SETTINGS_END>>>');
+    expect(prepared.prompt).toContain('enum Estado { Vencido }');
+    expect(prepared.prompt).toContain('## clientes (3 filas)');
+    expect(prepared.prompt).toContain('Admin: admin@example.com / password');
+    expect(prepared.prompt).not.toContain('REQUEST_START');
+    expect(prepared.prompt).not.toContain('FAILED_START');
   });
 
-  it('on a copy of the data, says the app is not running and reads the commit in its own clone (#1566)', async () => {
-    const { baseUrl: _baseUrl, services: _services, ...rest } = task;
+  it('asks again only for what failed, with its error', async () => {
+    // Arrange
+    const retry = { written: '-- dato: a\nSELECT 1;', failed: [{ piece: { what: 'b', sql: 'INSERT 2;' }, error: 'ERROR: no' }] };
 
-    const { prompt, checkout, maxDurationMs } = await buildTask({ ...rest, apart: { services: ['db'], clone: { sha: 'abc1234', dir: '/tmp/clone' } } });
+    // Act
+    const { prompt } = await buildTask({ ...task, retry });
 
-    expect(checkout).toEqual({ kind: 'untrusted-pr-head', prNumber: 818, sha: 'abc1234', dir: '/tmp/clone' });
-    expect(maxDurationMs).toBe(30 * 60_000);
-    expect(prompt).toContain('no corre: tienes su código');
-    expect(prompt).toContain('La copia de los datos: db');
-    expect(prompt).toContain('Admin: admin@x.com / password');
-    expect(prompt).not.toContain('Cómo corre la app');
-  });
-});
-
-describe('runAgentTask — preview-data-delta', () => {
-  it('asks for a yes/no on the new commits, with what the data already covers', async () => {
-    const { prompt, checkout, sealed } = await buildTask({
-      type: 'preview-data-delta',
-      prNumber: 818,
-      checkoutDir: '/tmp/worktrees/preview-pr-818',
-      outputDir: '/tmp/delta',
-      title: 'fix: mostrar todos los catálogos',
-      body: '## Cómo se verificó\nTests.\n\n<details><summary>Cómo probar</summary>\n\n**Datos:**\n- un cliente con más de 12 catálogos\n\n**Pasos:**\n1. Como Admin, en /clientes, abrir el cliente: se ven todos\n</details>',
-      diff: { from: 'old123', stat: ' 1 file changed' },
-      previous: { preparado: ['Cliente demo con 30 catálogos'], noPreparado: ['un cliente sin email'] },
-    });
-
-    expect(checkout).toEqual({ kind: 'dir', dir: '/tmp/worktrees/preview-pr-818' });
-    expect(sealed).toEqual({ outputDir: '/tmp/delta' });
-    expect(prompt).toContain('git diff old123..HEAD');
-    expect(prompt).toContain('- un cliente sin email');
-    expect(prompt).toMatch(/^Usa la skill ronin:prepare-data, para decidir si hay que completar los datos\./);
-    expect(skill).toContain('{"completar": true | false');
-    expect(skill).toMatch(/tiene un bloque «Cómo probar»,\*\* es lo que hay que probar ahora/);
-    expect(prompt).not.toContain('REQUEST_START');
+    // Assert
+    expect(prompt).toContain('<<<FAILED_START>>>\n-- dato: b\nINSERT 2;\n-- error: ERROR: no\n<<<FAILED_END>>>');
+    expect(prompt).toContain('los demás ya quedaron');
   });
 });
 

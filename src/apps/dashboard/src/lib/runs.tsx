@@ -67,8 +67,9 @@ const TYPE: Record<string, string> = {
   'explore-feedback': 'Comentarios de exploración',
   'commit-subject': 'Mensaje de commit',
   'prepare-preview-data': 'Datos de preview',
+  'write-preview-data': 'Datos de preview',
+  // Old runs: the steps around the data, gone since it's written in one go.
   'preview-seed-catalog': 'Catálogo de seeds',
-  // Old runs: the step before the data, gone since previews prepare it straight.
   'preview-data-triage': 'Revisión de los seeds',
   'preview-data-delta': 'Datos de preview al actualizarse',
   'preview-app-manifest': 'Ajustar el arranque',

@@ -45,9 +45,7 @@ export function timingRows(t: Timings): TimingRow[] {
   const phases: Array<[keyof Timings, string, string?]> = [
     ['checkMs', 'Comprobación'],
     ['urlMs', 'URL lista', FROM_START],
-    ['seedCatalogMs', 'Catálogo de seeds'],
     ['dataScriptMs', 'Script de datos'],
-    ['dataDeltaMs', 'Revisión de los commits nuevos'],
     ['dataAgentMs', 'Preparación de los datos'],
     ['dataMs', 'Datos listos', FROM_START],
   ];

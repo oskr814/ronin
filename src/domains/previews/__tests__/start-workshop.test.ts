@@ -42,9 +42,8 @@ vi.mock('@domains/runtime/manifest.js', () => ({
 vi.mock('../preview/check.js', () => ({ checkPreview: vi.fn() }));
 vi.mock('../preview/checkout.js', () => ({ previewCheckout: async () => ({ dir: '/w/workshop-fix-x', sha: 'aaaaaaa', moved: false }) }));
 const seedOnlyData = vi.fn();
-const saveData = vi.fn(async () => {});
 const writePreview = vi.fn();
-vi.mock('../preview/data.js', () => ({ prepareData: vi.fn(), saveData, seedOnlyData }));
+vi.mock('../preview/data.js', () => ({ prepareData: vi.fn(), seedOnlyData }));
 vi.mock('../preview/dirs.js', () => ({ legacyPreviewDirFor: () => '/w/legacy' }));
 vi.mock('../preview/room.js', () => ({
   makeRoom: async () => {
@@ -165,7 +164,6 @@ describe('startPreview when the base seed is enough', () => {
     expect(result.pendingData).toBeUndefined();
     expect(writePreview.mock.calls[0][0]).not.toHaveProperty('preparing');
     expect(writePreview.mock.calls[0][0]).toMatchObject({ data: seeded });
-    expect(saveData).toHaveBeenCalledWith(expect.objectContaining({ stateDir: '/w/state' }), seeded);
   });
 
   it('leaves the data for later when it needs preparing', async () => {

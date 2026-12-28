@@ -10,7 +10,7 @@ import { readPreviewVars } from '@domains/runtime/preview-vars.js';
 import { previewTask } from '../prompts.js';
 import type { AdjustedData, PreviewData, PreviewState } from '../types.js';
 import type { PreviewChange } from './change.js';
-import { describeServices, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff, saveData } from './data.js';
+import { describeServices, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff } from './data.js';
 import { withOutputDir } from './output.js';
 import { markPrepared, patchPreview, previewManifestPath, readPreviewOf } from './state.js';
 import { lookAfterData } from './watch.js';
@@ -75,8 +75,6 @@ export async function adjustPreviewData(prNumber: number, pr: PreviewChange, req
     );
     const adjusted = parseAdjustedData(raw);
     kept = { preparado: adjusted.preparado, noPreparado: adjusted.noPreparado };
-    // What the next update builds on (completeData).
-    await saveData(session, kept);
     await keepLearned(session.appName, raw, state.sha);
 
     return adjusted;

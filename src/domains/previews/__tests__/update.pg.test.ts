@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, beforeAll, afterAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
@@ -41,7 +41,7 @@ vi.mock('../preview/checkout.js', () => ({
   },
 }));
 
-const { adjustPreviewData, alreadyUp, parseDataDecision, planInPlaceUpdate, reloadPreviewVars, renderPreviewUpdated, resumePreview, updatePreview } =
+const { adjustPreviewData, alreadyUp, planInPlaceUpdate, reloadPreviewVars, renderPreviewUpdated, resumePreview, updatePreview } =
   await import('../preview.js');
 const { readPreviewOf, writePreview } = await import('../preview/state.js');
 const { changePreviewVars } = await import('@domains/runtime/preview-vars.js');
@@ -342,80 +342,25 @@ describe('resumePreview', () => {
 });
 
 describe('updatePreview — data', () => {
-  const dataPath = () => join(previewDir(), '.ronin-app', 'preview-data.json');
   const previous = { preparado: ['Cliente demo con 30 catálogos'], noPreparado: [] };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     config.previewPrepareData = true;
-    await writeFile(dataPath(), JSON.stringify(previous));
   });
 
-  it('keeps the data when the cheap model says the new commits are covered', async () => {
-    runAgentTask.mockResolvedValueOnce('{"completar": false, "motivo": "solo cambia un estilo"}');
-    const sha = await pushPr({ 'apps/web/page.tsx': 'b' });
-
-    const update = await updatePreview(7, head(sha));
-
-    expect(runAgentTask).toHaveBeenCalledTimes(1);
-    expect(runAgentTask.mock.calls[0][0]).toMatchObject({ type: 'preview-data-delta', diff: { from: first }, previous });
-    expect(update).toMatchObject({ kind: 'in-place', dataKept: 'solo cambia un estilo' });
-    expect(JSON.parse(await readFile(dataPath(), 'utf8'))).toEqual(previous);
-  });
-
-  it('prepares only what the new commits need, on their diff, and adds it to what was there', async () => {
-    runAgentTask
-      .mockResolvedValueOnce('Mirando el diff:\n{"completar": true, "motivo": "agrega un estado vencido"}')
-      .mockResolvedValueOnce(`Listo.\n${JSON.stringify({ preparado: ['3 catálogos vencidos'], noPreparado: ['un cliente sin email'] })}`);
-    const sha = await pushPr({ 'apps/web/page.tsx': 'b' });
-
-    const update = await updatePreview(7, head(sha));
-
-    // No seed catalog or triage: the database is no longer the base seed's.
-    expect(runAgentTask).toHaveBeenCalledTimes(2);
-    expect(runAgentTask.mock.calls[1][0]).toMatchObject({ type: 'prepare-preview-data', diff: { mergeBase: first }, previous });
-    expect(runAgentTask.mock.calls[1][0]).not.toHaveProperty('catalog');
-    expect(update).toMatchObject({ kind: 'in-place', data: { preparado: ['3 catálogos vencidos'], noPreparado: ['un cliente sin email'] } });
-    expect(JSON.parse(await readFile(dataPath(), 'utf8'))).toEqual({
-      preparado: ['Cliente demo con 30 catálogos', '3 catálogos vencidos'],
-      noPreparado: ['un cliente sin email'],
-    });
-    const state = await stateOf();
-    expect(state.preparing).toBeUndefined();
-    // What the tablero's Preview tab shows (#518): all of what's ready.
-    expect(state.data).toEqual({ preparado: ['Cliente demo con 30 catálogos', '3 catálogos vencidos'], noPreparado: ['un cliente sin email'] });
-  });
-
-  // #1073: what someone asks of the data has a run of its own (adjust.ts);
-  // this one has no stack, and only says whether the commits need more.
-  it('never hands the request of whoever tries it to the cheap model', async () => {
+  // #1586: what a new commit needs is asked in the chat.
+  it('keeps the data it had, without asking any agent', async () => {
     // Arrange
-    await writePreview({ ...(await stateOf()), instruction: 'el enlace del invitado da un error' });
-    runAgentTask.mockResolvedValueOnce('{"completar": false, "motivo": "solo cambia un estilo"}');
+    await writePreview({ ...(await stateOf()), data: previous });
     const sha = await pushPr({ 'apps/web/page.tsx': 'b' });
 
     // Act
-    await updatePreview(7, head(sha));
-
-    // Assert
-    expect(JSON.stringify(runAgentTask.mock.calls[0][0])).not.toContain('el enlace del invitado');
-  });
-
-  it('asks nothing when the earlier preparation left no data to build on', async () => {
-    await rm(dataPath());
-    const sha = await pushPr({ 'apps/web/page.tsx': 'b' });
-
-    expect(await updatePreview(7, head(sha))).toMatchObject({ kind: 'in-place' });
-    expect(runAgentTask).not.toHaveBeenCalled();
-  });
-
-  it('keeps the update when the decision fails', async () => {
-    runAgentTask.mockResolvedValueOnce('no sé');
-    const sha = await pushPr({ 'apps/web/page.tsx': 'b' });
-
     const update = await updatePreview(7, head(sha));
 
-    expect(update).toMatchObject({ kind: 'in-place', sha });
-    expect(update).not.toHaveProperty('data');
+    // Assert
+    expect(update).toEqual({ kind: 'in-place', from: first, sha, url: 'https://h:20001', rerun: [] });
+    expect(runAgentTask).not.toHaveBeenCalled();
+    expect((await stateOf()).data).toEqual(previous);
   });
 });
 
@@ -453,7 +398,6 @@ describe('adjustPreviewData', () => {
     const kept = { preparado: answer.preparado, noPreparado: [] };
     expect(await stateOf()).toMatchObject({ sha: first, data: kept });
     expect((await stateOf()).preparing).toBeUndefined();
-    expect(JSON.parse(await readFile(join(previewDir(), '.ronin-app', 'preview-data.json'), 'utf8'))).toEqual(kept);
   });
 
   it('keeps the data it had when the run fails', async () => {
@@ -501,31 +445,11 @@ describe('alreadyUp (#1073)', () => {
   });
 });
 
-describe('parseDataDecision', () => {
-  it('reads the JSON out of the answer', () => {
-    expect(parseDataDecision('```json\n{"completar": true, "motivo": " nuevo filtro "}\n```')).toEqual({ completar: true, motivo: 'nuevo filtro' });
-  });
-
-  it('rejects an answer that does not say whether to complete', () => {
-    expect(() => parseDataDecision('{"motivo": "x"}')).toThrow(/si completar/);
-    expect(() => parseDataDecision('sí')).toThrow(/no tiene JSON/);
-  });
-});
-
 describe('renderPreviewUpdated', () => {
   it('names the commits and what ran again', () => {
     const body = renderPreviewUpdated({ kind: 'in-place', from: 'aaaaaaa111', sha: 'bbbbbbb222', url: 'https://h:1', rerun: ['dependencias', 'api'] });
     expect(body).toContain('`aaaaaaa` → `bbbbbbb`');
     expect(body).toContain('Volví a correr: *dependencias*, *api*.');
-  });
-
-  it('says why the data stays, or lists what was added', () => {
-    expect(renderPreviewUpdated({ kind: 'in-place', from: 'a', sha: 'b', url: 'u', rerun: [], dataKept: 'solo cambia un estilo' })).toContain(
-      'Los datos que ya había siguen sirviendo: solo cambia un estilo',
-    );
-    expect(
-      renderPreviewUpdated({ kind: 'in-place', from: 'a', sha: 'b', url: 'u', rerun: [], data: { preparado: ['3 vencidos'], noPreparado: [] } }),
-    ).toContain('- 3 vencidos');
   });
 
   it('says nothing when the dev servers took the commit on their own', () => {

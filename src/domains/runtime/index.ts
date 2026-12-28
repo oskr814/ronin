@@ -20,20 +20,17 @@ export {
   filledByRonin,
   maskVars,
   pruneKeptImages,
-  pruneSnapshotStacks,
   pruneSnapshots,
   removeAppCheckout,
   reservedVar,
   restartCode,
   serviceLogs,
-  snapshotStack,
   startService,
   stepLabel,
   stepTimingsOf,
   stepsToResume,
   type AppVars,
   type CrashedService,
-  type SnapshotStack,
 } from './app.js';
 export { checkInBrowser, type BrowserFindings } from './browser-check.js';
 export { EVIDENCE_BRANCH, evidenceUrl, publishEvidence } from './evidence-store.js';
@@ -70,7 +67,7 @@ export {
 } from './preview-vars.js';
 export { PrototypeDeclined, distinctPairs, makePrototype } from './prototype.js';
 export { seedEntries, type TreeEntry } from './seed-files.js';
-export { appStack, runServices, stackApp } from './services.js';
+export { appStack, runServices, stackQuery } from './services.js';
 export { composeServices } from './compose-services.js';
 export type {
   AppDefinition,

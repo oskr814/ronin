@@ -3,7 +3,7 @@ import { config } from '@platform/config/config.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
-import { pruneKeptImages, pruneSnapshotStacks, pruneSnapshots } from '@domains/runtime/app.js';
+import { pruneKeptImages, pruneSnapshots } from '@domains/runtime/app.js';
 
 // What ronin leaves on disk and nothing else takes away (#730): the images
 // its stacks build, Docker's build cache, the copies of the previews' data
@@ -53,12 +53,6 @@ export async function pruneDocker(opts: { dockerHost?: string; cacheGb?: number 
   const dangling = await host().exec('docker', ['image', 'prune', '-f']);
   const freed = reclaimed(dangling.stdout);
   if (freed) done.push(`imágenes sin etiqueta (${freed})`);
-
-  const stacks = await pruneSnapshotStacks().catch((error) => {
-    log.error('limpieza: no se pudieron bajar las copias de datos que quedaron levantadas', error);
-    return 0;
-  });
-  if (stacks) done.push(`${stacks} copia(s) de datos que quedaron levantadas`);
 
   const copies = await pruneSnapshots().catch((error) => {
     log.error('limpieza: no se pudieron borrar las copias viejas de datos de previews', error);

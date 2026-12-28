@@ -527,8 +527,8 @@ describe('runAgentTask — run record', () => {
 
   it('records the group it is a step of, only inside one', async () => {
     const { withRunGroup } = await import('./run-group.js');
-    await withRunGroup('preview:849:t', () => runAgentTask(task({ type: 'preview-seed-catalog', prNumber: 849 })));
-    expect((await lastRecord())[0]).toMatchObject({ taskType: 'preview-seed-catalog', group: 'preview:849:t' });
+    await withRunGroup('preview:849:t', () => runAgentTask(task({ type: 'write-preview-data', prNumber: 849 })));
+    expect((await lastRecord())[0]).toMatchObject({ taskType: 'write-preview-data', group: 'preview:849:t' });
     await runAgentTask(slice());
     expect((await lastRecord())[0]).not.toHaveProperty('group');
   });

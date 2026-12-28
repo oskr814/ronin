@@ -19,11 +19,9 @@ export function renderPreviewStarting(sha: string): string {
   return `⏳ Levantando la aplicación con el código de \`${sha.slice(0, 7)}\` (dependencias, base y seeds). Te aviso aquí cuando esté.`;
 }
 
-// The data, once prepared after the URL went out (#898, part 5). `more`:
-// on top of the data a resumed preview already had.
-export function renderPreviewData(data: PreviewData, more = false): string {
-  const lead =
-    'error' in data ? [] : [more ? '📋 Completé los datos para los commits nuevos.' : '📋 Los datos para probar este pull request están listos.', ''];
+// The data, once prepared after the URL went out (#898, part 5).
+export function renderPreviewData(data: PreviewData): string {
+  const lead = 'error' in data ? [] : ['📋 Los datos para probar este pull request están listos.', ''];
   return [...lead, ...renderData(data)].join('\n').trim();
 }
 
@@ -45,8 +43,7 @@ export function renderPreviewAlreadyUp(state: Pick<PreviewState, 'url' | 'sha'>)
   return `La preview ya está arriba en el último commit (\`${state.sha.slice(0, 7)}\`): **${state.url}**. Cambiar sus datos, o levantarla de cero con una base nueva, se pide en el chat.`;
 }
 
-const SEED_ONLY =
-  'No preparé datos: «Cómo probar» pide solo los seeds base, así que se prueba con los usuarios del seed. Si hace falta algo más, pídelo en el chat.';
+const SEED_ONLY = 'Se prueba con los datos y los usuarios del seed base: el pull request no pide otros. Si hace falta algo más, se pide en el chat.';
 
 function renderData(data: PreviewData | undefined): string[] {
   if (!data) return [];
@@ -109,7 +106,7 @@ export function renderPreviewReady(result: PreviewResult, login: string, ttlMinu
 }
 
 // What following the PR says, if anything: a commit the dev servers took on
-// their own, with nothing to run again nor data to add, says nothing.
+// their own, with nothing to run again, says nothing.
 export function renderPreviewUpdated(update: Exclude<PreviewUpdate, { kind: 'current' }>): string | null {
   const commits = `\`${update.from.slice(0, 7)}\` → \`${update.sha.slice(0, 7)}\``;
   if (update.kind === 'held') {
@@ -119,16 +116,9 @@ export function renderPreviewUpdated(update: Exclude<PreviewUpdate, { kind: 'cur
       'Para dejarla al día, se puede levantar de cero desde Acciones, con una base y datos nuevos.',
     ].join('\n');
   }
-  if (update.rerun.length === 0 && !update.data && !update.dataKept) return null;
+  if (update.rerun.length === 0) return null;
 
-  const rerun = update.rerun.length > 0 ? ` Volví a correr: ${update.rerun.map((s) => `*${s}*`).join(', ')}.` : '';
-  return [
-    `🔄 La preview siguió al commit nuevo (${commits}), en la misma URL y con los mismos datos.${rerun}`,
-    ...(update.dataKept ? ['', `Los datos que ya había siguen sirviendo: ${update.dataKept}`] : []),
-    ...(update.data ? ['', ...renderData(update.data)] : []),
-  ]
-    .join('\n')
-    .trim();
+  return `🔄 La preview siguió al commit nuevo (${commits}), en la misma URL y con los mismos datos. Volví a correr: ${update.rerun.map((s) => `*${s}*`).join(', ')}.`;
 }
 
 export function renderPreviewUpdateFailed(error: Error): string {
