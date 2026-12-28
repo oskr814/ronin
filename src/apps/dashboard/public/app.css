@@ -2185,8 +2185,14 @@ select,
 }
 /* An item's tabs, as wide as there's room for: the same margin on both sides. */
 .page.full-w,
-.conv.full-w {
+.conv.full-w,
+.conv.full-w .comments {
   max-width: none;
+}
+@media (max-width: 760px) {
+  .conv.full-w {
+    padding-inline: var(--s-4);
+  }
 }
 /* A pull request's review on its tab (components/Doc/ReviewCard.tsx). */
 .rv-card {
