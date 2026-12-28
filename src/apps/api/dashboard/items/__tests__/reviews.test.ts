@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
-import { prReviewOf, reviewAfter, reviewAskedAgain, reviewSent, reviewsOf } from '../reviews.js';
+import { prReviewOf, reviewAfter, reviewAskedAgain, reviewersMoved, reviewSent, reviewsOf } from '../reviews.js';
 import { withSince } from '../reviewers.js';
 import type { OpenPr, PrReview, Reviewer } from '../types.js';
 
@@ -118,6 +118,25 @@ describe('what was just done, before it is read again', () => {
     expect(read([pr(1, once, { author: 'ana' })]).own[0]).toMatchObject({ state: 'waiting', who: ['luis'] });
   });
 
+  it('waits for others, and not for whom it was taken from', () => {
+    const { review } = pr(1, {
+      asked: [
+        { name: 'luis', at: ago(2) },
+        { name: null, at: null },
+      ],
+    });
+
+    const { asked } = reviewersMoved(review!, { ask: ['carla', 'luis'], drop: ['LUIS'] }, ago(0));
+    const same = reviewersMoved(review!, { ask: ['Luis'], drop: [] }, ago(0));
+
+    expect(asked).toEqual([
+      { name: null, at: null },
+      { name: 'carla', at: ago(0) },
+      { name: 'luis', at: ago(0) },
+    ]);
+    expect(same.asked).toEqual(review!.asked);
+  });
+
   it('takes a review off who sent it', () => {
     const { review } = pr(1, {
       asked: [
@@ -164,9 +183,10 @@ describe('what each repo has waiting', () => {
       pr(5),
     ];
 
-    const { repos, overloaded } = read(prs);
+    const { repos, overloaded, loads } = read(prs);
 
-    expect(repos).toEqual([{ repo: REPO, fresh: 1, day: 1, old: 2, busiest: { name: 'luis', count: 2 } }]);
+    expect(repos).toEqual([{ repo: REPO, fresh: 1, day: 1, old: 2, busiest: { name: 'luis', count: 2 }, people: ['carla', 'luis'] }]);
+    expect(loads).toEqual({ luis: 2, carla: 1 });
     expect(overloaded).toBeUndefined();
   });
 
@@ -182,7 +202,7 @@ describe('what each repo has waiting', () => {
     const { asked, own, repos } = read([old]);
 
     expect([asked, own]).toEqual([[], []]);
-    expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0 }]);
+    expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0, people: [] }]);
   });
 });
 

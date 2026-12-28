@@ -88,6 +88,17 @@ route('POST', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
   return { status: 201, body: pullJson(ctx.sim, item, ctx.api, true) };
 });
 
+// Whoever isn't waited for stays out, without an error, as GitHub does.
+route('DELETE', `${REPO}/pulls/(\\d+)/requested_reviewers`, (ctx) => {
+  const item = pullOf(ctx);
+  requireWrite(ctx.viewer);
+
+  const logins = Array.isArray(ctx.body.reviewers) ? ctx.body.reviewers.map((l) => String(l).toLowerCase()) : [];
+  item.pull.requestedReviewers = item.pull.requestedReviewers.filter((u) => !logins.includes(u.login.toLowerCase()));
+
+  return { body: pullJson(ctx.sim, item, ctx.api, true) };
+});
+
 // ── Reactions ──
 
 function issueComment(ctx: RestContext): SimComment {

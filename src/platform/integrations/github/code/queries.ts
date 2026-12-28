@@ -185,3 +185,19 @@ const viewedMutation = (name: string, field: string) => `mutation ${name}($pullR
 
 export const MARK_VIEWED = viewedMutation('MarkFileAsViewed', 'markFileAsViewed');
 export const UNMARK_VIEWED = viewedMutation('UnmarkFileAsViewed', 'unmarkFileAsViewed');
+
+// Whom a review can be asked of: who GitHub suggests, from who wrote those
+// lines, and the first ones found by their name.
+export const REVIEWER_CHOICES = `query ReviewerChoices($owner: String!, $name: String!, $number: Int!, $query: String!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) { suggestedReviewers { reviewer { login databaseId } } }
+    assignableUsers(first: 20, query: $query) { nodes { login databaseId } }
+  }
+}`;
+
+export interface ReviewerChoices {
+  repository: {
+    pullRequest: { suggestedReviewers: Array<{ reviewer: { login: string; databaseId: number } } | null> } | null;
+    assignableUsers: { nodes: Array<{ login: string; databaseId: number }> };
+  } | null;
+}

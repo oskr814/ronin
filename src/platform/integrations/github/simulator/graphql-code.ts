@@ -231,6 +231,23 @@ operation('ChangeTexts', (ctx) => {
   };
 });
 
+// It doesn't know who wrote each line: it suggests nobody.
+operation('ReviewerChoices', (ctx) => {
+  pullOfNumber(ctx);
+
+  return {
+    repository: {
+      pullRequest: { suggestedReviewers: [] },
+      assignableUsers: {
+        nodes: ctx.sim
+          .assignable(String(ctx.variables.query ?? ''))
+          .slice(0, 20)
+          .map(actorNode),
+      },
+    },
+  };
+});
+
 // ── Threads ──
 
 operation('ChangeThreads', (ctx) => ({ repository: { pullRequest: { reviewThreads: threadsOf(ctx, pullOfNumber(ctx)) } } }));

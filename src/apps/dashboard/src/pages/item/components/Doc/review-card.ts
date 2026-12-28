@@ -79,6 +79,8 @@ function sinceOf(waiting: Reviewer[]): { since?: string } {
   return since ? { since } : {};
 }
 
+export const NOBODY_ASKED = 'Falta la review de otra persona';
+
 // Where it stands, by what holds it back first. `me`: whoever looks at it;
 // `approves`: they may approve it.
 export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: string; approves: boolean }): Standing {
@@ -105,5 +107,5 @@ export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: str
   if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review', ...sinceOf(mine ? [mine] : []) };
   if (waiting.length) return { tone: 'warn', icon: 'waiting', text: `Esperando review de ${names(waiting)}`, ...sinceOf(waiting) };
 
-  return { tone: 'warn', icon: 'waiting', text: 'Falta la review de otra persona' };
+  return { tone: 'warn', icon: 'waiting', text: NOBODY_ASKED };
 }

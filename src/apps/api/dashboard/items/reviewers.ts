@@ -66,3 +66,28 @@ export function askedAgain(pr: Discussion, by: string): Discussion {
 
   return { ...pr, reviewers: asked.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), pr.reviewers ?? []) };
 }
+
+// Whose review is asked, and whose isn't any more.
+export interface ReviewersChange {
+  ask: string[];
+  drop: string[];
+}
+
+// As many as GitHub takes for one pull request.
+const MAX_ASKED = 15;
+const LOGIN = /^[\w-]{1,100}$/;
+
+export function reviewersChange(body: Record<string, unknown>): ReviewersChange | null {
+  const list = (value: unknown) =>
+    Array.isArray(value) && value.length <= MAX_ASKED && value.every((v) => typeof v === 'string' && LOGIN.test(v)) ? (value as string[]) : null;
+  const ask = list(body.ask ?? []);
+  const drop = list(body.drop ?? []);
+
+  return ask && drop && ask.length + drop.length > 0 ? { ask, drop } : null;
+}
+
+export function withReviewers(pr: Discussion, { ask, drop }: ReviewersChange): Discussion {
+  const left = (pr.reviewers ?? []).filter((r) => r.team || r.state !== 'waiting' || !drop.some((name) => sameLogin(name, r.name)));
+
+  return { ...pr, reviewers: ask.reduce<Reviewer[]>((all, name) => withReviewer(all, name, 'waiting'), left) };
+}

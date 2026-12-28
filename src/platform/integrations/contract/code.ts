@@ -203,6 +203,12 @@ export interface CodeIntegration extends Connection<CodeCapabilities>, ChangeCon
   // doesn't take (who opened it, who has no access): invalid; a closed one:
   // conflict. Returns everyone whose review it waits for now. Where it has it.
   requestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<string[]>;
+  // Takes the ask back; of someone it doesn't wait for: nothing.
+  unrequestReview?(ref: ExternalRef, logins: string[], as: IdentityRef | null): Promise<void>;
+  // Whom a review can be asked of, by what's searched ('' for anybody): the
+  // first ones, since a big organization has thousands. `knows`: the ones the
+  // integration suggests, because they worked on that code.
+  reviewerChoices?(ref: ExternalRef, query: string): Promise<{ knows: IdentityRef[]; people: IdentityRef[] }>;
   // The API calls its credential has left (#508); null if it can't say.
   quota(): Promise<QuotaView | null>;
   // Whether the project runs CI at all. false: its changes never get

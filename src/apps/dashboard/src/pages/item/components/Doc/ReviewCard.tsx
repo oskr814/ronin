@@ -8,7 +8,9 @@ import { ago, useNow } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
-import { CHECKED, checksOf, SAID, standingOf, type Reviewer } from './review-card.js';
+import { ReviewerPicker } from './ReviewerPicker.js';
+import { useReviewers } from './useReviewers.js';
+import { CHECKED, checksOf, SAID, NOBODY_ASKED, standingOf, type Reviewer } from './review-card.js';
 
 // A pull request's review on its tab: where it stands with the step that
 // comes next, and under it its checks and its reviewers, one mark each. Open,
@@ -127,34 +129,61 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   const action = d.actions?.find((a) => a.id === 'ask-again');
   const standing = standingOf(doc, checks, { me: session.me ?? '', approves: Boolean(d.actions?.some((a) => a.id === 'approve')) });
 
+  // Theirs, without anybody asked: whom to ask, right here.
+  const missing = !reviewers.some((r) => r.state !== 'commented') && standing.text === NOBODY_ASKED;
+  const picking = useReviewers(v, { missing });
+  const checksPart = checks.length > 0 && (
+    <span className="rv-part">
+      <span className="rv-line">
+        <Mark {...CHECKED[told.worst]} />
+        <span>{told.label}</span>
+      </span>
+      <Bar marks={told.bar} />
+    </span>
+  );
+
   return (
     <section className="rv-card" aria-label="Estado de la review">
       <div className="rv-top">
         <Mark icon={standing.icon} tone={standing.tone} />
-        <b>{standing.text}</b>
-        {standing.since && <Waited at={standing.since} now={now} />}
-        {action && (
+        <b>{picking.on ? picking.title : standing.text}</b>
+        {!picking.on && standing.since && <Waited at={standing.since} now={now} />}
+        {picking.on && (
+          <button className={`btn-s${headNext ? '' : ' primary'}`} disabled={!picking.ready || picking.sending} onClick={() => void picking.send()}>
+            {picking.sending ? 'Pidiendo…' : picking.label}
+          </button>
+        )}
+        {picking.on && picking.changing && (
+          <button className="btn-s" disabled={picking.sending} onClick={picking.cancel}>
+            Cancelar
+          </button>
+        )}
+        {!picking.on && picking.undoable && (
+          <button className="btn-s" disabled={picking.sending} onClick={() => void picking.takeBack()}>
+            Deshacer
+          </button>
+        )}
+        {!picking.on && action && (
           <button className={`btn-s${headNext ? '' : ' primary'}`} title={action.help} disabled={again.sending} onClick={() => void again.send(asked)}>
             {again.sending ? 'Pidiendo…' : action.label}
           </button>
         )}
       </div>
-      <button className="rv-sum" aria-expanded={open} aria-label="Ver los checks y los revisores" onClick={() => setOpen(!open)}>
-        {checks.length > 0 && (
-          <span className="rv-part">
-            <span className="rv-line">
-              <Mark {...CHECKED[told.worst]} />
-              <span>{told.label}</span>
-            </span>
-            <Bar marks={told.bar} />
+      {picking.on ? (
+        <div className="rv-sum rv-pick">
+          {checksPart}
+          <ReviewerPicker item={v.item.id} names={picking.names} chosen={picking.chosen} busy={picking.sending} onToggle={picking.toggle} />
+        </div>
+      ) : (
+        <button className="rv-sum" aria-expanded={open} aria-label="Ver los checks y los revisores" onClick={() => setOpen(!open)}>
+          {checksPart}
+          <Reviewers reviewers={reviewers} now={now} />
+          <span className="rv-open" aria-hidden="true">
+            <Chevron open={open} />
           </span>
-        )}
-        <Reviewers reviewers={reviewers} now={now} />
-        <span className="rv-open" aria-hidden="true">
-          <Chevron open={open} />
-        </span>
-      </button>
-      {open && (
+        </button>
+      )}
+      {open && !picking.on && (
         <ul className="checks rv-list">
           {reviewers.map((r) => (
             <li key={`${r.team ? 'team:' : ''}${r.name}`}>

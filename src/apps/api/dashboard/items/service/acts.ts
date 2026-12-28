@@ -20,6 +20,7 @@ import { expirePersonFiles, knownPending } from '../files.js';
 import { runFilesAction } from '../files-actions.js';
 import { expireItem } from '../freshness.js';
 import { expireGithub, mergedOnGithub } from '../github.js';
+import { reviewersChange } from '../reviewers.js';
 import { optimistically, type Shown } from '../optimistic.js';
 import { pendingRepo, runPendingAction } from '../tracker.js';
 import type { SeenIssue } from '../tracker-changes.js';
@@ -80,7 +81,13 @@ export function listedAs(decision: unknown): DecideId | null {
 
 // What a decision leaves on the page and in the sidebar before the integration answers (#1293).
 function shownDecision(given: Record<string, unknown>, { prNumber, issueNumber }: { prNumber: number; issueNumber?: number }, by: string): Shown | null {
-  const pr = (as: NonNullable<Shown['pr']>['as']) => ({ by, pr: { number: prNumber, as } });
+  if (given.decision === 'reviewers') {
+    const change = reviewersChange(given);
+
+    return change && { by, pr: { number: prNumber, as: 'reviewers', change } };
+  }
+
+  const pr = (as: Exclude<NonNullable<Shown['pr']>['as'], 'reviewers'>) => ({ by, pr: { number: prNumber, as } });
   if (given.decision === 'merge') return pr('merged');
   if (given.decision === 'approve') return pr('approved');
   if (given.decision === 'ask-again') return pr('asked-again');

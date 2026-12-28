@@ -94,6 +94,7 @@ describe('Hoy, in React', () => {
         { ...row, id: `${agent.repo}#901`, number: 901, title: 'Un cambio mío', state: 'unasked', who: [] },
       ],
       repos: [],
+      loads: {},
     };
 
     const { container } = show(snap);
