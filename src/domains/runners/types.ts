@@ -23,6 +23,8 @@ export interface RunnersView {
   url: string | null;
   // Whether they take runs (RONIN_REMOTE_RUNS).
   takesRuns: boolean;
+  // Whether there's a GitHub App to give them a token that only reads: without one they take no run.
+  readsCode: boolean;
   // How much the workspace uses the central node.
   central: CentralRuns;
   // The published version the central node runs; null, an image built on its machine.

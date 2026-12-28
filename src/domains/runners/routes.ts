@@ -6,7 +6,7 @@ import { adminsOnly, anyObject, jsonBody, onError, onlyJson } from '@platform/ht
 import { compareVersions } from '@platform/version/releases.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 import { record } from '@domains/workspaces/settings.js';
-import { addRunner, askInstall, centralRuns, listRunners, pauseRunner, removeRunner, renewCode, setCentralRuns, workspaceIdOf } from './store.js';
+import { addRunner, askInstall, centralRuns, listRunners, pauseRunner, readsCode, removeRunner, renewCode, setCentralRuns, workspaceIdOf } from './store.js';
 import type { RunnersView } from './types.js';
 
 // Ajustes → Workspaces → <workspace> → Runners (#1340), admins only. Under /api/settings:
@@ -26,6 +26,7 @@ async function view(workspaceId: string): Promise<RunnersView> {
   return {
     url: install().people === 'one' ? null : config.dashboard.url,
     takesRuns: config.remoteRuns,
+    readsCode: await readsCode(getDb(), workspaceId),
     central: await centralRuns(getDb(), workspaceId),
     version: config.version,
     runners: (await listRunners(getDb(), workspaceId)).map((r) => ({ ...r, behind: isBehind(r.machine?.version) })),

@@ -3,6 +3,7 @@ import { sql, type Selectable } from 'kysely';
 import type { Db } from '@platform/db/db.js';
 import type { CentralRuns, RunnersTable } from '@platform/db/schema.js';
 import { DomainError } from '@platform/errors.js';
+import { hasReadApp } from '@platform/integrations/github/read-token.js';
 import { LOST_MS, type Joined, type MachineState, type RunnerOrders } from '@platform/runners/protocol.js';
 import type { RunnerView } from './types.js';
 
@@ -105,6 +106,12 @@ export async function addRunner(
   if (!row) throw new RunnerError(`Ya hay un runner ${name} en este workspace.`, { status: 409 });
 
   return { id: String(row.id), name, code };
+}
+
+export async function readsCode(db: Db, workspaceId: string): Promise<boolean> {
+  const { code_connection_id } = await db.selectFrom('workspaces').select('code_connection_id').where('id', '=', workspaceId).executeTakeFirstOrThrow();
+
+  return hasReadApp(code_connection_id, db);
 }
 
 const CENTRAL: readonly unknown[] = ['any', 'busy', 'never'] satisfies CentralRuns[];

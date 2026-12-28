@@ -35,6 +35,14 @@ async function json<T>(res: Response, what: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+// Whether a workspace's runners could get one, for its page in Ajustes.
+export async function hasReadApp(codeConnectionId: string | null, db = getDb()): Promise<boolean> {
+  if (readTokenConfigured()) return true;
+  const connection = (await connectionRow(db, codeConnectionId)) ?? (await githubConnection(db));
+
+  return connection?.integration === 'github' && connection.credential_kind === 'app';
+}
+
 // Null without an App. Throws when there is one but the token can't be had: the
 // run waits for the next try rather than go with the write token.
 export async function mintReadToken(repo: string): Promise<string | null> {

@@ -2,7 +2,7 @@ import { withActiveRepo } from '@platform/agents/repo-context.js';
 import { claudeAccountToken, claudeGatewayOf } from '@platform/claude/claude-tokens.js';
 import { loadRepos } from '@platform/config/repos.js';
 import type { Db } from '@platform/db/db.js';
-import { runnerGitToken } from '@platform/integrations/github/runner-token.js';
+import { NoRunnerTokenError, runnerGitToken } from '@platform/integrations/github/runner-token.js';
 import { log } from '@platform/logger.js';
 import type { RemoteLaunch, RemoteRun, RunCredentials } from '@platform/runners/protocol.js';
 import { claimRun, endRun } from '@platform/runners/runs.js';
@@ -19,7 +19,8 @@ export async function handOver(db: Db, machine: { id: string; workspaceId: strin
     return { ...next.launch, id: next.id, credentials: await credentialsOf(next.launch) };
   } catch (error) {
     log.error(`${next.launch.label}: no se pudieron abrir las credenciales de la corrida para su runner`, error);
-    await endRun(db, machine.id, next.id, { outcome: { kind: 'unable', message: 'no se pudieron abrir sus credenciales.' }, files: [] });
+    const message = error instanceof NoRunnerTokenError ? `${error.message}.` : 'no se pudieron abrir sus credenciales.';
+    await endRun(db, machine.id, next.id, { outcome: { kind: 'unable', message }, files: [] });
 
     return null;
   }

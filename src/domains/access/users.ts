@@ -15,6 +15,7 @@ import {
   resendAccountLink,
   takeAccount,
 } from './dashboard-accounts.js';
+import { forgetAccounts } from './my-accounts.js';
 import { isLogin } from '@domains/access/accounts.js';
 import { rolesByWorkspace } from './workspace-access.js';
 import type { WorkspaceRef } from '@domains/access/types.js';
@@ -207,9 +208,11 @@ export async function updateTeamUser(
 export async function removeUser(admin: string, login: string): Promise<unknown> {
   if (envAdmins().includes(login)) throw new SettingsError('Es administrador por DASHBOARD_ADMINS: se quita en .env.', { status: 409 });
   if (login === admin) throw new SettingsError('No puedes quitarte a ti mismo de la lista.', { status: 409 });
-  const removed = await removeMember(login);
+  if (!(await readMember(login))) throw new SettingsError('Esa persona no está en la lista.', { status: 404 });
+  // First: if it fails they're still in the list, to try again.
+  await forgetAccounts(login);
+  await removeMember(login);
   await loadTeam();
-  if (!removed) throw new SettingsError('Esa persona no está en la lista.', { status: 404 });
   // Their account stays, for the portal; it no longer enters the dashboard.
   await takeAccount(login);
   await recordChange({ login: admin, what: `Usuarios · @${login}`, from: 'en la lista', to: 'quitado' });

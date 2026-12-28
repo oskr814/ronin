@@ -22,6 +22,7 @@ import { missingPortalConfig } from '@domains/portal/http.js';
 import { createPublicHandler } from './http/public.js';
 import { createTailnetHandler } from './http/tailnet.js';
 import { alignWithAccounts, linkByEmail } from '@domains/access/dashboard-accounts.js';
+import { forgetLeavers } from '@domains/access/my-accounts.js';
 import { inviteFirstAdmin } from '@domains/access/first-admin.js';
 import { loadTeam } from '@domains/access/team.js';
 import { warmDashboard } from '@apps/api/dashboard/items/service.js';
@@ -154,6 +155,13 @@ if (missing.length > 0) {
   if (install.people !== 'one') await linkByEmail().catch((error) => log.error('tablero: no se pudieron unir las cuentas por correo', error));
   // The first administrator's account (#1390), when nobody has one yet.
   if (install.people !== 'one') await inviteFirstAdmin().catch((error) => log.error('tablero: no se pudo crear la cuenta del primer administrador', error));
+  // What people who already left had connected.
+  if (install.people !== 'one')
+    await forgetLeavers()
+      .then(
+        (gone) => gone.length && log.info(`equipo: se borró la cuenta de GitHub que habían conectado ${gone.length} persona(s) que ya no están en la lista`),
+      )
+      .catch((error) => log.error('equipo: no se pudieron borrar las cuentas de quienes ya no están', error));
   // One email and one name per person (#663): their account's.
   await alignWithAccounts().catch((error) => log.error('equipo: no se pudieron alinear los correos con las cuentas', error));
   // With one person (#503, #617), the dev with their token, by a link of one use (local-login.ts).

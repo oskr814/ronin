@@ -51,7 +51,7 @@ Cruza: el proceso `claude` de cada corrida y todo lo que lance.
 - Toda tarea con herramientas corre sellada o con acciones: un entorno armado desde cero, sin el `.env` de ronin.
 - Cada corrida del agente corre con un usuario propio, que no comparte con otra corrida y que se limpia al terminar (sus procesos, su HOME, sus archivos temporales). `/data`, los certificados de Docker y el socket de Tailscale le quedan cerrados. Los clones de los otros repos, también. Sin esos usuarios (una instalación a mano que no los configuró), ningún agente arranca.
 - Un agente sale a Internet por un proxy de ronin, uno por proceso, que anota los sitios que no están en la lista de su repo. La lista la cambia solo un admin. En un repo que bloquea (los nuevos, y los que un admin cambió), el proxy rechaza los demás sitios y las direcciones internas, y sin proxy el agente no arranca. En los demás, solo avisa. Con Docker, una regla de red (`agent-net`) no les deja a esos agentes otra salida que el proxy, tampoco al DNS ni a la base de datos; ronin la comprueba antes de cada agente, y sin ella no arranca. **Límites:** la app de una preview y `agent.setup` salen sin restricción; un sitio permitido puede recibir lo que el agente le mande; y no se aplica en un runner de otra máquina ni, la regla de red, en una instalación a mano.
-- El agente no recibe ningún token de GitHub, trabaje ronin como una App, con una cuenta propia o con la del dev. Lo que lee se lo pide a ronin con acciones que solo leen, siempre del repo de su corrida. En un runner de otra máquina, el token con que git trae el código lo tiene el runner, no el agente.
+- El agente no recibe ningún token de GitHub, trabaje ronin como una App, con una cuenta propia o con la del dev. Lo que lee se lo pide a ronin con acciones que solo leen, siempre del repo de su corrida. En un runner de otra máquina, el token con que git trae el código lo tiene el runner, no el agente: dura una hora y solo lee ese repo. Sin una GitHub App que lo haga, el runner no recibe corridas; el token con que ronin escribe no sale del nodo central.
 - El prompt le llega al agente por su entrada estándar, nunca como argumento del proceso: los argumentos los puede leer cualquier otro usuario de la máquina.
 - Las escrituras en GitHub las pide el agente como acciones (`ronin-act`) a un servidor por corrida que escucha solo en local, con un bearer aleatorio, valida cada llamada y solo responde a procesos de esa corrida.
 - Lo que un agente publica (un comentario, un issue, la descripción de un PR) no puede traer una imagen de otro sitio, que quien abre la página iría a buscar allá, ni lo que por su forma es una credencial: ronin rechaza la acción y le dice por qué. Una descripción conserva las imágenes que ya tenía. En lo que un pedido, una reunión o un reporte dejan para publicar, la imagen queda como enlace y la credencial se quita. El texto se lee con un parser de Markdown, no por su aspecto.
@@ -104,8 +104,8 @@ Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previ
 ### Tablero → GitHub como la persona
 
 - El token de cada persona solo lo usan procesos de ronin, nunca un agente.
-- Se guarda cifrado, en la cookie y en la base.
-- Salir revoca el token en GitHub. Volver a entrar revoca el de la sesión anterior y los viejos de esa persona.
+- Se guarda cifrado en la base.
+- Al quitar a una persona del equipo, ronin borra su token. **Límite:** en GitHub sigue sirviendo hasta que ella lo borre, porque es suyo y puede usarlo en otro lado.
 - Un 401 de GitHub termina la sesión, también en el servidor.
 - Los logs y los registros de corrida pasan por un redactor que tapa tokens, headers de autorización y valores de variables secretas.
 

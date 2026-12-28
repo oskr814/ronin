@@ -6,6 +6,7 @@ import { DomainError } from '@platform/errors.js';
 import { PERSON_ACCOUNT_PURPOSE } from '@platform/integrations/registry/purpose.js';
 import { sql } from 'kysely';
 import { linkGithub, personOfLogin } from './people.js';
+import { envAdmins, readTeam } from './team.js';
 
 // «Mis cuentas» (#617): each person connects their own account in the
 // integrations (GitHub, for now) with a token of theirs, sealed in the base
@@ -144,6 +145,36 @@ export async function connectGithub(login: string, body: Record<string, unknown>
     .execute();
   forgetHeld(login);
   return myAccounts(login);
+}
+
+// Someone who's no longer in the team: what they connected goes with them.
+// Only ronin's copy: the token is theirs, and may be in use elsewhere.
+export async function forgetAccounts(login: string): Promise<void> {
+  await needDb()
+    .deleteFrom('person_accounts')
+    .where('user_id', 'in', (qb) =>
+      qb
+        .selectFrom('users')
+        .select('id')
+        .where(sql<string>`lower(login)`, '=', login.toLowerCase()),
+    )
+    .execute();
+  forgetHeld(login);
+}
+
+// The ones of people who left before that was so, when the server starts:
+// whose user is neither in the team nor one of its admins. Returns whose.
+export async function forgetLeavers(): Promise<string[]> {
+  // From the base, never empty for a failure to read it.
+  const team = await readTeam();
+  const stay = new Set([...envAdmins(), ...Object.keys(team.people)].map((login) => login.toLowerCase()));
+  if (!stay.size) return [];
+
+  const rows = await needDb().selectFrom('person_accounts').innerJoin('users', 'users.id', 'person_accounts.user_id').select('users.login').execute();
+  const gone = [...new Set(rows.flatMap((r) => (r.login && !stay.has(r.login.toLowerCase()) ? [r.login] : [])))];
+  for (const login of gone) await forgetAccounts(login);
+
+  return gone;
 }
 
 export async function disconnectGithub(login: string): Promise<MyAccount[]> {
