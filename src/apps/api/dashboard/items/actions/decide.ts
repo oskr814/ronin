@@ -1,5 +1,6 @@
 import type { MergeReadiness } from '@domains/develop/merge.js';
 import { sameIdentity, type IdentityRef } from '@platform/integrations/contract/common.js';
+import { toAskAgain } from '../reviewers.js';
 import type { Discussion, ListedAction } from '../types.js';
 
 // What a person decides on a pull request (#1081): approving it or a spec,
@@ -7,7 +8,8 @@ import type { Discussion, ListedAction } from '../types.js';
 // like the rest, so the page, what runs it and the chat go by the same rules.
 // Running them is decision.ts and files-actions.ts.
 
-export type DecideId = 'approve' | 'request-changes' | 'merge' | 'close-pr' | 'to-draft' | 'to-ready' | 'edit-pr' | 'resolve-thread' | 'reply-comment';
+export type DecideId =
+  'approve' | 'request-changes' | 'merge' | 'close-pr' | 'ask-again' | 'to-draft' | 'to-ready' | 'edit-pr' | 'resolve-thread' | 'reply-comment';
 
 // What a draft takes too (#1198): its state and its text. Not an exploration's, which ronin writes.
 const ANY_OPEN = new Set<DecideId>(['to-draft', 'to-ready', 'edit-pr']);
@@ -20,13 +22,18 @@ export interface ActionPerson {
   identity: IdentityRef | null;
   // The account ronin writes with: theirs too in a personal install.
   ronin: IdentityRef | null;
+  // What's approved in ronin is merged over the base's rules (the repo's mergeAsAdmin).
+  overRules?: boolean;
 }
 
 const isOwn = (pr: Discussion, person: ActionPerson) => sameIdentity(pr.authorRef ?? null, person.identity);
 
 // The integration doesn't let an author approve their own; where ronin
-// writes with their account, the approval stays in ronin (#658).
-const canApprove = (pr: Discussion, person: ActionPerson) => !isOwn(pr, person) || sameIdentity(person.identity, person.ronin);
+// writes with their account, the approval stays in ronin (#658). It's worth
+// nothing where the base asks for someone else's, which is when the
+// integration has a verdict, unless ronin merges over that rule.
+const approvesHere = (person: ActionPerson) => sameIdentity(person.identity, person.ronin);
+const needsOther = (pr: Discussion, person: ActionPerson) => Boolean(pr.reviewDecision) && !person.overRules;
 
 // Approved, and nobody asking for changes (#1170). Where the base has no rule
 // about reviews, the integration decides nothing and the reviews say it.
@@ -52,8 +59,10 @@ export function refusalOf(id: DecideId, pr: Discussion, person: ActionPerson, ex
   if (id === 'edit-pr') return null;
 
   if (pr.isDraft) return 'El pull request todavía es un borrador.';
-  if (id === 'approve' && !canApprove(pr, person)) return 'No puedes aprobar tu propio pull request.';
+  if (id === 'approve' && isOwn(pr, person) && !approvesHere(person)) return 'No puedes aprobar tu propio pull request.';
   if (id === 'approve' && isApproved(pr)) return 'El pull request ya está aprobado.';
+  if (id === 'approve' && isOwn(pr, person) && needsOther(pr, person)) return 'La rama base pide la aprobación de otra persona.';
+  if (id === 'ask-again' && !toAskAgain(pr, person.identity?.login).length) return 'Nadie más pidió cambios en el pull request.';
   if (id === 'request-changes' && isOwn(pr, person)) return 'No puedes pedir cambios en tu propio pull request.';
   if (id === 'merge' && !merge?.ready) return merge?.why ?? 'Todavía no se sabe si el pull request está listo para mergear.';
 
@@ -77,6 +86,11 @@ const WRITTEN: Record<DecideId, Written> = {
     help: 'Se cierra sin mergear, y se descarta tu revisión pendiente si la hay.',
     text: { required: false, label: 'Por qué (opcional): queda como comentario tuyo', placeholder: 'Por ejemplo: se resuelve con otro enfoque' },
   },
+  'ask-again': {
+    label: 'Volver a pedir review',
+    command: 'volver a pedir review',
+    help: 'Se le avisa a quien pidió cambios que ya puede revisar de nuevo.',
+  },
   'to-draft': {
     label: 'Volver a borrador',
     command: 'volver a borrador',
@@ -92,7 +106,18 @@ const WRITTEN: Record<DecideId, Written> = {
   'reply-comment': { label: 'Publicar', command: 'responder', help: 'Las respuestas salen a tu nombre.' },
 };
 
-const ORDER: DecideId[] = ['approve', 'request-changes', 'merge', 'close-pr', 'to-draft', 'to-ready', 'edit-pr', 'resolve-thread', 'reply-comment'];
+const ORDER: DecideId[] = [
+  'approve',
+  'request-changes',
+  'merge',
+  'close-pr',
+  'ask-again',
+  'to-draft',
+  'to-ready',
+  'edit-pr',
+  'resolve-thread',
+  'reply-comment',
+];
 
 // Approving asks ronin for the merge too, but for one that can't be merged.
 function helpOf(id: DecideId, pr: Discussion): string {

@@ -200,6 +200,7 @@ describe('GithubCode: la conversación de un pull request', () => {
         { id: 42, body: '', state: 'PENDING', commit_id: 'a'.repeat(40), html_url: 'u42', user: { id: 501, login: 'ana' } },
       ],
     });
+    gh.on(`GET ${PULLS}/7/requested_reviewers`, { body: { users: [{ id: 502, login: 'luis' }], teams: [{ name: 'Plataforma' }] } });
     gh.on('graphql ChangeThreads', {
       body: {
         repository: {
@@ -243,6 +244,7 @@ describe('GithubCode: la conversación de un pull request', () => {
     expect(discussion.reviews).toEqual([
       expect.objectContaining({ ref: expect.objectContaining({ id: 'review:41' }), author: ANA, state: 'changes_requested', commitSha: 'a'.repeat(40) }),
     ]);
+    expect(discussion.requested).toEqual({ people: [{ id: '502', login: 'luis' }], teams: ['Plataforma'] });
     expect(discussion.threads).toEqual([
       expect.objectContaining({
         ref: expect.objectContaining({ kind: 'thread', id: 'thread:PRRT_1' }),

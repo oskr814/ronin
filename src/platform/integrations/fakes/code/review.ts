@@ -65,6 +65,7 @@ export function discussion(fake: FakeCode, change: StoredChange): ChangeDiscussi
       url: r.ref.url ?? '',
     })),
     threads,
+    requested: { people: [], teams: [] },
   };
 }
 

@@ -22,6 +22,8 @@ import type { Action, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { History } from '@apps/dashboard/src/pages/item/components/Runs/History.js';
 import { Transcript } from '@apps/dashboard/src/pages/item/components/Runs/Transcript.js';
 import type { Review } from '@apps/dashboard/src/pages/item/Review.js';
+import { ReviewCard } from '../Doc/ReviewCard.js';
+import { showsReviewCard } from '../Doc/review-card.js';
 import { DocBar } from './DocBar.js';
 import { ClosedLinked, LinkedPrList, LinkedPrTab } from './LinkedPrs.js';
 
@@ -41,6 +43,7 @@ export function Tab({
   fichaKeys,
   cancel,
   pick,
+  headNext,
 }: {
   v: ItemPage;
   files: UseQueryResult<FilesRead>;
@@ -51,6 +54,8 @@ export function Tab({
   // Cancelar la corrida, in Corridas (#1192).
   cancel?: Action;
   pick: (action: Action) => void;
+  // The head has a next step: the page's only filled button.
+  headNext: boolean;
 }) {
   const d = v.detail?.data;
   // A live edit session's changes (#752), or the PR's.
@@ -151,7 +156,12 @@ export function Tab({
   } else
     body = (
       <div className="doc" id="doc" key={cur}>
-        <DocPage item={v.item} d={d} tab={cur === 'issue' ? 'issue' : 'pr'} />
+        <DocPage
+          item={v.item}
+          d={d}
+          tab={cur === 'issue' ? 'issue' : 'pr'}
+          card={showsReviewCard(v) ? <ReviewCard key={d.pr!.number} v={v} headNext={headNext} /> : undefined}
+        />
         {cur === 'issue' && <ClosedLinked item={v.item} linked={d.linked ?? []} />}
       </div>
     );

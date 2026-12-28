@@ -34,11 +34,18 @@ const HEAD: Record<string, Pick<Action, 'label' | 'help'>> = {
   'request-changes': { label: 'Pedir cambios', help: 'No se puede mergear hasta que lo apruebes o se descarte tu revisión.' },
   merge: { label: 'Mergear', help: 'Se mergea ahora, a tu nombre.' },
   'close-pr': { label: 'Cerrar', help: 'Se cierra sin mergear.' },
+  'ask-again': { label: 'Volver a pedir review', help: 'Se le avisa a quien pidió cambios que ya puede revisar de nuevo.' },
   'to-draft': { label: 'Volver a borrador', help: 'Deja de estar listo para review.' },
   'to-ready': { label: 'Pasar a listo para review', help: 'Deja de ser un borrador.' },
 };
 
-const PLACE: Partial<Record<Action['id'], Action['place']>> = { merge: 'menu', 'close-pr': 'state', 'to-draft': 'state', 'to-ready': 'state' };
+const PLACE: Partial<Record<Action['id'], Action['place']>> = {
+  merge: 'menu',
+  'close-pr': 'state',
+  'ask-again': 'review',
+  'to-draft': 'state',
+  'to-ready': 'state',
+};
 
 export function headAction(id: keyof typeof HEAD & Action['id'], target = 42): Action {
   return { id, ...HEAD[id], command: id, target, preview: '', place: PLACE[id] ?? 'head', confirm: true };

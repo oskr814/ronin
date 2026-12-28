@@ -1076,7 +1076,7 @@ describe('an item’s page', () => {
       { action: 'submit', event: 'APPROVE', text: 'Bien.', commitId: 'abc', fixComments: false, autoMerge: false },
     ]);
     // The PR shows approved at once.
-    await waitFor(() => expect(container.querySelector('.state')?.textContent).toContain('aprobado'));
+    await waitFor(() => expect(container.querySelector('.rv-card')?.textContent).toContain('Aprobado'));
   });
 
   it('says the run going on in the head, which opens it live, and the last one if it failed (#518)', () => {

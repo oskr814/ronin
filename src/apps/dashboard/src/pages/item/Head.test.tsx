@@ -139,7 +139,10 @@ describe("the chips of the head's state", () => {
       { name: 'lint', outcome: 'failed' },
     ];
 
-    show({ item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'] });
+    show({
+      doc: 'files',
+      item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'],
+    });
     fireEvent.click(screen.getByTitle('Checks de #42'));
     const rows = [...screen.getByRole('dialog').querySelectorAll('li')].map((li) => li.textContent);
 
@@ -155,7 +158,10 @@ describe("the chips of the head's state", () => {
       { name: 'raro', outcome: 'failed', url: 'javascript:alert(1)' },
     ];
 
-    show({ item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'] });
+    show({
+      doc: 'files',
+      item: { kind: 'pr', number: 42, pr: { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks } } as ItemRead['item'],
+    });
     fireEvent.click(screen.getByTitle('Checks de #42'));
     const links = [...screen.getByRole('dialog').querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href'), a.getAttribute('target')]);
 
@@ -168,7 +174,7 @@ describe("the chips of the head's state", () => {
     const pr = { number: 42, author: 'ronin-bot', isDraft: false, reviewDecision: '', checks };
 
     // Act
-    const { container } = show({ item: { kind: 'pr', number: 42, pr } as ItemRead['item'], runs: [ended] });
+    const { container } = show({ doc: 'files', item: { kind: 'pr', number: 42, pr } as ItemRead['item'], runs: [ended] });
     const shown = chips(container);
 
     // Assert
@@ -340,7 +346,7 @@ describe('the notices under the head', () => {
     const waiting = { status: 'waiting' as const, note: 'esperando review en #42' };
 
     // Act
-    const { container } = show({ item: waiting });
+    const { container } = show({ doc: 'issue', item: waiting });
     const shown = chips(container);
     const said = container.querySelector('.head .state')!.textContent;
 
@@ -364,7 +370,7 @@ describe('the notices under the head', () => {
     };
 
     // Act
-    const { container } = show({ item: spec as never });
+    const { container } = show({ doc: 'issue', item: spec as never });
     const shown = chips(container);
 
     // Assert
@@ -378,7 +384,7 @@ describe('the notices under the head', () => {
     const pr = doc({ number: 670, state: 'OPEN', reviewDecision: 'APPROVED', autoMerge: true });
 
     // Act
-    const { container } = show({ item: { pr: undefined }, detail: detail({ pr }) });
+    const { container } = show({ doc: 'issue', item: { pr: undefined }, detail: detail({ pr }) });
     const shown = chips(container);
 
     // Assert

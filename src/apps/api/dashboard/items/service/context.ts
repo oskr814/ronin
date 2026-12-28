@@ -16,6 +16,7 @@ import { prFiles, warmPrFiles } from '../files.js';
 import { itemKindOf } from '../issue-doc.js';
 import { repoGithub } from '../github.js';
 import { itemRunKeys } from '../list.js';
+import { withReviewer } from '../reviewers.js';
 import { pageRepo, pendingTrackerIssue } from '../tracker.js';
 import { importStateOf } from './import-state.js';
 import { closedSlice, closedWork } from '../works.js';
@@ -267,7 +268,13 @@ async function autoMergeOn(ctx: { entry: RepoEntry; ref: ItemRef }): Promise<boo
 function approvedIn(pr: Discussion, own: OwnApproval): Discussion {
   if (pr.reviewDecision === 'CHANGES_REQUESTED') return pr;
   const decisions = (pr.decisions ?? []).filter((d) => d.author.toLowerCase() !== own.by.toLowerCase());
-  return { ...pr, reviewDecision: 'APPROVED', decisions: [...decisions, { author: own.by, state: 'APPROVED' }] };
+
+  return {
+    ...pr,
+    reviewDecision: 'APPROVED',
+    decisions: [...decisions, { author: own.by, state: 'APPROVED' }],
+    reviewers: withReviewer(pr.reviewers, own.by, 'approved'),
+  };
 }
 
 // How ronin's internal review stands on the head of the item's PR: failed

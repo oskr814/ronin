@@ -13,6 +13,7 @@ import { loadItemDoc, saveItemDoc } from './doc-store.js';
 import { detailDiff, reconcileMs, sayMissed } from './reconcile.js';
 import type { Discussion, RepoGithub, ItemRef, GithubItemRef, WorkItemRef, ItemDetail, IssueView, SliceIssue, WorkSlice } from './types.js';
 import { readPrDoc } from './pr-doc.js';
+import { withReviewer } from './reviewers.js';
 import { assigneeOf } from './tracker-changes.js';
 import { readIssueDoc } from './issue-doc.js';
 import { roninBranchOf } from '@platform/git/ronin-branch.js';
@@ -283,7 +284,9 @@ export function addReviewDecision(pr: Discussion, author: string, state: 'APPROV
   const others = (pr.decisions ?? []).filter((d) => !sameLogin(d.author, author));
   const reviewDecision = others.some((d) => d.state === 'CHANGES_REQUESTED') ? 'CHANGES_REQUESTED' : state;
 
-  return { ...pr, reviewDecision, decisions: [...others, { author, state }] };
+  const reviewers = withReviewer(pr.reviewers, author, state === 'APPROVED' ? 'approved' : 'changes');
+
+  return { ...pr, reviewDecision, decisions: [...others, { author, state }], reviewers };
 }
 
 // A comment just posted from the dashboard, on the pages that show `number`:

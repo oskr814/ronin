@@ -71,6 +71,7 @@ export function listedAs(decision: unknown): DecideId | null {
   if (decision === 'merge') return 'merge';
   if (decision === 'close') return 'close-pr';
   if (decision === 'approve') return 'approve';
+  if (decision === 'ask-again') return 'ask-again';
   if (decision === 'draft') return 'to-draft';
   if (decision === 'ready') return 'to-ready';
 
@@ -82,6 +83,7 @@ function shownDecision(given: Record<string, unknown>, { prNumber, issueNumber }
   const pr = (as: NonNullable<Shown['pr']>['as']) => ({ by, pr: { number: prNumber, as } });
   if (given.decision === 'merge') return pr('merged');
   if (given.decision === 'approve') return pr('approved');
+  if (given.decision === 'ask-again') return pr('asked-again');
   if (given.decision === 'draft' || given.decision === 'ready') return pr(given.decision);
   if (given.decision !== 'close') return null;
 

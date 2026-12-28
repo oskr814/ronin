@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { type ItemDetail, type SnapshotItem, useSession, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { pendingOn } from '@apps/dashboard/src/shell/pending.js';
@@ -69,13 +70,14 @@ function WorkPage({ item, d }: { item: SnapshotItem; d: ItemDetail }) {
 // The issue's or the PR's tab: the other one's link when it's not the
 // item itself, its body and its conversation.
 // Nothing to show (#1001): an issue the tab no longer has, or a change not read.
-export function DocPage({ item, d, tab }: { item: SnapshotItem; d: ItemDetail; tab: 'issue' | 'pr' }) {
+// `card`: a PR's review, instead of its line; the head has who opened it and its branches.
+export function DocPage({ item, d, tab, card }: { item: SnapshotItem; d: ItemDetail; tab: 'issue' | 'pr'; card?: ReactNode }) {
   if (tab === 'issue' && !d.issue && d.work) return <WorkPage item={item} d={d} />;
 
   const doc = tab === 'issue' ? d.issue : d.pr;
   if (!doc) return <NoDoc item={item} tab={tab} />;
 
-  return <DiscussionPage item={item} d={d} doc={doc} tab={tab} />;
+  return <DiscussionPage item={item} d={d} doc={doc} tab={tab} card={card} />;
 }
 
 function NoDoc({ item, tab }: { item: SnapshotItem; tab: 'issue' | 'pr' }) {
@@ -94,11 +96,13 @@ function DiscussionPage({
   d,
   doc,
   tab,
+  card,
 }: {
   item: SnapshotItem;
   d: ItemDetail;
   doc: NonNullable<ItemDetail['issue'] | ItemDetail['pr']>;
   tab: 'issue' | 'pr';
+  card?: ReactNode;
 }) {
   const session = useSession();
   const w = useWords()(item.repo);
@@ -120,9 +124,13 @@ function DiscussionPage({
           </a>
         )}
         <div className="meta">
-          <Avatar login={doc.author} />
-          <b>{doc.author}</b>
-          <span>{when(doc.createdAt)}</span>
+          {!card && (
+            <>
+              <Avatar login={doc.author} />
+              <b>{doc.author}</b>
+              <span>{when(doc.createdAt)}</span>
+            </>
+          )}
           {/* Its own tab's link, where the head's chip was: the other's has it in its title. */}
           {!other && (
             <a className="m" href={doc.url} target="_blank" rel="noopener">
@@ -130,7 +138,7 @@ function DiscussionPage({
             </a>
           )}
         </div>
-        {tab === 'pr' && <PrState doc={doc} />}
+        {tab === 'pr' && (card ?? <PrState doc={doc} />)}
         {tab === 'pr' && sameLogin(doc.author, d.ronin) ? (
           <PrBody body={doc.body} repo={item.repo} />
         ) : (

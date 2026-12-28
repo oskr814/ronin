@@ -135,9 +135,11 @@ export function describeChangeReview({ h, open }: CodeContext): void {
 
     await code().requestReview!(ref, [login], null);
     const waiting = await code().requestReview!(ref, [login], null);
+    const { requested } = await code().discussion(ref);
     await code().closeChange(ref, null);
 
     expect(waiting).toEqual([login]);
+    expect(requested.people.map((p) => p.login)).toEqual([login]);
     await expectIntegrationError(code().requestReview!(ref, [login], null), 'conflict');
   });
 
