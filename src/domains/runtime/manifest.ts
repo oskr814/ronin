@@ -3,6 +3,7 @@ import { host } from '@platform/host/host.js';
 import { config } from '@platform/config/config.js';
 import { currentRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { parseAgentBlock } from '@platform/agents/agent-setup/manifest.js';
+import { checkOrder } from './step-order.js';
 import type { AppDefinition, AppSnapshot, AppStep, LoginStep, Viewport, TemplateContext } from './types.js';
 
 // The app manifest: how to bring each of a product repo's apps up in a
@@ -109,21 +110,25 @@ function optGlobs(value: unknown, where: string): string[] | undefined {
   return value.map((g, i) => str(g, `${where}[${i}]`));
 }
 
-// Only set when the manifest has it, so a step without it compares equal to
-// one written before rerunOn existed.
-function withRerunOn<T extends AppStep>(step: T, raw: Record<string, unknown>, where: string): T {
+// `rerunOn` and `after`, only set when the manifest has them, so a step
+// without them compares equal to one written before they existed.
+function withOrder<T extends AppStep>(step: T, raw: Record<string, unknown>, where: string): T {
   const rerunOn = optGlobs(raw.rerunOn, `${where}.rerunOn`);
-  return rerunOn ? { ...step, rerunOn } : step;
+  // An empty `after` waits for nothing.
+  if (raw.after !== undefined && !Array.isArray(raw.after)) throw new Error(`${where}.after debe ser una lista de nombres de pasos`);
+  const after = raw.after?.map((name: unknown, i: number) => str(name, `${where}.after[${i}]`));
+
+  return { ...step, ...(rerunOn ? { rerunOn } : {}), ...(after ? { after } : {}) };
 }
 
 function parseStep(raw: unknown, where: string): AppStep {
   if (!isObject(raw)) throw new Error(`${where} no es un objeto`);
   if ('compose' in raw) {
     if (raw.compose !== 'up') throw new Error(`${where}.compose solo admite "up"`);
-    return withRerunOn({ compose: 'up' }, raw, where);
+    return withOrder({ compose: 'up' }, raw, where);
   }
   if ('run' in raw) {
-    return withRerunOn(
+    return withOrder(
       {
         run: str(raw.run, `${where}.run`),
         name: optStr(raw.name, `${where}.name`),
@@ -136,7 +141,7 @@ function parseStep(raw: unknown, where: string): AppStep {
     );
   }
   if ('start' in raw) {
-    return withRerunOn(
+    return withOrder(
       {
         start: str(raw.start, `${where}.start`),
         name: str(raw.name, `${where}.name`),
@@ -148,7 +153,7 @@ function parseStep(raw: unknown, where: string): AppStep {
     );
   }
   if ('wait' in raw) {
-    return withRerunOn(
+    return withOrder(
       {
         wait: str(raw.wait, `${where}.wait`),
         name: optStr(raw.name, `${where}.name`),
@@ -262,6 +267,7 @@ function parseApp(raw: unknown, where: string): AppDefinition {
   }
 
   const snapshot = raw.snapshot === undefined ? undefined : parseSnapshot(raw.snapshot, steps, `${where}.snapshot`);
+  checkOrder(steps, snapshot, where);
 
   const viewports = isObject(raw.viewports) ? raw.viewports : {};
   return {

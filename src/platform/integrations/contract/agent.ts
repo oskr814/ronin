@@ -23,6 +23,8 @@ export type AgentStep = { kind: 'text'; text: string } | { kind: 'tool'; name: s
 // A run's totals, as the agent tells them while it runs.
 export interface AgentStats {
   sessionId?: string;
+  // The model it really runs with, by its name and version, when the agent says it.
+  model?: string;
   numTurns?: number;
   inputTokens?: number;
   outputTokens?: number;

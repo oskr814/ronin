@@ -1,4 +1,5 @@
 import type { AppStep, StepTiming } from '@domains/runtime/types.js';
+import { waitsFor } from '@domains/runtime/step-order.js';
 import { stepLabel } from './steps.js';
 
 // How long each step of a run of the app took (AppSession.steps): what a
@@ -38,32 +39,48 @@ export async function timeStep(step: string, run: () => Promise<void | 'skipped'
   timings.push({ step, ms: now() - started, outcome: done === 'skipped' ? 'skipped' : 'ran' });
 }
 
-// Runs `toRun`, in the manifest's order, and times each: the rest of
-// `all` are `skipped`, and so is every step after one that fails. A step
-// to run that isn't in `all` goes after it.
+// Runs `toRun`, each once the ones it waits for are done (step-order.ts),
+// and times them, told in the manifest's order. The rest of `all` are
+// `skipped`, and so is every step not started when one fails: the ones going
+// on end first, so nothing still runs when the app is taken down, and
+// `signal` tells the waits not to wait any more. A step to run that isn't in
+// `all` goes after it.
 export async function timeSteps(
   all: AppStep[],
   toRun: AppStep[],
-  run: (step: AppStep) => Promise<void | 'skipped'>,
+  run: (step: AppStep, signal: AbortSignal) => Promise<void | 'skipped'>,
   now: () => number = Date.now,
 ): Promise<StepTiming[]> {
-  const timings: StepTiming[] = [];
   const order = [...all, ...toRun.filter((step) => !all.includes(step))];
+  const waits = waitsFor(order);
+  const stop = new AbortController();
+  const timings: StepTiming[] = order.map((step) => ({ step: stepLabel(step), ms: 0, outcome: 'skipped' }));
   let failure: { error: unknown } | null = null;
-  for (const step of order) {
-    if (failure || !toRun.includes(step)) {
-      timings.push({ step: stepLabel(step), ms: 0, outcome: 'skipped' });
-      continue;
-    }
 
-    try {
-      await timeStep(stepLabel(step), () => run(step), timings, now);
-    } catch (error) {
-      failure = { error };
-    }
+  const ended: Array<Promise<void>> = [];
+  for (const [i, step] of order.entries()) {
+    const one = async () => {
+      await Promise.all(waits[i]!.map((j) => ended[j]));
+      if (failure || !toRun.includes(step)) return;
+
+      const own: StepTiming[] = [];
+      try {
+        await timeStep(stepLabel(step), () => run(step, stop.signal), own, now);
+      } catch (error) {
+        // Cut short by the one that failed: it didn't.
+        if (stop.signal.aborted && error === stop.signal.reason) return;
+
+        failure ??= { error };
+        stop.abort();
+      }
+      timings[i] = own[0]!;
+    };
+    ended.push(one());
   }
+  await Promise.all(ended);
 
-  if (failure) throw withStepTimings(failure.error, timings);
+  const failed = failure as { error: unknown } | null;
+  if (failed) throw withStepTimings(failed.error, timings);
 
   return timings;
 }

@@ -276,6 +276,19 @@ describe('runAgentTask — preview-seed-catalog', () => {
     expect(prompt).toContain('Admin: admin@x.com / password');
     expect(prompt).toContain(`el YAML del catálogo: ${task.outputPath}`);
   });
+
+  it('on a copy of the data, says the app is not running and reads the commit in its own clone (#1566)', async () => {
+    const { baseUrl: _baseUrl, services: _services, ...rest } = task;
+
+    const { prompt, checkout, maxDurationMs } = await buildTask({ ...rest, apart: { services: ['db'], clone: { sha: 'abc1234', dir: '/tmp/clone' } } });
+
+    expect(checkout).toEqual({ kind: 'untrusted-pr-head', prNumber: 818, sha: 'abc1234', dir: '/tmp/clone' });
+    expect(maxDurationMs).toBe(30 * 60_000);
+    expect(prompt).toContain('no corre: tienes su código');
+    expect(prompt).toContain('La copia de los datos: db');
+    expect(prompt).toContain('Admin: admin@x.com / password');
+    expect(prompt).not.toContain('Cómo corre la app');
+  });
 });
 
 describe('runAgentTask — preview-data-delta', () => {

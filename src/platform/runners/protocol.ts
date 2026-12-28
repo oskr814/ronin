@@ -224,6 +224,7 @@ const stepSchema = z.discriminatedUnion('kind', [
 ]);
 const statsSchema = z.object({
   sessionId: z.string().max(200).optional(),
+  model: z.string().max(200).optional(),
   numTurns: count,
   inputTokens: count,
   outputTokens: count,

@@ -5,8 +5,9 @@ import { host } from '@platform/host/host.js';
 import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains/runtime/manifest.js';
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
+import { runsTogether } from '@domains/runtime/step-order.js';
 import { removeImages } from './images.js';
-import { appEnv, appProjectName, onlyServices, rewriteComposeConfig, withServiceEnv } from './env.js';
+import { appEnv, appProjectName, onlyServices, quickHealth, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
 import { appSnapshot } from './snapshot.js';
 import { reservePorts, runStep, stepLabel, waitForUrl } from './steps.js';
@@ -22,7 +23,8 @@ async function writeCompose(dir: string, app: AppDefinition, state: AppState, na
   const { stdout } = await host().exec('docker', args, { cwd: dir, env: appEnv(markerEnv(names)), maxBuffer: 16 * 1024 * 1024 });
   const resolved = onlyServices(passVars(JSON.parse(stdout), names), app.compose!.services);
   if (state.as) confineCompose(resolved, dir);
-  const { config, ports } = await rewriteComposeConfig(resolved, getFreePort, ctx.ports);
+  // Docker takes it from version 25: ronin's own is, another may not be.
+  const { config, ports } = await rewriteComposeConfig(process.env.DOCKER_HOST ? quickHealth(resolved) : resolved, getFreePort, ctx.ports);
   ctx.ports = ports;
   const env = await serviceEnv(app, names, ctx, options);
 
@@ -85,10 +87,20 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
 
     // A preview's data, from the copy of an earlier one (snapshot.ts).
     const snapshot = options.snapshotCommit && !hasVars(options.vars) ? appSnapshot(app, { appName, dir, state, logFile, sha: options.snapshotCommit }) : null;
-    const steps = await timeSteps(app.steps, app.steps, async (step) => {
+    const steps = await timeSteps(app.steps, app.steps, async (step, signal) => {
       if (await snapshot?.before(step)) return 'skipped';
 
-      await runStep(step, { appName, dir, state, ctx, options, logFile, ...(options.vars ? { vars: options.vars } : {}) });
+      await runStep(step, {
+        appName,
+        dir,
+        state,
+        ctx,
+        options,
+        logFile,
+        signal,
+        apart: runsTogether(app.steps),
+        ...(options.vars ? { vars: options.vars } : {}),
+      });
       await snapshot?.after(step);
     });
 
@@ -97,7 +109,9 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
     await timeStep('baseUrl', () => waitForUrl(baseUrl, 120_000), steps);
     await writeState(dir, { ...state, baseUrl, ctx });
     log.info(`aplicación ${appName}: arriba en ${baseUrl}`);
-    return { appName, app, dir, baseUrl, ctx, stateDir, steps };
+    const copy = snapshot?.copy();
+
+    return { appName, app, dir, baseUrl, ctx, stateDir, steps, ...(copy ? { copy } : {}) };
   } catch (error) {
     log.error(`aplicación ${appName}: no levantó, bajando lo que alcanzó a arrancar`, error);
     await appDown(dir);
@@ -120,9 +134,9 @@ export async function appRerun(dir: string, app: AppDefinition, steps: AppStep[]
   await host().fs.writeFile(logFile, '');
   if (app.compose && namesOf(vars).join() !== (state.vars ?? []).join()) await writeCompose(dir, app, state, namesOf(vars), ctx);
   // The steps of the app it doesn't run again are told as skipped.
-  const timings = await timeSteps(app.steps, steps, async (step) => {
+  const timings = await timeSteps(app.steps, steps, async (step, signal) => {
     try {
-      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, ...(vars ? { vars } : {}) });
+      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, signal, apart: runsTogether(app.steps), ...(vars ? { vars } : {}) });
     } catch (error) {
       throw new Error(`falló "${stepLabel(step)}": ${(error as Error).message}`);
     }

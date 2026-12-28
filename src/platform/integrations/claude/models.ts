@@ -1,6 +1,7 @@
 import type { AgentModel } from '../contract/agent.js';
 import { claudeEnv, spawnClaudeStream, type ClaudeStream } from './process.js';
 import { withProbeConfig } from './probe.js';
+import { versionedName } from './model-title.js';
 
 // The models of a Claude account (#1019): the control request `initialize`
 // of a `claude -p` in stream-json answers them, before any turn, so
@@ -34,7 +35,7 @@ export function claudeModelsOf(raw: unknown): AgentModel[] {
       m.supportsEffort === false || !Array.isArray(m.supportedEffortLevels) ? [] : (m.supportedEffortLevels as unknown[]).filter((e) => typeof e === 'string');
     models.push({
       value,
-      name: str(m.displayName) ?? value,
+      name: versionedName(str(m.displayName) ?? value, str(m.resolvedModel)),
       ...(isDefault ? { default: true } : {}),
       ...(older ? { older: true } : {}),
       efforts: efforts as string[],

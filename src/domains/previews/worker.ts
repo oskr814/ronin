@@ -40,6 +40,7 @@ import { createCommand, endStage, finishCommand, noteCommand, startCommand, star
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
+import { runLater } from './preview/later.js';
 import { patchPreview } from './preview/state.js';
 
 const request = workerRequest<PreviewWorkerRequest>();
@@ -274,6 +275,8 @@ async function main(): Promise<void> {
         log.error(`preview pull request #${request.prNumber}: no se pudo cerrar el comando ${command}`, error),
       );
   }
+  // With the preview handed over and its lock free.
+  await withProductRepo(request.repo, runLater);
 }
 
 runWorker('preview-worker', main);

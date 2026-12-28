@@ -10,7 +10,8 @@ import { readPreviewVars } from '@domains/runtime/preview-vars.js';
 import { previewTask } from '../prompts.js';
 import type { AdjustedData, PreviewData, PreviewState } from '../types.js';
 import type { PreviewChange } from './change.js';
-import { describeServices, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff, saveData, withOutputDir } from './data.js';
+import { describeServices, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff, saveData } from './data.js';
+import { withOutputDir } from './output.js';
 import { markPrepared, patchPreview, previewManifestPath, readPreviewOf } from './state.js';
 import { lookAfterData } from './watch.js';
 

@@ -54,10 +54,14 @@ export type PreviewTask =
       appPath: string;
       checkoutDir: string;
       outputPath: string;
-      baseUrl: string;
-      services: string;
+      // The app it runs on, when it's the preview's.
+      baseUrl?: string;
+      services?: string;
       app: RunApp;
       users: Array<{ role: string; username: string; password: string }>;
+      // From a copy of the base data (preview/catalog.ts), with only its
+      // `services` up. `clone`: the commit it's of, in a clone of its own.
+      apart?: { services: string[]; clone?: { sha: string; dir: string } };
     }
   | {
       // Writes, or repairs, how the app comes up: the manifest ronin keeps
@@ -104,9 +108,14 @@ export type PreviewTask =
 // How the agent reaches the running app (#257): no Docker, so the stack goes
 // through app.exec — the skill says how.
 function describeStack(task: { baseUrl: string; services: string; users: Array<{ role: string; username: string; password: string }> }): string {
-  const users = task.users.map((u) => `- ${u.role}: ${u.username} / ${u.password}`).join('\n');
-  return `Cómo corre la app en esta máquina:\n- La app: ${task.baseUrl}\n${task.services}\n- Su stack de docker compose: con \`ronin-act app.exec --service <servicio> --command '<comando>'\`.\n- Los usuarios del seed (rol: usuario / contraseña):\n${users}`;
+  return `Cómo corre la app en esta máquina:\n- La app: ${task.baseUrl}\n${task.services}\n- Su stack de docker compose: con \`ronin-act app.exec --service <servicio> --command '<comando>'\`.\n- ${describeUsers(task.users)}`;
 }
+
+const describeUsers = (users: Array<{ role: string; username: string; password: string }>) =>
+  `Los usuarios del seed (rol: usuario / contraseña):\n${users.map((u) => `- ${u.role}: ${u.username} / ${u.password}`).join('\n')}`;
+
+// Nobody waits for it, but its copy of the data stays up meanwhile.
+const CATALOG_APART_MS = 30 * 60_000;
 
 // A preview task that reaches the stack: sealed, with app.exec as its only
 // action, and app.up for the one that writes the manifest.
@@ -185,11 +194,14 @@ async function buildPreviewTask(task: PreviewTask): Promise<PreparedTask> {
     case 'preview-seed-catalog': {
       return {
         branch: `preview@pr-${task.prNumber}/catalog`,
-        checkout: { kind: 'dir', dir: task.checkoutDir },
+        checkout: task.apart?.clone ? { kind: 'untrusted-pr-head', prNumber: task.prNumber, ...task.apart.clone } : { kind: 'dir', dir: task.checkoutDir },
         ...withStack(dirname(task.outputPath), task.app),
+        ...(task.apart ? { maxDurationMs: CATALOG_APART_MS } : {}),
         prompt: [
-          `Usa la skill ronin:prepare-data, para el catálogo del seed base. Eres ronin, en ${repoUrl()}: la app "${task.appName}" (su código en ${task.appPath}/) corre desde este checkout, recién cargada con el seed base del repo, para la preview del PR #${task.prNumber}.`,
-          describeStack(task),
+          `Usa la skill ronin:prepare-data, para el catálogo del seed base. Eres ronin, en ${repoUrl()}: la app "${task.appName}" (su código en ${task.appPath}/) ${task.apart ? 'no corre: tienes su código en este checkout y una copia aparte de sus datos, recién cargados con el seed base del repo,' : 'corre desde este checkout, recién cargada con el seed base del repo,'} para la preview del PR #${task.prNumber}.`,
+          task.apart
+            ? `La copia de los datos: ${task.apart.services.join(', ')}, con \`ronin-act app.exec --service <servicio> --command '<comando>'\`. No hay API ni pantallas: lo que dependa de ellas, del código.\n${describeUsers(task.users)}`
+            : describeStack({ baseUrl: task.baseUrl ?? '', services: task.services ?? '', users: task.users }),
           `Tu salida, el YAML del catálogo: ${task.outputPath}`,
         ].join('\n\n'),
       };

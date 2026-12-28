@@ -11,7 +11,8 @@ import { RONIN_AUTHOR, saveManifestVersion } from '@domains/runtime/manifest-sto
 import { previewTask } from '../prompts.js';
 import type { PreviewCheck } from '../types.js';
 import type { PreviewProblem } from './check.js';
-import { previewStack, withOutputDir } from './data.js';
+import { previewStack } from './data.js';
+import { withOutputDir } from './output.js';
 import type { DraftStore } from './draft.js';
 import { manifestTries, type TryManifest } from './try-up.js';
 

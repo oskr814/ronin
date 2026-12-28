@@ -22,11 +22,14 @@ export interface EvidenceFile {
 // commit of its PR, only the steps whose globs match a changed file run
 // again — the dev servers pick up the rest on their own (see
 // stepsToRerun).
+//
+// `after`: the steps it waits for, by name (`compose` is the compose one's),
+// instead of every one before it: see step-order.ts.
 export type AppStep =
-  | { compose: 'up'; rerunOn?: string[] }
-  | { run: string; name?: string; cwd?: string; env?: Record<string, string>; timeoutSeconds?: number; rerunOn?: string[] }
-  | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[] }
-  | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[] };
+  | { compose: 'up'; rerunOn?: string[]; after?: string[] }
+  | { run: string; name?: string; cwd?: string; env?: Record<string, string>; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] }
+  | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[]; after?: string[] }
+  | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] };
 
 // A step of the browser login, run with Playwright for each user — see
 // domains/runtime/browser.ts. `{{username}}`/`{{password}}` are filled per user.
@@ -142,6 +145,15 @@ export interface AppSession {
   // and the wait for baseUrl at the end. An app attached from another
   // process (attachApp) has none.
   steps?: StepTiming[];
+  // The copy of its base data (the manifest's `snapshot`), when appUp could tell which.
+  copy?: SnapshotCopy;
+}
+
+// Which copy of an app's base data: its key (app/snapshot.ts), and the image
+// ID of each of its services.
+export interface SnapshotCopy {
+  key: string;
+  images: Record<string, string>;
 }
 
 // One step of a run of the app: its label (stepLabel), how long it took,

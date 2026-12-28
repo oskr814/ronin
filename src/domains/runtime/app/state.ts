@@ -39,8 +39,19 @@ export async function readState(dir: string): Promise<AppState | null> {
   }
 }
 
+// One write at a time, in the order they were asked: steps that run at once
+// (#1566) would mix theirs in the file.
+const writing = new Map<string, Promise<void>>();
+
 export async function writeState(dir: string, state: AppState): Promise<void> {
-  await host().fs.writeFile(join(await stateDirOf(dir), 'state.json'), JSON.stringify(state, null, 2));
+  const text = JSON.stringify(state, null, 2);
+  const mine = (writing.get(dir) ?? Promise.resolve()).catch(() => {}).then(async () => host().fs.writeFile(join(await stateDirOf(dir), 'state.json'), text));
+  writing.set(dir, mine);
+  try {
+    await mine;
+  } finally {
+    if (writing.get(dir) === mine) writing.delete(dir);
+  }
 }
 
 // Once an agent's checkout is gone, its state goes too — never before: with

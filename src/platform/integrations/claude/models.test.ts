@@ -52,6 +52,12 @@ describe('claudeModelsOf', () => {
     ]);
   });
 
+  it('says the version of an alias that claude names without it', () => {
+    const models = claudeModelsOf([{ value: 'opus', resolvedModel: 'claude-opus-5-6', displayName: 'Opus' }]);
+
+    expect(models[0]!.name).toBe('Opus 5.6');
+  });
+
   it("is empty for what isn't a list", () => {
     expect(claudeModelsOf(undefined)).toEqual([]);
     expect(claudeModelsOf({ models: [] })).toEqual([]);
