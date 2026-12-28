@@ -54,7 +54,9 @@ export interface AppDefinition {
   // sets, with the manifest's templates: a compose that pins the API's URL
   // for the browser (`http://localhost:5001`) can't know the port ronin
   // gives it.
-  compose?: { files: string[]; env?: Record<string, Record<string, string>> };
+  //
+  // `services`: the ones it needs, with what they depend on; without it, all.
+  compose?: { files: string[]; services?: string[]; env?: Record<string, Record<string, string>> };
   steps: AppStep[];
   baseUrl: string;
   // Where a logged-in user lands: where the smoke check starts.

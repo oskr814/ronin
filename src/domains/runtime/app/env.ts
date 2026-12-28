@@ -36,13 +36,45 @@ export function appProjectName(appName: string, instance?: string): string {
   return `ronin-app-${slug}`;
 }
 
+// The resolved config with only the services the manifest asks for
+// (`compose.services`, #1565) and what they depend on, as `docker compose up
+// <services>` would. The others aren't in the file ronin runs: they aren't
+// built, started or watched.
+export function onlyServices(config: any, wanted: string[] | undefined): any {
+  if (!wanted) return config;
+
+  const all: Record<string, any> = config.services ?? {};
+  const kept = new Set<string>();
+  const keep = (name: string) => {
+    if (kept.has(name) || !all[name]) return;
+    kept.add(name);
+    needs(all[name]).forEach(keep);
+  };
+  for (const name of wanted) {
+    if (!all[name]) throw new Error(`compose.services: el compose de la aplicación no tiene el servicio "${name}"; tiene: ${Object.keys(all).join(', ')}`);
+    keep(name);
+  }
+
+  return { ...config, services: Object.fromEntries(Object.entries(all).filter(([name]) => kept.has(name))) };
+}
+
+// What a service can't run without. Compose writes its links, volumes_from
+// and shared namespaces among its depends_on; an image built from another
+// service's isn't there.
+function needs(service: any): string[] {
+  const contexts: string[] = Object.values(service.build?.additional_contexts ?? {});
+
+  return [...Object.keys(service.depends_on ?? {}), ...contexts.flatMap((from) => (from.startsWith('service:') ? [from.slice('service:'.length)] : []))];
+}
+
 // The resolved config with the manifest's variables of each service
 // (`compose.env`, rendered) over its own. `$` is escaped: docker would
 // read it as a reference to its environment.
 export function withServiceEnv(config: any, env: Record<string, Record<string, string>>): any {
   const services = { ...config.services };
   for (const [name, values] of Object.entries(env)) {
-    if (!services[name]) throw new Error(`compose.env: el compose de la aplicación no tiene el servicio "${name}"; tiene: ${Object.keys(services).join(', ')}`);
+    if (!services[name])
+      throw new Error(`compose.env: la aplicación no levanta el servicio "${name}" del compose; levanta: ${Object.keys(services).join(', ')}`);
 
     const own = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.replaceAll('$', '$$$$')]));
     services[name] = { ...services[name], environment: { ...services[name].environment, ...own } };
