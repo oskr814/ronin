@@ -48,7 +48,7 @@ const PLACE: Partial<Record<Action['id'], Action['place']>> = {
 };
 
 export function headAction(id: keyof typeof HEAD & Action['id'], target = 42): Action {
-  return { id, ...HEAD[id], command: id, target, preview: '', place: PLACE[id] ?? 'head', confirm: true };
+  return { id, ...HEAD[id], ...(id === 'approve' ? { merges: true } : {}), command: id, target, preview: '', place: PLACE[id] ?? 'head', confirm: true };
 }
 
 // The head's of an open PR, like the server's list for someone who may: a

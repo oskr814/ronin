@@ -128,6 +128,19 @@ describe('runDecision', () => {
     expect(await commentsSent()).toEqual([]);
   });
 
+  it("only approves another person's, without asking for its merge", async () => {
+    // Arrange
+    FILES = { ...FILES, author: 'beto-dev', authorRef: { id: 'u-beto', login: 'beto-dev' } };
+
+    // Act
+    const done = await run({ decision: 'approve' });
+
+    // Assert
+    expect(done).toEqual({ url: expect.any(String) });
+    expect((await reviewsSent()).map((r) => r.state)).toEqual(['approved']);
+    expect(autoMergeDirect).not.toHaveBeenCalled();
+  });
+
   it("sends the pending comments with the approval, and leaves the auto-merge alone when it's on or can't merge", async () => {
     // Arrange
     await leavePending();

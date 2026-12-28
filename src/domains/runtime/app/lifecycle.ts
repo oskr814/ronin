@@ -6,6 +6,7 @@ import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
 import { runsTogether } from '@domains/runtime/step-order.js';
+import { removeImages } from './images.js';
 import { appEnv, appProjectName, onlyServices, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
 import { appSnapshot } from './snapshot.js';
@@ -193,13 +194,13 @@ export async function appDown(dir: string): Promise<void> {
   if (!state) return;
   for (const p of state.processes) await host().stopGroup(p.pid);
   if (state.composeFile && (await host().fs.exists(state.composeFile))) {
-    // An instance's images (a /preview's pr-N, a prototype's) are its own and
-    // go with it (#730); the app's default project keeps its, for the next
-    // run to start from cache.
-    const own = state.instance ? ['--rmi', 'local'] : [];
     await host()
-      .exec('docker', [...composeArgs(state), 'down', '--volumes', '--remove-orphans', ...own], { cwd: dir, env: appEnv() })
+      .exec('docker', [...composeArgs(state), 'down', '--volumes', '--remove-orphans'], { cwd: dir, env: appEnv() })
       .catch((error) => log.error(`appDown: 'docker compose down' falló para ${state.project}`, error));
+    // An instance's images (a /preview's pr-N, a prototype's) are its own and
+    // go with it (#730), but for the last ones (images.ts); the app's default
+    // project keeps its, for the next run to start from cache.
+    if (state.instance) await removeImages(state.project).catch((error) => log.error(`appDown: no se pudieron borrar las imágenes de ${state.project}`, error));
   }
   await host().fs.rm(join(await stateDirOf(dir), 'state.json'), { force: true });
 }

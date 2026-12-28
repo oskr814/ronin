@@ -19,6 +19,7 @@ export {
   crashedServices,
   filledByRonin,
   maskVars,
+  pruneKeptImages,
   pruneSnapshots,
   removeAppCheckout,
   reservedVar,

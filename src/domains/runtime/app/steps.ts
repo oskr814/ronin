@@ -10,6 +10,7 @@ import { namedPortsIn, publicizeTemplate, publicPortsIn, renderTemplate, usesCom
 import type { AppStep, TemplateContext, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { stackCommand } from '@domains/runtime/confine.js';
 import { appEnv } from './env.js';
+import { keepImages } from './images.js';
 import { composeArgs, stateDirOf, writeState } from './state.js';
 import { composeVars, hasVars, maskError, stepEnv, type AppVars } from './vars.js';
 
@@ -142,6 +143,7 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
       logFile,
       timeoutMs: 20 * 60_000,
     });
+    await keepImages(state, vars);
   } else if ('run' in step) {
     await reservePorts([step.run, ...Object.values(step.env ?? {})], ctx, options);
     const own = Object.fromEntries(Object.entries(step.env ?? {}).map(([k, v]) => [k, renderTemplate(v, ctx)]));

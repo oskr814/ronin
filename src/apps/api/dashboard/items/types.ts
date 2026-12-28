@@ -124,6 +124,8 @@ export interface ActionView {
   // Delegar on one whose work had ended (#1423): it's taken up again.
   // `onChange`, with the pull request it left open.
   resumes?: { onChange: boolean };
+  // Approving a pull request that also asks for its merge: not on another person's.
+  merges?: boolean;
   // The one that fits what the item is waiting for.
   primary?: boolean;
   // The comment that will be left, shown before it's sent; with text, `…` stands for it.

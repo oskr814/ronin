@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { crashText, elapsed, timingRows, totalOf, type Timings } from './model.js';
+import { crashText, elapsed, slowest, timingRows, totalOf, type Timings } from './model.js';
 
 describe('elapsed', () => {
   it('writes milliseconds, seconds, minutes and hours in words', () => {
@@ -48,6 +48,19 @@ describe('timingRows', () => {
     const totals = [totalOf(timings), totalOf({ ...timings, dataMs: 60_000 }), totalOf({ ...timings, urlMs: undefined })];
 
     expect(totals).toEqual([16_000, 60_000, undefined]);
+  });
+});
+
+describe('slowest', () => {
+  it('names the phase that took the most only past 3 minutes, never one counted from the start (#1566)', () => {
+    const steps = [
+      { step: 'compose', ms: 54_000, outcome: 'ran' as const },
+      { step: 'migrar', ms: 90_000, outcome: 'ran' as const },
+    ];
+
+    const named = [180_000, 200_000].map((dataMs) => slowest({ kind: 'start', at: '', steps, urlMs: 170_000, dataMs })?.label);
+
+    expect(named).toEqual([undefined, 'migrar']);
   });
 });
 
