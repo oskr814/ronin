@@ -72,7 +72,7 @@ Descarga la última versión, cambia los scripts y el compose por los suyos y vu
 
 Lo que guarda:
 
-- **`.env.personal`**, en la carpeta de ronin, que solo lees tú: la contraseña de la base, y la clave que cifra tus credenciales en la base (`RONIN_CONNECTIONS_KEY`). También tu usuario de GitHub. Tus repositorios y la credencial de GitHub, cifrada, están en la base.
+- **`.env.personal`**, en la carpeta de ronin, que solo lees tú: la contraseña de la base, y la clave que cifra tus credenciales en la base (`RONIN_CONNECTIONS_KEY`, que se cambia con [`scripts/rotate-key.sh`](/ronin/referencia/entorno/#cambiar-la-clave-de-las-conexiones)). También tu usuario de GitHub. Tus repositorios y la credencial de GitHub, cifrada, están en la base.
 - **Los volúmenes:** la base, los datos (con `personal.json`: tu usuario y el secreto de la sesión), los clones de tus repositorios y la cuenta de Claude.
 
 Las variables que pueden cambiar al levantarlo: `RONIN_PORT` (el puerto del tablero, `3940`), `RONIN_PREVIEW_PORTS` (los puertos de las previews, `20000-20009`) y, si construyes la imagen, `RONIN_IMAGE_TAG` (su tag: `ronin:personal`). `RONIN_PORT` y `RONIN_PREVIEW_PORTS` se dan una vez (`RONIN_PORT=3941 RONIN_PREVIEW_PORTS=21000-21009 scripts/local.sh`) y quedan en `.env.personal`.
