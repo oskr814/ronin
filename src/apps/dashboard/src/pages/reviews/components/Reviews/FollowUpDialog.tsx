@@ -11,8 +11,8 @@ import { since } from '@ui/time.js';
 // and all of them go together. One that couldn't be sent stays, with why.
 
 const BADGE = {
-  remind: { label: 'Se enviará un recordatorio', d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0' },
-  'ask-again': { label: 'Se volverá a pedir la review', d: 'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4' },
+  remind: { label: 'Enviar un recordatorio', d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0' },
+  'ask-again': { label: 'Volver a pedir la review', d: 'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4' },
 } as const;
 
 const Badge = ({ decision }: { decision: FollowUp['decision'] }) => (

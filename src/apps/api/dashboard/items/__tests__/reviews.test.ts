@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
-import { prReviewOf, reviewAfter, reviewsOf } from '../reviews.js';
+import { prReviewOf, reviewAfter, reviewAskedAgain, reviewSent, reviewsOf } from '../reviews.js';
 import { withSince } from '../reviewers.js';
 import type { OpenPr, PrReview, Reviewer } from '../types.js';
 
@@ -101,6 +101,36 @@ describe('commits since a review', () => {
 
     expect(asked('viejo')).toMatchObject({ again: true, moved: true });
     expect(asked('nuevo')?.moved).toBeUndefined();
+  });
+});
+
+describe('what was just done, before it is read again', () => {
+  const changes: PrReview['said'] = [{ name: 'luis', state: 'changes', at: ago(1), sha: 'a' }];
+
+  it('waits for whoever was asked again, once', () => {
+    const { review } = pr(1, { said: changes });
+
+    const once = reviewAskedAgain(review!, 'ana', ago(0));
+    const twice = reviewAskedAgain(once, 'ana', ago(0));
+
+    expect(once.asked).toEqual([{ name: 'luis', at: ago(0) }]);
+    expect(twice.asked).toHaveLength(1);
+    expect(read([pr(1, once, { author: 'ana' })]).own[0]).toMatchObject({ state: 'waiting', who: ['luis'] });
+  });
+
+  it('takes a review off who sent it', () => {
+    const { review } = pr(1, {
+      asked: [
+        { name: 'ana', at: ago(2) },
+        { name: null, at: null },
+      ],
+    });
+
+    const sent = reviewSent(review!, 'Ana', 'approved', ago(0), 'b');
+
+    expect(sent.asked).toEqual([{ name: null, at: null }]);
+    expect(sent.said).toEqual([{ name: 'Ana', state: 'approved', at: ago(0), sha: 'b' }]);
+    expect(read([pr(1, sent)]).asked).toEqual([]);
   });
 });
 

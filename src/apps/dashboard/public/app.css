@@ -7210,6 +7210,7 @@ button.brow:hover {
 }
 .rr-most .av {
   vertical-align: middle;
+  margin-right: var(--s-1);
 }
 .rw .card,
 .rr-card {

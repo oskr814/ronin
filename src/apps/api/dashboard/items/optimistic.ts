@@ -3,7 +3,8 @@ import { publishQuietly } from '@platform/events/bus.js';
 import { addReviewDecision, patchDetails } from './detail.js';
 import { patchGithub } from './github.js';
 import { askedAgain } from './reviewers.js';
-import type { Discussion } from './types.js';
+import { reviewAskedAgain, reviewSent } from './reviews.js';
+import type { Discussion, OpenPr, PrReview } from './types.js';
 
 // What a person does from the dashboard is shown before the integration
 // answers (#1293): what's kept of the repository and of the item's pages
@@ -37,15 +38,26 @@ function show(repo: string, { pr, issue, by }: Shown): () => void {
     undo.push(patchDetails(repo, pr.number, (d) => (d.pr?.number === pr.number ? { ...d, pr: shownPr(d.pr, pr.as, by) } : d)));
     undo.push(
       patchGithub(repo, (gh) => {
+        const at = new Date().toISOString();
+        const reviewed = (p: OpenPr, change: (review: PrReview) => PrReview): OpenPr => (p.review ? { ...p, review: change(p.review) } : p);
         // The integration's verdict stays until they review it again.
-        if (pr.as === 'asked-again') return gh;
+        if (pr.as === 'asked-again')
+          return { ...gh, prs: gh.prs.map((p) => (p.number === pr.number ? reviewed(p, (review) => reviewAskedAgain(review, by, at)) : p)) };
         if (pr.as === 'draft' || pr.as === 'ready') {
           const isDraft = pr.as === 'draft';
           return { ...gh, prs: gh.prs.map((p) => (p.number === pr.number ? { ...p, isDraft } : p)) };
         }
         if (pr.as !== 'merged' && pr.as !== 'closed') {
           const reviewDecision = REVIEWED[pr.as];
-          return { ...gh, prs: gh.prs.map((p) => (p.number === pr.number ? { ...p, reviewDecision, staleApproval: false } : p)) };
+          const state = pr.as === 'approved' ? 'approved' : 'changes';
+          return {
+            ...gh,
+            prs: gh.prs.map((p) =>
+              p.number === pr.number
+                ? { ...reviewed(p, (review) => reviewSent(review, by, state, at, p.headRefOid)), reviewDecision, staleApproval: false }
+                : p,
+            ),
+          };
         }
         return { ...gh, prs: gh.prs.filter((p) => p.number !== pr.number), closed: { ...gh.closed, [pr.number]: pr.as } };
       }),

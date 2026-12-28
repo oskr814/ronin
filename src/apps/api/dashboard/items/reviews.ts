@@ -38,6 +38,23 @@ export function reviewAfter(listed: PrReview, change: Said): PrReview {
   return { createdAt: listed.createdAt, files: change.changedFiles, asked: listed.asked.filter((ask) => !answered(ask)), said };
 }
 
+// Asked again whoever asked for changes, before it's read again (optimistic.ts).
+export function reviewAskedAgain(review: PrReview, by: string, at: string): PrReview {
+  const waits = (name: string) => review.asked.some((a) => a.name !== null && sameLogin(a.name, name));
+  const again = review.said.filter((s) => s.state === 'changes' && !sameLogin(s.name, by) && !waits(s.name));
+
+  return { ...review, asked: [...review.asked, ...again.map((s) => ({ name: s.name, at }))] };
+}
+
+// Someone's review just sent, before it's read again.
+export function reviewSent(review: PrReview, by: string, state: 'approved' | 'changes', at: string, sha?: string): PrReview {
+  return {
+    ...review,
+    asked: review.asked.filter((a) => a.name === null || !sameLogin(a.name, by)),
+    said: [...review.said.filter((s) => !sameLogin(s.name, by)), { name: by, state, at, ...(sha ? { sha } : {}) }],
+  };
+}
+
 interface Row {
   // The dashboard's id of the pull request.
   id: string;
