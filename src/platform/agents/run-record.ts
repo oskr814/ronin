@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { log, redact } from '../logger.js';
 import { localDay, logsDir } from './run-files.js';
 import { getDb } from '../db/db.js';
-import { runEnded, runStarted } from './runs-store.js';
+import { runEnded, runModelSaid, runStarted } from './runs-store.js';
 
 // One file per agent run, logs/runs/<day>/<runId>.jsonl: what the dashboard
 // shows as a run's transcript, and how it knows what's running right now
@@ -58,6 +58,8 @@ export type RunStep = { kind: 'text'; text: string } | { kind: 'tool'; name: str
 // From the run's final `result` event.
 export interface RunResult {
   sessionId?: string;
+  // The model it really runs with, by its name and version, when the agent says it.
+  model?: string;
   numTurns?: number;
   inputTokens?: number;
   outputTokens?: number;
@@ -164,7 +166,15 @@ export class RunRecord implements RunSink {
   }
 
   result(result: RunResult): void {
+    const { model } = result;
+    const said = model !== undefined && model !== this.stats.model;
     this.stats = { ...this.stats, ...result };
+    if (!said) return;
+
+    // Not only at the end: the dashboard says it while the run goes on.
+    this.indexed = this.indexed
+      .then(() => runModelSaid(getDb(), this.runId, model))
+      .catch((error) => log.error(`no se pudo indexar el modelo de la corrida ${this.runId}`, error));
   }
 
   async end(outcome: RunOutcome, error?: unknown, now = new Date()): Promise<void> {

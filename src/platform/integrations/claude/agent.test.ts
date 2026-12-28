@@ -119,7 +119,7 @@ describe('a run that goes well', () => {
       { kind: 'text', text: 'Reviewing the change.' },
       { kind: 'tool', name: 'Bash', summary: '$ pnpm test' },
     ]);
-    expect(stats).toContainEqual({ sessionId: 'session-7' });
+    expect(stats).toContainEqual({ sessionId: 'session-7', model: 'Opus 5.5' });
     expect(stats).toContainEqual(expect.objectContaining({ inputTokens: 1200, numTurns: 3 }));
   });
 

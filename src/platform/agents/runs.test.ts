@@ -39,6 +39,14 @@ describe('summarizeRun', () => {
     expect(summary).toMatchObject({ state: 'ok', durationMs: 360000, steps: 2, lastStep: '$ pnpm test', sliceTitle: 'Validar stock' });
   });
 
+  it('says the model it ran with over the one asked for', () => {
+    const asked = start('20261016T100000-x-1-aaaa', { model: 'opus' });
+    const end = { type: 'run_end', endedAt: '2026-10-16T10:06:00.000Z', durationMs: 360000, outcome: 'ok' };
+
+    expect(summarizeRun([asked, { ...end, model: 'Opus 5.6' }])?.model).toBe('Opus 5.6');
+    expect(summarizeRun([asked, end])?.model).toBe('opus');
+  });
+
   it('keeps the group a run is a step of, and nothing for one that is not', () => {
     expect(summarizeRun([start('20261016T100000-preview-data-triage-849-aaaa', { group: 'preview:849:t' })])?.group).toBe('preview:849:t');
     expect(summarizeRun([start('20261016T100000-x-1-aaaa')])).not.toHaveProperty('group');
