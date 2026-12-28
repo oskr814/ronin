@@ -29,7 +29,13 @@ export function useReviewers(v: ItemPage, { missing }: { missing: boolean }) {
   const said = (pr.reviewers ?? []).filter((r) => r.state !== 'waiting').map((r) => r.name);
   const loads = reviews?.loads ?? {};
   const knows = choices?.knows ?? [];
-  const suggested = proposed({ knows, reviewing: reviewingIn(reviews, v.item.repo), loads, not: [pr.author, session.me ?? '', ...waiting, ...said] });
+  const suggested = proposed({
+    knows,
+    reviewing: reviewingIn(reviews, v.item.repo),
+    team: choices?.team,
+    loads,
+    not: [pr.author, session.me ?? '', ...waiting, ...said],
+  });
   const names = [...waiting, ...suggested, ...added.filter((name) => !has([...waiting, ...suggested], name))];
   const start = waiting.length ? waiting : firstChoice(knows, suggested, loads);
   const chosen = names.filter((name) => pressed[name] ?? has(start, name));
