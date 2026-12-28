@@ -232,7 +232,10 @@ export function togglePin(id: string) {
 // (select); known here first, it doesn't. The one moving the issue brings
 // the issue's facts of it (checks, review), which the snapshot has.
 export function openSlice(issue: Item, prNumber: number | null) {
-  if (prNumber === null) return select(issue.id);
+  return select(prNumber === null ? issue.id : knowSlicePr(issue, prNumber));
+}
+
+function knowSlicePr(issue: Item, prNumber: number): string {
   const id = `${issue.repo}#${prNumber}`;
   if (!itemById(id))
     S.extra[id] = {
@@ -246,7 +249,8 @@ export function openSlice(issue: Item, prNumber: number | null) {
       listed: false,
       ...(issue.pr?.number === prNumber ? { pr: issue.pr } : {}),
     } as unknown as Item;
-  return select(id);
+
+  return id;
 }
 
 // A slice planned with its detail (#1002) opens its issue in the tracker:
@@ -254,21 +258,39 @@ export function openSlice(issue: Item, prNumber: number | null) {
 // before opens its PR, as it did.
 export function openSliceOf(issue: Item, slice: NonNullable<Item['slices']>[number]) {
   if (!slice.issue) return openSlice(issue, slice.prNumber);
-  const id = slice.issue.id;
-  if (!itemById(id)) {
-    knowItem(id, 'issue', issue.repo);
-    const known = S.extra[id];
-    if (known) S.extra[id] = { ...known, title: slice.title, url: slice.issue.url } as Item;
-  }
+  const id = knowSliceIssue(issue, slice.title, slice.issue);
   // On its issue's tab, its detail, not on its PR's, as an issue with a PR opens.
   S.doc[id] ??= 'issue';
   return select(id);
 }
 
+function knowSliceIssue(issue: Item, title: string, { id, url }: { id: string; url: string }): string {
+  if (!itemById(id)) {
+    knowItem(id, 'issue', issue.repo);
+    const known = S.extra[id];
+    if (known) S.extra[id] = { ...known, title, url } as Item;
+  }
+
+  return id;
+}
+
 // The snapshot's issue whose PR this is, when the PR isn't an item itself.
+// One of a work with several parts is its part's, as its row opens it
+// (openSliceOf): the work's page has no tab for it (#1231).
 function issueOfPr(id: string): string | null {
   const n = /^(.+)#(\d+)$/.exec(id);
   if (!n || itemById(id)) return null;
+
+  for (const work of S.snap?.items ?? []) {
+    const slice = work.repo === n[1] && (work.slices?.length ?? 0) > 1 ? work.slices!.find((s) => s.prNumber === Number(n[2])) : undefined;
+    if (slice?.issue) return knowSliceIssue(work, slice.title, slice.issue);
+    if (slice) {
+      knowSlicePr(work, Number(n[2]));
+
+      return null;
+    }
+  }
+
   const host = S.snap?.items.find((item) => item.repo === n[1] && item.kind === 'issue' && item.pr?.number === Number(n[2]));
   return host?.id ?? null;
 }
