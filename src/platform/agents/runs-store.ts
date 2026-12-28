@@ -45,6 +45,11 @@ export async function runStarted(db: Db, runId: string, context: RunContext, sta
     .execute();
 }
 
+// The model the agent says it runs with, in place of the one asked for (an alias, like opus).
+export async function runModelSaid(db: Db, runId: string, model: string): Promise<void> {
+  await db.updateTable('runs').set({ model }).where('run_id', '=', runId).execute();
+}
+
 // A run as the index has it, with what tells whether its process is still there.
 export interface IndexedRun {
   summary: RunSummary;

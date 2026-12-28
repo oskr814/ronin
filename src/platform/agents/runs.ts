@@ -47,6 +47,8 @@ export function summarizeRun(lines: RunLine[]): RunSummary | null {
   const steps = lines.filter((line) => line.type === 'text' || line.type === 'tool' || line.type === 'tool_error');
   const last = steps.at(-1);
   const pick = <T>(key: string) => start[key] as T | undefined;
+  // The one it said it ran with, over the one asked for.
+  const model = typeof end?.model === 'string' ? end.model : pick<string>('model');
   // The portal request it was about (#132): runs from before it was
   // recorded only say so in their label ("pedido P-2", "pedido P-2 (prototipo)").
   const portalRequest =
@@ -64,7 +66,7 @@ export function summarizeRun(lines: RunLine[]): RunSummary | null {
     ...(pick<number>('meeting') !== undefined ? { meeting: pick<number>('meeting') } : {}),
     ...(pick<number>('sliceIndex') !== undefined ? { sliceIndex: pick<number>('sliceIndex'), sliceTitle: pick<string>('sliceTitle') } : {}),
     ...(pick<string>('group') ? { group: pick<string>('group') } : {}),
-    ...(pick<string>('model') ? { model: pick<string>('model') } : {}),
+    ...(model ? { model } : {}),
     ...(pick<string>('effort') ? { effort: pick<string>('effort') } : {}),
     account: String(start.account ?? ''),
     ...(start.billing === 'api' ? { billing: 'api' as const } : {}),

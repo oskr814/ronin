@@ -15,6 +15,7 @@ import {
 import type { AgentUser } from '@platform/agents/agent-user.js';
 import { sealedAgentEnv } from '@platform/agents/sealed-env.js';
 import type { RunResult, RunSink, RunStep } from '@platform/agents/run-record.js';
+import { claudeModelTitle } from './model-title.js';
 
 // One `claude -p` run, start to end (#501, S3), for the Claude agent (agent.ts).
 // Everything comes in explicit — the command, the account, the environment,
@@ -381,7 +382,9 @@ export function spawnClaude(run: ClaudeProcess): Promise<ClaudeOutcome> {
       } else if (event.type === 'system' && event.subtype === 'init') {
         // Known from the start, not only from the result: a run the quota
         // cuts may never get one.
-        if (typeof event.session_id === 'string') sink?.result({ sessionId: event.session_id });
+        // The model too: --model may have been an alias (opus), and this is its version.
+        const model = typeof event.model === 'string' && event.model ? claudeModelTitle(event.model) : undefined;
+        if (typeof event.session_id === 'string') sink?.result({ sessionId: event.session_id, ...(model ? { model } : {}) });
       } else {
         for (const step of streamSteps(event)) {
           if (step.kind === 'text') lastSaid = step.text;
