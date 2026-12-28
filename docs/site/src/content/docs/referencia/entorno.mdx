@@ -91,7 +91,7 @@ Ver [Cuándo se bloquea](/ronin/referencia/bloqueos/).
 | `WEBHOOK_BURST_DEBOUNCE_MS` | `15000` | Lo mismo para los eventos que llegan en ráfaga (`check_suite`, `workflow_run`). Si llega un comentario sobre el mismo pull request, se lanza con la espera corta. |
 | `SLOW_REQUEST_MS` | `500` | Desde cuántos ms un request de la API queda en el log como lento. |
 | `DASHBOARD_SESSION_SECRET` | — | Firma las sesiones. Cambiarlo las cierra todas. |
-| `RONIN_CONNECTIONS_KEY` | — | Abre las credenciales de las integraciones, guardadas cifradas en la base. La generan `init` y `local.sh`. Sin ella, ronin no toma trabajo; si se pierde, hay que volver a conectar GitHub y Claude. |
+| `RONIN_CONNECTIONS_KEY` | — | Abre las credenciales de las integraciones, guardadas cifradas en la base. La generan `init` y `local.sh`. Sin ella, ronin no toma trabajo; si se pierde, hay que volver a conectar GitHub y Claude. No se edita a mano: ver [Cambiar la clave de las conexiones](#cambiar-la-clave-de-las-conexiones). |
 | `RONIN_REMOTE_RUNS` | — | Con `on`, los [runners](/ronin/operar/runners/#las-corridas-que-recibe) de cada workspace reciben las corridas que pueden ir a otra máquina, con las credenciales de cada una. |
 | `DASHBOARD_URL` | — | Dónde se abre el tablero. En modo personal, `http://ronin.localhost:<SERVER_TAILNET_PORT>`. |
 | `DASHBOARD_LISTEN_HOST` | `127.0.0.1` | Dónde escucha el tablero. En un contenedor cuyo puerto el host publica en su propio `127.0.0.1`, `0.0.0.0`. |
@@ -162,5 +162,21 @@ ronin trabaja en un repositorio cuando su workspace tiene sus tres integraciones
 - **Un agente:** una cuenta de Claude con su token ([Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), en el workspace, **Claude**).
 
 Hasta tenerlas, ronin no toma trabajo en esos repositorios: el log del tick dice qué falta, y el tablero lo avisa arriba de cada página. `pnpm connections` dice qué está conectado. Las credenciales van cifradas en la base, con `RONIN_CONNECTIONS_KEY`.
+
+### Cambiar la clave de las conexiones
+
+Cuando alguien que no debía pudo ver el `.env`, o cada cierto tiempo. En la carpeta de la instalación:
+
+```bash
+scripts/rotate-key.sh
+```
+
+Comprueba primero que la clave actual abre lo guardado. Después detiene ronin (espera a que terminen las corridas en curso), vuelve a cifrar todas las credenciales con una clave nueva y arranca con ella. Nada se vuelve a conectar, y ninguna clave se muestra.
+
+- **Si algo falla o se corta,** corre lo mismo otra vez: retoma donde quedó. El cambio en la base es todo o nada, y la clave nueva espera en el `.env` como `RONIN_CONNECTIONS_KEY_NEXT` hasta que termina.
+- **Haz un respaldo después.** Los de antes llevan la clave vieja en su `.env`: para restaurar uno, usa `--env`.
+- **Si también pudieron copiar la base o un respaldo,** cambiar la clave no alcanza: quien tenga la copia y la clave vieja puede abrir las credenciales de ese momento. Cámbialas además en GitHub, Claude y lo que tengas conectado.
+- **En la misma carpeta con un servidor y un modo personal,** se dice cuál: `--server` o `--personal`.
+- **Sin Docker,** con ronin detenido: agrega al `.env` `RONIN_CONNECTIONS_KEY_NEXT` con lo que da `openssl rand -hex 32`, corre `node --env-file=.env dist/apps/cli/rotate-key.js` y, si terminó bien, deja ese valor en `RONIN_CONNECTIONS_KEY` y borra la otra línea.
 
 Con más de un workspace, cada uno elige sus integraciones: `--workspace <slug>` hace cada comando sobre ese; sin la opción vale el único que hay, y con más de uno hace falta. `pnpm connections next` dice los pasos que le faltan a cada uno. Las conexiones son de la instalación: el mismo GitHub sirve a todos para el código.
