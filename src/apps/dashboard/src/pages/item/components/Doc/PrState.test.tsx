@@ -75,14 +75,14 @@ describe('PrState', () => {
     expect(ended.shown).toHaveLength(2);
   });
 
-  it('says how it ended', () => {
+  it('leaves how it ended to the head', () => {
     // Arrange
-    const merged = doc({ state: 'MERGED' });
+    const merged = doc({ state: 'MERGED', decisions: [{ author: 'beto-dev', state: 'APPROVED' }] as never });
 
     // Act
     const { container } = render(<PrState doc={merged} />);
 
     // Assert
-    expect(chips(container)).toEqual(['mergeado']);
+    expect(chips(container)).toEqual([]);
   });
 });

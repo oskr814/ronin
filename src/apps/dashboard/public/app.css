@@ -2164,6 +2164,11 @@ select,
   color: var(--muted);
   font-weight: 400;
 }
+/* «Pull request #27» and its arrow: whole on the next line, never cut in two. */
+.page .other .m,
+.page .meta a {
+  white-space: nowrap;
+}
 .page .prstate {
   display: flex;
   flex-wrap: wrap;
