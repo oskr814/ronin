@@ -85,6 +85,25 @@ describe('whom their own wait for', () => {
   });
 });
 
+describe('commits since a review', () => {
+  const said = (state: 'changes' | 'commented', sha: string, name = 'luis'): PrReview['said'] => [{ name, state, at: ago(1), sha }];
+
+  it('says whether their own moved since the changes were asked for', () => {
+    const own = (sha: string) => read([pr(1, { said: said('changes', sha) }, { author: 'ana', headRefOid: 'nuevo' })]).own[0];
+
+    expect(own('viejo')).toMatchObject({ state: 'changes', moved: true });
+    expect(own('nuevo')).toMatchObject({ state: 'changes', moved: false });
+  });
+
+  it('says it to who was asked again too', () => {
+    const asked = (sha: string) =>
+      read([pr(1, { asked: [{ name: 'ana', at: ago(0) }], said: said('commented', sha, 'ana') }, { headRefOid: 'nuevo' })]).asked[0];
+
+    expect(asked('viejo')).toMatchObject({ again: true, moved: true });
+    expect(asked('nuevo')?.moved).toBeUndefined();
+  });
+});
+
 describe('an approval of their own', () => {
   const said: PrReview['said'] = [{ name: 'luis', state: 'approved', at: ago(1) }];
   const own = (over: Partial<OpenPr>) => read([pr(1, { said }, { author: 'ana', ...over })]);

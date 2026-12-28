@@ -9,7 +9,7 @@ import { hideTip, tip } from '@apps/dashboard/src/lib/tip.js';
 import { AttentionCard } from './Attention.js';
 import { FirstStepsCard, useFirstSteps } from './FirstSteps.js';
 import { ReposCard } from '@apps/dashboard/src/pages/reviews/components/Reviews/ReposCard.js';
-import { OwnRows } from '@apps/dashboard/src/pages/reviews/components/Reviews/Rows.js';
+import { OwnCard } from '@apps/dashboard/src/pages/reviews/components/Reviews/OwnCard.js';
 import { attention, EVERY_MS, ownReviews } from './model.js';
 
 // Only with a tracker that has cycles: whoever has none doesn't wait for it.
@@ -86,17 +86,7 @@ export function Today() {
       <div className={`hgrid ${cycles.length ? '' : 'one'}`}>
         <div className="rcol">
           <AttentionCard a={a} snap={snap} now={now} />
-          {own.length > 0 && (
-            <div className="card">
-              <h2>
-                Tus {w.change.many}
-                <span className="c">{own.length}</span>
-              </h2>
-              <div className="att">
-                <OwnRows rows={own} now={now} />
-              </div>
-            </div>
-          )}
+          {own.length > 0 && <OwnCard rows={own} now={now} />}
         </div>
         {cycles.length > 0 && (
           <div className="rcol">

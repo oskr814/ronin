@@ -1,10 +1,9 @@
+import type { Icon, Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import type { Doc, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 
 // What the card of a pull request's review says (ReviewCard.tsx).
 
 export type Reviewer = NonNullable<Doc['reviewers']>[number];
-export type Tone = 'ok' | 'warn' | 'crit' | 'idle';
-export type Icon = 'changes' | 'waiting' | 'done' | 'failed' | 'commented' | 'run';
 interface Check {
   outcome: 'passed' | 'pending' | 'failed';
 }

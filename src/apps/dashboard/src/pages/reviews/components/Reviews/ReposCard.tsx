@@ -1,4 +1,5 @@
 import { useCommonWords, useRepoColor, useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
+import { Avatar } from '@apps/dashboard/src/pages/item/model.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
 import { totalOf, type RepoReviews, type Reviews } from '@apps/dashboard/src/pages/reviews/model.js';
 
@@ -83,6 +84,7 @@ function RepoRow({ r, most, busy, words }: { r: RepoReviews; most: number; busy:
       <span className={`rr-most ${r.busiest ? '' : 'none'}`}>
         {r.busiest ? (
           <>
+            <Avatar login={r.busiest.name} />
             {r.busiest.name} <b className={r.busiest.name === busy ? 'busy' : ''}>{r.busiest.count}</b>
           </>
         ) : (

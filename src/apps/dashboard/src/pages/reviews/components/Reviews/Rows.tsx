@@ -2,18 +2,19 @@ import { useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { repoShort } from '@apps/dashboard/src/lib/format.js';
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
-import { Dot } from '@apps/dashboard/src/lib/runs.js';
+import { Mark, type Icon, type Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import { since } from '@ui/time.js';
-import { askedText, OWN, type AskedReview, type OwnReview } from '@apps/dashboard/src/pages/reviews/model.js';
+import { askedText, names, OWN, type AskedReview, type OwnReview } from '@apps/dashboard/src/pages/reviews/model.js';
 
 interface RowProps {
   r: AskedReview | OwnReview;
-  dot: string;
+  icon: Icon;
+  tone: Tone;
   text: string;
   now: number;
 }
 
-function Row({ r, dot, text, now }: RowProps) {
+function Row({ r, icon, tone, text, now }: RowProps) {
   const shell = useShell();
   const words = useWords()(r.repo).change;
   // With several, two can have the same number.
@@ -21,7 +22,7 @@ function Row({ r, dot, text, now }: RowProps) {
 
   return (
     <button className="arow" onClick={() => shell.openItem(r.id)}>
-      <Dot cls={dot} />
+      <Mark icon={icon} tone={tone} />
       <span className="t">{r.title}</span>
       <span className="w">{since(now - Date.parse(r.since))}</span>
       <span className="s">
@@ -35,8 +36,13 @@ function Row({ r, dot, text, now }: RowProps) {
 
 // The reviews asked of the person.
 export const AskedRows = ({ rows, now }: { rows: AskedReview[]; now: number }) =>
-  rows.map((r) => <Row key={r.id} r={r} dot="warn" text={askedText(r)} now={now} />);
+  rows.map((r) => <Row key={r.id} r={r} icon="waiting" tone="warn" text={askedText(r)} now={now} />);
 
-// Their own, with whom each waits for.
-export const OwnRows = ({ rows, now }: { rows: OwnReview[]; now: number }) =>
-  rows.map((r) => <Row key={r.id} r={r} dot={OWN[r.state].dot} text={`· ${OWN[r.state].text(r)}`} now={now} />);
+// Their own, with whom each waits for. `reminded`: the ones a reminder was just sent for.
+export const OwnRows = ({ rows, now, reminded = [] }: { rows: OwnReview[]; now: number; reminded?: string[] }) =>
+  rows.map((r) => {
+    const { icon, tone, text } = OWN[r.state];
+    const said = r.state === 'waiting' && reminded.includes(r.id) ? `recordatorio enviado a ${names(r.who)}` : text(r);
+
+    return <Row key={r.id} r={r} icon={icon} tone={tone} text={`· ${said}`} now={now} />;
+  });
