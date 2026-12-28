@@ -467,4 +467,4 @@ Del 27 oct, revisando el diseño con JIRA en mente:
 - **Un estado movido a mano en el tracker:** si lo que hace por defecto (§6) se puede cambiar por proyecto para que pause el trabajo en vez de revertirse.
 - **JIRA:** Cloud (OAuth 2.0 3LO) y Data Center (token personal) son credenciales distintas para el mismo rol; los comentarios van en ADF, así que el adaptador convierte de markdown; la clave del issue va en la rama y en el título del PR para que JIRA muestre el PR en su panel de desarrollo.
 - **GitLab y Slack:** cada uno cuando haya quien lo use, sobre el mismo contrato.
-- **Los modelos de Codex en Ajustes:** su página (#1019) ya conecta la cuenta (`codex login --device-auth` desde la API), elige el agente por defecto y mide la cuota con `account/rateLimits/read` del app-server. Faltan los modelos de cada nivel, de la lista que da la cuenta (`model/list`).
+- **Los modelos de Codex en Ajustes:** su página (#1019) ya conecta la cuenta (`codex login` desde la API, con un código o sin él), elige el agente por defecto y mide la cuota con `account/rateLimits/read` del app-server. Faltan los modelos de cada nivel, de la lista que da la cuenta (`model/list`).

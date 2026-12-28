@@ -4,11 +4,16 @@ import { client, ok } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { ago } from '@ui/time.js';
 import { Row, Sec } from '@apps/dashboard/src/pages/settings/parts.js';
-import type { CodexAccount, CodexLogin, WorkspaceRow } from '@apps/dashboard/src/pages/settings/model.js';
+import type { CodexAccount, CodexLogin, CodexLoginMethod, WorkspaceRow } from '@apps/dashboard/src/pages/settings/model.js';
 import { LoginRow, useCodexCall, useCodexRead } from './Login.js';
 
 // The section Cuenta of a workspace's Codex (#1019): sign an account in, or
 // use one the installation already has; once there, its state and Quitar.
+
+const HOW: Record<CodexLoginMethod, string> = {
+  code: 'Aparece un código para ingresarlo en el navegador.',
+  browser: 'Para una organización que no permite los códigos: se pega aquí la dirección a la que llega el navegador.',
+};
 
 export function CodexAccountSec({ w, mine, accounts }: { w: WorkspaceRow; mine: CodexAccount | undefined; accounts: CodexAccount[] }) {
   const shell = useShell();
@@ -20,13 +25,14 @@ export function CodexAccountSec({ w, mine, accounts }: { w: WorkspaceRow; mine: 
   // A login of this workspace's account already under way (the page was opened again) goes on.
   const [login, setLogin] = useState<CodexLogin | null>(mine?.login?.step === 'waiting' ? mine.login : null);
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<CodexLoginMethod>('code');
   const slug = w.slug;
   const others = accounts.filter((a) => !a.workspaces.includes(slug) && a.signedIn);
 
   const start = async (account: string) => {
     setBusy(true);
     const state = await call(
-      () => ok(client.api.settings.workspaces[':slug'].codex.login.$post({ param: { slug }, json: { account } })),
+      () => ok(client.api.settings.workspaces[':slug'].codex.login.$post({ param: { slug }, json: { account, method } })),
       'No se pudo iniciar sesión en Codex.',
     );
     setBusy(false);
@@ -54,6 +60,18 @@ export function CodexAccountSec({ w, mine, accounts }: { w: WorkspaceRow; mine: 
 
   if (login) return <Sec title="Cuenta">{<LoginRow login={login} workspace={w.name} onEnd={() => setLogin(null)} />}</Sec>;
 
+  const methodSelect = (
+    <select
+      className="aj-in"
+      aria-label="Cómo iniciar sesión en Codex"
+      data-intcodexmethod
+      value={method}
+      onChange={(e) => setMethod(e.target.value as CodexLoginMethod)}
+    >
+      <option value="code">Con un código</option>
+      <option value="browser">Sin código</option>
+    </select>
+  );
   const removeButton = (
     <button className="btn-s" data-intcodexremove onClick={() => void remove()}>
       Quitar
@@ -67,11 +85,12 @@ export function CodexAccountSec({ w, mine, accounts }: { w: WorkspaceRow; mine: 
           desc={
             <>
               <span className="bad">● Sin sesión</span>
-              {mine.lostAt ? ` desde ${ago(mine.lostAt)}` : ''}: ninguna tarea corre con ella hasta que vuelvas a iniciarla.
+              {mine.lostAt ? ` desde ${ago(mine.lostAt)}` : ''}: ninguna tarea corre con ella hasta que vuelvas a iniciarla. {HOW[method]}
             </>
           }
           ctl={
             <span className="aj-ctl-row">
+              {methodSelect}
               <button className="btn-s primary" data-intcodexlogin disabled={busy} onClick={() => void start(mine.account)}>
                 Iniciar sesión
               </button>
@@ -102,10 +121,11 @@ export function CodexAccountSec({ w, mine, accounts }: { w: WorkspaceRow; mine: 
     <Sec title="Cuenta">
       <Row
         label="Conectar"
-        desc="Con la cuenta de ChatGPT que paga Codex. Aparece un código para ingresarlo en el navegador."
+        desc={`Con la cuenta de ChatGPT que paga Codex. ${HOW[method]}`}
         ctl={
           <span className="aj-ctl-row">
             <input ref={name} className="aj-in mono" defaultValue={slug} spellCheck={false} aria-label="Nombre de la cuenta de Codex" data-intcodexaccount />
+            {methodSelect}
             <button className="btn-s primary" data-intcodexlogin disabled={busy} onClick={() => void start(name.current?.value.trim() ?? '')}>
               Iniciar sesión
             </button>
