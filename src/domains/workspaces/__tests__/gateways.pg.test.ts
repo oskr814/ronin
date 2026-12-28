@@ -10,6 +10,11 @@ vi.mock('../settings.js', async (original) => ({
   record: async (entry: { what: string; from: string; to: string }) => void at.log.push({ what: entry.what, from: entry.from, to: entry.to }),
 }));
 
+// Claude isn't asked about a token here: it refuses only the one that says so.
+vi.mock('@platform/claude/claude-profile.js', async (original) => ({
+  ...(await original<object>()),
+  tokenRefused: async (token: string) => token.includes('vencido'),
+}));
 // An account's models aren't asked when it's connected.
 vi.mock('@platform/workers/worker-launch.js', () => ({ launchWorker: () => undefined }));
 

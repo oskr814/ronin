@@ -31,12 +31,27 @@ export function planFromProfile(profile: unknown): AccountPlan {
   return planFromLogin({ subscriptionType: type, rateLimitTier: org?.rate_limit_tier });
 }
 
-// The account's profile, asked with its token. Throws when it doesn't answer.
-export async function fetchProfilePlan(token: string, fetchImpl: typeof fetch = fetch): Promise<AccountPlan> {
-  const res = await fetchImpl(PROFILE_URL, {
+const askProfile = (token: string, fetchImpl: typeof fetch) =>
+  fetchImpl(PROFILE_URL, {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+
+// Whether Anthropic says that token is nobody's: cut when it was pasted, out
+// of date or made up. Only that (401): any other answer, or none, says
+// nothing about it, and doesn't keep anyone from connecting their account.
+export async function tokenRefused(token: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const res = await askProfile(token, fetchImpl).catch((error: unknown) => {
+    log.error('claude: no se pudo comprobar un token antes de guardarlo', error);
+    return null;
+  });
+
+  return res?.status === 401;
+}
+
+// The account's profile, asked with its token. Throws when it doesn't answer.
+export async function fetchProfilePlan(token: string, fetchImpl: typeof fetch = fetch): Promise<AccountPlan> {
+  const res = await askProfile(token, fetchImpl);
   if (!res.ok) throw new Error(`el perfil de la cuenta respondió ${res.status}`);
 
   return planFromProfile(await res.json());

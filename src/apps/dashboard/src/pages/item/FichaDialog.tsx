@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -235,7 +236,7 @@ export function FichaDialog({ v, asked, close, busy }: { v: ItemView; asked: Fic
           </p>
           <div className="foot-d">
             <span className="kbd-hint">
-              <kbd>Ctrl</kbd> <kbd>Enter</kbd> para enviar
+              <kbd>{MOD}</kbd> <kbd>Enter</kbd> para enviar
             </span>
             <button className={`btn-s ${meta.cls === 'danger' ? 'danger-solid' : 'primary'}`} id="fdlg-yes" disabled={disabled} onClick={() => void send()}>
               {sending ? (asked.action === 'approve' ? 'Finalizando…' : 'Comentando…') : meta.btn}

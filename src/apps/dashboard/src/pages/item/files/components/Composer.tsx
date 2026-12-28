@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useMarkdown, useSession } from '@apps/dashboard/src/shell/hooks.js';
 import { canDo } from '@apps/dashboard/src/shell/state.js';
 import { addChatRef } from '@apps/dashboard/src/lib/chat/refs.js';
@@ -98,7 +99,7 @@ export function Composer({ ctx, file }: { ctx: FilesCtx; file: PrFile | null }) 
           id="fcbox"
           ref={ctx.box}
           rows={4}
-          placeholder={`${c.reply ? 'Respuesta' : 'Comentario'} como ${session.me}.${isTouch() ? '' : ` Ctrl+Enter ${c.edit ? 'lo guarda' : ctx.review ? 'lo suma a tu revisión' : canReview ? 'empieza una revisión' : 'lo envía'}.`}`}
+          placeholder={`${c.reply ? 'Respuesta' : 'Comentario'} como ${session.me}.${isTouch() ? '' : ` ${MOD}+Enter ${c.edit ? 'lo guarda' : ctx.review ? 'lo suma a tu revisión' : canReview ? 'empieza una revisión' : 'lo envía'}.`}`}
           value={c.text}
           onChange={(e) => ctx.setComp({ ...c, text: e.target.value })}
           onKeyDown={(e) => {

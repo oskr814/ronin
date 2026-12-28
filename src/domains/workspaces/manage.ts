@@ -25,6 +25,7 @@ import { log } from '@platform/logger.js';
 import { accountName } from '@platform/claude/claude-usage.js';
 import { notifyChange } from '@platform/events/changes.js';
 import { forgetWorkspaces } from '../access/workspace-scope.js';
+import { mustBeAccepted } from './claude-accounts.js';
 import { workedSlugs } from './first-steps.js';
 import { branchForNewRepo, withoutRemote } from './repo-branch.js';
 import { record, SettingsError } from './settings.js';
@@ -222,6 +223,7 @@ export async function connectWorkspaceClaude(login: string, slug: string, body: 
   requireProgram('claude');
   if (current?.account && (await claudeAccountToken(current.account)))
     throw new SettingsError(`${w.name} ya tiene su cuenta de Claude (${current.account}) con su token: quítala antes de conectar otra`, { status: 409 });
+  await mustBeAccepted(token);
   let account = current?.account ?? null;
   if (!account) {
     account = (await freeInstallationClaude(db)) ?? slug;

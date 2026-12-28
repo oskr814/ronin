@@ -1,3 +1,4 @@
+import { MOD } from '../keys.js';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 // The box under a conversation with ronin (#841), fixed at its foot (#964):
@@ -169,7 +170,7 @@ export function Composer(p: ComposerProps) {
             type="button"
             className="cv-send"
             aria-label={sendLabel}
-            title={`${sendLabel} (${p.sendKey === 'ctrl-enter' ? 'Ctrl Enter' : 'Enter'})`}
+            title={`${sendLabel} (${p.sendKey === 'ctrl-enter' ? `${MOD} Enter` : 'Enter'})`}
             disabled={p.disabled || !p.canSend}
             onClick={send}
           >

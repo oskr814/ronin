@@ -1,3 +1,4 @@
+import { useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '@apps/dashboard/src/api.js';
 import { setTheme, useRepoColor, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
@@ -13,7 +14,7 @@ export function Profile({ d }: { d: Page }) {
   const queryClient = useQueryClient();
   const change = useChange();
   const p = d.perfil;
-  const onePerson = useSnapshot()?.install?.people === 'one';
+  const onePerson = useOnePerson();
   const unchosen = onePerson ? ' Sin elegir, se asigna a la cuenta de la conexión.' : ' Sin elegir, queda sin asignar.';
   const dark = document.documentElement.dataset.theme !== 'light';
   const save = (patch: Record<string, unknown>) =>
@@ -35,7 +36,7 @@ export function Profile({ d }: { d: Page }) {
         />
         <Row
           label="Nombre"
-          desc="Con el que apareces en los correos y en lo que se propone."
+          desc={onePerson ? 'Con el que apareces en lo que se propone.' : 'Con el que apareces en los correos y en lo que se propone.'}
           ctl={
             <input
               className="aj-in"
@@ -48,15 +49,17 @@ export function Profile({ d }: { d: Page }) {
             />
           }
         />
-        <Row
-          label="Correo"
-          desc="Con el que entras y adonde te escribe ronin: lo que eliges en Notificaciones. Lo cambia un administrador, en Usuarios."
-          ctl={
-            <span className="aj-ro" data-ajme="email">
-              {p.email ?? 'Sin correo'}
-            </span>
-          }
-        />
+        {onePerson ? null : (
+          <Row
+            label="Correo"
+            desc="Con el que entras y adonde te escribe ronin: lo que eliges en Notificaciones. Lo cambia un administrador, en Usuarios."
+            ctl={
+              <span className="aj-ro" data-ajme="email">
+                {p.email ?? 'Sin correo'}
+              </span>
+            }
+          />
+        )}
       </Sec>
       <Access />
       <MyAccounts />
@@ -138,6 +141,7 @@ export function Notifications({ d }: { d: Page }) {
   const wordsOf = useWords();
   const queryClient = useQueryClient();
   const change = useChange();
+  const onePerson = useOnePerson();
   const email = d.perfil.email;
   const toggle = (repo: string, event: string, on: boolean) =>
     change(async () => {
@@ -145,6 +149,15 @@ export function Notifications({ d }: { d: Page }) {
       queryClient.setQueryData<Page>(['settings'], (x) => x && { ...x, notificaciones });
       shell.toast('Guardado.');
     });
+  // Its address isn't in the sidebar there, but a link still opens it.
+  if (onePerson)
+    return (
+      <>
+        <h1>Notificaciones</h1>
+        <p className="lead">En el modo personal no hay correo: lo que se bloquea o espera tu decisión está en Hoy.</p>
+      </>
+    );
+
   return (
     <>
       <h1>Notificaciones</h1>
@@ -220,6 +233,7 @@ function MyAccounts() {
     queryFn: async () => ((await ok(client.api.settings['my-accounts'].$get())) as { cuentas: MyAccount[] }).cuentas,
   }).data;
   const github = cuentas?.find((c) => c.integration === 'github') ?? null;
+  const onePerson = useOnePerson();
   const days = github?.expiresAt ? Math.round((Date.parse(github.expiresAt) - Date.now()) / 86_400_000) : null;
   const connect = (el: HTMLInputElement) =>
     change(async () => {
@@ -233,7 +247,14 @@ function MyAccounts() {
     });
   const disconnect = () =>
     change(async () => {
-      if (!confirm('¿Quitar tu cuenta de GitHub? Desde el tablero ya no vas a poder aprobar, mergear ni comentar en GitHub a tu nombre.')) return;
+      if (
+        !confirm(
+          onePerson
+            ? '¿Quitar tu cuenta de GitHub? Se sigue aprobando, mergeando y comentando con el token de tu workspace.'
+            : '¿Quitar tu cuenta de GitHub? Desde el tablero ya no vas a poder aprobar, mergear ni comentar en GitHub a tu nombre.',
+        )
+      )
+        return;
       const { cuentas: next } = (await ok(client.api.settings['my-accounts'].github.remove.$post())) as { cuentas: MyAccount[] };
       queryClient.setQueryData(KEY, next);
       shell.toast('Quitada.');
@@ -248,7 +269,9 @@ function MyAccounts() {
         desc={
           github
             ? `Conectada como ${github.login ?? 'tu cuenta'}${github.scopes ? ` (${github.scopes})` : ''}.${days !== null ? ` El token vence en ${days} días.` : ''}`
-            : 'Sin conectar: desde el tablero no puedes aprobar, mergear ni comentar en GitHub a tu nombre, y ves solo los repositorios que te dio un administrador. Un token tuyo de GitHub, con acceso a los repositorios.'
+            : onePerson
+              ? 'Opcional. Sin conectar, se aprueba, se mergea y se comenta con el token de tu workspace, que ya es de tu cuenta. Con otro token tuyo, sale con ese.'
+              : 'Sin conectar: desde el tablero no puedes aprobar, mergear ni comentar en GitHub a tu nombre, y ves solo los repositorios que te dio un administrador. Un token tuyo de GitHub, con acceso a los repositorios.'
         }
         ctl={
           <span className="aj-acc">

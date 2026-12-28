@@ -1,6 +1,7 @@
+import { ENV_FILE, useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '@apps/dashboard/src/api.js';
-import { useCommonWords, useShell } from '@apps/dashboard/src/shell/hooks.js';
+import { useCommonWords, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { refresh } from '@apps/dashboard/src/shell/state.js';
 import { Fixed, onCommit, Row, Sec, SectionLink, Switch, useChange } from './parts.js';
 import { word, type Page, type Setting, type Value } from './model.js';
@@ -77,44 +78,51 @@ const settingOf = (d: Page) => (key: string) => {
 
 export function General({ d }: { d: Page }) {
   const row = settingOf(d);
+  const onePerson = useOnePerson();
   return (
     <>
       <h1>General</h1>
       <p className="lead">
-        El tablero y el portal de pedidos. Un cambio vale al momento, sin reiniciar, y queda en el <SectionLink to="registro">Registro</SectionLink>.
+        {onePerson ? 'El tablero y cómo se trabaja.' : 'El tablero y el portal de pedidos.'} Un cambio vale al momento, sin reiniciar, y queda en el{' '}
+        <SectionLink to="registro">Registro</SectionLink>.
       </p>
       <Sec title="Tablero">
         <Fixed label="Dirección" value={d.dashboard.url || '—'} env="DASHBOARD_URL" />
         {row('dashboard.sessionDays')}
       </Sec>
-      <Sec
-        title="Portal de pedidos"
-        lead={
-          <>
-            Las cuentas del portal están en <SectionLink to="usuarios">Usuarios</SectionLink>, con el rol Usuario.
-          </>
-        }
-      >
-        <Fixed label="Dirección" value={d.portal.url || '—'} env="PORTAL_URL" />
-        {row('portal.dailyLimit')}
-        {row('portal.atOnceLimit')}
-        {row('portal.priorityDailyLimit')}
-        {row('portal.sessionDays')}
-        {row('portal.remindHours')}
-        {row('portal.expireHours')}
-      </Sec>
+      {onePerson ? null : (
+        <Sec
+          title="Portal de pedidos"
+          lead={
+            <>
+              Las cuentas del portal están en <SectionLink to="usuarios">Usuarios</SectionLink>, con el rol Usuario.
+            </>
+          }
+        >
+          <Fixed label="Dirección" value={d.portal.url || '—'} env="PORTAL_URL" />
+          {row('portal.dailyLimit')}
+          {row('portal.atOnceLimit')}
+          {row('portal.priorityDailyLimit')}
+          {row('portal.sessionDays')}
+          {row('portal.remindHours')}
+          {row('portal.expireHours')}
+        </Sec>
+      )}
       <Sec title="Runner">
         <Fixed label="Runner" value={d.fixed.runnerId} env="RUNNER_ID" />
         <Fixed label="Cuenta de GitHub del agente" value={d.fixed.githubLogin} env="RONIN_GITHUB_LOGIN" />
       </Sec>
-      <Sec title="Tick" lead="Cada tick lee estos valores al empezar: un cambio vale desde el próximo.">
+      <Sec
+        title="Tick"
+        lead="La pasada que revisa los repositorios y toma el trabajo pendiente. Lee estos valores al empezar: un cambio vale desde la próxima."
+      >
         {row('tick.intervalMinutes')}
         {row('tick.concurrency')}
       </Sec>
       <Sec title="Chat">{row('chat.maxLive')}</Sec>
       <Sec title="Experimental" lead="En prueba: puede cambiar o desaparecer en una versión próxima.">
         {row('metrics.enabled')}
-        {row('requests.inDashboard')}
+        {onePerson ? null : row('requests.inDashboard')}
       </Sec>
     </>
   );
@@ -141,11 +149,18 @@ export function Exploration({ d }: { d: Page }) {
 export function Previews({ d }: { d: Page }) {
   const row = settingOf(d);
   const w = useCommonWords();
+  const local = useSnapshot().install?.previews === 'local';
   return (
     <>
       <h1>Previews</h1>
       <p className="lead">
-        <code>/preview</code> en {w.change.a} levanta la aplicación en la tailnet.
+        {local ? (
+          <>Una preview levanta en esta máquina la aplicación de {w.change.a}, para probarla. Se pide desde sus Acciones.</>
+        ) : (
+          <>
+            <code>/preview</code> en {w.change.a} levanta la aplicación en la tailnet.
+          </>
+        )}
       </p>
       <Sec title="Previews">
         {row('preview.prepareData')}
@@ -155,13 +170,17 @@ export function Previews({ d }: { d: Page }) {
         {row('apps.maxUp')}
         <Row
           label="Puertos"
-          desc="Lo único que la política de Tailscale le abre a alguien de afuera: se cambian juntos, por eso no se tocan aquí."
+          desc={
+            local
+              ? 'Los de esta máquina donde se abren, solo para ti.'
+              : 'Lo único que la política de Tailscale le abre a alguien de afuera: se cambian juntos, por eso no se tocan aquí.'
+          }
           ctl={<span className="aj-ro">{d.fixed.previewPortRange}</span>}
           src={
             <>
-              <span className="aj-env">.env</span>
-              <code>PREVIEW_PORT_RANGE</code>
-              <span>· se cambia en el servidor</span>
+              <span className="aj-env">{local ? ENV_FILE.one : ENV_FILE.many}</span>
+              <code>{local ? 'RONIN_PREVIEW_PORTS' : 'PREVIEW_PORT_RANGE'}</code>
+              {local ? null : <span>· se cambia en el servidor</span>}
             </>
           }
         />

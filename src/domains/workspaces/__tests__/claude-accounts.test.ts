@@ -22,6 +22,11 @@ vi.mock('@platform/workers/worker-launch.js', () => ({
     return undefined;
   },
 }));
+// Claude isn't asked about a token here: it refuses only the one that says so.
+vi.mock('@platform/claude/claude-profile.js', async (original) => ({
+  ...(await original<object>()),
+  tokenRefused: async (token: string) => token.includes('vencido'),
+}));
 const usage = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('@platform/claude/claude-usage.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@platform/claude/claude-usage.js')>()),
@@ -171,6 +176,8 @@ describe("an account's token", () => {
       await expect(setAccountToken('jefa', 'contoso', { token }, ENTRIES)).rejects.toThrow(/claude setup-token/);
     }
     await expect(setAccountToken('jefa', 'otra', { token: TOKEN }, ENTRIES)).rejects.toMatchObject({ status: 404 });
+    // One with the right shape that Claude doesn't take.
+    await expect(setAccountToken('jefa', 'contoso', { token: 'sk-ant-oat01-vencido' }, ENTRIES)).rejects.toThrow('Claude no acepta ese token');
 
     expect((await view('contoso')).tokenSet).toBe(false);
     expect(await readSettingsLog()).toEqual([]);

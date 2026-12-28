@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { ApiError } from '@apps/dashboard/src/api.js';
+import { ENV_FILE, useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 
 // The pieces every section of Ajustes is made of, as app.js wrote them (the
@@ -46,14 +47,23 @@ export function Row({
   );
 }
 
-// Where something that isn't edited here is changed: .env, on the server.
-export const Source = ({ name }: { name: string }) => (
-  <>
-    <span className="aj-env">.env</span>
-    <code>{name}</code>
-    <span>· se cambia en el servidor</span>
-  </>
-);
+// What sets each one where scripts/local.sh writes the file: compose.local.yml
+// makes the address of the port, and the rest of whose installation it is.
+const PERSONAL_NAMES: Record<string, string> = { DASHBOARD_URL: 'RONIN_PORT', RUNNER_ID: 'RONIN_OWNER_LOGIN', RONIN_GITHUB_LOGIN: 'RONIN_OWNER_LOGIN' };
+
+// Where something that isn't edited here is changed: .env, on the server, or
+// the personal installation's own file.
+export function Source({ name }: { name: string }) {
+  const onePerson = useOnePerson();
+
+  return (
+    <>
+      <span className="aj-env">{onePerson ? ENV_FILE.one : ENV_FILE.many}</span>
+      <code>{onePerson ? (PERSONAL_NAMES[name] ?? name) : name}</code>
+      <span>· se cambia en {onePerson ? 'esta máquina' : 'el servidor'}</span>
+    </>
+  );
+}
 
 // Something only .env changes: shown, never edited here.
 export const Fixed = ({ label, value, env }: { label: string; value: string; env: string }) => (

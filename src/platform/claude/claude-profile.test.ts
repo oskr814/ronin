@@ -7,7 +7,7 @@ const tokens = vi.hoisted(() => ({ byAccount: new Map<string, string>() }));
 vi.mock('./claude-tokens.js', () => ({ claudeAccountToken: async (account: string) => tokens.byAccount.get(account) ?? null }));
 vi.mock('../logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 
-const { fetchProfilePlan, planFromProfile, profilePlans, readProfilePlan } = await import('./claude-profile.js');
+const { fetchProfilePlan, planFromProfile, profilePlans, readProfilePlan, tokenRefused } = await import('./claude-profile.js');
 
 const profile = (organization_type: string, rate_limit_tier?: string) => ({ account: { uuid: 'x' }, organization: { organization_type, rate_limit_tier } });
 const answering = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
@@ -43,6 +43,18 @@ describe('fetchProfilePlan', () => {
 
   it('throws when it does not answer', async () => {
     await expect(fetchProfilePlan('t', answering(401, {}))).rejects.toThrow(/401/);
+  });
+});
+
+describe('tokenRefused', () => {
+  it('is only what Anthropic says is not a token: any other answer, or none, keeps nobody from connecting', async () => {
+    const down = vi.fn(async () => {
+      throw new Error('sin red');
+    }) as unknown as typeof fetch;
+
+    const said = await Promise.all([answering(401, {}), answering(200, {}), answering(403, {}), answering(500, {}), down].map((f) => tokenRefused('t', f)));
+
+    expect(said).toEqual([true, false, false, false, false]);
   });
 });
 

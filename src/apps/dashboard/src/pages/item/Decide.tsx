@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, client, ok, type ItemCommand } from '@apps/dashboard/src/api.js';
 import { showCommand } from './Commands.js';
@@ -282,7 +283,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
         </label>
       )}
       {err}
-      {footer('Ctrl ↵', 'danger-solid', `Cerrar ${w.change.the}`)}
+      {footer(`${MOD} ↵`, 'danger-solid', `Cerrar ${w.change.the}`)}
     </div>
   );
 }

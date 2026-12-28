@@ -1,3 +1,4 @@
+import { useTokenCommand } from '@apps/dashboard/src/lib/install.js';
 import { useState } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
@@ -28,6 +29,7 @@ export function AddConnection({
   // The connection added, for its levels.
   onAdded: (id: string) => void;
 }) {
+  const tokenCommand = useTokenCommand();
   const shell = useShell();
   const [open, setOpen] = useState(start);
   const [how, setHow] = useState<How>(token ? 'token' : 'gateway');
@@ -118,7 +120,7 @@ export function AddConnection({
               }}
             />
             <small>
-              Sácalo con <code>docker compose exec ronin claude setup-token</code> y pégalo aquí. Dura un año y no se vuelve a mostrar.
+              Sácalo en la terminal con <code>{tokenCommand}</code> y pégalo aquí. Dura un año y no se vuelve a mostrar.
             </small>
           </label>
           {error ? (

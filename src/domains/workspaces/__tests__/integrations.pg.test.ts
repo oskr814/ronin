@@ -31,6 +31,11 @@ vi.mock('../settings.js', async (original) => ({
   ...(await original<object>()),
   record: async (entry: { what: string; from: string; to: string }) => void at.log.push({ what: entry.what, from: entry.from, to: entry.to }),
 }));
+// Claude isn't asked about a token here: it refuses only the one that says so.
+vi.mock('@platform/claude/claude-profile.js', async (original) => ({
+  ...(await original<object>()),
+  tokenRefused: async (token: string) => token.includes('vencido'),
+}));
 vi.mock('@platform/integrations/github/rest.js', () => ({
   githubFetch: async () => {
     at.asked += 1;
@@ -411,6 +416,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Ajustes → Workspaces', () => {
     await addWorkspace('ana-dev', { name: 'Contoso', slug: 'contoso' });
     const TOKEN = 'sk-ant-oat01-de-contoso';
 
+    const expired = await connectWorkspaceClaude('ana-dev', 'contoso', { token: 'sk-ant-oat01-vencido' }).catch((error: Error) => error.message);
+    const kept = await db.selectFrom('connections').select('id').where('integration', '=', 'claude').execute();
     await connectWorkspaceClaude('ana-dev', 'contoso', { token: TOKEN });
     const refused = await connectWorkspaceClaude('ana-dev', 'contoso', { token: 'sk-ant-oat01-otro' }).catch((error: Error) => error.message);
     const row = await db.selectFrom('connections').select(['id', 'config', 'credential_sealed']).where('integration', '=', 'claude').executeTakeFirstOrThrow();
@@ -421,6 +428,8 @@ describe.skipIf(!TEST_DATABASE_URL)('Ajustes → Workspaces', () => {
     const removed = ((await workspacesView()) as { workspaces: Array<{ slug: string; agents: unknown[] }> }).workspaces;
     const bad = await connectWorkspaceClaude('ana-dev', 'contoso', { token: 'no-es-un-token' }).catch((error: Error) => error.message);
 
+    expect(expired).toContain('Claude no acepta ese token');
+    expect(kept).toEqual([]);
     expect(row.config).toEqual({ account: 'contoso', claudeConfigDir: '/claude/contoso' });
     expect(openCredential(row.credential_sealed, KEY)).toBe(TOKEN);
     expect(connected.find((w) => w.slug === 'contoso')!.agents).toEqual([expect.objectContaining({ account: 'contoso', default: true })]);

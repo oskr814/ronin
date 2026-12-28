@@ -1,3 +1,4 @@
+import { MOD } from '@ui/components/keys.js';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ApiError, client, ok, type ItemCommand } from '@apps/dashboard/src/api.js';
@@ -373,7 +374,7 @@ export function ActionDialog({
           </p>
           <div className="foot-d">
             <span className="kbd-hint">
-              <kbd>Ctrl</kbd> <kbd>Enter</kbd> para {hintVerb(action)}
+              <kbd>{MOD}</kbd> <kbd>Enter</kbd> para {hintVerb(action)}
             </span>
             <button
               className={`btn-s ${action.id === 'close-issue' || action.id === 'discard-work' ? 'danger-solid' : 'primary'}`}
