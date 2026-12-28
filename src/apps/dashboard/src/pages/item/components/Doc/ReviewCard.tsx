@@ -150,7 +150,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
         {!picking.on && standing.since && <Waited at={standing.since} now={now} />}
         {picking.on && (
           <button className={`btn-s${headNext ? '' : ' primary'}`} disabled={!picking.ready || picking.sending} onClick={() => void picking.send()}>
-            {picking.sending ? 'Pidiendo…' : picking.label}
+            {picking.sending ? (picking.changing ? 'Guardando…' : 'Pidiendo…') : picking.label}
           </button>
         )}
         {picking.on && picking.changing && (
