@@ -41,5 +41,24 @@ export function burnGeometry(c: Cycle) {
 }
 
 // What waits on a person (ui/attention.ts), on Hoy's snapshot.
-export const attention = (snap: Snapshot, now: number) => attentionOf(snap, now);
+// and the reviews asked of the person. An agent's pull request is there only once: one
+// whose review was asked of the person goes with those, and one that waits for someone else, with
+// their own (OwnCard).
+export function attention(snap: Snapshot, now: number) {
+  const all = attentionOf(snap, now);
+  const asked = snap.reviews?.asked ?? [];
+  const elsewhere = new Set([...asked, ...(snap.reviews?.own ?? []).filter((r) => r.state === 'waiting' || r.state === 'changes')].map((r) => r.id));
+
+  return { ...all, asked, review: all.review.filter((i) => !elsewhere.has(changeId(i))) };
+}
+
+const changeId = (i: Item) => `${i.repo}#${i.pr?.number}`;
+
+// Their own pull requests but the ones the card above already has.
+export function ownReviews(snap: Snapshot, a: Attention) {
+  const above = new Set([...a.review, ...a.failing].map(changeId));
+
+  return (snap.reviews?.own ?? []).filter((r) => !above.has(r.id));
+}
+
 export type Attention = ReturnType<typeof attention>;

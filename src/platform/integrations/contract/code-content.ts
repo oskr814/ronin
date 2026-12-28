@@ -68,6 +68,16 @@ export interface ListedChange extends ExternalChange {
   closes: string[];
   // The commit its merge left on the base; null until it merges.
   mergeCommitSha: string | null;
+  // Whose review an open one still waits for, and since when. Empty where
+  // the integration doesn't say it.
+  reviewRequests: ReviewRequest[];
+}
+
+export interface ReviewRequest {
+  // null: a team, which a list doesn't name.
+  who: IdentityRef | null;
+  // null when it was asked too long ago to be in what the list reads.
+  at: Date | null;
 }
 
 // What a change says of itself (#1292): enough to tell which issue it's of,

@@ -26,6 +26,7 @@ const Work = lazyNamed(() => import('../pages/metrics/Work.js'), 'Work');
 const Project = lazyNamed(() => import('../pages/projects/Project.js'), 'Project');
 const Request = lazyNamed(() => import('../pages/requests/Request.js'), 'Request');
 const Requests = lazyNamed(() => import('../pages/requests/Requests.js'), 'Requests');
+const Reviews = lazyNamed(() => import('../pages/reviews/Reviews.js'), 'Reviews');
 const Settings = lazyNamed(() => import('../pages/settings/Settings.js'), 'Settings');
 
 export const PAGES: Record<string, ComponentType<any>> = {
@@ -41,6 +42,7 @@ export const PAGES: Record<string, ComponentType<any>> = {
   requestMetrics: RequestMetrics,
   autonomy: Autonomy,
   requests: Requests,
+  reviews: Reviews,
   request: Request,
   today: Today,
 };
@@ -72,6 +74,7 @@ export function route(): Route {
       ? { page: 'meeting', props: { n: S.reu.n, run: S.reu.run }, title: `Reunión R-${S.reu.n}`, wide: true }
       : { page: 'meetings', props: {}, title: 'Reuniones', wide: false };
   }
+  if (!item && S.page === 'reviews') return { page: 'reviews', props: {}, title: 'Reviews', wide: false };
   // A tracker's project (#954).
   if (!item && S.page === 'proyecto' && S.proj) {
     const listed = (S.snap?.projects ?? []).find((p) => p.id === S.proj);

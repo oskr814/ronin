@@ -46,6 +46,11 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Cómo se mueve el trabajo, los pedidos del portal, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',
     '',
   ],
+  'reviews.enabled': [
+    'Reviews',
+    `Una página con las reviews que le pidieron a cada persona y a quién espera cada ${words.change.one} suyo. Hoy también las muestra, con cuánto espera en cada repositorio. Apagada, no aparece en el tablero.`,
+    '',
+  ],
   'requests.inDashboard': [
     'Pedidos en el tablero',
     'Quien pide puede entrar al tablero con el rol Pedidos, que se da en Usuarios: solo ve lo suyo. El portal sigue igual. Apagado, ese rol no se puede dar ni entra al tablero.',

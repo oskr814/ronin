@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { CheckName } from '@apps/dashboard/src/lib/CheckName.js';
 import { clickTimer } from '@apps/dashboard/src/lib/click-timing.js';
+import { when } from '@apps/dashboard/src/lib/format.js';
+import { ago, useNow } from '@ui/time.js';
 import { Chevron } from '@ui/components/Chevron.js';
 import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item/model.js';
@@ -49,7 +51,7 @@ type Checks = NonNullable<ItemPage['item']['pr']>['checks'];
 // How many faces fit on a phone.
 const FACES = 4;
 
-function Reviewers({ reviewers }: { reviewers: Reviewer[] }) {
+function Reviewers({ reviewers, now }: { reviewers: Reviewer[]; now: number }) {
   // Who asked for changes is named: the rest, by their face and their mark.
   const changes = reviewers.find((r) => r.state === 'changes');
 
@@ -57,7 +59,11 @@ function Reviewers({ reviewers }: { reviewers: Reviewer[] }) {
     <span className="rv-part rv-people">
       <span className="rv-line">
         {reviewers.slice(0, FACES).map((r) => (
-          <span key={`${r.team ? 'team:' : ''}${r.name}`} className="rv-who" title={`${r.name}: ${SAID[r.state].text}`}>
+          <span
+            key={`${r.team ? 'team:' : ''}${r.name}`}
+            className="rv-who"
+            title={`${r.name}: ${SAID[r.state].text}${r.since ? ` ${ago(r.since, now)}` : ''}`}
+          >
             <span className="rv-face">
               <Face r={r} />
               <Mark {...SAID[r.state]} />
@@ -110,8 +116,15 @@ function useAskAgain(v: ItemPage) {
   return { sending, send };
 }
 
+const Waited = ({ at, now }: { at: string; now: number }) => (
+  <time className="m" dateTime={at} title={`Pedida el ${when(at)}`}>
+    {ago(at, now)}
+  </time>
+);
+
 export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) {
   const session = useSession();
+  const now = useNow();
   const [open, setOpen] = useState(false);
   const [passed, setPassed] = useState(false);
   const again = useAskAgain(v);
@@ -133,6 +146,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
       <div className="rv-top">
         <Mark icon={standing.icon} tone={standing.tone} />
         <b>{standing.text}</b>
+        {standing.since && <Waited at={standing.since} now={now} />}
         {action && (
           <button className={`btn-s${headNext ? '' : ' primary'}`} title={action.help} disabled={again.sending} onClick={() => void again.send(asked)}>
             {again.sending ? 'Pidiendo…' : action.label}
@@ -149,7 +163,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
             <Bar marks={told.bar} />
           </span>
         )}
-        <Reviewers reviewers={reviewers} />
+        <Reviewers reviewers={reviewers} now={now} />
         <span className="rv-open" aria-hidden="true">
           <Chevron open={open} />
         </span>
@@ -162,6 +176,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
               <span>{r.name}</span>
               <span className="m">
                 {SAID[r.state].text}
+                {r.since && <Waited at={r.since} now={now} />}
                 <Mark {...SAID[r.state]} />
               </span>
             </li>

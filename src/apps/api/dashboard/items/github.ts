@@ -16,6 +16,7 @@ import { ReadCache } from '@platform/cache/read-cache.js';
 import { getDb } from '@platform/db/db.js';
 import { listPreviewStates } from '@domains/previews/preview.js';
 import { reconcileMs, repoDiff, sayMissed } from './reconcile.js';
+import { prReviewOf, reviewAfter } from './reviews.js';
 import { loadRepoRead, saveRepoRead } from './repo-store.js';
 import { modelWorks } from './works.js';
 import type { GithubState, IssueView, OpenIssue, OpenPr, RepoGithub, PreviewView } from './types.js';
@@ -128,7 +129,7 @@ const withOwnApproval = (own: Record<number, OwnApproval>, pr: OpenPr): OpenPr =
 async function openPrs(repo: string): Promise<{ prs: OpenPr[]; closing: Record<number, number[]> }> {
   const code = await codeOf(repo);
   const listed = await code.code.listChanges(code.project, { state: 'open', first: OPEN_PRS_LIMIT });
-  const prs = await Promise.all(listed.map(openPrOf));
+  const prs = await Promise.all(listed.map(async (change) => ({ ...(await openPrOf(change)), review: prReviewOf(change) })));
   const closing: Record<number, number[]> = {};
   for (const change of listed) closing[change.number] = change.closes.flatMap((key) => numberIn(repo, key) ?? []);
 
@@ -406,9 +407,12 @@ export async function noteChange(entry: RepoEntry, change: ExternalChange): Prom
   const read = await withActiveRepo(entry, async () => withOwnApproval(await getOwnApprovals(), await openPrOf(change)));
   patchGithub(repo, (github) => {
     const listed = github.prs.find((pr) => pr.number === change.number);
-    if (!listed || JSON.stringify(listed) === JSON.stringify(read)) return github;
+    if (!listed) return github;
 
-    return { ...github, prs: github.prs.map((pr) => (pr === listed ? read : pr)) };
+    const fresh = listed.review ? { ...read, review: reviewAfter(listed.review, change) } : read;
+    if (JSON.stringify(listed) === JSON.stringify(fresh)) return github;
+
+    return { ...github, prs: github.prs.map((pr) => (pr === listed ? fresh : pr)) };
   });
 }
 

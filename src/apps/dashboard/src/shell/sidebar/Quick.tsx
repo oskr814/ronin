@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { chooseFilter, goHome, openDeploys, openMetrics, openMeetings, openRequests, queryClient, S } from '../state.js';
+import { chooseFilter, goHome, openDeploys, openMetrics, openMeetings, openRequests, openReviews, queryClient, S } from '../state.js';
 import { AjNav } from './AjNav.js';
 import { QuickList, REQUESTS_ICON, type QuickEntry } from './QuickList.js';
 
@@ -46,6 +46,14 @@ export function quickEntries(): QuickEntry[] {
       go: () => chooseFilter('queue'),
       count: snap.runner.queue.length,
       filters: true,
+    },
+    Boolean(snap.reviews) && {
+      name: 'Reviews',
+      icon: icon(<path d="m5 12 5 5L19 7" />),
+      data: { 'data-reviews': 'true' },
+      on: at('reviews'),
+      go: () => openReviews(),
+      count: snap.reviews?.asked.length || '',
     },
     Boolean(snap.portalAdmin || snap.pedidosTotal) && {
       name: 'Pedidos',

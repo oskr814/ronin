@@ -30,6 +30,7 @@ import { githubVocabularies, repoVocabularies } from '@platform/integrations/reg
 import { codeCapabilities } from '@platform/integrations/registry/code-of.js';
 import { teamRows } from '@apps/api/dashboard/requests/rows.js';
 import { buildItems } from '../list.js';
+import { reviewsOf } from '../reviews.js';
 import { finishedIssues, listedProjects } from '@domains/model/projects/store.js';
 import { workItemId } from '@domains/model/keys.js';
 import { projectViews } from '@apps/api/dashboard/projects/view.js';
@@ -196,6 +197,13 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
     // The repos whose agents wait for their account's quota, and until when (#508).
     quotaWaits: entries.flatMap((entry) => quotaWaitsOf(entry, agents.get(entry.productRepo) ?? [], quotas)),
     items,
+    // The reviews asked of them, and whom their pull requests wait for. Experimental (Ajustes → General).
+    reviews: config.reviewsEnabled
+      ? reviewsOf(
+          login,
+          github.flatMap((gh) => (gh ? [{ repo: gh.repo, prs: gh.prs }] : [])),
+        )
+      : null,
     // The trackers' projects it shows, with their issues (#954).
     projects: await listedViews(repos, login),
     // Whether it can deploy (#158): an admin, with a repo that has deploy.

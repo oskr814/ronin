@@ -9,14 +9,21 @@ const AUTHOR = `login ... on User { databaseId } ... on Bot { databaseId } ... o
 export const CHANGES_PER_PAGE = 50;
 
 // A repo's pull requests, the last changed first: the filters GitHub takes,
-// and what a list shows besides what getChange reads.
-export const CHANGES_LIST = `query ChangesList($owner: String!, $name: String!, $states: [PullRequestState!], $base: String, $head: String, $first: Int!, $after: String) {
+// and what a list shows besides what getChange reads. Of a team asked for its
+// review only that it's one: its name needs a permission a token may not have.
+// Whose review it waits for goes only with the open ones (`asked`); of a team,
+// just that it's one: its name needs a permission a token may not have.
+export const CHANGES_LIST = `query ChangesList($owner: String!, $name: String!, $states: [PullRequestState!], $base: String, $head: String, $first: Int!, $after: String, $asked: Boolean!) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: $states, baseRefName: $base, headRefName: $head, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
       nodes {
         ${PULL_REQUEST_FIELDS}
         closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }
         mergeCommit { oid }
+        reviewRequests(first: 20) @include(if: $asked) { nodes { requestedReviewer { __typename ... on User { login databaseId } } } }
+        timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) @include(if: $asked) {
+          nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { __typename ... on User { login databaseId } } } }
+        }
       }
       pageInfo { hasNextPage endCursor }
     }
@@ -45,6 +52,14 @@ export type TextNode = Pick<
 export interface ListedNode extends PullRequestNode {
   closingIssuesReferences: { nodes: Array<{ number: number; repository: { nameWithOwner: string } }> };
   mergeCommit: { oid: string } | null;
+  reviewRequests?: { nodes: Array<{ requestedReviewer: RequestedNode | null }> };
+  timelineItems?: { nodes: Array<{ createdAt: string; requestedReviewer: RequestedNode | null }> };
+}
+
+interface RequestedNode {
+  __typename: string;
+  login?: string;
+  databaseId?: number;
 }
 
 const THREAD_FIELDS = `id isResolved isOutdated path subjectType diffSide line startLine originalLine

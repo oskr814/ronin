@@ -108,6 +108,14 @@ export function openMetrics(tab: string = S.mt.tab) {
   shown();
 }
 
+// The reviews asked of the person, and whom their pull requests wait for.
+export function openReviews() {
+  toPage('reviews');
+  go('/reviews');
+  changed();
+  shown();
+}
+
 export function openMeetings() {
   toPage('reuniones');
   go('/reuniones');

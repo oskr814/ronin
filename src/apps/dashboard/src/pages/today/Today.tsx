@@ -8,7 +8,9 @@ import { duration, RUN_STATE, runTitle } from '@apps/dashboard/src/lib/runs.js';
 import { hideTip, tip } from '@apps/dashboard/src/lib/tip.js';
 import { AttentionCard } from './Attention.js';
 import { FirstStepsCard, useFirstSteps } from './FirstSteps.js';
-import { attention, EVERY_MS } from './model.js';
+import { ReposCard } from '@apps/dashboard/src/pages/reviews/components/Reviews/ReposCard.js';
+import { OwnRows } from '@apps/dashboard/src/pages/reviews/components/Reviews/Rows.js';
+import { attention, EVERY_MS, ownReviews } from './model.js';
 
 // Only with a tracker that has cycles: whoever has none doesn't wait for it.
 const Cycles = lazyNamed(() => import('./Cycle.js'), 'Cycles');
@@ -41,6 +43,7 @@ export function Today() {
   const lead = [
     running ? `${running} ${running === 1 ? 'agente trabajando' : 'agentes trabajando'}` : 'ningún agente trabajando',
     a.blocked.length ? `${a.blocked.length} ${a.blocked.length === 1 ? 'issue espera' : 'issues esperan'} una respuesta` : null,
+    a.asked.length ? `${a.asked.length} ${a.asked.length === 1 ? 'review te espera' : 'reviews te esperan'}` : null,
     a.failing.length ? `${a.failing.length} con checks fallando` : null,
     a.review.length ? `${a.review.length} ${a.review.length === 1 ? `${w.change.one} espera` : `${w.change.many} esperan`} tu review o tu merge` : null,
   ]
@@ -73,13 +76,28 @@ export function Today() {
     );
 
   const cycles = t.cycles;
+  const own = ownReviews(snap, a);
   return (
     <div className="today">
       {head}
       {card}
       <Tiles t={t} />
+      {snap.reviews && <ReposCard reviews={snap.reviews} />}
       <div className={`hgrid ${cycles.length ? '' : 'one'}`}>
-        <AttentionCard a={a} snap={snap} now={now} />
+        <div className="rcol">
+          <AttentionCard a={a} snap={snap} now={now} />
+          {own.length > 0 && (
+            <div className="card">
+              <h2>
+                Tus {w.change.many}
+                <span className="c">{own.length}</span>
+              </h2>
+              <div className="att">
+                <OwnRows rows={own} now={now} />
+              </div>
+            </div>
+          )}
+        </div>
         {cycles.length > 0 && (
           <div className="rcol">
             <Suspense fallback={null}>

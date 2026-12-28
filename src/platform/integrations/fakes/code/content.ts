@@ -53,7 +53,7 @@ export function listChanges(fake: FakeCode, project: ProjectRef, filter: ChangeF
     .filter((c) => filter.author === undefined || c.author?.id === filter.author.id)
     .sort((a, b) => b.seq - a.seq)
     .slice(0, filter.first ?? DEFAULT_FIRST)
-    .map((c) => ({ ...fake.view(c), closes: closesOf(c), mergeCommitSha: c.mergeCommitSha }));
+    .map((c) => ({ ...fake.view(c), closes: closesOf(c), mergeCommitSha: c.mergeCommitSha, reviewRequests: [] }));
 }
 
 // The last changed first, in any state or only the open ones.

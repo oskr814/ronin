@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import type { ListedChange } from '@platform/integrations/contract/code-content.js';
+import { prReviewOf, reviewAfter, reviewsOf } from '../reviews.js';
+import { withSince } from '../reviewers.js';
+import type { OpenPr, PrReview, Reviewer } from '../types.js';
+
+const NOW = Date.parse('2026-12-20T12:00:00Z');
+const REPO = 'northwind/shoppingcart';
+const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
+
+function pr(number: number, review: Partial<PrReview> = {}, over: Partial<OpenPr> = {}): OpenPr {
+  return {
+    number,
+    title: `Cambio ${number}`,
+    url: '',
+    author: 'beto',
+    isDraft: false,
+    headRefName: `rama-${number}`,
+    baseRefName: 'main',
+    reviewDecision: '',
+    checks: [],
+    review: { createdAt: ago(10), files: 2, asked: [], said: [], ...review },
+    ...over,
+  };
+}
+
+const read = (prs: OpenPr[], login = 'ana') => reviewsOf(login, [{ repo: REPO, prs }], NOW);
+
+describe('the reviews asked of someone', () => {
+  it('lists them whoever opened the pull request, the longest waiting first', () => {
+    const prs = [
+      pr(1, { asked: [{ name: 'Ana', at: ago(1) }] }),
+      pr(2, { asked: [{ name: 'ana', at: ago(3) }] }),
+      pr(3, { asked: [{ name: 'luis', at: ago(4) }] }),
+      pr(4, { asked: [{ name: 'ana', at: ago(5) }] }, { isDraft: true }),
+    ];
+
+    const { asked } = read(prs);
+
+    expect(asked.map((r) => r.id)).toEqual([`${REPO}#2`, `${REPO}#1`]);
+    expect(asked[0]).toMatchObject({ author: 'beto', files: 2, since: ago(3) });
+  });
+
+  it('says it was asked again, and counts from when it opened if it does not know when', () => {
+    const { asked } = read([pr(1, { asked: [{ name: 'ana', at: null }], said: [{ name: 'ana', state: 'changes', at: ago(5) }] })]);
+
+    expect(asked).toEqual([expect.objectContaining({ again: true, since: ago(10) })]);
+  });
+});
+
+describe('whom their own wait for', () => {
+  const own = (review: Partial<PrReview>, over: Partial<OpenPr> = {}) => read([pr(1, review, { author: 'ana', ...over })]).own[0];
+
+  it('waits for whoever was asked, a team too', () => {
+    const waiting = own({
+      asked: [
+        { name: 'luis', at: ago(1) },
+        { name: null, at: ago(2) },
+      ],
+    });
+
+    expect(waiting).toMatchObject({ state: 'waiting', who: ['luis'], team: true, since: ago(2) });
+  });
+
+  it('has changes to make until whoever asked for them is asked again', () => {
+    const said: PrReview['said'] = [{ name: 'luis', state: 'changes', at: ago(1) }];
+
+    const changes = own({ said, asked: [{ name: 'carla', at: ago(2) }] });
+    const again = own({ said, asked: [{ name: 'luis', at: ago(0) }] });
+
+    expect(changes).toMatchObject({ state: 'changes', who: ['luis'], since: ago(1) });
+    expect(again).toMatchObject({ state: 'waiting', who: ['luis'] });
+  });
+
+  it('is approved as the rules say, and unasked when nobody was', () => {
+    const said: PrReview['said'] = [{ name: 'luis', state: 'approved', at: ago(1) }];
+
+    const oneMore = own({ said, asked: [{ name: 'carla', at: ago(2) }] }, { reviewDecision: 'REVIEW_REQUIRED' });
+    const approved = own({ said, asked: [{ name: 'carla', at: ago(2) }] }, { reviewDecision: 'APPROVED' });
+    const unasked = own({});
+
+    expect(oneMore).toMatchObject({ state: 'waiting', who: ['carla'] });
+    expect(approved).toMatchObject({ state: 'approved', who: ['luis'] });
+    expect(unasked).toMatchObject({ state: 'unasked', who: [] });
+  });
+});
+
+describe('an approval of their own', () => {
+  const said: PrReview['said'] = [{ name: 'luis', state: 'approved', at: ago(1) }];
+  const own = (over: Partial<OpenPr>) => read([pr(1, { said }, { author: 'ana', ...over })]);
+
+  it('does not count once it got other code', () => {
+    const { own: rows, repos } = own({ staleApproval: true, reviewDecision: 'REVIEW_REQUIRED' });
+
+    expect(rows[0]).toMatchObject({ state: 'stale', who: ['luis'] });
+    expect(repos[0]).toMatchObject({ old: 1 });
+  });
+
+  it('counts without a rule only when it is of someone who can write', () => {
+    const writer = own({ standing: 'APPROVED' }).own[0];
+    const reader = own({}).own[0];
+
+    expect(writer).toMatchObject({ state: 'approved', who: ['luis'] });
+    expect(reader).toMatchObject({ state: 'unasked' });
+  });
+});
+
+describe('what each repo has waiting', () => {
+  it('counts them by age, with who has the most', () => {
+    const prs = [
+      pr(1, { asked: [{ name: 'luis', at: ago(0.5) }] }),
+      pr(2, { asked: [{ name: 'luis', at: ago(2) }] }),
+      pr(3, { asked: [{ name: 'carla', at: ago(4) }] }),
+      pr(4, {}, { reviewDecision: 'REVIEW_REQUIRED' }),
+      pr(5),
+    ];
+
+    const { repos, overloaded } = read(prs);
+
+    expect(repos).toEqual([{ repo: REPO, fresh: 1, day: 1, old: 2, busiest: { name: 'luis', count: 2 } }]);
+    expect(overloaded).toBeUndefined();
+  });
+
+  it('names who has too many, with the one that has waited the longest', () => {
+    const { overloaded } = read([1, 2, 3, 4].map((n) => pr(n, { asked: [{ name: 'luis', at: ago(n) }] })));
+
+    expect(overloaded).toEqual({ name: 'luis', count: 4, oldest: `${REPO}#4` });
+  });
+
+  it('goes on with a read kept from before, without its reviews', () => {
+    const { review: _review, ...old } = pr(1);
+
+    const { asked, own, repos } = read([old]);
+
+    expect([asked, own]).toEqual([[], []]);
+    expect(repos).toEqual([{ repo: REPO, fresh: 0, day: 0, old: 0 }]);
+  });
+});
+
+describe('since when a pull request waits for each reviewer', () => {
+  it('takes it from the list, only for whom it still waits for', () => {
+    const listed: PrReview = {
+      createdAt: ago(10),
+      files: 1,
+      said: [],
+      asked: [
+        { name: 'Luis', at: ago(2) },
+        { name: 'carla', at: ago(3) },
+        { name: 'eva', at: null },
+      ],
+    };
+    const reviewers: Reviewer[] = [
+      { name: 'carla', state: 'changes' },
+      { name: 'luis', state: 'waiting' },
+      { name: 'eva', state: 'waiting' },
+      { name: 'Plataforma', state: 'waiting', team: true },
+    ];
+
+    const { reviewers: told } = withSince({ reviewers }, listed);
+
+    expect(told?.map((r) => r.since)).toEqual([undefined, ago(2), undefined, undefined]);
+    expect(withSince({ reviewers }, undefined).reviewers).toBe(reviewers);
+  });
+});
+
+describe('a pull request read on its own', () => {
+  const review = (login: string, at: string) => ({ author: { id: login, login }, state: 'approved' as const, body: '', at: new Date(at), commitSha: 'a' });
+  const change = (reviews: ReturnType<typeof review>[]) =>
+    ({ createdAt: new Date(ago(10)), changedFiles: 3, reviews, reviewRequests: [] }) satisfies Partial<ListedChange>;
+
+  it('still waits for whoever was asked, but not for who answered since', () => {
+    const listed = prReviewOf({
+      ...change([]),
+      reviewRequests: [
+        { who: { id: '1', login: 'luis' }, at: new Date(ago(2)) },
+        { who: { id: '2', login: 'carla' }, at: new Date(ago(2)) },
+        { who: { id: '3', login: 'ana' }, at: new Date(ago(2)) },
+      ],
+    });
+
+    const after = reviewAfter(listed, change([review('luis', ago(1)), review('ana', ago(4))]));
+
+    expect(after.asked.map((a) => a.name)).toEqual(['carla', 'ana']);
+    expect(after).toMatchObject({ files: 3, said: [{ name: 'luis' }, { name: 'ana' }] });
+  });
+});

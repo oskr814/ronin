@@ -136,10 +136,12 @@ export function describeChangeReview({ h, open }: CodeContext): void {
     await code().requestReview!(ref, [login], null);
     const waiting = await code().requestReview!(ref, [login], null);
     const { requested } = await code().discussion(ref);
+    const [listed] = await code().listChanges(h().project);
     await code().closeChange(ref, null);
 
     expect(waiting).toEqual([login]);
     expect(requested.people.map((p) => p.login)).toEqual([login]);
+    expect(listed!.reviewRequests).toEqual([{ who: expect.objectContaining({ login }), at: expect.any(Date) }]);
     await expectIntegrationError(code().requestReview!(ref, [login], null), 'conflict');
   });
 

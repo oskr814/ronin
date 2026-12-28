@@ -10,6 +10,11 @@ interface Check {
 }
 type Checks = Check[];
 
+// `since`: how long it waits, for one that waits for someone.
+interface Standing extends Said {
+  since?: string;
+}
+
 interface Said {
   tone: Tone;
   icon: Icon;
@@ -68,9 +73,16 @@ function names(reviewers: Reviewer[]): string {
   return all.length > 2 ? `${all[0]} y ${all.length - 1} más` : all.join(' y ');
 }
 
+// The one that has waited the longest.
+function sinceOf(waiting: Reviewer[]): { since?: string } {
+  const [since] = waiting.flatMap((r) => r.since ?? []).sort();
+
+  return since ? { since } : {};
+}
+
 // Where it stands, by what holds it back first. `me`: whoever looks at it;
 // `approves`: they may approve it.
-export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: string; approves: boolean }): Said {
+export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: string; approves: boolean }): Standing {
   const reviewers = doc.reviewers ?? [];
   const of = (state: Reviewer['state']) => reviewers.filter((r) => r.state === state);
   const waiting = of('waiting');
@@ -90,9 +102,9 @@ export function standingOf(doc: Doc, checks: Checks, { me, approves }: { me: str
   if (doc.isDraft) return { tone: 'idle', icon: 'waiting', text: 'En borrador' };
   if (doc.staleApproval) return { tone: 'warn', icon: 'waiting', text: 'Falta aprobar los commits nuevos' };
 
-  const mine = waiting.some((r) => !r.team && r.name.toLowerCase() === me.toLowerCase());
-  if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review' };
-  if (waiting.length) return { tone: 'warn', icon: 'waiting', text: `Esperando review de ${names(waiting)}` };
+  const mine = waiting.find((r) => !r.team && r.name.toLowerCase() === me.toLowerCase());
+  if (mine || (approves && !waiting.length)) return { tone: 'warn', icon: 'waiting', text: 'Pendiente tu review', ...sinceOf(mine ? [mine] : []) };
+  if (waiting.length) return { tone: 'warn', icon: 'waiting', text: `Esperando review de ${names(waiting)}`, ...sinceOf(waiting) };
 
   return { tone: 'warn', icon: 'waiting', text: 'Falta la review de otra persona' };
 }

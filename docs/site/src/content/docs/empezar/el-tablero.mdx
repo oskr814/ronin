@@ -18,6 +18,19 @@ Una página con lo que está haciendo ronin. Desde ahí se le pide todo, se deci
 - **El ciclo actual**, si los issues del workspace están en [Linear](/ronin/operar/linear/): cuántos issues están hechos, en review, bloqueados o sin empezar, el avance día por día, el desglose por proyecto y quién tiene lo que falta.
 - **Las últimas 12 horas**, con cada corrida de agente. Un clic abre esa corrida.
 
+## Reviews (experimental)
+
+Está en prueba y viene apagada: un administrador la enciende en *Ajustes → General → Experimental*, y vale para toda la instalación. Apagada, no aparece en la barra lateral ni en *Hoy*.
+
+La página *Reviews*, en la barra lateral, junta las reviews de todos tus repositorios, y su número es cuántas te esperan:
+
+- **Te las pidieron:** cada pull request abierto que espera tu review, aunque lo haya abierto otra persona y no venga de un issue. Dice de quién es, cuántos archivos cambia, desde cuándo espera y si te la volvieron a pedir.
+- **Tus pull requests:** quién pidió cambios, a quién se espera, cuál ya tiene la aprobación, cuál recibió commits después de aprobarse y cuál no tiene una review pedida.
+
+*Hoy* muestra lo mismo: las reviews que te pidieron van primero en *Necesitan tu atención*, y debajo están *Tus pull requests*, sin repetir los del agente que ya están arriba. En las dos, *Tus repositorios* dice cuántos pull requests esperan una review y desde cuándo (nuevos, más de un día, más de tres), y a quién espera la mayor parte. Si alguien tiene cuatro o más en cola, lo dice, con un botón que abre el más antiguo.
+
+Un borrador no aparece hasta que está listo. Una review pedida a un equipo de GitHub cuenta en *Tus repositorios*, pero no en *Te las pidieron*, porque la lista no dice quién está en el equipo.
+
 ## A la izquierda, los issues
 
 - **Arriba, las páginas y los filtros:** *Hoy*, *Corriendo ahora*, *En cola*, *Reuniones* y las demás páginas. Se marca una sola cosa a la vez. *Corriendo ahora* y *En cola* filtran la lista de abajo: si se eligen desde otra página, el centro vuelve a *Hoy*, y otro clic quita el filtro. Elegir una página también lo quita.
