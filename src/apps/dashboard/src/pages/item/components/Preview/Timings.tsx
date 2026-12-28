@@ -1,5 +1,5 @@
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
-import { elapsed, KIND, timingRows, totalOf, type Timings as PreviewTimings } from './model.js';
+import { elapsed, KIND, slowest, timingRows, totalOf, type Timings as PreviewTimings } from './model.js';
 
 // Where the preview's time went, phase by phase (§12): closed until asked
 // for, with the total in its title.
@@ -10,6 +10,7 @@ export function Timings({ timings }: { timings: PreviewTimings | undefined }) {
   if (!rows.length) return null;
 
   const total = totalOf(timings);
+  const slow = slowest(timings);
   return (
     <details className="sec">
       <summary>
@@ -17,6 +18,7 @@ export function Timings({ timings }: { timings: PreviewTimings | undefined }) {
         <span className="m">
           {KIND[timings.kind]}
           {total !== undefined ? `, ${elapsed(total)}` : ''}
+          {slow ? `. Lo que más tardó: ${slow.label}, ${elapsed(slow.ms!)}` : ''}
         </span>
       </summary>
       <ol className="pvt-tl">

@@ -37,12 +37,18 @@ beforeEach(() => {
 });
 
 describe('appDown', () => {
-  it("takes an instance's images with it", async () => {
-    stateOf({ project: 'ronin-app-northwind-shoppingcart-web-pr-12', instance: 'pr-12' });
+  it("takes an instance's images with it by name, once its stack is down, and no other (#730, #1566)", async () => {
+    const project = 'ronin-app-northwind-shoppingcart-web-pr-1';
+    stateOf({ project, instance: 'pr-1' });
+    exec.mockImplementation(async (_: string, args: string[]) => ({
+      stdout: args[0] === 'images' ? `ronin-app-northwind-shoppingcart-web-api:kept\n${project}-api:latest\n${project}2-api:latest\n` : '',
+    }));
 
     await appDown('/c');
 
-    expect(downArgs().slice(-2)).toEqual(['--rmi', 'local']);
+    const commands = exec.mock.calls.map(([, args]) => (args as string[]).filter((a) => ['down', 'images', 'rmi'].includes(a))[0]);
+    expect(commands).toEqual(['down', 'images', 'rmi']);
+    expect(exec.mock.calls.at(-1)![1]).toEqual(['rmi', `${project}-api:latest`]);
   });
 
   it("keeps the app's default project's images, for the next run to build from cache", async () => {
@@ -50,6 +56,7 @@ describe('appDown', () => {
 
     await appDown('/c');
 
+    expect(exec.mock.calls.map(([, args]) => args)).toEqual([downArgs()]);
     expect(downArgs()).not.toContain('--rmi');
   });
 });
