@@ -4,8 +4,11 @@ export interface CodexWindow {
   minutes: number | null;
   resetsAt: string | null;
 }
+// With a one-time code, or only the browser, where the codes are turned off.
+export type CodexLoginMethod = 'code' | 'browser';
 export interface CodexLogin {
   account: string;
+  method: CodexLoginMethod;
   step: 'waiting' | 'done' | 'failed' | 'expired' | 'cancelled';
   url?: string;
   code?: string;

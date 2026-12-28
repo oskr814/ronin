@@ -26,8 +26,15 @@ vi.mock('@platform/integrations/codex/account.js', async (original) => ({
 }));
 
 const getDb = useTestDb(['events', 'quotas', 'workspace_agents', 'projects', 'workspaces', 'connections', 'agent_models']);
-const { codexAccountsView, measureCodexAccount, removeWorkspaceCodex, startWorkspaceCodexLogin, useWorkspaceCodex, codexLoginState } =
-  await import('../codex-accounts.js');
+const {
+  codexAccountsView,
+  measureCodexAccount,
+  removeWorkspaceCodex,
+  startWorkspaceCodexLogin,
+  answerWorkspaceCodexLogin,
+  useWorkspaceCodex,
+  codexLoginState,
+} = await import('../codex-accounts.js');
 const { workspaceAgent } = await import('../manage.js');
 const { listWorkspaces } = await import('../workspaces.js');
 const { recordLoginLost } = await import('@platform/agents/agent-login.js');
@@ -140,6 +147,27 @@ describe('Ajustes → a workspace → Codex (#1019)', () => {
     expect(row.config).toEqual({ account: 'northwind', codexHome: home });
     expect(await agentsOf('northwind')).toContainEqual(expect.objectContaining({ integration: 'codex', account: 'northwind', default: true }));
     expect(at.log).toContainEqual({ what: 'Workspaces · northwind · Codex', from: 'sin cuenta', to: 'northwind, conectada' });
+  });
+
+  it('signs an account in without a code, with the address the browser ended at', async () => {
+    // Arrange
+    const home = join(codexDir, 'northwind');
+    mkdirSync(home);
+    scriptCodex(home, { login: { stdout: [], browser: true, auth: { tokens: {} } } });
+
+    // Act
+    const shown = await startWorkspaceCodexLogin('ana-dev', 'northwind', { account: 'northwind', method: 'browser' });
+    const link = new URL(shown.url!);
+    const wrong = await answerWorkspaceCodexLogin('ana-dev', 'northwind', { url: 'https://example.com' }).catch((error: Error) => error.message);
+    await answerWorkspaceCodexLogin('ana-dev', 'northwind', {
+      url: `${link.searchParams.get('redirect_uri')}?code=ac_ejemplo&state=${link.searchParams.get('state')}`,
+    });
+    await until(() => codexLoginState('northwind').step !== 'waiting');
+
+    // Assert
+    expect(wrong).toContain('Esa no es la dirección');
+    expect(codexLoginState('northwind').step).toBe('done');
+    expect(await agentsOf('northwind')).toContainEqual(expect.objectContaining({ integration: 'codex', account: 'northwind', default: true }));
   });
 
   it('refuses a bad name, and a second account in a workspace that has one', async () => {

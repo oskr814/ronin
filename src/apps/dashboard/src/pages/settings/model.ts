@@ -252,7 +252,7 @@ export interface AgentModels {
   // Codex's small model (#1048): what its fast and normal levels run with when none is chosen.
   small?: string | null;
 }
-export type { CodexAccount, CodexAccounts, CodexLogin, CodexWindow } from './codex-model.js';
+export type { CodexAccount, CodexAccounts, CodexLogin, CodexLoginMethod, CodexWindow } from './codex-model.js';
 
 // Their account of ronin (#617), what they enter the dashboard with.
 export interface RoninAccount {
