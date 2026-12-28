@@ -46,6 +46,52 @@ describe('parseAppManifest', () => {
     expect(() => parseAppManifest(manifest({ compose: { files, services: ['db; rm'] } }))).toThrow(/no es un nombre de servicio/);
   });
 
+  describe('the order of the steps (#1566)', () => {
+    const compose = { compose: 'up' };
+    const seed = { name: 'seed', run: '{{compose}} exec -T db sh /seed.sh' };
+    const parse =
+      (steps: object[], more: object = {}) =>
+      () =>
+        parseAppManifest(manifest({ steps, ...more })).apps.backoffice.steps;
+
+    it('keeps what each step waits for, nothing with an empty list', () => {
+      const install = { name: 'install', run: 'pnpm install', after: [] };
+      const web = { name: 'web', start: 'vite', after: ['compose', 'install'] };
+
+      const steps = parse([compose, install, web])();
+
+      expect(steps.map((s) => s.after)).toEqual([undefined, [], ['compose', 'install']]);
+    });
+
+    it('rejects a step that waits for one that is not before it, or for a name two have', () => {
+      const install = { name: 'install', run: 'pnpm install' };
+
+      expect(
+        parse([
+          { ...install, after: ['web'] },
+          { name: 'web', start: 'vite' },
+        ]),
+      ).toThrow(/steps\[0\].after: no hay un paso con name "web"/);
+      expect(parse([install, install, { name: 'web', start: 'vite', after: ['install'] }])).toThrow(/más de un paso "install"/);
+      expect(parse([{ ...install, after: 'compose' }])).toThrow(/after debe ser una lista/);
+    });
+
+    it('rejects a step that would use the stack before it is up', () => {
+      expect(parse([compose, { ...seed, after: [] }])).toThrow(/"seed" usa {{compose}} y puede correr antes/);
+      expect(parse([compose, { ...seed, after: ['compose'] }])).not.toThrow();
+    });
+
+    it('rejects a step that would use the stack while its data is copied', () => {
+      const snapshot = { snapshot: { after: 'seed', services: ['db'] } };
+      const api = { name: 'api', start: 'node api', env: { DB: '127.0.0.1:{{ports.db.5432}}' }, after: ['compose'] };
+      const build = { name: 'build', run: 'vite build', env: { API: '{{public.ports.api.5000}}' }, after: [] };
+
+      expect(parse([compose, seed, api], snapshot)).toThrow(/"api" usa el stack y puede correr mientras se copian los datos/);
+      expect(parse([compose, seed, { ...api, after: ['seed'] }, build], snapshot)).not.toThrow();
+      expect(parse([compose, { ...seed, run: 'pnpm seed', after: [] }], snapshot)).toThrow(/tiene que esperar a "compose"/);
+    });
+  });
+
   it('rejects an unknown step', () => {
     expect(() => parseAppManifest(manifest({ steps: [{ deploy: 'prod' }] }))).toThrow(/no es un paso conocido/);
   });

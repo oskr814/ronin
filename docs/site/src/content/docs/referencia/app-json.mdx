@@ -113,6 +113,26 @@ Un compose de desarrollo suele dejar fija la URL de la API que llama el navegado
 
 Acepta las mismas variables que los pasos, y ronin publica los puertos que nombra con `public`. Como en el `env` de un `start`, `http://127.0.0.1:{{ports.api.5000}}` se vuelve la URL pública. Las direcciones entre contenedores (`http://api:5000`) funcionan como están.
 
+### Pasos a la vez
+
+Los pasos corren en orden, cada uno después de todos los anteriores. Con `after`, un paso espera solo a los que nombra, y corre a la vez que el resto. Sirve para instalar y compilar la web mientras arrancan la base y la API:
+
+```json
+"steps": [
+  { "compose": "up" },
+  { "run": "{{compose}} exec -T api pnpm db:migrate", "name": "migrar" },
+  { "run": "pnpm install --frozen-lockfile", "name": "install", "after": [] },
+  { "run": "pnpm --filter web build", "name": "compilar", "after": ["install"] },
+  { "start": "pnpm --filter web preview --port {{port.web}}", "name": "web", "after": ["migrar", "compilar"] }
+]
+```
+
+- `after` lleva el `name` de pasos que están antes en la lista; el del compose es `compose`. Una lista vacía no espera a nadie.
+- **Sin `after`,** el paso espera a todos los anteriores, también a los que corren a la vez.
+- **Un paso que usa `{{compose}}`** tiene que esperar a `compose`. Con `snapshot`, uno que usa los servicios que se copian va antes o después del paso `after` del snapshot, nunca a la vez. ronin lo comprueba al leer el manifiesto.
+- **Dos pasos a la vez no pueden escribir lo mismo,** como dos instalaciones sobre el mismo `node_modules`. Eso ronin no lo puede comprobar. También suman su memoria.
+- **Si uno falla,** no arranca ninguno más, y los que están corriendo terminan antes de bajar la aplicación.
+
 ### rerunOn
 
 Cualquier paso puede llevar `rerunOn`: globs sobre las rutas del repositorio que dicen cuándo tiene que volver a correr si la aplicación ya está arriba y el checkout pasa a otro commit. Es lo que permite que una preview [siga al pull request en el lugar](/ronin/guias/probar-con-preview/#sigue-al-pull-request-sola) con cada commit nuevo del pull request:
