@@ -6,7 +6,7 @@ import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
 import { removeImages } from './images.js';
-import { appEnv, appProjectName, onlyServices, rewriteComposeConfig, withServiceEnv } from './env.js';
+import { appEnv, appProjectName, onlyServices, quickHealth, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
 import { appSnapshot } from './snapshot.js';
 import { reservePorts, runStep, stepLabel, waitForUrl } from './steps.js';
@@ -22,7 +22,8 @@ async function writeCompose(dir: string, app: AppDefinition, state: AppState, na
   const { stdout } = await host().exec('docker', args, { cwd: dir, env: appEnv(markerEnv(names)), maxBuffer: 16 * 1024 * 1024 });
   const resolved = onlyServices(passVars(JSON.parse(stdout), names), app.compose!.services);
   if (state.as) confineCompose(resolved, dir);
-  const { config, ports } = await rewriteComposeConfig(resolved, getFreePort, ctx.ports);
+  // Docker takes it from version 25: ronin's own is, another may not be.
+  const { config, ports } = await rewriteComposeConfig(process.env.DOCKER_HOST ? quickHealth(resolved) : resolved, getFreePort, ctx.ports);
   ctx.ports = ports;
   const env = await serviceEnv(app, names, ctx, options);
 

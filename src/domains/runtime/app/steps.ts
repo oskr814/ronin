@@ -40,6 +40,8 @@ function stackStep(state: AppState, template: string, ctx: TemplateContext): str
   return ['docker', ...composeArgs(state), ...stackCommand(template, ctx)].map(quote).join(' ');
 }
 
+const NOT_LISTENING_MS = 200;
+
 // Any answer below 500 counts as up: a 404 on "/" still means the server is
 // listening, which is all a readiness check needs.
 export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 2000): Promise<void> {
@@ -53,7 +55,9 @@ export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 20
     } catch (error) {
       lastError = (error as Error).message;
     }
-    await new Promise((r) => setTimeout(r, intervalMs));
+    // Nothing listens yet: asking costs nothing, and it's up the moment it
+    // is. One that answers with an error is working on it.
+    await new Promise((r) => setTimeout(r, lastError.startsWith('HTTP') ? intervalMs : Math.min(intervalMs, NOT_LISTENING_MS)));
   }
   throw new Error(`${url} no respondió en ${Math.round(timeoutMs / 1000)}s (último error: ${lastError})`);
 }
