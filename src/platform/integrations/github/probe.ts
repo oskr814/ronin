@@ -1,19 +1,25 @@
+import { IntegrationError } from '../contract/errors.js';
 import type { GithubClient } from './client.js';
+import { PULLS_PER_QUERY } from './code-nodes.js';
 import { runsPath, stateOf, type RestRun } from './code/ci.js';
 
 // Whether something changed in a repository, as cheap as GitHub lets ask it
-// (#503, #1293). Every question goes with the ETag of its last answer: when
-// nothing changed, GitHub answers 304, which doesn't count against the limit.
+// (#503, #1293).
 //
 // - The list: the first page of the repository's issues by updated (pull
 //   requests included), or only of its pull requests when its issues are in
 //   another tracker. Whatever changes one of them (a comment, a push, a
 //   close) changes it.
-// - An open pull request of the model: itself (a review, a merge, a
-//   conflict) and the checks of its last commit, which don't touch it.
+// - The open pull requests of a repository, all in one GraphQL query
+//   (#1580): each one itself (a review, a merge, a conflict) and how many of
+//   its last commit's checks are in each state. It costs one point however
+//   many they are; one request each added up to thousands an hour.
 // - The releases, and the workflow runs of one's tag (#1476).
 //
-// What a probe says is only that something moved: whoever shows it reads it whole.
+// The list, the releases and the runs go with the ETag of their last answer:
+// when nothing changed, GitHub answers 304, which doesn't count against the
+// hour's limit. What a probe says is only that something moved: whoever
+// shows it reads it whole.
 
 export interface ListProbe {
   // Whether it changed since `last`. Never the first time: there's nothing to compare with.
@@ -46,22 +52,16 @@ export async function probeList(client: GithubClient, repo: string, last: ListSe
   return { changed: true, numbers, seen };
 }
 
-// What was last seen of something: its ETag, and what of it matters.
-interface Seen {
-  etag: string | null;
-  print: string;
-}
-
 export type CheckState = 'none' | 'pending' | 'success' | 'failure';
 
 export interface ChangeSeen {
-  pull: Seen | null;
-  sha: string | null;
-  runs: (Seen & { state: CheckState; startedAt: number | null; endedAt: number | null }) | null;
-  statuses: (Seen & { state: CheckState }) | null;
+  // What of the pull request itself matters.
+  print: string;
+  sha: string;
+  // How many checks are in each state.
+  counts: string;
+  checks: CheckState;
 }
-
-export const NOTHING_SEEN: ChangeSeen = { pull: null, sha: null, runs: null, statuses: null };
 
 export interface ChangeProbe {
   // Anything of it the dashboard shows moved.
@@ -69,66 +69,51 @@ export interface ChangeProbe {
   // What the planner waits for moved: the pull request, or its checks as a whole.
   decides: boolean;
   open: boolean;
-  checks: CheckState;
   seen: ChangeSeen;
 }
 
-interface PullAnswer {
+interface StateCount {
   state: string;
-  merged?: boolean;
-  draft?: boolean;
+  count: number;
+}
+
+interface WatchedNode {
+  state: 'OPEN' | 'CLOSED' | 'MERGED';
+  isDraft: boolean;
   title: string;
-  mergeable?: boolean | null;
-  mergeable_state?: string;
-  updated_at: string;
-  head: { sha: string };
-  base: { ref: string };
-}
-
-interface RunsAnswer {
-  check_runs: Array<{ name: string; status: string; conclusion: string | null; started_at?: string | null; completed_at?: string | null }>;
-}
-
-interface StatusAnswer {
-  statuses: Array<{ context: string; state: string }>;
-}
-
-const PASSED = new Set(['success', 'neutral', 'skipped']);
-
-const pullPrint = (pr: PullAnswer) =>
-  JSON.stringify([pr.state, pr.merged ?? false, pr.draft ?? false, pr.title, pr.mergeable ?? null, pr.mergeable_state ?? '', pr.updated_at, pr.base.ref]);
-
-function runsSeen(data: RunsAnswer, etag: string | null): NonNullable<ChangeSeen['runs']> {
-  const runs = data.check_runs;
-  const times = (at: 'started_at' | 'completed_at') => runs.flatMap((r) => (r[at] ? [Date.parse(r[at])] : []));
-  const pending = runs.some((r) => r.status !== 'completed');
-  const state = !runs.length ? 'none' : pending ? 'pending' : runs.every((r) => PASSED.has(r.conclusion ?? '')) ? 'success' : 'failure';
-  const [started, ended] = [times('started_at'), times('completed_at')];
-
-  return {
-    etag,
-    print: runs
-      .map((r) => `${r.name}:${r.status}:${r.conclusion ?? ''}`)
-      .sort()
-      .join('\n'),
-    state,
-    startedAt: started.length ? Math.min(...started) : null,
-    endedAt: !pending && ended.length ? Math.max(...ended) : null,
+  updatedAt: string;
+  mergeStateStatus: string;
+  baseRefName: string;
+  headRefOid: string;
+  commits: {
+    nodes: Array<{ commit: { statusCheckRollup: { contexts: { checkRunCountsByState: StateCount[]; statusContextCountsByState: StateCount[] } } | null } }>;
   };
 }
 
-function statusesSeen(data: StatusAnswer, etag: string | null): NonNullable<ChangeSeen['statuses']> {
-  const states = data.statuses.map((s) => s.state);
-  const state = !states.length ? 'none' : states.includes('pending') ? 'pending' : states.every((s) => s === 'success') ? 'success' : 'failure';
+const WATCHED_FIELDS = `state isDraft title updatedAt mergeStateStatus baseRefName headRefOid
+      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 1) {
+        checkRunCountsByState { state count }
+        statusContextCountsByState { state count }
+      } } } } }`;
 
-  return {
-    etag,
-    print: data.statuses
-      .map((s) => `${s.context}:${s.state}`)
-      .sort()
-      .join('\n'),
-    state,
-  };
+function watchedQuery(count: number): string {
+  const each = Array.from({ length: count }, (_, i) => i);
+
+  return `query WatchedPullRequests($owner: String!, $name: String!${each.map((i) => `, $n${i}: Int!`).join('')}) {
+  repository(owner: $owner, name: $name) {
+    ${each.map((i) => `p${i}: pullRequest(number: $n${i}) { ${WATCHED_FIELDS} }`).join('\n    ')}
+  }
+}`;
+}
+
+const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
+const ENDED_BADLY = new Set(['ACTION_REQUIRED', 'CANCELLED', 'COMPLETED', 'ERROR', 'FAILURE', 'STALE', 'STARTUP_FAILURE', 'TIMED_OUT']);
+
+// A state GitHub adds is one that hasn't ended.
+function stateOfCheck(state: string): CheckState {
+  if (PASSED.has(state)) return 'success';
+
+  return ENDED_BADLY.has(state) ? 'failure' : 'pending';
 }
 
 function together(states: CheckState[]): CheckState {
@@ -137,42 +122,78 @@ function together(states: CheckState[]): CheckState {
   return 'none';
 }
 
-export const checksOf = (seen: ChangeSeen): CheckState => together([seen.runs?.state ?? 'none', seen.statuses?.state ?? 'none']);
-
-// One open pull request. Its checks are asked for while they may still move:
-// on a new commit, until they end, and once more whenever the pull request
-// itself moves (one run again).
-export async function probeChange(client: GithubClient, repo: string, number: number, last: ChangeSeen, opts: { checks?: boolean } = {}): Promise<ChangeProbe> {
-  const answer = await client.conditional<PullAnswer>(`/repos/${repo}/pulls/${number}`, last.pull?.etag ?? null);
-  const pull = answer ? { etag: answer.etag, print: pullPrint(answer.data) } : last.pull;
-  const sha = answer ? answer.data.head.sha : last.sha;
-  const open = answer ? answer.data.state === 'open' : true;
-  const pushed = sha !== last.sha;
-  const had = pushed ? { runs: null, statuses: null } : last;
-  const moving = pushed || Boolean(answer) || ['pending', 'none'].includes(checksOf(last)) || opts.checks === true;
-
-  let { runs, statuses } = had;
-  if (open && sha && moving) {
-    const at = `/repos/${repo}/commits/${sha}`;
-    const [newRuns, newStatuses] = await Promise.all([
-      client.conditional<RunsAnswer>(`${at}/check-runs?per_page=100`, had.runs?.etag ?? null),
-      client.conditional<StatusAnswer>(`${at}/status?per_page=100`, had.statuses?.etag ?? null),
-    ]);
-    if (newRuns) runs = runsSeen(newRuns.data, newRuns.etag);
-    if (newStatuses) statuses = statusesSeen(newStatuses.data, newStatuses.etag);
-  }
-
-  const seen: ChangeSeen = { pull, sha, runs, statuses };
-  const known = last.pull !== null;
-  const pullMoved = pushed || pull?.print !== last.pull?.print;
-  const checksMoved = runs?.print !== last.runs?.print || statuses?.print !== last.statuses?.print;
+function seenOf(node: WatchedNode): ChangeSeen {
+  const contexts = node.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
+  const some = (counts: StateCount[] = []) => counts.filter((c) => c.count > 0);
+  const [runs, statuses] = [some(contexts?.checkRunCountsByState), some(contexts?.statusContextCountsByState)];
+  const said = (counts: StateCount[]) => counts.map((c) => `${c.state}:${c.count}`).sort();
 
   return {
-    changed: known && (pullMoved || checksMoved),
-    decides: known && (pullMoved || checksOf(seen) !== checksOf(last)),
-    open,
-    checks: checksOf(seen),
+    print: JSON.stringify([node.state, node.isDraft, node.title, node.mergeStateStatus, node.updatedAt, node.baseRefName]),
+    sha: node.headRefOid,
+    counts: JSON.stringify([said(runs), said(statuses)]),
+    checks: together([...runs, ...statuses].map((c) => stateOfCheck(c.state))),
+  };
+}
+
+function probeOf(node: WatchedNode, last: ChangeSeen | null): ChangeProbe {
+  const seen = seenOf(node);
+  const pullMoved = last !== null && (seen.sha !== last.sha || seen.print !== last.print);
+
+  return {
+    changed: last !== null && (pullMoved || seen.counts !== last.counts),
+    decides: last !== null && (pullMoved || seen.checks !== last.checks),
+    open: node.state === 'OPEN',
     seen,
+  };
+}
+
+// Several pull requests of a repository, by number, against what was last
+// seen of each (null: never). One that can't be read is null, and doesn't
+// take the others with it.
+export async function probeChanges(client: GithubClient, repo: string, last: Map<number, ChangeSeen | null>): Promise<Map<number, ChangeProbe | null>> {
+  const [owner, name] = repo.split('/');
+  const numbers = [...last.keys()];
+  const probes = new Map<number, ChangeProbe | null>();
+
+  for (let start = 0; start < numbers.length; start += PULLS_PER_QUERY) {
+    const chunk = numbers.slice(start, start + PULLS_PER_QUERY);
+    const variables = { owner, name, ...Object.fromEntries(chunk.map((n, i) => [`n${i}`, n])) };
+    const data = await client.graphql<{ repository: Record<string, WatchedNode | null> | null }>(watchedQuery(chunk.length), variables, { missingOk: true });
+    if (!data?.repository) throw new IntegrationError('not_found', `GitHub: no hay un repositorio ${repo}`);
+
+    chunk.forEach((n, i) => {
+      const node = data.repository![`p${i}`];
+      probes.set(n, node ? probeOf(node, last.get(n) ?? null) : null);
+    });
+  }
+
+  return probes;
+}
+
+export interface CheckTimes {
+  startedAt: number | null;
+  // When the last one still running started.
+  pendingSince: number | null;
+  // Null while one is running.
+  endedAt: number | null;
+}
+
+// When a commit's check runs started and ended, which the counts don't say:
+// asked for once when they start and once when they end.
+export async function probeCheckTimes(client: GithubClient, repo: string, sha: string): Promise<CheckTimes> {
+  const { data } = await client.rest<{ check_runs: Array<{ status: string; started_at?: string | null; completed_at?: string | null }> }>(
+    'GET',
+    `/repos/${repo}/commits/${sha}/check-runs?per_page=100`,
+  );
+  const timesOf = (runs: typeof data.check_runs, at: 'started_at' | 'completed_at') => runs.flatMap((r) => (r[at] ? [Date.parse(r[at])] : []));
+  const running = data.check_runs.filter((r) => r.status !== 'completed');
+  const [started, pending, ended] = [timesOf(data.check_runs, 'started_at'), timesOf(running, 'started_at'), timesOf(data.check_runs, 'completed_at')];
+
+  return {
+    startedAt: started.length ? Math.min(...started) : null,
+    pendingSince: pending.length ? Math.max(...pending) : null,
+    endedAt: !running.length && ended.length ? Math.max(...ended) : null,
   };
 }
 

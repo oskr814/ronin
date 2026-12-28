@@ -1,9 +1,9 @@
 import { log } from '@platform/logger.js';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { NO_LIST, NOTHING_SEEN, type ChangeProbe, type ChangeSeen, type ListProbe, type ListSeen } from '@platform/integrations/github/probe.js';
+import { NO_LIST, type ChangeProbe, type ChangeSeen, type CheckTimes, type ListProbe, type ListSeen } from '@platform/integrations/github/probe.js';
 import type { OpenChange } from '@domains/model/watched.js';
-import { SLOW_MS, VIEWED_MS, nextLook, type Viewed } from './cadence.js';
+import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } from './cadence.js';
 
 // What changes on GitHub outside ronin (#503, #1293), asked for with the
 // cheap probes of platform/integrations/github/probe.ts, each when it's
@@ -15,7 +15,7 @@ import { SLOW_MS, VIEWED_MS, nextLook, type Viewed } from './cadence.js';
 // - Each open pull request of the model, until it merges or closes: its
 //   review, its merge, its conflicts and its checks. Someone else's, while
 //   it's looked at, or every 30 minutes if someone was working with it
-//   (store.ts, workingNow).
+//   (store.ts, workingNow). The ones of a repository go in one query (#1580).
 //
 // What moved is told to the dashboard (`github`, with its numbers), which
 // reads it whole; and what the planner waits for queues a tick of that
@@ -47,7 +47,10 @@ export interface GithubWatchDeps {
   // when its issues are in another tracker.
   kind: (repo: string) => Promise<'issues' | 'pulls'>;
   list: (repo: string, last: ListSeen, kind: 'issues' | 'pulls') => Promise<ListProbe>;
-  change: (repo: string, number: number, last: ChangeSeen, opts: { checks: boolean }) => Promise<ChangeProbe>;
+  // Each by its number, with what was last seen of it; null, one that can't be read.
+  changesOf: (repo: string, last: Map<number, ChangeSeen | null>) => Promise<Map<number, ChangeProbe | null>>;
+  // When a commit's checks started and ended.
+  checkTimes: (repo: string, sha: string) => Promise<CheckTimes>;
   // How long each repository's checks usually take, and one more to learn from.
   typical: () => Promise<Map<string, number>>;
   learn: (repo: string, ms: number) => Promise<void>;
@@ -58,10 +61,14 @@ export interface GithubWatchDeps {
 }
 
 interface Watched {
-  seen: ChangeSeen;
+  seen: ChangeSeen | null;
   headSha: string | null;
   quiet: number;
+  // When its checks started running, while they do.
+  checksSince: number | null;
   nextAt: number;
+  // From when it goes along if another of its repository is asked for.
+  alongAt: number;
   at: number;
   viewed: Viewed;
   // Over on GitHub: the model hears of it from the tick.
@@ -75,6 +82,30 @@ interface Listed {
   at: number;
   viewed: boolean;
 }
+
+interface Looked {
+  change: OpenChange;
+  viewed: Viewed;
+}
+
+interface Look extends Looked {
+  known: Watched;
+  pushed: boolean;
+}
+
+const keyOf = ({ repo, number }: OpenChange) => `${repo}#${number}`;
+
+const newlyWatched = ({ headSha }: OpenChange): Watched => ({
+  seen: null,
+  headSha,
+  quiet: 0,
+  checksSince: null,
+  nextAt: 0,
+  alongAt: 0,
+  at: 0,
+  viewed: null,
+  over: false,
+});
 
 // The model's own (without `checking`) keep the planner's pace.
 function viewedAs({ repo, number, checking }: OpenChange, viewing: Set<string>, working: Set<string>): Viewed {
@@ -113,7 +144,11 @@ export class GithubWatch {
 
     const looks = [
       ...repos.map((repo) => () => this.lookAtList(repo, viewing.has(repo), now)),
-      ...watched.map((change) => () => this.lookAtChange(change, viewedAs(change, viewing, working), typical.get(change.repo) ?? null, now)),
+      ...repos.map((repo) => () => {
+        const mine = watched.filter((c) => c.repo === repo).map((change) => ({ change, viewed: viewedAs(change, viewing, working) }));
+
+        return this.lookAtChanges(repo, mine, typical.get(repo) ?? null, now);
+      }),
     ];
     for (let i = 0; i < looks.length; i += AT_ONCE) await Promise.all(looks.slice(i, i + AT_ONCE).map((look) => look()));
   }
@@ -136,35 +171,86 @@ export class GithubWatch {
     }
   }
 
-  private async lookAtChange({ repo, number, headSha, checking }: OpenChange, viewed: Viewed, typicalMs: number | null, now: number): Promise<void> {
-    const key = `${repo}#${number}`;
-    const known = this.changes.get(key) ?? { seen: NOTHING_SEEN, headSha, quiet: 0, nextAt: 0, at: 0, viewed: null, over: false };
-    if (known.over) return;
+  // The ones due, in one query. One halfway to its turn goes along: it costs
+  // nothing more, and next time they're due together.
+  private async lookAtChanges(repo: string, all: Looked[], typicalMs: number | null, now: number): Promise<void> {
+    const looks = all.map(({ change, viewed }) => {
+      const known = this.changes.get(keyOf(change)) ?? newlyWatched(change);
+      const opened = viewed === 'page' && known.viewed !== 'page';
+      // ronin just pushed: its checks start now.
+      const pushed = change.headSha !== known.headSha;
 
-    const opened = viewed === 'page' && known.viewed !== 'page';
-    // ronin just pushed: its checks start now.
-    const pushed = headSha !== known.headSha;
-    if (!opened && !pushed && now < known.nextAt) return;
+      return { change, viewed, known, pushed, due: opened || pushed || now >= known.nextAt };
+    });
+    const live = looks.filter(({ known }) => !known.over);
+    if (!live.some(({ due }) => due)) return;
 
+    const asked = live.filter(({ due, known }) => due || now >= known.alongAt);
+    let probes: Map<number, ChangeProbe | null>;
     try {
-      const { changed, decides, open, checks, seen } = await this.deps.change(repo, number, known.seen, {
-        checks: opened || viewed === 'working' || known.quiet % 4 === 3,
-      });
-      const quiet = changed || pushed ? 0 : known.quiet + 1;
-      const waiting = { quiet, viewed, checks, checksSince: seen.runs?.startedAt ?? null, typicalMs };
-      this.changes.set(key, { seen, headSha, quiet, nextAt: now + nextLook(waiting, now), at: now, viewed, over: !open });
-
-      // Someone else's (`checking` says it): the list had its checks running, and they had ended before the first look.
-      const others = checking !== undefined;
-      const ended = checking === true && !known.at && checks !== 'pending';
-      if (changed || ended) await this.moved(repo, [number], decides && !others, known.at);
-      const { runs } = seen;
-      if (known.seen.runs?.state === 'pending' && known.seen.sha === seen.sha && runs?.startedAt && runs.endedAt) {
-        await this.deps.learn(repo, runs.endedAt - runs.startedAt);
-      }
+      probes = await this.deps.changesOf(repo, new Map(asked.map(({ change, known }) => [change.number, known.seen])));
     } catch (error) {
-      this.changes.set(key, { ...known, headSha, viewed, nextAt: now + retryIn(error, now) });
-      log.error(`consultas periódicas: no se pudo ver si cambió ${key}`, error);
+      const nextAt = now + retryIn(error, now);
+      for (const { change, viewed, known } of asked) this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
+      log.error(`consultas periódicas: no se pudo ver si cambió algo en los pull requests de ${repo}`, error);
+      return;
+    }
+
+    for (const look of asked) {
+      const { change, viewed, known } = look;
+      const probe = probes.get(change.number);
+
+      if (probe) {
+        await this.looked(look, probe, typicalMs, now).catch((error: unknown) => {
+          // As it was, so the next look finds the change again.
+          const nextAt = now + FAILED_MS;
+          this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
+          log.error(`consultas periódicas: no se pudo avisar lo que cambió en ${keyOf(change)}`, error);
+        });
+      } else {
+        const nextAt = now + SLOW_MS;
+        this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
+        log.info(`consultas periódicas: no se puede leer ${keyOf(change)}`);
+      }
+    }
+  }
+
+  private async looked({ change, viewed, known, pushed }: Look, probe: ChangeProbe, typicalMs: number | null, now: number): Promise<void> {
+    const { repo, number, headSha, checking } = change;
+    const { changed, decides, open, seen } = probe;
+    const quiet = changed || pushed ? 0 : known.quiet + 1;
+    const sameCommit = known.seen?.sha === seen.sha;
+    const wasRunning = known.seen?.checks === 'pending' && sameCommit;
+    const running = open && seen.checks === 'pending';
+    // Something moved beside a check that's stuck: another started.
+    const again = changed && stuck({ checksSince: known.checksSince, typicalMs }, now);
+    const checksSince = !running ? null : wasRunning && !again ? known.checksSince : ((await this.timesOf(repo, seen.sha))?.pendingSince ?? now);
+    const wait = nextLook({ quiet, viewed, checks: seen.checks, checksSince, typicalMs }, now);
+    this.changes.set(keyOf(change), { seen, headSha, quiet, checksSince, nextAt: now + wait, alongAt: now + wait / 2, at: now, viewed, over: !open });
+
+    // Someone else's (`checking` says it): the list had its checks running, and they had ended before the first look.
+    const others = checking !== undefined;
+    const ended = checking === true && !known.at && seen.checks !== 'pending';
+    if (changed || ended) await this.moved(repo, [number], decides && !others, known.at);
+    if (wasRunning && (seen.checks === 'success' || seen.checks === 'failure')) await this.learn(repo, seen.sha);
+  }
+
+  private async learn(repo: string, sha: string): Promise<void> {
+    const times = await this.timesOf(repo, sha);
+    if (!times?.startedAt || !times.endedAt) return;
+
+    // One stuck, or run again on an old commit, says nothing of how long they take.
+    const took = times.endedAt - times.startedAt;
+    if (took <= STUCK_UNKNOWN_MS) await this.deps.learn(repo, took);
+  }
+
+  // Only for the pace: without them, it's counted from now.
+  private async timesOf(repo: string, sha: string): Promise<CheckTimes | null> {
+    try {
+      return await this.deps.checkTimes(repo, sha);
+    } catch (error) {
+      log.error(`consultas periódicas: no se pudo ver desde cuándo corren los checks de ${repo}`, error);
+      return null;
     }
   }
 

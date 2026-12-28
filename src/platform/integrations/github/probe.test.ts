@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GithubClient } from './client.js';
-import { NO_LIST, NO_RELEASES, NO_RUNS, NOTHING_SEEN, probeChange, probeList, probeReleases, probeRuns, type ChangeSeen, type ListSeen } from './probe.js';
+import { NO_LIST, NO_RELEASES, NO_RUNS, probeChanges, probeCheckTimes, probeList, probeReleases, probeRuns, type ChangeSeen, type ListSeen } from './probe.js';
 import { startGithubSimulator, type RunningSimulator } from './simulator/server.js';
 
 // Whether something changed in a repository, without webhooks (#503, #1293),
@@ -79,25 +79,36 @@ describe('the probes of a repository', () => {
     expect(after.numbers).toEqual(expect.arrayContaining([1, 2]));
   });
 
-  describe('a pull request', () => {
-    const look = (number: number, last: ChangeSeen = NOTHING_SEEN, checks = false) => probeChange(client, REPO, number, last, { checks });
+  describe('its open pull requests', () => {
+    const look = async (number: number, last: ChangeSeen | null = null) => (await probeChanges(client, REPO, new Map([[number, last]]))).get(number)!;
+
+    it('asks for all of them in one request, and says nothing of what has not moved', async () => {
+      const numbers = Array.from({ length: 6 }, (_, i) => {
+        gh.sim.push(REPO, `ronin/2/slice-${i}`);
+        return gh.sim.createPull(REPO, gh.sim.user('ana'), { title: `Parte ${i}`, head: `ronin/2/slice-${i}`, base: 'main' }).number;
+      });
+      const first = await probeChanges(client, REPO, new Map(numbers.map((n) => [n, null])));
+      const before = gh.sim.requests.length;
+
+      const again = await probeChanges(client, REPO, new Map(numbers.map((n) => [n, first.get(n)!.seen])));
+
+      expect(gh.sim.requests.slice(before).map((r) => r.operation)).toEqual(['WatchedPullRequests']);
+      expect([...again.values()].map((p) => [p!.changed, p!.decides])).toEqual(numbers.map(() => [false, false]));
+    });
+
+    it('gives the rest when one of them can not be read', async () => {
+      const number = openPull();
+
+      const probes = await probeChanges(client, REPO, new Map([999, number].map((n) => [n, null])));
+
+      expect(probes.get(999)).toBeNull();
+      expect(probes.get(number)).toMatchObject({ open: true });
+    });
 
     it('only takes the picture the first time, with its checks', async () => {
       const first = await look(openPull());
 
-      expect(first).toMatchObject({ changed: false, decides: false, open: true, checks: 'pending' });
-    });
-
-    it('spends nothing while nothing moves', async () => {
-      const number = openPull();
-      // The first read makes GitHub compute whether it merges.
-      const { seen } = await look(number, (await look(number)).seen);
-      const spent = readings.at(-1);
-
-      const again = await look(number, seen);
-
-      expect(again).toMatchObject({ changed: false, decides: false });
-      expect(readings.at(-1)).toBe(spent);
+      expect(first).toMatchObject({ changed: false, decides: false, open: true, seen: { checks: 'pending' } });
     });
 
     it("sees its checks end, which doesn't touch the pull request", async () => {
@@ -107,7 +118,7 @@ describe('the probes of a repository', () => {
 
       const after = await look(number, seen);
 
-      expect(after).toMatchObject({ changed: true, decides: true, checks: 'failure' });
+      expect(after).toMatchObject({ changed: true, decides: true, seen: { checks: 'failure' } });
     });
 
     it('tells one check that ended from all of them: the planner waits for all', async () => {
@@ -118,25 +129,10 @@ describe('the probes of a repository', () => {
 
       const after = await look(number, seen);
 
-      expect(after).toMatchObject({ changed: true, decides: false, checks: 'pending' });
+      expect(after).toMatchObject({ changed: true, decides: false, seen: { checks: 'pending' } });
     });
 
-    it('stops asking for checks that ended, unless told to', async () => {
-      const number = openPull();
-      gh.sim.setCheck(REPO, BRANCH, { name: 'test', conclusion: 'success' });
-      const { seen } = await look(number, (await look(number)).seen);
-      const asked = () => gh.sim.requests.length;
-      const before = asked();
-
-      const { seen: same } = await look(number, seen);
-      const alone = asked() - before;
-      await look(number, same, true);
-
-      expect(alone).toBe(1);
-      expect(asked() - before - alone).toBe(3);
-    });
-
-    it('sees a push, and asks for the checks of the new commit', async () => {
+    it('sees a push, with the checks of the new commit', async () => {
       const number = openPull();
       gh.sim.setCheck(REPO, BRANCH, { name: 'test', conclusion: 'success' });
       const { seen } = await look(number);
@@ -145,8 +141,22 @@ describe('the probes of a repository', () => {
 
       const after = await look(number, seen);
 
-      expect(after).toMatchObject({ changed: true, decides: true, checks: 'none' });
+      expect(after).toMatchObject({ changed: true, decides: true, seen: { checks: 'none' } });
       expect(after.seen.sha).not.toBe(seen.sha);
+    });
+
+    it('says when the checks started, and when all of them ended', async () => {
+      const { sha } = (await look(openPull())).seen;
+      const startedAt = gh.sim.now().getTime();
+      const running = await probeCheckTimes(client, REPO, sha);
+      gh.sim.advance(480_000);
+      gh.sim.setCheck(REPO, BRANCH, { name: 'test', conclusion: 'success' });
+
+      const ended = await probeCheckTimes(client, REPO, sha);
+
+      expect(running).toMatchObject({ pendingSince: expect.any(Number), endedAt: null });
+      expect(ended).toMatchObject({ pendingSince: null, endedAt: expect.any(Number) });
+      expect(ended.endedAt! - startedAt).toBeGreaterThanOrEqual(479_000);
     });
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import type { ChangeProbe, CheckState } from '@platform/integrations/github/probe.js';
+import type { ChangeProbe, CheckState, CheckTimes } from '@platform/integrations/github/probe.js';
 import { SLOW_MS, WORKING_EVERY_MS } from './cadence.js';
 import { GithubWatch, LIST_IDLE_MS, LIST_WAITING_MS, type GithubWatchDeps } from './github.js';
 
@@ -15,7 +15,15 @@ function world(over: Partial<GithubWatchDeps> = {}) {
   const asked: string[] = [];
   const told: LiveEvent[] = [];
   const ticked: string[] = [];
-  const state = { viewing: new Set<string>(), headSha: 'a1', listChanged: false, probe: {} as Partial<ChangeProbe>, runs: null as ChangeProbe['seen']['runs'] };
+  const state = {
+    viewing: new Set<string>(),
+    headSha: 'a1',
+    listChanged: false,
+    probe: {} as Partial<ChangeProbe>,
+    checks: 'success' as CheckState,
+    times: { startedAt: null, pendingSince: null, endedAt: null } as CheckTimes,
+  };
+  const queries: string[] = [];
   const deps: GithubWatchDeps = {
     repos: async () => [REPO, 'northwind/shoppingcart'],
     changes: async () => [{ repo: REPO, number: 7, headSha: state.headSha }],
@@ -26,11 +34,17 @@ function world(over: Partial<GithubWatchDeps> = {}) {
       asked.push(repo);
       return { changed: state.listChanged, numbers: state.listChanged ? [3] : [], seen: { etag: 'W/"1"', at: null } };
     },
-    change: async (repo, number) => {
-      asked.push(`${repo}#${number}`);
-      const seen = { pull: { etag: 'W/"2"', print: '' }, sha: state.headSha, runs: state.runs, statuses: null };
-      return { changed: false, decides: false, open: true, checks: 'success' as CheckState, seen, ...state.probe };
+    changesOf: async (repo, last) => {
+      queries.push(repo);
+      const seen = { print: '', sha: state.headSha, counts: '', checks: state.checks };
+      return new Map(
+        [...last.keys()].map((number) => {
+          asked.push(`${repo}#${number}`);
+          return [number, { changed: false, decides: false, open: true, seen, ...state.probe }];
+        }),
+      );
     },
+    checkTimes: vi.fn(async () => state.times),
     typical: async () => new Map(),
     learn: vi.fn(async () => undefined),
     tell: (event) => void told.push(event),
@@ -38,7 +52,7 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     ...over,
   };
 
-  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, clear: () => asked.splice(0) };
+  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, queries, clear: () => asked.splice(0) };
 }
 
 describe('what changes on GitHub outside ronin (#1293)', () => {
@@ -106,10 +120,11 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
   it("learns how long the repository's checks take when it sees them end", async () => {
     const { watch, state, deps } = world();
-    const runs = { etag: null, print: '', startedAt: T0, endedAt: null };
-    state.runs = { ...runs, state: 'pending' };
+    state.checks = 'pending';
+    state.times = { startedAt: T0, pendingSince: T0, endedAt: null };
     await watch.pass(T0);
-    state.runs = { ...runs, state: 'success', endedAt: T0 + 480_000 };
+    state.checks = 'success';
+    state.times = { startedAt: T0, pendingSince: null, endedAt: T0 + 480_000 };
 
     await watch.pass(T0 + 500_000);
     await watch.pass(T0 + 900_000);
@@ -159,7 +174,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     const failing = new IntegrationError('rate_limited', 'sin cuota', { resetAt: new Date(T0 + 20 * 60_000) });
     let tries = 0;
     const { watch, asked } = world({
-      change: async () => {
+      changesOf: async () => {
         tries++;
         throw failing;
       },
@@ -190,5 +205,64 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     expect(first.sort()).toEqual([`${REPO}#7`, other]);
     expect(early).toEqual([`${REPO}#7`]);
     expect(asked).toContain(other);
+  });
+
+  describe('the pull requests of a repository, together (#1580)', () => {
+    const six = Array.from({ length: 6 }, (_, i) => ({ repo: REPO, number: i + 1, headSha: 'a1' }));
+
+    it('asks for six in one query each time, besides the list', async () => {
+      const { watch, queries, state } = world({ changes: async () => six });
+      state.viewing = new Set([REPO, `${REPO}#1`]);
+      await watch.pass(T0);
+
+      await watch.pass(T0 + 15_000);
+
+      expect(queries).toEqual([REPO, REPO]);
+    });
+
+    it('spaces the ones that do not move, though a list shows them, and keeps the pace of the open page', async () => {
+      const { watch, asked, clear, state } = world({ changes: async () => six });
+      state.viewing = new Set([REPO, `${REPO}#1`]);
+      const HOUR = 60 * 60_000;
+      for (let at = 0; at < HOUR; at += 5_000) await watch.pass(T0 + at);
+      clear();
+
+      for (let at = HOUR; at < 2 * HOUR; at += 5_000) await watch.pass(T0 + at);
+
+      const times = (number: number) => asked.filter((key) => key === `${REPO}#${number}`).length;
+      expect(times(1)).toBe(240);
+      // Every 5 minutes, or halfway there when it goes along with the page's.
+      expect(times(2)).toBeLessThanOrEqual(24);
+    });
+
+    it('one whose checks have been running for weeks does not keep the fast pace', async () => {
+      const { watch, asked, clear, state, deps } = world({ changes: async () => six.slice(0, 1) });
+      state.viewing = new Set([REPO]);
+      state.checks = 'pending';
+      state.times = { startedAt: T0 - 40 * 24 * 60 * 60_000, pendingSince: T0 - 40 * 24 * 60 * 60_000, endedAt: null };
+      for (let at = 0; at < 60 * 60_000; at += 5_000) await watch.pass(T0 + at);
+      clear();
+
+      for (let at = 60 * 60_000; at < 120 * 60_000; at += 5_000) await watch.pass(T0 + at);
+
+      expect(asked.filter((key) => key.includes('#'))).toHaveLength(12);
+      expect(deps.checkTimes).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes on with the rest when one can not be read', async () => {
+      const { watch, told, state } = world({
+        changes: async () => six.slice(0, 2),
+        changesOf: async (_repo, last) => {
+          const seen = { print: '', sha: 'a1', counts: '', checks: 'success' as CheckState };
+          return new Map([...last.keys()].map((n) => [n, n === 1 ? null : { changed: last.get(n) !== null, decides: false, open: true, seen }]));
+        },
+      });
+      state.viewing = new Set([REPO]);
+      await watch.pass(T0);
+
+      await watch.pass(T0 + 30_000);
+
+      expect(told).toEqual([{ type: 'github', repo: REPO, numbers: [2] }]);
+    });
   });
 });

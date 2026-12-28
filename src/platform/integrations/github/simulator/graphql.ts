@@ -1,4 +1,4 @@
-import { issueNode, pullNode } from './json.js';
+import { issueNode, pullNode, watchedNode } from './json.js';
 import { SimGraphqlError, SimPartial, type GithubSimulator, type SimAutoMerge, type SimItem, type SimPull, type SimUser } from './state.js';
 
 // The GraphQL operations the simulator answers. Not a GraphQL engine: each
@@ -16,6 +16,8 @@ import { SimGraphqlError, SimPartial, type GithubSimulator, type SimAutoMerge, t
 //   PullRequestsByNumber($owner, $name, $n0, $n1…) → { repository: { p0, p1… } },
 //       one alias per number (pK: pullRequest(number: $nK)); one that isn't
 //       a pull request comes null, with a NOT_FOUND error at its path
+//   WatchedPullRequests($owner, $name, $n0, $n1…) → the same, each with its
+//       merge state and how many checks are in each state
 //   PullRequestsByUpdated($owner, $name, $first?, $after?, $direction?, $states?)
 //       → { repository: { pullRequests: { nodes, pageInfo } } }, by
 //         updatedAt (DESC unless $direction is ASC); GitHub has no `since` here
@@ -113,7 +115,7 @@ operations.set('IssuesChangedSince', (ctx) => {
 
 operations.set('PullRequest', (ctx) => ({ repository: { pullRequest: pullNode(ctx.sim, itemOf(ctx, 'pullRequest') as SimItem & { pull: SimPull }) } }));
 
-operations.set('PullRequestsByNumber', (ctx) => {
+const pullsByNumber = (nodeOf: typeof pullNode | typeof watchedNode) => (ctx: GraphqlContext) => {
   const fullName = repoOf(ctx);
   const repository: Record<string, unknown> = {};
   const errors: SimGraphqlError[] = [];
@@ -125,7 +127,7 @@ operations.set('PullRequestsByNumber', (ctx) => {
     const item = ctx.sim.repos.get(fullName)!.items.get(Number(value));
     const key = `p${alias[1]}`;
     if (item?.pull) {
-      repository[key] = pullNode(ctx.sim, item as SimItem & { pull: SimPull });
+      repository[key] = nodeOf(ctx.sim, item as SimItem & { pull: SimPull });
     } else {
       repository[key] = null;
       errors.push(new SimGraphqlError('NOT_FOUND', `Could not resolve to a PullRequest with the number of ${Number(value)}.`, ['repository', key]));
@@ -133,7 +135,10 @@ operations.set('PullRequestsByNumber', (ctx) => {
   }
 
   return new SimPartial({ repository }, errors);
-});
+};
+
+operations.set('PullRequestsByNumber', pullsByNumber(pullNode));
+operations.set('WatchedPullRequests', pullsByNumber(watchedNode));
 
 operations.set('PullRequestsByUpdated', (ctx) => {
   const fullName = repoOf(ctx);
