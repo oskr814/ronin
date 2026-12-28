@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('@platform/agents/agent-task.js', () => ({ runAgentTask: vi.fn() }));
 vi.mock('@platform/agents/workshop.js', () => ({ refreshWorkshop: vi.fn() }));
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
-vi.mock('../preview/data.js', () => ({ withOutputDir: vi.fn() }));
+vi.mock('../preview/data.js', () => ({}));
+vi.mock('../preview/output.js', () => ({ withOutputDir: vi.fn() }));
 
 type Ask = import('../preview/repair.js').AskForManifest;
 
