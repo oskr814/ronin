@@ -37,6 +37,7 @@ import {
 } from './manage.js';
 import { checkWorkspaceGateway, connectWorkspaceGateway, editWorkspaceGateway, removeWorkspaceGateway, workspaceGatewayState } from './gateways.js';
 import {
+  answerWorkspaceCodexLogin,
   cancelWorkspaceCodexLogin,
   codexAccountsView,
   codexLoginState,
@@ -114,9 +115,9 @@ const toCheck = zValidator(
 //   GET  /workspaces/<slug>/gateways/<id>   how it is now: its models, its budget, whether it answers
 //   POST /workspaces/<slug>/gateways/<id>/models  { models }: which of its models are used (#1353, workspaces/gateway-models.ts)
 //   POST /workspaces/<slug>/gateways/<id>   { name?, url?, key? }: edits it; …/check tries it again, …/remove takes it out
-//   POST /workspaces/<slug>/codex/login     { account }: `codex login --device-auth` for its Codex (#1019, workspaces/codex-accounts.ts)
+//   POST /workspaces/<slug>/codex/login     { account, method? }: `codex login --device-auth` for its Codex, or `codex login` with method browser (#1019, workspaces/codex-accounts.ts)
 //   POST /workspaces/<slug>/codex           { account }: a Codex account already signed in; …/codex/remove takes it out
-//   GET  /codex                   the installation's Codex accounts; GET|POST /codex/<account>/login[/cancel], POST /codex/<account>/quota
+//   GET  /codex                   the installation's Codex accounts; GET|POST /codex/<account>/login[/callback|/cancel], POST /codex/<account>/quota
 //   GET|POST /workspaces/<slug>/models      its Agente y modelos (#1137): its level; POST …/models/task an exception (workspaces/model-levels.ts)
 //   GET  /workspaces/<slug>/skills          ronin's skills and the workspace's instructions for each, every version (#739); POST { skill, text } adds one
 //   GET|POST /workspaces/<slug>/autonomy  its Autonomía (#739): develop/autonomy/routes.ts, mounted next to these
@@ -275,6 +276,9 @@ export function settingsRoutes() {
       )
       .get('/codex', workspaces, async (c) => c.json(await codexAccountsView(), 200))
       .get('/codex/:account/login', workspaces, async (c) => c.json(codexLoginState(c.req.param('account')), 200))
+      .post('/codex/:account/login/callback', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await answerWorkspaceCodexLogin(c.env.session.login, c.req.param('account'), c.req.valid('json')), 200),
+      )
       .post('/codex/:account/login/cancel', workspaces, onlyJson, async (c) =>
         c.json(cancelWorkspaceCodexLogin(c.env.session.login, c.req.param('account')), 200),
       )

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cancelCodexLogin, codexLogin, forgetCodexLogins, parseDeviceAuth, startCodexLogin } from './login.js';
+import { answerCodexLogin, cancelCodexLogin, codexLogin, forgetCodexLogins, parseDeviceAuth, startCodexLogin } from './login.js';
 import { codexCallsIn, installFakeCodex, scriptCodex } from './simulator/fake-codex.js';
 
 const command = installFakeCodex();
@@ -137,5 +137,82 @@ describe("a Codex account's login (#1019)", () => {
     // Assert
     expect(refused).toContain('no network');
     expect(codexLogin('equipo')?.step).toBe('failed');
+  });
+});
+
+// Where the browser ends after signing in at the login's link.
+const landed = (authUrl: string, answer: Record<string, string> = { code: 'ac_ejemplo' }) => {
+  const link = new URL(authUrl);
+  const url = new URL(link.searchParams.get('redirect_uri')!);
+  for (const [key, value] of Object.entries({ ...answer, state: link.searchParams.get('state')! })) url.searchParams.set(key, value);
+  return url.href;
+};
+
+describe("a Codex account's login without a code", () => {
+  it('gives the link, and once the address is pasted codex ends and the account is done', async () => {
+    // Arrange
+    const dir = home();
+    scriptCodex(dir, { login: { stdout: [], browser: true, auth: { tokens: {} } } });
+    let done = 0;
+
+    // Act
+    const shown = await startCodexLogin({ command, account: 'equipo', method: 'browser', home: dir, onDone: async () => void done++ });
+    await answerCodexLogin('equipo', landed(shown.url!));
+    await until(() => codexLogin('equipo')?.step !== 'waiting');
+
+    // Assert
+    expect(shown).toMatchObject({ method: 'browser', step: 'waiting', url: expect.stringContaining('https://auth.openai.com/oauth/authorize?') });
+    expect(shown.code).toBeUndefined();
+    expect(codexLogin('equipo')?.step).toBe('done');
+    expect(done).toBe(1);
+    expect(codexCallsIn(dir)[0]!.argv).toEqual(['login']);
+  });
+
+  it('keeps waiting when what was pasted is not its address', async () => {
+    // Arrange
+    const dir = home();
+    scriptCodex(dir, { login: { stdout: [], browser: true } });
+    const shown = await startCodexLogin({ command, account: 'equipo', method: 'browser', home: dir, onDone: async () => {} });
+
+    // Act
+    const refused = await answerCodexLogin('equipo', shown.url!).catch((error: Error) => error.message);
+
+    // Assert
+    expect(refused).toContain('Esa no es la dirección');
+    expect(codexLogin('equipo')?.step).toBe('waiting');
+  });
+
+  it("says why when OpenAI refused it, in codex's words", async () => {
+    // Arrange
+    const dir = home();
+    scriptCodex(dir, { login: { stdout: [], browser: true } });
+    const shown = await startCodexLogin({ command, account: 'equipo', method: 'browser', home: dir, onDone: async () => {} });
+
+    // Act
+    await answerCodexLogin('equipo', landed(shown.url!, { error: 'access_denied', error_description: 'not allowed' }));
+    await until(() => codexLogin('equipo')?.step !== 'waiting');
+
+    // Assert
+    expect(codexLogin('equipo')).toMatchObject({ step: 'failed', error: expect.stringMatching(/: Error logging in: Sign-in failed: not allowed$/) });
+  });
+
+  it('takes the place of a login with a code of the same account, and refuses a second account', async () => {
+    // Arrange
+    const dir = home();
+    const other = home();
+    const opts = { command, account: 'equipo', home: dir, onDone: async () => {} };
+    scriptCodex(dir, { login: { stdout: PRINTED, waitMs: 5_000 } });
+    await startCodexLogin(opts);
+    scriptCodex(dir, { login: { stdout: [], browser: true } });
+
+    // Act
+    const next = await startCodexLogin({ ...opts, method: 'browser' });
+    const second = await startCodexLogin({ ...opts, account: 'otra', home: other, method: 'browser' }).catch((error: Error) => error.message);
+
+    // Assert
+    expect(next).toMatchObject({ method: 'browser', step: 'waiting' });
+    expect(codexLogin('equipo')).toBe(next);
+    expect(second).toContain('el de la cuenta equipo');
+    expect(codexCallsIn(other)).toHaveLength(0);
   });
 });

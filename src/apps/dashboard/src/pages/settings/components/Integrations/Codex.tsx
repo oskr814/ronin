@@ -14,7 +14,7 @@ import { Row, Sec } from '@apps/dashboard/src/pages/settings/parts.js';
 import { usePrograms } from '@apps/dashboard/src/lib/programs/query.js';
 
 // The workspace's Codex (#1019): the account that runs its tasks, signed in
-// from here (`codex login --device-auth`, in its folder) or one the
+// from here (`codex login`, with a code or without it, in its folder) or one the
 // installation already has; whether it's the workspace's default agent; and
 // the model of each of ronin's levels, of the ones the account has (#1137); and its plan and
 // its windows.
