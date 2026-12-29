@@ -9,8 +9,8 @@ import type { ChatOffer } from '@domains/chat/types.js';
 // The workspace's list (#1083): what Hoy's page offers who writes in the
 // workspace's chat, as an item's page has its own (actionsOf). Nuevo issue,
 // in the workspace's repos where they have `acciones`, reading what needs
-// someone, in the ones they see, and delegating an issue that exists, asking for its spec, or
-// deciding a request (#1500), where they have `acciones`. The chat asks only for these.
+// someone, in the ones they see, and delegating an issue that exists, asking for its spec,
+// deciding a request (#1500) or changing a plan's parts (#1608), where they have `acciones`. The chat asks only for these.
 
 export interface WorkspaceActionView {
   id: WorkspaceActionId;
@@ -20,6 +20,11 @@ export interface WorkspaceActionView {
 }
 
 export const workspaceItem = (workspaceId: string) => `${WORKSPACE_ITEM}${workspaceId}`;
+
+// What a row aimed at the item it names keeps in `from` (chat/actions/delegate.ts).
+export const FROM_WORKSPACE = 'workspace';
+
+export const isFromWorkspace = (row: { input: Record<string, unknown> }) => row.input.from === FROM_WORKSPACE;
 
 export const workspaceIdOf = (item: string) => item.slice(WORKSPACE_ITEM.length);
 
@@ -49,6 +54,15 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
       : []),
     // A person's request (#1500), as its own chat decides it (chat/actions/request.ts).
     ...(creates.length ? [{ id: 'request-decide' as const, label: 'Decidir un pedido' }] : []),
+    // The parts of a plan (#1608), by its spec's issue: as its own chat changes them (chat/actions/plan-change.ts).
+    ...(creates.length
+      ? [
+          { id: 'plan-read' as const, label: 'Leer las partes de un plan' },
+          { id: 'plan-edit-part' as const, label: 'Cambiar una parte' },
+          { id: 'plan-add-part' as const, label: 'Agregar una parte' },
+          { id: 'plan-remove-part' as const, label: 'Quitar una parte' },
+        ]
+      : []),
   ];
 }
 
