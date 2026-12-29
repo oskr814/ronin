@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { host } from '@platform/host/host.js';
 import { appEnv } from './env.js';
-import { composeArgs, readState, stateDirOf } from './state.js';
+import { composeArgs, logOf, readState, stateDirOf } from './state.js';
 import { maskVars, type AppVars } from './vars.js';
 
 // The services of an app up that went down: `compose up -d` returns once
@@ -95,7 +95,7 @@ export async function crashLogs(dir: string, crashed: CrashedService[], vars: Ap
   const processes = crashed
     .filter((c) => c.process)
     .map(async ({ service }) => {
-      const { stdout } = await host().exec('tail', ['-n', String(lines), join(stateDir, `${service}.log`)], { timeout: TIMEOUT_MS });
+      const { stdout } = await host().exec('tail', ['-n', String(lines), join(stateDir, logOf(service))], { timeout: TIMEOUT_MS });
 
       return maskVars(`${service}:\n${stdout}`, vars);
     });

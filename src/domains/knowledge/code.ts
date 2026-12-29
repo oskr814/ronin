@@ -4,7 +4,7 @@ import type { RunKnowledge } from '@platform/actions/executors.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
 import { host } from '@platform/host/host.js';
-import { appsTouched, manifestAt } from '../runtime/manifest.js';
+import { appsTouched, appPathsIn, manifestAt } from '../runtime/manifest.js';
 import { isEmpty, knowledgeIndex, knowledgeOn, parseLearned, prune, readKnowledge, saveLearned, staleIds } from './knowledge.js';
 
 // The bitácora in the runs that change code (#442): a mention or comments
@@ -24,13 +24,9 @@ export const REPO_KNOWLEDGE = 'repo';
 async function appsAt(sha: string): Promise<{ apps: Record<string, { path: string }>; changed: string[] }> {
   const repo = activeRepo();
   const git = async (args: string[]) => (await host().exec('git', args, { cwd: repo.productRepoPath, maxBuffer: 4 * 1024 * 1024 })).stdout;
-  const apps: Record<string, { path: string }> = {};
-  try {
-    const parsed = JSON.parse((await manifestAt(sha, repo))?.raw ?? '{}') as { apps?: Record<string, { path?: unknown }> };
-    for (const [name, app] of Object.entries(parsed.apps ?? {})) if (typeof app?.path === 'string') apps[name] = { path: app.path };
-  } catch {
-    // No manifest, or one that doesn't parse: the repo's bitácora alone.
-  }
+  // No manifest, or one that doesn't parse: the repo's bitácora alone.
+  const paths = appPathsIn((await manifestAt(sha, repo).catch(() => null))?.raw);
+  const apps = Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, { path }]));
   const base = repo.worktreeBaseRef ?? config.worktreeBaseRef;
   const changed = await git(['diff', '--name-only', `${base}...${sha}`]).then(
     (out) => out.split('\n').filter(Boolean),

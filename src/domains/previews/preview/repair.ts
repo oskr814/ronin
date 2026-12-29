@@ -206,6 +206,8 @@ interface UpWithRepair<T> {
   save?: (text: string, reason: string) => Promise<void>;
   // What an earlier preview of the PR got to, and where this one leaves it.
   draft?: DraftStore;
+  // A person wrote it (#1586): it's tried once, and nobody changes it.
+  written?: true;
   stopped?: () => Promise<boolean>;
 }
 
@@ -242,6 +244,13 @@ async function attempt<T>(opts: UpWithRepair<T>, manifest: string): Promise<Atte
 // What the agent leaves is brought up once more after its run, on the clean
 // checkout: a try of its own may have counted on something it left there.
 export async function upWithRepair<T>(opts: UpWithRepair<T>): Promise<{ value: T; manifest: string; learned?: string; problem?: PreviewCheck }> {
+  if (opts.written) {
+    const out = await attempt(opts, opts.manifest!);
+    if ('failure' in out) throw giveUp(out.failure, []);
+
+    return { value: out.value, manifest: opts.manifest!, ...(out.problem ? { problem: { problems: out.problem.lines } } : {}) };
+  }
+
   const save = opts.save ?? saveRepairedManifest;
   let draft = (await opts.draft?.read()) ?? null;
   const tried: string[] = draft ? [...draft.tried] : [];

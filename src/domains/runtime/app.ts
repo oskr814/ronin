@@ -17,4 +17,5 @@ export { appCompose, appComposeFile, appDown, appPause, appRerun, appReseed, app
 export { crashedServices, crashLogs, restartCode, serviceLogs, startService, type CrashedService } from './app/health.js';
 export { pruneKeptImages } from './app/images.js';
 export { pruneSnapshots } from './app/snapshot.js';
+export { dataName } from './app/base-copy.js';
 export { appWorktreeDirFor, checkoutAgent, checkoutGit, ensureAppWorktree, isAgentCheckout, removeAppCheckout } from './app/checkout.js';

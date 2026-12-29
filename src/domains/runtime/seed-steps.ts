@@ -29,6 +29,12 @@ export function upSteps(app: Seeded, services: string[]): AppStep[] {
   });
 }
 
+// A step that loads the base data.
+export const isData = (step: AppStep): boolean => 'run' in step && (step.data === true || step.name === SEED_STEP);
+
+// Whether the app says how its base data is made.
+export const hasBaseData = (app: Seeded): boolean => app.seed !== undefined || app.steps.some(isData);
+
 // The steps of an app already up, for the ones that run again: the seed is
 // one more, after the stack, and may have its `rerunOn`.
 export function liveSteps(app: Seeded): AppStep[] {
@@ -62,13 +68,16 @@ const databaseOf = (service: ComposeService) => DATABASES.find(({ image }) => im
 // for an image ronin has no check for.
 export const databaseCheck = (image: string): string | null => databaseOf({ image })?.ready.split(' ')[0] || null;
 
+// The databases among some services, by their image.
+export const databasesIn = (services: Record<string, ComposeService>): string[] => Object.keys(services).filter((name) => databaseOf(services[name]!));
+
 // The services of the stack that hold the base data.
 export function dataServices(seed: AppSeed, services: Record<string, ComposeService>): string[] {
   const missing = seed.services?.find((name) => !(name in services));
   if (missing) throw new Error(`seed.services: el compose de la aplicación no tiene "${missing}"; tiene: ${Object.keys(services).join(', ')}`);
   if (seed.services) return seed.services;
 
-  const found = Object.keys(services).filter((name) => databaseOf(services[name]!));
+  const found = databasesIn(services);
   if (found.length === 0) throw new Error('seed: no se reconoce la base de datos entre los servicios del compose; hay que nombrarla en seed.services');
 
   return found;

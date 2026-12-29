@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { manifestAt } from '../runtime/manifest.js';
+import { appPathsIn, manifestAt } from '../runtime/manifest.js';
 import { config } from '@platform/config/config.js';
 import type { Release } from '@platform/integrations/contract/activity.js';
 import { tryLockResource, unlockResource } from '@platform/locks/locks.js';
@@ -69,14 +69,9 @@ export async function readRepo(): Promise<RepoRead> {
 // app → its directory, from ronin.app.json at `ref` (or ronin's, #925).
 // Read loosely: a deploy only uses it to say which apps a change touches.
 async function appPaths(ref: string): Promise<Record<string, string>> {
-  try {
-    const manifest = JSON.parse((await manifestAt(ref))?.raw ?? '{}') as { apps?: Record<string, { path?: unknown }> };
-    return Object.fromEntries(
-      Object.entries(manifest.apps ?? {}).flatMap(([name, app]) => (typeof app?.path === 'string' ? [[name, app.path.replace(/^\.\/|\/$/g, '')]] : [])),
-    );
-  } catch {
-    return {};
-  }
+  const paths = appPathsIn((await manifestAt(ref).catch(() => null))?.raw);
+
+  return Object.fromEntries(Object.entries(paths).map(([name, path]) => [name, path.replace(/^\.\/|\/$/g, '')]));
 }
 
 export const appsOf = (files: string[], paths: Record<string, string>) =>

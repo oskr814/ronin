@@ -8,7 +8,7 @@ import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
 import { notifyBlocker } from '@platform/notify/notifier.js';
 import { listRequestRecords } from '@domains/model/requests/read.js';
-import { manifestAt } from '@domains/runtime/manifest.js';
+import { appPathsIn, manifestAt } from '@domains/runtime/manifest.js';
 import { recordFoundReleases } from '../deploy.js';
 import { prBody } from '../code-host.js';
 import { getDeploy, listDeploys } from '../store.js';
@@ -36,13 +36,8 @@ const slug = (s: string) =>
 // release's commit (or ronin's, #925).
 async function portalApps(sha: string): Promise<UpdateApp[]> {
   const repo = activeRepo();
-  let paths: Record<string, string> = {};
-  try {
-    const manifest = JSON.parse((await manifestAt(sha, repo))?.raw ?? '{}') as { apps?: Record<string, { path?: unknown }> };
-    paths = Object.fromEntries(Object.entries(manifest.apps ?? {}).flatMap(([id, app]) => (typeof app?.path === 'string' ? [[id, app.path]] : [])));
-  } catch {
-    // Without the manifest, the agent tells the apps by their names.
-  }
+  // Without the manifest, the agent tells the apps by their names.
+  const paths = appPathsIn((await manifestAt(sha, repo).catch(() => null))?.raw);
   return Object.entries(repo.portal?.apps ?? {}).map(([id, app]) => ({
     id,
     name: app.name,

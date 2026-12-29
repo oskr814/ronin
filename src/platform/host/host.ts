@@ -32,6 +32,8 @@ export interface LoggedOptions extends UserIds {
   env: NodeJS.ProcessEnv;
   // Where its output goes, appended.
   logFile: string;
+  // How it's told, in the log and in its error, when what runs only wraps it.
+  shown?: string;
 }
 
 export interface HostDirent {
@@ -149,8 +151,8 @@ export const localHost: Host = {
     return { stdout };
   },
 
-  async runLogged(command, { cwd, env, logFile, timeoutMs, uid, gid, groups }) {
-    await fsp.appendFile(logFile, `\n$ ${command}\n`);
+  async runLogged(command, { cwd, env, logFile, timeoutMs, uid, gid, groups, shown = command }) {
+    await fsp.appendFile(logFile, `\n$ ${shown}\n`);
     const fd = openSync(logFile, 'a');
     try {
       await new Promise<void>((resolve, reject) => {
@@ -163,7 +165,7 @@ export const localHost: Host = {
         child.on('close', (code) => {
           clearTimeout(timer);
           if (code === 0) resolve();
-          else reject(new Error(`"${command}" salió con código ${code}`));
+          else reject(new Error(`"${shown}" salió con código ${code}`));
         });
       });
     } catch (error) {

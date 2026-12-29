@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { SEED_STEP, dataServices } from '@domains/runtime/seed-steps.js';
-import type { AppDefinition, AppStep } from '@domains/runtime/types.js';
+import { dataServices, databasesIn, isData } from '@domains/runtime/seed-steps.js';
+import { SHARED_DATA } from '@domains/runtime/box/definition.js';
+import { boxDataServices } from '@domains/runtime/box/stack.js';
+import type { AppDefinition, AppState, AppStep } from '@domains/runtime/types.js';
 import { appEnv } from './env.js';
 import { copyOut, createServices, pruneSnapshots, restore, seedFiles, serviceContainers, snapshotOf, snapshotVolumes, type StackRun } from './snapshot.js';
 import { composeArgs } from './state.js';
@@ -54,8 +56,13 @@ export async function emptyData(run: StackRun, services: string[]): Promise<void
   if (left.length) await docker(['volume', 'rm', ...left]);
 }
 
-export async function servicesOf(app: AppDefinition, composeFile: string): Promise<string[]> {
-  const { services } = JSON.parse(await host().fs.readFile(composeFile, 'utf8')) as { services?: Record<string, { image?: string }> };
+// Whose copy it is: with an app file, the repo's, for all its apps.
+export const dataName = (app: Pick<AppDefinition, 'box'>, appName: string) => (app.box ? SHARED_DATA : appName);
+
+export async function servicesOf(app: AppDefinition, state: AppState): Promise<string[]> {
+  if (app.box) return boxDataServices(state, databasesIn);
+
+  const { services } = JSON.parse(await host().fs.readFile(state.composeFile!, 'utf8')) as { services?: Record<string, { image?: string }> };
 
   return dataServices(app.seed!, services ?? {});
 }
@@ -73,19 +80,21 @@ export interface BaseCopyHooks {
 export function baseCopy(app: AppDefinition, run: StackRun & { sha: string }, services: string[]): BaseCopyHooks {
   let copy: { sha?: string } | null = null;
   let missing = false;
+  // Asked once, for all the commands that load data.
+  let changed: Promise<boolean> | undefined;
 
   return {
     async before(step) {
       if ('compose' in step) {
-        if (step.services) {
+        if (step.services || step.ready) {
           ({ copy } = await restore(run, services, baseKey));
           missing = copy === null;
         }
 
         return false;
       }
-      if (step.name !== SEED_STEP || !copy) return false;
-      if (await seedsChanged(copy.sha, run.sha, app.seedPaths)) {
+      if (!isData(step) || !copy) return false;
+      if (await (changed ??= seedsChanged(copy.sha, run.sha, app.seedPaths))) {
         log.info(`aplicación ${run.appName}: el código trae seeds o migraciones que la copia no tiene, corren sobre ella`);
         return false;
       }
@@ -93,7 +102,7 @@ export function baseCopy(app: AppDefinition, run: StackRun & { sha: string }, se
       return true;
     },
     async startOver(step) {
-      if ('compose' in step || step.name !== SEED_STEP || !copy) return false;
+      if (!isData(step) || !copy) return false;
 
       copy = null;
       await emptyData(run, services);

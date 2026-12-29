@@ -31,6 +31,9 @@ export function appStateDir(dir: string): Promise<string> {
   return stateDirOf(dir);
 }
 
+// What a process left running prints: its name may be a whole command.
+export const logOf = (name: string) => `${name.replace(/[^\w.-]+/g, '-').slice(0, 80)}.log`;
+
 export async function readState(dir: string): Promise<AppState | null> {
   try {
     return JSON.parse(await host().fs.readFile(join(await stateDirOf(dir), 'state.json'), 'utf8')) as AppState;
