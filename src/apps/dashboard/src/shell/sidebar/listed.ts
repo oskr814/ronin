@@ -1,3 +1,4 @@
+import { isDiscarded } from '@apps/dashboard/src/lib/projects.js';
 import { inScope, type Item, S } from '../state.js';
 
 // What the sidebar lists while nothing is searched nor filtered by what
@@ -11,4 +12,5 @@ export function isListed(item: Item): boolean {
 }
 
 // The trackers' projects (#954): they're in neither a cycle nor a project of Linear.
-export const listedProjects = () => (S.project || S.scope === 'cycle' ? [] : (S.snap?.projects ?? []));
+// Not one discarded there (#1617): the snapshot has it when it's followed.
+export const listedProjects = () => (S.project || S.scope === 'cycle' ? [] : (S.snap?.projects ?? []).filter((p) => !isDiscarded(p)));

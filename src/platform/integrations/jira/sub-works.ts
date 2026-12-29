@@ -27,6 +27,7 @@ export interface JiraSubWorksCore {
   readonly project: string;
   epicType(): Promise<string | null>;
   defaultType(): Promise<string>;
+  isClosed(node: JiraIssueNode): Promise<boolean>;
   close(ref: ExternalRef, reason: ClosedReason, as: null): Promise<boolean>;
 }
 
@@ -85,7 +86,7 @@ export async function reflectJiraSubWorks(core: JiraSubWorksCore, ref: ExternalR
 // workflow, a permission) stays as it is, and the work isn't blocked for it.
 async function closeEpic(core: JiraSubWorksCore, epic: ExternalRef, tasks: TaskView[], children: JiraIssueNode[], work: string): Promise<void> {
   if (!tasks.every((t) => t.state === 'merged')) return;
-  if (children.some((c) => c.id !== work && !isTaskChild(c) && c.fields.status.statusCategory.key !== 'done')) return;
+  for (const c of children) if (c.id !== work && !isTaskChild(c) && !(await core.isClosed(c))) return;
 
   try {
     await core.close(epic, 'completed', null);

@@ -122,4 +122,21 @@ describe('Linear projects', () => {
     ]);
     expect(blockers).toEqual([{ work: second.id, needs: first.id }]);
   });
+
+  it.each([
+    ['started', true, null],
+    ['completed', false, 'completed'],
+    ['canceled', false, 'not_planned'],
+  ])('says how one in a status of type %s was closed (#1617)', async (type, open, closedReason) => {
+    // Arrange
+    const { issues, project, sim } = setup();
+    sim.projectStatuses.push({ id: `st-${type}`, name: 'Estado', type, position: 3 });
+    sim.projects.set(project.id, { ...project, statusId: `st-${type}` });
+
+    // Act
+    const read = await issues.projects.get({ connectionId: 'conn-linear', kind: 'project', id: project.id });
+
+    // Assert
+    expect(read).toMatchObject({ open, closedReason });
+  });
 });

@@ -39,7 +39,7 @@ describe('JIRA states by mapping (#1022)', () => {
     const read = await issues.statuses();
 
     expect(read.statuses.find((s) => s.id === qa.id)).toEqual({ id: qa.id, name: 'QA', category: 'indeterminate', types: ['Historia'] });
-    expect(read.statuses.find((s) => s.name === 'En curso')?.types).toEqual(['Historia', 'Tarea']);
+    expect(read.statuses.find((s) => s.name === 'En curso')?.types).toEqual(['Historia', 'Tarea', 'Epic']);
     expect(read.suggested).toEqual({
       new: [id('Tareas por hacer')],
       ready: [id('Tareas por hacer')],
@@ -132,5 +132,56 @@ describe('JIRA states by mapping (#1022)', () => {
     expect(to).toBe('Finalizada');
     expect(sim.statusOf(a.id).name).toBe('Finalizada');
     expect(await issues.advance(a)).toBeNull();
+  });
+
+  it("lists the statuses only the epics' workflow has, after the others, to map them (#1617)", async () => {
+    // Arrange
+    const { sim, issues } = await setup();
+    const dropped = sim.addStatus('Descartado', 'new', ['1']);
+
+    // Act
+    const read = await issues.statuses();
+
+    // Assert
+    expect(read.statuses.at(-1)).toEqual({ id: dropped.id, name: 'Descartado', category: 'new', types: ['Epic'] });
+    expect(read.suggested.discarded).toEqual([dropped.id]);
+    expect(read.suggested.new).not.toContain(dropped.id);
+  });
+
+  it('gives as closed one in a status of the discarded row, whatever its category, unless another row has it too (#1617)', async () => {
+    // Arrange
+    const { sim, issues, settings, open, id, hold } = await setup();
+    settings.states = { new: [id('Tareas por hacer')], discarded: [hold.id, id('Tareas por hacer')] };
+    const a = open();
+    const b = open();
+    sim.edit(a.id, { statusId: hold.id });
+
+    // Act
+    const [dropped, waiting] = [await issues.get(a), await issues.get(b)];
+    await issues.reflectState(a, { state: 'in_progress', blocked: false });
+
+    // Assert
+    expect([dropped.status, dropped.closedReason]).toEqual(['closed', 'not_planned']);
+    expect([waiting.status, waiting.closedReason]).toEqual(['open', null]);
+    expect(sim.statusOf(a.id).name).toBe('En espera');
+  });
+
+  it('gives by its name one discarded outside of done, but not one a review sent back, and lists neither as open work (#1617)', async () => {
+    // Arrange
+    const { sim, issues, open } = await setup();
+    const [dropped, back] = [sim.addStatus('Descartado', 'new'), sim.addStatus('Rechazado', 'indeterminate')];
+    const [a, b] = [open(), open()];
+    sim.edit(a.id, { statusId: dropped.id, assignee: sim.viewer });
+    sim.edit(b.id, { statusId: back.id, assignee: sim.viewer });
+
+    // Act
+    const read = [await issues.get(a), await issues.get(b)];
+
+    // Assert
+    expect(read.map((w) => w.closedReason)).toEqual(['not_planned', null]);
+    expect((await issues.assigned()).map((w) => w.ref.id)).toEqual([b.id]);
+    expect((await issues.openWorks()).map((w) => w.ref.id)).toEqual([b.id]);
+    expect(await issues.advance(a)).toBeNull();
+    expect(await issues.close(a, 'completed', null)).toBe(false);
   });
 });

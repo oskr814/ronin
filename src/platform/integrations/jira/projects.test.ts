@@ -162,4 +162,32 @@ describe('JIRA epics', () => {
     ]);
     expect(blockers).toEqual([{ work: second!.id, needs: first!.id }]);
   });
+
+  it.each([
+    ['Finalizada', 'done', false, 'completed'],
+    ['Cancelada', 'done', false, 'not_planned'],
+    ['Descartado', 'new', false, 'not_planned'],
+    ['En curso', 'indeterminate', true, null],
+  ] as const)('says how an epic in «%s» (%s) was closed (#1617)', async (name, category, open, closedReason) => {
+    // Arrange
+    const sim = new JiraSimulator({ canceled: true });
+    sim.addProject('SAN');
+    sim.addStatus('Descartado', 'new', ['1']);
+    const issues = await JiraIssues.connect({
+      connectionId: 'conn-jira',
+      client: new JiraClient(sim.transport),
+      site: SITE,
+      project: 'SAN',
+      profile: 'personal',
+    });
+    const epic = sim.createIssue('SAN', { summary: 'Checkout', type: '1' });
+    sim.edit(epic.id, { statusId: sim.statusNamed(name).id });
+
+    // Act
+    const read = await issues.projects.get({ connectionId: 'conn-jira', kind: 'project', id: epic.id });
+
+    // Assert
+    expect(sim.statusNamed(name).category).toBe(category);
+    expect(read).toMatchObject({ open, closedReason });
+  });
 });

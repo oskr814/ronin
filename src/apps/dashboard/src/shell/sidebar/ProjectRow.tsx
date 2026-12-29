@@ -39,13 +39,13 @@ function isWorking(id: string): boolean {
 export const projectWorking = (project: Project): boolean => projectItems(project).some(isWorking);
 
 // The project's icon, or its agent's dot when no issue in sight shows it.
-export const ProjectMark = ({ label, working }: { label: string; working: boolean }) =>
+export const ProjectMark = ({ label, working, closed }: { label: string; working: boolean; closed: Project['closedReason'] }) =>
   working ? (
     <span className="st-mark" role="img" aria-label={`${label}: hay un agente trabajando`}>
       <RunDot state="running" />
     </span>
   ) : (
-    <ProjectIcon label={label} />
+    <ProjectIcon label={label} closed={closed} />
   );
 
 // What an issue shows: ronin working on it, its last change, or the issue as it stands.
@@ -90,7 +90,7 @@ export function ProjectRow({ project, followed = false }: { project: Project; fo
   const foldLabel = `${folded ? 'Mostrar' : 'Ocultar'} los issues de ${projectRef(project)}`;
   const row = (
     <button className="item proj" data-id={project.id} aria-current={S.page === 'proyecto' && S.proj === project.id} onClick={() => openProject(project.id)}>
-      <ProjectMark label={label} working={projectWorking(project) && !issues.some((i) => isWorking(i.item))} />
+      <ProjectMark label={label} working={projectWorking(project) && !issues.some((i) => isWorking(i.item))} closed={project.closedReason} />
       <span className="t" {...fullTitle(project.key ? `${project.title} · ${shortKey(project.key)}` : project.title)}>
         {project.title}
       </span>

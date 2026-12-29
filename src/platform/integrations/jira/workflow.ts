@@ -1,7 +1,7 @@
 import type { WorkState } from '@platform/db/schema.js';
 import { IntegrationError } from '../contract/errors.js';
 import type { WorkType } from '../contract/issues.js';
-import { mappedMove, type StateMap, type TrackerStatus, type TrackerStatuses } from '../contract/states.js';
+import { mappedMove, WORK_STATES, type StateMap, type TrackerStatus, type TrackerStatuses } from '../contract/states.js';
 import { Fresh } from '../contract/fresh.js';
 import type { JiraClient } from './client.js';
 import { fits, isCanceled, isReview, nextTransition, transitionFor } from './states.js';
@@ -51,10 +51,20 @@ export class JiraWorkflow {
     return settings;
   }
 
-  // Whether a closed issue's status says it wasn't done: one of discarded's
-  // row, or without a mapping, a canceled one.
+  // Whether the status says it wasn't done and won't be, whatever its category
+  // (#1617): one of discarded's row, or without a mapping, a canceled one.
+  // One that isn't done there and is in another row too is still going.
   isDiscarded(status: JiraStatus): boolean {
-    return this.lastMap ? (this.lastMap.discarded ?? []).includes(status.id) : isCanceled(status);
+    const map = this.lastMap;
+    if (!map) return isCanceled(status);
+    if (!map.discarded?.includes(status.id)) return false;
+
+    return status.statusCategory.key === 'done' || !WORK_STATES.some((state) => state !== 'discarded' && map[state]?.includes(status.id));
+  }
+
+  // Over: done, or discarded in any category.
+  isClosed(status: JiraStatus): boolean {
+    return status.statusCategory.key === 'done' || this.isDiscarded(status);
   }
 
   // The project's standard types, without epics or subtasks. The default
@@ -81,14 +91,18 @@ export class JiraWorkflow {
     return chosen.id;
   }
 
-  // The statuses of the standard types' workflows, in JIRA's order, with
-  // the types that have each; and the mapping that does what states.ts does.
+  // The statuses of the standard types' workflows, in JIRA's order, and then
+  // the ones only the epics' has (#1617), to map a discarded epic; with the
+  // types that have each. And the mapping that does what states.ts does.
   async statuses(): Promise<TrackerStatuses> {
-    const [types, byType] = await Promise.all([this.issueTypes(), this.statusesRead.get(() => this.readStatuses())]);
-    const standard = new Map(types.map((t) => [t.id, t.name]));
+    const [types, byType] = await Promise.all([this.allTypes(), this.statusesRead.get(() => this.readStatuses())]);
+    const level = (n: number) => types.filter((t) => !t.subtask && (t.hierarchyLevel ?? 0) === n);
+    const standard = new Set(level(0).map((t) => t.id));
+    const names = new Map([...level(0), ...level(1)].map((t) => [t.id, t.name]));
+    const inOrder = [...byType.filter((t) => standard.has(t.id)), ...byType.filter((t) => !standard.has(t.id))];
     const all = new Map<string, TrackerStatus & { status: JiraStatus }>();
-    for (const type of byType) {
-      const name = standard.get(type.id);
+    for (const type of inOrder) {
+      const name = names.get(type.id);
       if (!name) continue;
 
       for (const s of type.statuses) {
@@ -100,7 +114,7 @@ export class JiraWorkflow {
 
     const statuses = [...all.values()];
     const ids = (pick: (s: JiraStatus) => boolean) => statuses.filter((s) => pick(s.status)).map((s) => s.id);
-    const category = (key: JiraStatus['statusCategory']['key']) => (s: JiraStatus) => s.statusCategory.key === key;
+    const category = (key: JiraStatus['statusCategory']['key']) => (s: JiraStatus) => s.statusCategory.key === key && !isCanceled(s);
 
     return {
       statuses: statuses.map(({ status: _status, ...s }) => s),
@@ -109,7 +123,7 @@ export class JiraWorkflow {
         ready: ids(category('new')),
         in_progress: ids((s) => category('indeterminate')(s) && !isReview(s)),
         in_review: ids(isReview),
-        done: ids((s) => category('done')(s) && !isCanceled(s)),
+        done: ids(category('done')),
         discarded: ids(isCanceled),
       },
     };
@@ -140,9 +154,10 @@ export class JiraWorkflow {
   // already, or the workflow doesn't reach it.
   async advance(node: JiraIssueNode): Promise<string | null> {
     const status = node.fields.status;
-    if (status.statusCategory.key === 'done') return null;
+    const { states } = await this.settings();
+    if (this.isClosed(status)) return null;
 
-    if ((await this.settings()).states) {
+    if (states) {
       const moved = await this.moveTo(node, 'done').catch((error: unknown) => {
         if (error instanceof IntegrationError && error.code === 'no_transition') return null;
         throw error;

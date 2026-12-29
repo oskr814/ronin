@@ -1,7 +1,7 @@
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { getDb } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
-import type { ExternalWork, IssuesIntegration } from '@platform/integrations/contract/issues.js';
+import type { ClosedReason, ExternalWork, IssuesIntegration } from '@platform/integrations/contract/issues.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
 import type { ProjectKind } from '@platform/integrations/contract/projects.js';
 import { INTEGRATION_NAMES, PROJECT_TERMS, type Term } from '@platform/integrations/registry/vocabulary.js';
@@ -42,6 +42,8 @@ export interface ProjectHit {
   title: string;
   state: string;
   open: boolean;
+  // Completed or discarded there (#1617); null while open.
+  closedReason: ClosedReason | null;
   total: number;
   done: number;
   // How many of its issues ronin doesn't have (#1292).
@@ -145,6 +147,7 @@ async function projectsFor(scope: Scope, repo: string, q: string, byRepo: boolea
     title: p.title,
     state: p.stateName,
     open: p.open,
+    closedReason: p.closedReason,
     total: p.children.length,
     done: p.children.filter((c) => c.done).length,
     missing: p.children.filter((c) => !known.has(c.ref.id)).length,

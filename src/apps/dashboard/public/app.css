@@ -15527,6 +15527,18 @@ select.cv-pill {
   color: var(--proj-2);
   flex: none;
 }
+/* How its tracker closed it (#1617): the state's color. In a chip, its text's. */
+.proj-ic.completed {
+  color: var(--ok);
+}
+.proj-ic.not_planned {
+  color: var(--muted);
+}
+.chip > .proj-ic {
+  width: 13px;
+  height: 13px;
+  color: inherit;
+}
 .item.proj {
   align-items: center;
 }

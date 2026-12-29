@@ -15,6 +15,7 @@ import { readProject, type ResolveIssues } from '@domains/model/projects/sync.js
 import { launchOrderWorker } from '@domains/ordering/launch.js';
 import { reconcileMs } from '@apps/api/dashboard/items/reconcile.js';
 import { MAX_TEXT } from '../items/actions.js';
+import { forgetOpen } from '../items/tracker.js';
 import { mayAct } from '../items/service/acts.js';
 import type { Wake } from '../items/types.js';
 import { checkItems, delegateItems, previewOrder, wakeGroup } from './delegate.js';
@@ -25,6 +26,7 @@ import { projectViews } from './view.js';
 //   GET  /:n             the project, with its issues and its description, as last
 //                        read; read again from its tracker behind it when the periodic
 //                        queries saw something change (#1293), or every now and then
+//   POST /:n/refresh     reads it from its tracker now, and answers once it's read (#1617)
 // And delegating several of its issues at once (#1146):
 //   POST /:n/check       which of them changed in the tracker, and the repos they can go in
 //   POST /:n/delegate    delegates them, in a group
@@ -80,6 +82,20 @@ function refreshProject(project: StoredProject): void {
     .finally(() => refreshing.delete(project.id));
 }
 
+// Actualizar (#1617): now, for who asked to wait for it. The list of what's
+// assigned in its tracker is read again too: it may have changed with it.
+async function readNow(project: StoredProject): Promise<void> {
+  const db = getDb();
+  const tracker = (await projectViews(db, [project]))[0]?.trackerName ?? 'el tracker';
+  const read = await readProject(db, resolveIssues, project).catch((error: unknown) => {
+    log.error(`tablero: no se pudo leer ${project.key ?? project.title} de su tracker; se muestra lo último leído`, error);
+    throw new DomainError(`No se pudo leer de ${tracker}. Se muestra lo último leído.`, { status: 502 });
+  });
+  forgetOpen(project.connectionId);
+  await publishQuietly(db, { type: 'tracker', repo: project.repo, items: [] });
+  if (!read) throw new DomainError(`Ya no está en ${tracker}.`, { status: 404 });
+}
+
 export function projectsRoutes({ wake }: { wake?: Wake } = {}) {
   return new Hono<DashboardEnv>()
     .onError(onError)
@@ -99,6 +115,11 @@ export function projectsRoutes({ wake }: { wake?: Wake } = {}) {
       if (!page) return c.json({ error: NO_PROJECT }, 404);
 
       return c.json({ project: page }, 200);
+    })
+    .post('/:n/refresh', onlyJson, jsonBody(MAX_BODY, 'falta el pedido'), body(z.object({})), async (c) => {
+      await readNow(await projectOf(c));
+
+      return c.json({}, 200);
     })
     .post('/:n/check', onlyJson, jsonBody(MAX_BODY, 'falta qué delegar'), body(z.object({ items: seen, repo: where.repo })), async (c) => {
       const { items, repo } = c.req.valid('json');

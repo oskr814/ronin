@@ -28,7 +28,7 @@ const KIDS = [
   kid(23, 'Correo de confirmación', 'CLOSED', 'NOT_PLANNED'),
 ];
 
-function setup() {
+function setup(parent: { state: string; stateReason?: string } = { state: 'OPEN' }) {
   const graphql = async <T>(query: string, vars: Record<string, unknown> = {}): Promise<T> => {
     const answer = (data: unknown) => data as T;
     if (query === PROJECTS_Q.parent) {
@@ -40,7 +40,7 @@ function setup() {
             title: 'Checkout en un paso',
             body: 'Todo junto',
             url: `https://github.com/${REPO}/issues/${vars.number}`,
-            state: 'OPEN',
+            ...parent,
             subIssues,
           },
         },
@@ -165,5 +165,21 @@ describe('GitHub projects', () => {
     // Assert
     expect(parent).toEqual([{ work: `${REPO}#22`, needs: 'northwind/api#7' }]);
     expect(milestone).toEqual(parent);
+  });
+
+  it.each([
+    ['OPEN', undefined, null],
+    ['CLOSED', 'COMPLETED', 'completed'],
+    ['CLOSED', 'NOT_PLANNED', 'not_planned'],
+    ['CLOSED', 'DUPLICATE', 'not_planned'],
+  ])('says how a parent issue %s as %s was closed (#1617)', async (state, stateReason, closedReason) => {
+    // Arrange
+    const projects = setup({ state, ...(stateReason ? { stateReason } : {}) });
+
+    // Act
+    const read = await projects.get({ connectionId: 'conn-gh', kind: 'project', id: `${REPO}#20` });
+
+    // Assert
+    expect(read).toMatchObject({ open: state === 'OPEN', closedReason });
   });
 });

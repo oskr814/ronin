@@ -123,6 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the trackers' projects", () => {
       body: 'Todo en una pantalla',
       stateName: 'En curso',
       open: true,
+      closedReason: null,
       url: 'https://tracker.example.com/SAN-20',
       children: [child('21', true), child('22')],
     };

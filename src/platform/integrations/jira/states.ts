@@ -12,18 +12,25 @@ import type { JiraStatus, JiraTransition } from './types.js';
 //   done → done, not a canceled one
 //   discarded → a done status with "cancel", "descart", "won't"… in its
 //               name; if the project has none (a team-managed one has only
-//               «Done»), done with the discarded label
+//               «Done»), done with the discarded label. One whose name says
+//               so counts in any category (#1617): a site can have it as to do
 // No transition to any of them: no_transition.
 
 const REVIEW = /review|revisi/i;
 const CANCELED = /cancel|descart|rechaz|won.?t|no se har|duplicad|duplicate|declin/i;
 
-export const isReview = (s: JiraStatus) => s.statusCategory.key === 'indeterminate' && REVIEW.test(s.name);
-export const isCanceled = (s: JiraStatus) => s.statusCategory.key === 'done' && CANCELED.test(s.name);
+// Outside of the done category, only a name that can't be of work still going:
+// «Rechazado» there is often what a review sends back, and «Por cancelar» isn't yet.
+const CANCELED_ANYWHERE = /\bcancel+(ed|ad[oa])\b|descartad|discarded|won.?t (do|fix)|no se har|duplicad|\bduplicate\b/i;
+
+export const isCanceled = (s: JiraStatus) => (s.statusCategory.key === 'done' ? CANCELED : CANCELED_ANYWHERE).test(s.name);
+export const isReview = (s: JiraStatus) => s.statusCategory.key === 'indeterminate' && REVIEW.test(s.name) && !isCanceled(s);
 
 // Whether the status is already where `state` wants it. In review, an
 // in-progress status counts when the workflow has no way to one for review.
 export function fits(state: WorkState, status: JiraStatus, reviewReachable = true): boolean {
+  if (isCanceled(status)) return state === 'discarded';
+
   const category = status.statusCategory.key;
   switch (state) {
     case 'new':
@@ -34,7 +41,7 @@ export function fits(state: WorkState, status: JiraStatus, reviewReachable = tru
     case 'in_review':
       return isReview(status) || (category === 'indeterminate' && !reviewReachable);
     case 'done':
-      return category === 'done' && !isCanceled(status);
+      return category === 'done';
     case 'discarded':
       return category === 'done';
   }
@@ -43,12 +50,12 @@ export function fits(state: WorkState, status: JiraStatus, reviewReachable = tru
 // The transition that takes it there, the best one first: null if none does.
 export function transitionFor(state: WorkState, transitions: JiraTransition[]): JiraTransition | null {
   const to = (pred: (s: JiraStatus) => boolean) => transitions.find((t) => pred(t.to)) ?? null;
-  const progress = (s: JiraStatus) => s.statusCategory.key === 'indeterminate' && !isReview(s);
+  const progress = (s: JiraStatus) => s.statusCategory.key === 'indeterminate' && !isReview(s) && !isCanceled(s);
 
   switch (state) {
     case 'new':
     case 'ready':
-      return to((s) => s.statusCategory.key === 'new');
+      return to((s) => s.statusCategory.key === 'new' && !isCanceled(s));
     case 'in_progress':
       return to(progress);
     case 'in_review':

@@ -141,6 +141,7 @@ export class LinearProjects implements ProjectsRead {
       body: p.content || p.description || '',
       stateName: p.status?.name ?? '',
       open: type !== 'completed' && type !== 'canceled',
+      closedReason: type === 'completed' ? 'completed' : type === 'canceled' ? 'not_planned' : null,
       url: p.url,
       children: p.issues.nodes.map((n) =>
         childOf(this.opts.toWork({ ...n, labels: n.labels ?? { nodes: [] } }), {

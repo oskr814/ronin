@@ -42,7 +42,7 @@ import { JiraWorkflow, type JiraSettings } from './workflow.js';
 // Ajustes maps them to, or as states.ts guesses (workflow.ts). A block
 // is a label (ronin:blocked by default), and so is a work discarded where
 // the project has no canceled status (ronin:discarded): labels don't move
-// the state. A closed issue (its status in the done category) stays
+// the state. A closed issue (its status done, or a discarded one) stays
 // closed: an open state doesn't take it back through the workflow, and it
 // keeps ronin:discarded if it has it.
 
@@ -126,6 +126,7 @@ export class JiraIssues implements IssuesIntegration {
       site: this.site,
       project: this.project,
       toWork: (n) => this.toWork(n),
+      settled: () => this.workflow.settings(),
     });
   }
 
@@ -191,8 +192,8 @@ export class JiraIssues implements IssuesIntegration {
   }
 
   async reflectState(ref: ExternalRef, reflection: WorkReflection): Promise<void> {
-    const node = await this.node(ref.id);
-    const stays = reflection.keepStatus || (node.fields.status.statusCategory.key === 'done' && !isClosingState(reflection.state));
+    const [node] = await Promise.all([this.node(ref.id), this.workflow.settings()]);
+    const stays = reflection.keepStatus || (this.workflow.isClosed(node.fields.status) && !isClosingState(reflection.state));
     const moved = stays ? null : await this.workflow.moveTo(node, reflection.state);
 
     const labels = new Set(node.fields.labels);
@@ -250,8 +251,8 @@ export class JiraIssues implements IssuesIntegration {
   // Through the workflow's transition to done or discarded, as
   // reflectState; its block stays.
   async close(ref: ExternalRef, reason: ClosedReason, _as: IdentityRef | null): Promise<boolean> {
-    const node = await this.node(ref.id);
-    if (node.fields.status.statusCategory.key === 'done') return false;
+    const [node] = await Promise.all([this.node(ref.id), this.workflow.settings()]);
+    if (this.workflow.isClosed(node.fields.status)) return false;
 
     await this.reflectState(ref, { state: reason === 'completed' ? 'done' : 'discarded', blocked: node.fields.labels.includes(this.blockedLabel) });
 
@@ -294,6 +295,7 @@ export class JiraIssues implements IssuesIntegration {
       project: this.project,
       epicType: () => this.workflow.epicType(),
       defaultType: () => this.workflow.typeFor(undefined),
+      isClosed: (n) => this.workflow.settings().then(() => this.workflow.isClosed(n.fields.status)),
       close: (r: ExternalRef, why: ClosedReason) => this.close(r, why, null),
     };
   }
@@ -314,21 +316,26 @@ export class JiraIssues implements IssuesIntegration {
   }
 
   async openWorks(opts: { first?: number } = {}): Promise<ExternalWork[]> {
-    return this.list(`project = ${quoted(this.project)} AND statusCategory != Done ORDER BY updated DESC`, opts.first);
+    // Filtered after reading: a discarded one can be of any category (#1617).
+    const open = await this.list(`project = ${quoted(this.project)} AND statusCategory != Done ORDER BY updated DESC`, MAX_PAGE);
+
+    return open.filter((w) => w.status === 'open').slice(0, opts.first ?? this.pageSize);
   }
 
   // An API token is a person's: its assigned are the token owner's. An epic,
   // or a type above it, groups issues and isn't one: it's left out by its
   // level, which each issue brings, since a site names its types as it likes.
-  // Filtered after reading, it reads more than it gives.
+  // And so is one discarded in another category. Filtered after reading, it
+  // reads more than it gives.
   async assigned({ first = this.pageSize }: { first?: number } = {}): Promise<ExternalWork[]> {
     const jql = `project = ${quoted(this.project)} AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`;
-    const page = await searchIssues(this.client, jql, { max: MAX_PAGE, fields: `${FIELDS},issuetype` });
+    const [page] = await Promise.all([searchIssues(this.client, jql, { max: MAX_PAGE, fields: `${FIELDS},issuetype` }), this.workflow.settings()]);
 
     return page.issues
       .filter((n) => (n.fields.issuetype?.hierarchyLevel ?? 0) < 1)
-      .slice(0, first)
-      .map((n) => this.toWork(n));
+      .map((n) => this.toWork(n))
+      .filter((w) => w.status === 'open')
+      .slice(0, first);
   }
 
   // A key (APP-12) is read as is, if it's the project's; other text goes to
@@ -336,6 +343,7 @@ export class JiraIssues implements IssuesIntegration {
   async search(query: string, opts: { first?: number } = {}): Promise<ExternalWork[]> {
     const q = query.trim();
     if (ISSUE_KEY.test(q)) {
+      await this.workflow.settings();
       const node = await this.node(q.toUpperCase()).catch((error: unknown) => {
         if (error instanceof IntegrationError && error.code === 'not_found') return null;
         throw error;
@@ -372,7 +380,7 @@ export class JiraIssues implements IssuesIntegration {
   }
 
   private async list(jql: string, first = this.pageSize): Promise<ExternalWork[]> {
-    const page = await searchIssues(this.client, jql, { max: Math.min(first, MAX_PAGE) });
+    const [page] = await Promise.all([searchIssues(this.client, jql, { max: Math.min(first, MAX_PAGE) }), this.workflow.settings()]);
 
     return page.issues.slice(0, first).map((n) => this.toWork(n));
   }
@@ -425,7 +433,7 @@ export class JiraIssues implements IssuesIntegration {
 
   private toWork(n: JiraIssueNode): ExternalWork {
     const { status, labels } = n.fields;
-    const closed = status.statusCategory.key === 'done';
+    const closed = this.workflow.isClosed(status);
     const url = `${this.site}/browse/${n.key}`;
 
     return {
