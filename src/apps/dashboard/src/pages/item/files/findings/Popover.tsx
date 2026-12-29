@@ -2,7 +2,9 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { createPortal } from 'react-dom';
 import { CardBody, CardPlace } from './CardBody.js';
 import { isDone, isPending, KIND_NAME, type Finding } from './model.js';
+import { fileAnchor } from '../diff.js';
 import { fit } from './fit.js';
+import { markSelector } from './mark.js';
 import { positionOf } from './step.js';
 import { usePhone } from './usePhone.js';
 
@@ -62,7 +64,9 @@ const CLOSE = (
   </svg>
 );
 
-const markOf = (id: string) => document.getElementById(`fx-${id}`);
+// What its card goes next to: its underline or the one that covers it; without
+// one (its line changed, or isn't drawn), its file's header. Null: its file isn't there.
+const nodeOf = (f: Finding) => document.querySelector(markSelector(f.id)) ?? document.querySelector(`#${fileAnchor(f.path)} > header`);
 
 export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopover(
   { findings, order, marks = [], stepMark, canResolve, step, toggle, chat },
@@ -75,6 +79,8 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
   const live = useRef(shown);
   live.current = shown;
   const finding = shown ? findings.find((f) => f.id === shown.id) : undefined;
+  const at = useRef(finding);
+  at.current = finding;
 
   const clear = () => {
     clearTimeout(timers.current.show);
@@ -165,20 +171,16 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
 
   // Next to its underline: under it, or over it if there's no room; inside the diffs. If it fits on neither side,
   // on the roomier one and only as tall as it: the rest scrolls inside the card. Hidden while it's out of view.
+  // Without anything to go next to, on top of the diffs: one that's counted can always be read.
   const place = useCallback(() => {
     const el = box.current;
-    const id = live.current?.id;
+    const f = at.current;
     const list = document.getElementById('fdiffs');
-    if (!el || !id || !list) return;
+    if (!el || !f || !list) return;
 
-    for (const m of document.querySelectorAll('.fx.cur')) if (m.id !== `fx-${id}`) m.classList.remove('cur');
-    const node = markOf(id);
-    if (!node) {
-      el.style.visibility = 'hidden';
-      return;
-    }
-
-    node.classList.add('cur');
+    const node = nodeOf(f);
+    for (const m of document.querySelectorAll('.fx.cur')) if (m !== node) m.classList.remove('cur');
+    if (node?.matches('.fx')) node.classList.add('cur');
     if (phone) {
       el.style.visibility = el.style.left = el.style.top = el.style.maxHeight = '';
       return;
@@ -186,7 +188,7 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
 
     const area = list.getBoundingClientRect();
     const top = area.top + (parseFloat(list.style.getPropertyValue('--ftool-h')) || 0);
-    const r = node.getBoundingClientRect();
+    const r = node?.getBoundingClientRect() ?? { top, bottom: top, left: area.left };
     el.style.visibility = r.bottom < top || r.top > area.bottom ? 'hidden' : 'visible';
 
     // Its own height, without the last cut; measuring it can move what was read in it.
@@ -226,7 +228,7 @@ export const FindingPopover = forwardRef<PopHandle, Props>(function FindingPopov
   const id = finding?.id;
   useEffect(() => {
     const el = box.current;
-    const node = id ? markOf(id) : null;
+    const node = at.current ? nodeOf(at.current) : null;
     if (!phone || !el || !node) return;
 
     const under = node.getBoundingClientRect().bottom + 24 - el.getBoundingClientRect().top;

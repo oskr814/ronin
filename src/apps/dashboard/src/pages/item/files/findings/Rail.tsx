@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { fileAnchor } from '../diff.js';
 import { toolbarHeight } from '../toolbarHeight.js';
+import { markSelector } from './mark.js';
 import { isDone, KIND_NAME, type Finding } from './model.js';
 
 // The bar on the right of the diffs is their scroll (#1149, part 2), as an
@@ -86,7 +87,7 @@ export function Rail({ findings, threads, go, goThread }: Props) {
         });
     }
     for (const f of findings) {
-      const p = at(document.getElementById(`fx-${f.id}`) ?? document.getElementById(fileAnchor(f.path)));
+      const p = at(document.querySelector(markSelector(f.id)) ?? document.getElementById(fileAnchor(f.path)));
       const off = isDone(f) || f.status === 'stale';
       if (p)
         ticks.push({

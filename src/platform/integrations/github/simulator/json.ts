@@ -457,6 +457,7 @@ export function pullNode(sim: GithubSimulator, item: SimItem & { pull: SimPull }
     headRefOid: pull.headSha,
     baseRefName: pull.base,
     mergeable: mergeableNode(sim.mergeableOf(item)),
+    mergeStateStatus: mergeStateOf(sim, item).toUpperCase(),
     reviewDecision: sim.reviewDecision(item),
     autoMergeRequest: pull.autoMerge
       ? { enabledBy: actorNode(pull.autoMerge.enabledBy), mergeMethod: pull.autoMerge.mergeMethod, enabledAt: iso(pull.autoMerge.enabledAt) }

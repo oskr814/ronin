@@ -12,7 +12,7 @@ import { approvedHere, getBlocks, getOwnApprovals, type OwnApproval } from '@pla
 import { log } from '@platform/logger.js';
 import { approvalOf } from '@domains/model/approvals.js';
 import { webUrl } from '@ui/web-url.js';
-import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
+import { activeRepo, withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { ReadCache } from '@platform/cache/read-cache.js';
 import { getDb } from '@platform/db/db.js';
 import { listPreviewStates } from '@domains/previews/preview.js';
@@ -107,6 +107,7 @@ async function openPrOf(change: ExternalChange): Promise<OpenPr> {
     ...(approval.standing ? { standing: approval.standing === 'approved' ? ('APPROVED' as const) : ('CHANGES_REQUESTED' as const) } : {}),
     checks: checkViews(change),
     mergeable: change.mergeable === null ? 'UNKNOWN' : change.mergeable ? 'MERGEABLE' : 'CONFLICTING',
+    ...(change.held ? { held: change.held } : {}),
     ...(change.headSha ? { headRefOid: change.headSha } : {}),
     ...(change.fromFork ? { fork: true as const } : {}),
   };
@@ -121,9 +122,14 @@ function numberIn(repo: string, key: string): number | null {
 }
 
 // Approved in ronin on its head (#658): the same as on GitHub, for the
-// sidebar, Hoy and the decision bar.
-const withOwnApproval = (own: Record<number, OwnApproval>, pr: OpenPr): OpenPr =>
-  pr.reviewDecision !== 'CHANGES_REQUESTED' && approvedHere(own, pr) ? { ...pr, reviewDecision: 'APPROVED', staleApproval: false } : pr;
+// sidebar, Hoy and the decision bar. Where it merges over the base's rules,
+// they don't hold it.
+function withOwnApproval(own: Record<number, OwnApproval>, pr: OpenPr): OpenPr {
+  if (pr.reviewDecision === 'CHANGES_REQUESTED' || !approvedHere(own, pr)) return pr;
+  const { held, ...rest } = pr;
+
+  return { ...rest, ...(held && !activeRepo().mergeAsAdmin ? { held } : {}), reviewDecision: 'APPROVED', staleApproval: false };
+}
 
 // Every open PR with its checks (of the active repo: whose git says if an
 // approval is still of its code), and the issues of the repo each one closes.

@@ -25,7 +25,8 @@ import type { KnownFinding, ReviewCandidate } from './types.js';
 type Key = { repo: string; pr: number; headSha: string };
 
 // What it found, kept on the PR's head, and the analysis made with it. What
-// was there before the PR isn't its to show. Returns how many it showed.
+// was there before the PR isn't its to show. Returns how many it left on the
+// code: not one outside the diff, or already resolved.
 export async function keepReview(candidate: ReviewCandidate, run: ReviewRun, key: Key, confirmed: Confirmed, commits?: number): Promise<number> {
   const db = getDb();
   const closed = await closeResolved(candidate, run, key);
@@ -41,19 +42,20 @@ export async function keepReview(candidate: ReviewCandidate, run: ReviewRun, key
     `review de ${key.repo}#${key.pr} (${key.headSha.slice(0, 7)}): ${saved.added} hallazgos nuevos, ${saved.updated} al día, ${saved.skipped} sin líneas`,
   );
 
+  const left = leftBy(shown, saved.ids);
   await finishPresentation(db, key, {
     data: {
       summary: [],
       files: [],
       findings: shown,
       dropped: [],
-      ...leftBy(shown, saved.ids),
+      ...left,
       ...(commits !== undefined ? { commits, ...closed } : {}),
     },
     source: 'review',
   });
 
-  return shown.length;
+  return left.left.length;
 }
 
 // The findings still open on the PR (#1244), each placed on its line at

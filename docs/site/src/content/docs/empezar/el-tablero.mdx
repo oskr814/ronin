@@ -25,7 +25,7 @@ Está en prueba y viene apagada: un administrador la enciende en *Ajustes → Ge
 La página *Reviews*, en la barra lateral, junta las reviews de todos tus repositorios, y su número es cuántas te esperan:
 
 - **Te las pidieron:** cada pull request abierto que espera tu review, aunque lo haya abierto otra persona y no venga de un issue. Dice de quién es, cuántos archivos cambia, desde cuándo espera y si te la volvieron a pedir.
-- **Tus pull requests:** quién pidió cambios, a quién se espera, cuál ya tiene la aprobación, cuál recibió commits después de aprobarse y cuál no tiene una review pedida.
+- **Tus pull requests:** primero los listos para mergear, destacados en verde. De los demás, a cuál aprobado todavía le falta algo (conflictos, checks o las reglas de la rama), quién pidió cambios, a quién se espera, cuál recibió commits después de aprobarse y cuál no tiene una review pedida.
 
 Un pull request que te volvieron a pedir, con commits nuevos, se abre en *Archivos* con lo que cambió desde tu última review. Al aprobar o solicitar cambios, el aviso dice cuántas reviews te quedan, y **Siguiente review** abre la que lleva más tiempo esperando.
 
@@ -41,6 +41,8 @@ Para elegir quién revisa, la tarjeta de la review de un pull request tuyo sin r
 Lo que no se pudo enviar queda en la ventana, con el motivo. A un equipo no se le puede recordar desde aquí.
 
 *Hoy* muestra lo mismo: las reviews que te pidieron van primero en *Necesitan tu atención*, y debajo están *Tus pull requests*, sin repetir los del agente que ya están arriba. En las dos, *Tus repositorios* cuenta todos los pull requests abiertos, también los borradores y los que no tienen a nadie asignado. Dice desde cuándo (nuevos, más de un día, más de tres; desde que se pidió la review o, si no se pidió, desde que se abrieron), cuántos siguen sin review pedida, cuántos son borradores y a quién espera la mayor parte. Si alguien tiene cuatro o más en cola, lo dice, con un botón que abre el más antiguo.
+
+Si el repositorio tiene un equipo en [Quién revisa](/ronin/operar/ajustes/#quién-revisa), *Más carga* y ese aviso cuentan solo las reviews de sus personas, también las de *No pedirle a*. Sin un equipo, o si no se puede leer, cuentan las de cualquiera.
 
 En las listas, un borrador no aparece hasta que está listo. Una review pedida a un equipo de GitHub cuenta en *Tus repositorios*, pero no en *Te las pidieron*, porque la lista no dice quién está en el equipo.
 

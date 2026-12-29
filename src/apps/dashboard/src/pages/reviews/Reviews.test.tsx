@@ -20,6 +20,7 @@ const REVIEWS: ReviewsData = {
     { ...row(10, 'Aplicar cupones', 3), state: 'changes', who: ['luis', 'sofia'] },
     { ...row(9, 'Validar totales', 1), state: 'waiting', who: ['carla'], team: true },
     { ...row(8, 'Guardar el carrito', 1), state: 'approved', who: ['luis'] },
+    { ...row(5, 'Quitar un producto', 1), state: 'held', who: ['luis'], hold: 'rules' },
     { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
@@ -91,10 +92,35 @@ describe('Reviews', () => {
       'luis y sofia solicitaron cambios',
       'espera a carla y un equipo',
       'con la aprobación de luis, falta el merge',
+      'aprobado, las reglas de la rama no dejan mergearlo',
       'sin review pedida',
       'falta aprobar los commits nuevos',
     ])
       expect(rows.filter((row) => row?.includes(text))).toHaveLength(1);
+  });
+
+  it('puts their approved ones first, apart from the rest', () => {
+    const { container } = show({ ...REVIEWS, asked: [] });
+
+    const shown = [...container.querySelectorAll('.att .ag, .att .arow .t')].map((e) => e.textContent);
+    expect(shown).toEqual([
+      'Listos para mergear',
+      'Guardar el carrito',
+      'Los demás',
+      'Aplicar cupones',
+      'Validar totales',
+      'Quitar un producto',
+      'Cambiar la moneda',
+      'Sumar el envío',
+    ]);
+    expect([...container.querySelectorAll('.arow.ready .t')].map((e) => e.textContent)).toEqual(['Guardar el carrito']);
+  });
+
+  it('does not split their own with none approved', () => {
+    const { container } = show({ ...REVIEWS, asked: [], own: REVIEWS.own.filter((r) => r.state !== 'approved') });
+
+    expect(container.querySelectorAll('.arow')).toHaveLength(5);
+    expect(container.querySelector('.ag')).toBeNull();
   });
 
   it('shows what each repo has waiting, and who has too many', () => {
@@ -106,6 +132,14 @@ describe('Reviews', () => {
     expect(screen.getByRole('img', { name: 'nuevos: 2, más de 1 día: 1, más de 3 días: 3' })).toBeTruthy();
     expect(container.querySelector('.rr-busy')?.textContent).toContain('luis necesita atención: 4 en cola.');
     expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#6`);
+  });
+
+  it('says the team is up to date when nothing waits for its people', () => {
+    const { busiest: _busiest, ...repo } = REVIEWS.repos[0]!;
+
+    const { container } = show({ ...REVIEWS, repos: [{ ...repo, team: true }], overloaded: undefined });
+
+    expect(container.querySelector('.rr-row:not(.rr-head) .rr-most')?.textContent).toBe('Equipo al día');
   });
 
   it('tells the person when the longest queue is theirs', () => {

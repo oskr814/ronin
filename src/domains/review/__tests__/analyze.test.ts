@@ -254,6 +254,7 @@ describe('reviewExternal', () => {
   it('keeps what it found as an analysis under ronin’s name, publishing nothing, and pins the head', async () => {
     // Arrange
     reviewPr.mockResolvedValue({ output: NO_OUTPUT, findings: [finding({ title: 'Un error', severity: 'important' })] });
+    saveFindings.mockResolvedValueOnce({ added: 1, updated: 0, kept: 0, skipped: 0, ids: ['f1'] });
 
     // Act
     const shown = await reviewExternal(CANDIDATE);
@@ -265,6 +266,18 @@ describe('reviewExternal', () => {
     ]);
     expect(store.finished[0]![1]).toMatchObject({ source: 'review' });
     expect(pinReviewedSha).toHaveBeenCalledWith(30, 'h2');
+  });
+
+  it('counts only the ones it left on the code, not one outside the diff', async () => {
+    // Arrange
+    reviewPr.mockResolvedValue({ output: NO_OUTPUT, findings: [finding({ title: 'Uno' }), finding({ title: 'Fuera del diff', line: 90 })] });
+    saveFindings.mockResolvedValueOnce({ added: 1, updated: 0, kept: 0, skipped: 1, ids: ['f1', null] } as never);
+
+    // Act
+    const shown = await reviewExternal(CANDIDATE);
+
+    // Assert
+    expect(shown).toBe(1);
   });
 
   it('fails the analysis with why, and throws, when the review fails', async () => {

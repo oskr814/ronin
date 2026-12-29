@@ -18,6 +18,8 @@ export interface Confirmed {
 
 export function confirmedOn(candidate: Pick<ReviewCandidate, 'baseRefName' | 'headSha'>, key: { repo: string; pr: number; headSha: string }): Confirmed {
   const added = new Set<string>();
+  // All it showed, new or not: another one on the same line doesn't take their place.
+  const taken = new Set<string>();
   // The ones there before: said again by this review, but not its to withdraw.
   let before: Set<string> | null = null;
 
@@ -27,8 +29,9 @@ export function confirmedOn(candidate: Pick<ReviewCandidate, 'baseRefName' | 'he
       before ??= new Set((await listFindings(db, key.repo, key.pr)).map((f) => f.id));
 
       const files = await branchFilesAt(candidate.baseRefName, candidate.headSha, [finding.path]);
-      const saved = await saveFindings(db, { ...key, origin: 'reading', findings: [shownOf(finding)], lineText: lineTextIn(files) });
+      const saved = await saveFindings(db, { ...key, origin: 'reading', findings: [shownOf(finding)], lineText: lineTextIn(files), taken });
       const id = saved.ids[0];
+      if (id) taken.add(id);
       if (id && !before.has(id)) added.add(id);
 
       return Boolean(id);

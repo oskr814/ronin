@@ -96,10 +96,11 @@ describe.skipIf(!TEST_DATABASE_URL)("a work's reflection, on its workspace's tra
     await db.transaction().execute((trx) => reflectWork(trx, given));
 
     // Assert
-    const states = (await db.selectFrom('outbox').select('payload').orderBy('id').execute()).map(
-      (o) => (o.payload as { reflection: { state: string } }).reflection.state,
-    );
-    expect(states).toEqual(['in_review', 'new']);
+    const shown = (await db.selectFrom('outbox').select('payload').orderBy('id').execute()).map((o) => (o.payload as { reflection: unknown }).reflection);
+    expect(shown).toEqual([
+      { state: 'in_review', blocked: false },
+      { state: 'new', blocked: false },
+    ]);
     expect((await db.selectFrom('works').select('state').where('id', '=', work).executeTakeFirstOrThrow()).state).toBe('new');
   });
 

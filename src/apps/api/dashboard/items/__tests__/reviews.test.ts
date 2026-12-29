@@ -180,6 +180,21 @@ describe('an approval of their own', () => {
     expect(repos[0]).toMatchObject({ old: 1 });
   });
 
+  it('says what else keeps it from merging, by what comes first', () => {
+    const hold = (over: Partial<OpenPr>) => {
+      const [row] = own({ reviewDecision: 'APPROVED', ...over }).own;
+
+      return [row?.state, row?.hold];
+    };
+    const check = (outcome: 'passed' | 'pending' | 'failed') => ({ name: outcome, outcome });
+
+    expect(hold({ checks: [check('passed')], mergeable: 'UNKNOWN' })).toEqual(['approved', undefined]);
+    expect(hold({ held: 'rules' })).toEqual(['held', 'rules']);
+    expect(hold({ held: 'rules', checks: [check('pending')] })).toEqual(['held', 'pending']);
+    expect(hold({ checks: [check('pending'), check('failed')] })).toEqual(['held', 'failed']);
+    expect(hold({ held: 'rules', mergeable: 'CONFLICTING' })).toEqual(['held', 'conflicts']);
+  });
+
   it('counts without a rule only when it is of someone who can write', () => {
     const writer = own({ standing: 'APPROVED' }).own[0];
     const reader = own({}).own[0];
@@ -223,6 +238,25 @@ describe('what each repo has waiting', () => {
     const { overloaded } = read([1, 2, 3, 4].map((n) => pr(n, { asked: [{ name: 'luis', at: ago(n) }] })));
 
     expect(overloaded).toEqual({ name: 'luis', count: 4, oldest: `${REPO}#4` });
+  });
+
+  it('counts only the load of its team in a repo that has one, and of everyone in the others', () => {
+    const NOTES = 'northwind/notas';
+    const ofCarla = [1, 2, 3, 4].map((n) => pr(n, { asked: [{ name: 'carla', at: ago(n) }] }));
+    const ofLuis = pr(5, { asked: [{ name: 'Luis', at: ago(1) }] });
+    const reads = [
+      { repo: REPO, prs: [...ofCarla, ofLuis] },
+      { repo: NOTES, prs: [ofCarla[0]!] },
+    ];
+
+    const { repos, overloaded, loads } = reviewsOf('ana', reads, NOW, new Set(), new Map([[REPO, ['luis', 'eva']]]));
+
+    expect(repos.map((r) => [r.repo, r.busiest, r.team])).toEqual([
+      [REPO, { name: 'Luis', count: 1 }, true],
+      [NOTES, { name: 'carla', count: 1 }, undefined],
+    ]);
+    expect(overloaded).toBeUndefined();
+    expect(loads).toEqual({ carla: 5, Luis: 1 });
   });
 
   it('goes on with a read kept from before, without its reviews', () => {

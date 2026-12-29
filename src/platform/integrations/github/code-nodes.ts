@@ -1,6 +1,6 @@
 import type { ChangeState } from '@platform/db/schema.js';
 import type { IdentityRef } from '../contract/common.js';
-import type { Check, ExternalChange, Review, ReviewDecision } from '../contract/code.js';
+import type { Check, ExternalChange, MergeHold, Review, ReviewDecision } from '../contract/code.js';
 
 // What GithubCode (code.ts) asks GitHub for and how it reads the answer: the
 // GraphQL text of a pull request and its mutations, the shapes GitHub answers
@@ -11,7 +11,7 @@ const AUTHOR = `login ... on User { databaseId } ... on Bot { databaseId } ... o
 const REVIEW = `author { ${AUTHOR} } state body submittedAt commit { oid }`;
 
 // What ronin reads of a pull request, in one read or in many at once.
-export const PULL_REQUEST_FIELDS = `id number title body url state isDraft headRefName headRefOid baseRefName mergeable reviewDecision createdAt updatedAt changedFiles isCrossRepository
+export const PULL_REQUEST_FIELDS = `id number title body url state isDraft headRefName headRefOid baseRefName mergeable mergeStateStatus reviewDecision createdAt updatedAt changedFiles isCrossRepository
   author { ${AUTHOR} }
   autoMergeRequest { enabledBy { ${AUTHOR} } }
   latestReviews(first: 100) { nodes { ${REVIEW} } }
@@ -91,6 +91,9 @@ export interface PullRequestNode {
   headRefOid: string;
   baseRefName: string;
   mergeable: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
+  // GitHub's word on merging it now: BLOCKED when the base's rules aren't
+  // met, BEHIND when they ask for its branch to be up to date.
+  mergeStateStatus?: string;
   reviewDecision: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED' | null;
   createdAt: string;
   updatedAt: string;
@@ -128,6 +131,14 @@ export interface RestComment {
   id: number;
   body: string | null;
   html_url: string;
+}
+
+const HOLDS: Record<string, MergeHold> = { BLOCKED: 'rules', BEHIND: 'behind' };
+
+export function heldOf({ state, mergeStateStatus }: Pick<PullRequestNode, 'state' | 'mergeStateStatus'>): Pick<ExternalChange, 'held'> {
+  const held = state === 'OPEN' ? HOLDS[mergeStateStatus ?? ''] : undefined;
+
+  return held ? { held } : {};
 }
 
 export function truncate(text: string, max: number): string {

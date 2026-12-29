@@ -1,4 +1,5 @@
 import type { ExternalRef, IdentityRef } from '@platform/integrations/contract/common.js';
+import type { MergeHold } from '@platform/integrations/contract/code.js';
 import type { LinearRef } from '@platform/linear/linear.js';
 import type { PrQuestion } from '@platform/integrations/contract/change-body.js';
 import type { ClosedWorkView } from '@domains/model/resume.js';
@@ -239,6 +240,8 @@ export interface OpenPr {
   // `url`: only a web address (webUrl), when whoever publishes the check gives one.
   checks: Array<{ name: string; outcome: 'passed' | 'pending' | 'failed'; url?: string }>;
   mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
+  // What the base's rules still ask for, unless ronin merges over them.
+  held?: MergeHold;
   // Its head commit: what the internal review ran on, or failed on (#491).
   headRefOid?: string;
   // Its branch is in a fork, not in the repo (#1079).

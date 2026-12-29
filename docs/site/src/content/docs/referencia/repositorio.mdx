@@ -79,7 +79,7 @@ El reflejo sale del modelo **por la cola de escrituras**: unos segundos después
 `"commentOrders"` ya no hace nada: desde [#831](https://github.com/Oskr814/ronin/issues/831) ronin no lee órdenes en los comentarios de GitHub de ningún repositorio. Todo se pide desde el tablero, con las [acciones](/ronin/referencia/acciones/) de cada ficha. Una configuración que todavía la tiene carga como antes. Sigue atendiendo:
 
 - las reviews que piden cambios en sus pull requests;
-- en Linear y JIRA, sacar o poner la etiqueta `ronin:blocked`, que destraba o bloquea el trabajo: es su estado, no una orden.
+- en Linear y JIRA, sacar o poner la etiqueta `ronin:blocked`, que destraba o bloquea el trabajo: es su estado, no una orden. En un issue que nadie delegó, ponerla no lo bloquea.
 
 Lo que ronin escribe en un repositorio o en un tracker no lo nombra ni manda al tablero: lo que necesita para reconocer lo suyo va en marcas ocultas (`<!-- ronin:… -->`). Se ven el check `ronin/review`, sus ramas `ronin/…`, el enlace al spec aprobado de un issue y, en el [modo personal](/ronin/operar/modo-personal/), la firma de lo que escribe con la cuenta de una persona.
 

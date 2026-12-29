@@ -133,11 +133,12 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   // Since the oldest of their reviews: what they all have to look at.
   const commits = useCommits(v.item.id, Boolean(action)).data;
   const fresh = Math.max(0, ...reviewers.filter((r) => r.state === 'changes').map((r) => commitsSince(commits, r.sha)));
-  const standing = standingOf(doc, checks, {
+  const viewer = {
     me: session.me ?? '',
     approves: Boolean(d.actions?.some((a) => a.id === 'approve')),
     team: Boolean(snap.reviews?.asked.some((r) => r.id === v.item.id && r.team)),
-  });
+  };
+  const standing = standingOf(doc, checks, viewer, listed?.held);
 
   // Theirs, without anybody asked: whom to ask, right here.
   const missing = missingReview(doc, standing, session.me ?? '');

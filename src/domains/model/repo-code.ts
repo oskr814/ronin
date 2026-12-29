@@ -53,6 +53,7 @@ export function statusOfChange(change: ExternalChange, approval: Approval, runsC
     standing: approval.standing ? DECISIONS[approval.standing] : '',
     ...checksOfChange(change, runsCi),
     mergeable: change.mergeable === true,
+    ...(change.held ? { held: change.held } : {}),
     headRefName: change.branch,
     headRefOid: change.headSha,
     baseRefName: change.base,
