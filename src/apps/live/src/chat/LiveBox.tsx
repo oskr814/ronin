@@ -1,8 +1,8 @@
 import { Glyph } from '@ui/components/Glyph.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Composer } from '@ui/components/conversation/Composer.js';
 import { Unsent } from '@ui/components/conversation/Unsent.js';
-import { toParent, type Pick } from '../frame.js';
+import { keepView, keptView, toParent, type Pick } from '../frame.js';
 import { post, Refused, sendMessage, type LiveChatView, type Mode } from './api.js';
 import { PickButton, Picked } from './Panel.js';
 
@@ -11,6 +11,9 @@ import { PickButton, Picked } from './Panel.js';
 // page open and the element pointed at. Who brought the preview up asks in
 // Cambiar, and the app reloads with what ronin changes; anyone else who can
 // write asks in Preguntar, and the rest only read.
+
+// What's being written stays when the page loads again (Actualizar).
+const DRAFT = 'ronin-live-draft:/__ronin/api';
 
 export interface BoxProps {
   view: LiveChatView;
@@ -27,7 +30,8 @@ export interface BoxProps {
 }
 
 export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, onRepick, onChanged }: BoxProps) {
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => keptView<string>(DRAFT) ?? '');
+  useEffect(() => keepView(DRAFT, draft || null), [draft]);
   const [chosen, setChosen] = useState<Mode>('change');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);

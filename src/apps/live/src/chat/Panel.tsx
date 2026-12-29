@@ -18,7 +18,7 @@ export function Panel({
   // Before the panel's own buttons: where else the conversation is.
   link?: ReactNode;
   onLayout: (change: (layout: Layout) => Layout) => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="pn lc">

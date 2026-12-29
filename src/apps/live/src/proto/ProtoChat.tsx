@@ -3,7 +3,7 @@ import { Composer } from '@ui/components/conversation/Composer.js';
 import type { ProtoChatView } from '@apps/api/live-page.js';
 import { LiveThread } from '../chat/LiveThread.js';
 import { Panel, PickButton, Picked, Pill, useFrame } from '../chat/Panel.js';
-import { keptLayout, showLayout, toParent, type Layout, type Pick } from '../frame.js';
+import { keepView, keptLayout, keptView, showLayout, toParent, type Layout, type Pick } from '../frame.js';
 
 // «Ajustar en vivo» a spec's prototype (#931), in an iframe over the
 // prototype: the issue's conversation, the same one the dashboard's column
@@ -29,7 +29,8 @@ function keptDraft(api: string): Draft {
 // `shownVersion`: the prototype's, in the page around; 0 when it doesn't say.
 export function ProtoChat({ api, shownVersion }: { api: string; shownVersion: number }) {
   const layoutKey = `ronin-live-layout:${api}`;
-  const [view, setView] = useState<ProtoChatView | null>(null);
+  const viewKey = `ronin-live-view:${api}`;
+  const [view, setView] = useState<ProtoChatView | null>(() => keptView(viewKey));
   const [lost, setLost] = useState(false);
   const [layout, setLayout] = useState<Layout>(() => keptLayout(layoutKey) ?? { open: false, left: false });
   const [draft, setDraft] = useState<Draft>(() => keptDraft(api));
@@ -41,13 +42,15 @@ export function ProtoChat({ api, shownVersion }: { api: string; shownVersion: nu
   useEffect(() => {
     const source = new EventSource(`${api}/events`);
     source.onmessage = (event) => {
-      setView(JSON.parse(String(event.data)) as ProtoChatView);
+      const now = JSON.parse(String(event.data)) as ProtoChatView;
+      setView(now);
+      keepView(viewKey, now);
       setLost(false);
     };
     source.onerror = () => setLost(true);
 
     return () => source.close();
-  }, [api]);
+  }, [api, viewKey]);
 
   // A newer version than the page around: it loads again, and what was being written stays.
   const newer = shownVersion > 0 && (view?.proto.version ?? 0) > shownVersion;
@@ -65,6 +68,9 @@ export function ProtoChat({ api, shownVersion }: { api: string; shownVersion: nu
   };
   const open = () => setLayout((l) => ({ ...l, open: true }));
   useFrame({ writes, picking, togglePick, setPicking, setPicked: (picked) => setDraft((d) => ({ ...d, picked })), open });
+
+  // Open and not read yet: the panel in its place, without the conversation.
+  if (layout.open && !view) return <Panel title="Prototipo" sub="" onLayout={setLayout} />;
 
   if (!layout.open || !view) {
     const working = view?.working ?? false;

@@ -1,6 +1,6 @@
 import { Glyph } from '@ui/components/Glyph.js';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { keptLayout, showLayout, toParent, type Layout, type Pick } from '../frame.js';
+import { keepView, keptLayout, keptView, showLayout, toParent, type Layout, type Pick } from '../frame.js';
 import { readChat, type LiveChatView } from './api.js';
 import { LiveBox } from './LiveBox.js';
 import { LiveThread } from './LiveThread.js';
@@ -15,29 +15,41 @@ import { Panel, Pill, useFrame } from './Panel.js';
 
 const READ_MS = 2_000;
 const LAYOUT = 'ronin-live-layout:/__ronin/api';
+const VIEW = 'ronin-live-view:/__ronin/api';
+
+// How much of the preview's data is in, as the conversation tells it.
+const dataIn = (view: LiveChatView) => view.messages.flatMap((m) => m.data ?? []).reduce((n, d) => n + (d.done ?? (d.state === 'done' ? 1 : 0)), 0);
 
 export function LiveChat() {
-  const [view, setView] = useState<LiveChatView | null>(null);
+  const [view, setView] = useState<LiveChatView | null>(() => keptView(VIEW));
+  // The conversation read at least once since the page opened.
+  const [read, setRead] = useState(false);
+  // The data the page has: what was in at that first reading.
+  const [atOpen, setAtOpen] = useState<number | null>(null);
   const [lost, setLost] = useState(false);
   const [layout, setLayout] = useState<Layout>(() => keptLayout(LAYOUT) ?? { open: false, left: false });
   const [page, setPage] = useState('');
   const [picked, setPicked] = useState<Pick | null>(null);
   const [picking, setPicking] = useState(false);
 
-  const read = useCallback(async () => {
+  const refresh = useCallback(async () => {
     try {
-      setView(await readChat());
+      const now = await readChat();
+      setView(now);
+      setRead(true);
+      if (now) setAtOpen((was) => was ?? dataIn(now));
+      keepView(VIEW, now);
       setLost(false);
     } catch {
       setLost(true);
     }
   }, []);
   useEffect(() => {
-    void read();
-    const timer = setInterval(() => void read(), READ_MS);
+    void refresh();
+    const timer = setInterval(() => void refresh(), READ_MS);
 
     return () => clearInterval(timer);
-  }, [read]);
+  }, [refresh]);
   useLayoutEffect(() => showLayout(LAYOUT, layout), [layout]);
 
   const writes = Boolean(view?.canWrite);
@@ -48,15 +60,14 @@ export function LiveChat() {
   const open = () => setLayout((l) => ({ ...l, open: true }));
   useFrame({ writes, picking, togglePick, setPage, setPicking, setPicked, open });
 
-  // The page has what was in when it opened: the first reading says it.
-  const loaded = view?.messages.flatMap((m) => m.data ?? []).reduce((n, d) => n + (d.done ?? (d.state === 'done' ? 1 : 0)), 0) ?? 0;
-  const [atOpen, setAtOpen] = useState<number | null>(null);
-  if (view && atOpen === null) setAtOpen(loaded);
-  const fresh = atOpen !== null && loaded > atOpen;
-  const loading = view?.messages.find((m) => m.status === 'working' && m.data);
+  const fresh = view !== null && atOpen !== null && dataIn(view) > atOpen;
+  const loading = Boolean(view?.messages.some((m) => m.status === 'working' && m.data));
   // What the pill says without opening it: the data on its way, and that it's in.
   const says = loading ? 'Cargando los datos' : fresh ? 'Hay datos nuevos' : null;
-  useLayoutEffect(() => toParent({ type: 'wide', wide: says !== null }), [says]);
+  useLayoutEffect(() => toParent({ type: 'wide', wide: says !== null, stays: loading }), [says, loading]);
+
+  // Open and not read yet: the panel in its place, without the conversation.
+  if (layout.open && !view && !read) return <Panel title="Chat" sub="" onLayout={setLayout} />;
 
   if (!layout.open || !view) {
     const working = (view?.session.working ?? null) !== null;
@@ -89,7 +100,7 @@ export function LiveChat() {
         cards={live.cards}
         dashboard={live.dashboard}
         lost={lost}
-        onChanged={() => void read()}
+        onChanged={() => void refresh()}
         hello={
           live.edits
             ? 'Pide un cambio y lo ves aquí en unos segundos. La conversación es la del tablero: lo que se escribe en uno se ve en el otro.'
@@ -106,7 +117,7 @@ export function LiveChat() {
         onPick={togglePick}
         onUnpick={() => setPicked(null)}
         onRepick={setPicked}
-        onChanged={() => void read()}
+        onChanged={() => void refresh()}
       />
     </Panel>
   );

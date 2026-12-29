@@ -29,7 +29,20 @@
       return false;
     }
   };
-  const state = { open: false, left: false, hidden: remembered() };
+  // As the chat left it in this tab (showLayout, in src/frame.ts): a page
+  // loaded again starts with the chat in its place, not minimized until the
+  // chat loads and says it was open.
+  const LAYOUT = `ronin-live-layout:${api || '/__ronin/api'}`;
+  const WIDE_KEPT = '__ronin-live-wide';
+  const kept = () => {
+    try {
+      const layout = JSON.parse(sessionStorage.getItem(LAYOUT) || 'null') || {};
+      return { open: Boolean(layout.open), left: Boolean(layout.left), wide: sessionStorage.getItem(WIDE_KEPT) === '1' };
+    } catch {
+      return { open: false, left: false, wide: false };
+    }
+  };
+  const state = { ...kept(), hidden: remembered() };
 
   function place() {
     const small = window.innerWidth <= 760;
@@ -46,7 +59,8 @@
       width: `${w}px`,
       height: `${h}px`,
       border: '0',
-      background: 'transparent',
+      // The panel's own (--panel, src/style.css): what's seen while the chat loads.
+      background: '#171b29',
       colorScheme: 'normal',
       borderRadius: state.open ? '12px' : '999px',
       boxShadow: state.open ? '0 16px 48px rgba(0,0,0,.45)' : '0 6px 20px rgba(0,0,0,.35)',
@@ -251,6 +265,11 @@
       tellPage();
     } else if (data.type === 'wide') {
       state.wide = Boolean(data.wide);
+      try {
+        sessionStorage.setItem(WIDE_KEPT, data.stays ? '1' : '0');
+      } catch {
+        // Without storage, it widens again once the chat says so.
+      }
       place();
     } else if (data.type === 'go') {
       // Only within the app.
