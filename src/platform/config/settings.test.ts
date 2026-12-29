@@ -79,6 +79,7 @@ describe('values', () => {
       'tick.intervalMinutes',
       'tick.concurrency',
       'chat.maxLive',
+      'preview.enabled',
       'metrics.enabled',
       'reviews.enabled',
       'requests.inDashboard',

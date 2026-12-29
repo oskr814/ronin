@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { config } from '@platform/config/config.js';
 import type { Access } from '@domains/access/types.js';
 
 // The one list (#1081): what actionsOf gives the page is what runs an
@@ -33,6 +34,8 @@ vi.mock('@apps/api/dashboard/spec/stop.js', () => ({ stopSpecOf: async () => {} 
 
 const { runAction } = await import('../actions.js');
 const { actionsOf } = await import('../service/detail.js');
+
+Object.assign(config, { previewsEnabled: true });
 
 const ENTRY = { productRepo: 'northwind/shoppingcart', productRepoPath: '/tmp/x' };
 const SESSION = { login: 'persona', token: 't' };

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { changedFiles, draftDiff, prototypeBrowsers, serverName } from '../app-run.js';
+import { changedFiles, draftDiff, prototypeBrowsers, runningApp, serverName } from '../app-run.js';
 import { parsePrototypeResult } from '../prototype.js';
 
 const OUT = '/tmp/prototype-out/820-1';
@@ -147,4 +147,29 @@ describe('draftDiff', () => {
     expect(patch).toContain('+total en negrita');
     expect(patch).not.toContain('Ensamblado');
   }, 60_000);
+});
+
+describe('an app whose manifest names no user (#1586)', () => {
+  it('gets one browser per viewport, without a session', () => {
+    const browsers = prototypeBrowsers({ users: [] });
+
+    expect(browsers).toEqual([
+      { server: 'desktop', viewport: 'desktop' },
+      { server: 'mobile', viewport: 'mobile' },
+    ]);
+  });
+
+  it('is told to the agent, with where to find who to log in as', () => {
+    const said = runningApp({
+      appName: 'Tienda',
+      appPath: '.',
+      outDir: '/out',
+      baseUrl: 'http://127.0.0.1:4100',
+      homePath: '/',
+      browsers: prototypeBrowsers({ users: [] }),
+    });
+
+    expect(said).toContain('"desktop" y "mobile", empiezan sin sesión en http://127.0.0.1:4100/');
+    expect(said).toContain('las cuentas las crean sus seeds');
+  });
 });

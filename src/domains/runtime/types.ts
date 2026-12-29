@@ -282,7 +282,8 @@ export interface AppRun {
 export interface PrototypeBrowser {
   // The MCP server's name, e.g. "admin-desktop".
   server: string;
-  role: string;
+  // The user it's already logged in as; without it, whoever uses it logs in.
+  role?: string;
   viewport: 'desktop' | 'mobile';
   notes?: string;
 }

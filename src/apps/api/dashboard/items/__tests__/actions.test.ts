@@ -1,4 +1,5 @@
 import type { ItemDetail } from '../types.js';
+import { config } from '@platform/config/config.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // With a database only to delegate: without one, what goes straight to ronin is a comment.
@@ -13,7 +14,7 @@ vi.mock('@domains/model/resume.js', () => ({
 }));
 vi.mock('@platform/db/db.js', () => ({ getDb: () => (db.on ? {} : null) }));
 vi.mock('@platform/config/config.js', () => ({
-  config: { githubLogin: 'ronin-agent' },
+  config: { githubLogin: 'ronin-agent', previewsEnabled: true },
 }));
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 vi.mock('@platform/agents/repo-context.js', () => ({ withActiveRepo: (_entry: unknown, fn: () => unknown) => fn() }));
@@ -135,7 +136,18 @@ describe('listActions', () => {
     expect(actions.find((a) => a.id === 'preview')).toMatchObject({ label: 'Reanudar la preview', help: expect.stringContaining('con sus datos') });
     expect(ids(actions)).not.toContain('live-edit');
     expect(ids(actions)).not.toContain('preview-data');
+    expect(ids(actions)).not.toContain('preview-reseed');
     expect(actions.find((a) => a.id === 'preview-stop')?.help).toContain('pausada');
+  });
+
+  it('with the previews off, only takes down the one there is (#1586)', () => {
+    const up = { prNumber: 849, appName: 'backoffice', url: '', sha: 'a' };
+    Object.assign(config, { previewsEnabled: false });
+
+    const actions = ids(listActions(PR_REF, gh({ previews: [up] }), { fetchedAt: '', pr: discussion(849) }, 'Oskr814'));
+    Object.assign(config, { previewsEnabled: true });
+
+    expect(actions.filter((id) => id.startsWith('preview'))).toEqual(['preview-stop']);
   });
 
   it("doesn't offer the auto-merge on another person's, but turning it off", () => {
@@ -156,6 +168,7 @@ describe('listActions', () => {
     expect(ids(actions)).toEqual([
       'resolve-conflicts',
       'preview-data',
+      'preview-reseed',
       'preview',
       'preview-stop',
       'auto-merge-off',

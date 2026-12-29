@@ -12,7 +12,7 @@ vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }
 let db: Db | null = null;
 vi.mock('@platform/db/db.js', async (importOriginal) => ({ ...(await importOriginal<object>()), getDb: () => db }));
 let base: string;
-const config = { githubLogin: 'ronin-agent', previewReservationsDir: '/nonexistent', previewTtlMinutes: 60 };
+const config = { githubLogin: 'ronin-agent', previewReservationsDir: '/nonexistent', previewTtlMinutes: 60, previewsEnabled: true };
 vi.mock('@platform/config/config.js', () => ({ config }));
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: 'acme/product', productRepoPath: '/repo', worktreeBasePath: base }) }));
 
@@ -92,6 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the preview sweep', () => {
     busy.clear();
     code = new FakeCode();
     config.previewTtlMinutes = 60;
+    config.previewsEnabled = true;
     await db!.deleteFrom('pr_previews').execute();
     await db!.deleteFrom('live_sessions').execute();
     await db!.deleteFrom('preview_data').execute();
@@ -239,6 +240,16 @@ describe.skipIf(!TEST_DATABASE_URL)('the preview sweep', () => {
 
       expect(appPause).not.toHaveBeenCalled();
       expect((await readPreviewOf(818))?.status).toBe('up');
+    });
+
+    it('pauses the ones up, with their data, once previews are turned off (#1586)', async () => {
+      await put(818, { sha: await openFakeChange(code, REPO, 818) });
+      config.previewsEnabled = false;
+
+      await launchPreviewUpdates([818]);
+      await sweepPreviews(new Date('2026-10-14T10:01:00.000Z'));
+
+      expect(await readPreviewOf(818)).toMatchObject({ status: 'paused', pausedBy: 'off' });
     });
 
     it('starts the count for a preview without one instead of pausing it', async () => {

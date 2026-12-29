@@ -52,6 +52,7 @@ import { agentModelsView, askAgentModels } from './agent-models.js';
 import { modelsPageView, setAgentLevel, setTaskLevel, setWorkspaceLevel } from './model-levels.js';
 import { notifyChange } from '@platform/events/changes.js';
 import { editRepo, reposView } from './repos.js';
+import { prepareRepoBase, repoBaseData } from './repo-base-data.js';
 import { checkIntegrations } from './integration-checks.js';
 import { reachableRepos, repoBranchesView } from './repo-branch.js';
 import { saveSkillInstruction, skillsView } from './skills.js';
@@ -126,6 +127,7 @@ const toCheck = zValidator(
 //   POST /connections/mail        a test mail to whoever asks
 //   GET  /repos                   the repos of ronin (workspaces/repos.ts)
 //   POST /repos/<owner>/<repo>    edits one
+//   GET  /repos/<owner>/<repo>/base-data   how the base its previews start from is going (#1586); POST: a new one
 //   GET  /accounts                the Claude accounts and their plans (#234, workspaces/claude-accounts.ts)
 //   POST /accounts/<account>      sets an account's plan
 //   POST /accounts/<account>/token          sets the token its runs go on
@@ -305,6 +307,10 @@ export function settingsRoutes() {
       .post('/connections/mail', adminsOnly('solo los administradores ven las conexiones'), async (c) => c.json(await testMail(c.env.session.login), 200))
 
       .get('/repos', repos, async (c) => c.json(await reposView(await loadRepos()), 200))
+      .get('/repos/:owner/:name/base-data', repos, async (c) => c.json(await repoBaseData(repoParam(c), await loadRepos()), 200))
+      .post('/repos/:owner/:name/base-data', repos, onlyJson, async (c) =>
+        c.json(await prepareRepoBase(c.env.session.login, repoParam(c), await loadRepos()), 202),
+      )
       .post('/repos/:owner/:name', repos, onlyJson, json(), anyObject(), async (c) => {
         const repo = repoParam(c);
         const out = await editRepo(c.env.session.login, repo, c.req.valid('json'), await loadRepos());

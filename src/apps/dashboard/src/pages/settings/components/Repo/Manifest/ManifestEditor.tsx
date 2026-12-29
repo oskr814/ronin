@@ -12,6 +12,7 @@ import { AppCard } from '@apps/dashboard/src/pages/settings/components/Repo/AppC
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { appOfEntry } from './apps.js';
 import { AppsCard } from './AppsCard.js';
+import { baseKey, BaseStatus } from './BaseStatus.js';
 import { CommandsCard } from './CommandsCard.js';
 import { ComposeCard } from './ComposeCard.js';
 import { Versions } from './Versions.js';
@@ -69,6 +70,8 @@ export function ManifestEditor({ r }: { r: Repo }) {
     const [owner, name] = r.repo.split('/');
     await ok(client.api.settings.repos[':owner'][':name'].$post({ param: { owner: owner!, name: name! }, json: body }));
     queryClient.setQueryData(['settings', 'repos'], (await ok(client.api.settings.repos.$get())) as unknown as Repos);
+    // Saving another manifest prepares its base.
+    void queryClient.invalidateQueries({ queryKey: baseKey(r.repo) });
   };
 
   // Without drawing the page again, unlike the rest of it: this is what's
@@ -164,6 +167,7 @@ export function ManifestEditor({ r }: { r: Repo }) {
           Se usa el <span className="mono">ronin.app.json</span> del repositorio, en <span className="mono">{ref}</span>. Para cambiarlo, se edita ahí.
         </div>
       ) : null}
+      {text && !outdated && saved.file?.commands?.some((command) => command.data) ? <BaseStatus repo={r.repo} /> : null}
       {shown.mode === 'form' ? (
         <div className={readOnly ? 'mf ro' : 'mf'}>
           <fieldset disabled={readOnly}>

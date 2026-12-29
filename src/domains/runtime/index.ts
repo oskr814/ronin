@@ -4,6 +4,7 @@
 // test/structure.test.ts fails on an import that this list doesn't have.
 
 export { appPathOf, designGuide } from './design-guide.js';
+export { askBaseData, baseDataView, wantBaseData, type BaseDataView } from './base-data.js';
 export { runOnApp, runningApp } from './app-run.js';
 export { takeAppTurn } from './budget.js';
 export { parseTeamNotes } from './team-notes.js';
@@ -16,12 +17,10 @@ export {
   appReseed,
   appStateDir,
   appUp,
-  buildBaseCopy,
   dataName,
   checkoutAgent,
   crashLogs,
   crashedServices,
-  ensureAppWorktree,
   filledByRonin,
   maskVars,
   pruneKeptImages,

@@ -7,6 +7,10 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 Una preview es la aplicación del pull request levantada en el runner, con una URL de la tailnet y los datos que hacen falta para probarlo. Cómo levantarla lo dice el [manifiesto](/ronin/referencia/app-json/) del repositorio.
 
+<Aside title="Experimental">
+Las previews vienen apagadas. Se encienden en [Ajustes → General → Experimental](/ronin/operar/ajustes/#administración), y después hace falta el manifiesto de cada repositorio. Al apagarlas, las que estaban arriba se pausan con sus datos y solo se pueden bajar.
+</Aside>
+
 ## Pedirla
 
 En la ficha del pull request, **Acciones** → **Levantar la preview**. Puedes escribir qué datos quieres, por ejemplo «un cliente con 40 catálogos, algunos vencidos». También se le puede pedir en el chat de la ficha («levanta la preview con un pedido vencido»). El pedido va directo a ronin, sin un comentario en GitHub: el encabezado de la ficha suma al momento el chip de la preview, que dice cómo va y, cuando está lista, abre la aplicación; su ▾ tiene la URL y los datos. Lo ve cualquiera que tenga el ítem abierto, y lo que ronin respondió queda en la conversación del ítem. En el chat, ronin responde con el enlace de la preview cuando se lo pides, y con cómo va si todavía se está levantando. Si alguien ya la pidió y todavía está en curso, el tablero te lo dice en vez de pedirla otra vez. Las actualizaciones por cada commit también quedan ahí, no en el pull request.
@@ -94,6 +98,7 @@ Volver a pedir una preview que ya está arriba en el último commit no la recons
 - **Quién:** cualquier persona con permiso de acciones en el repositorio, aunque la preview la haya levantado otra.
 - **Solo en la preview:** cambia su base, no el código. No es un commit. Lo que cambia con SQL en la base queda guardado con el pull request y vuelve si la preview se levanta de cero; lo que se cambia usando la aplicación, no.
 - **Con la preview pausada o sin levantar,** primero se levanta. Una pausada vuelve con los datos que tenía.
+- **Para empezar de nuevo,** **Acciones** → **Recargar los datos base**: la base de esa preview se vacía y se carga otra vez con el código del pull request. Lo creado a mano se pierde, y los datos preparados para probarlo vuelven. No cambia la preview de nadie más.
 - **Si no sabes con qué usuario entrar,** pregúntalo en el chat: ronin lo busca en los seeds.
 - **Un flag que es una variable de entorno** no está en los datos: se prende en [las variables de la preview](#variables-de-entorno).
 

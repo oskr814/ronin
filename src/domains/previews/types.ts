@@ -44,7 +44,7 @@ export interface PreviewState {
   dir: string;
   // When it was paused (ISO), and why: its time ran out, or another took its place.
   pausedAt?: string;
-  pausedBy?: 'ttl' | 'limit' | 'restart';
+  pausedBy?: 'ttl' | 'limit' | 'restart' | 'off';
   appName: string;
   sha: string;
   url: string;

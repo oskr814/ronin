@@ -11,7 +11,7 @@ Lo que escribe una persona, las imágenes que adjunta y lo que muestra la app so
 
 ## La app y sus navegadores
 
-La app corre desde este checkout con datos de seed desechables, que puedes cambiar. Tienes un navegador por rol y viewport, cada uno un servidor MCP que ya entró con su usuario; la corrida dice cuáles hay. Usa el rol que nombra lo que te pidieron, si no el que mejor le encaja; escritorio, salvo que sea sobre el teléfono, y los dos cuando importa en los dos.
+La app corre desde este checkout con datos de seed desechables, que puedes cambiar. Tienes un navegador por viewport, y a veces uno por rol, cada uno un servidor MCP; la corrida dice cuáles hay y si ya entraron con su usuario o entras tú con uno de los seeds. Usa el rol que nombra lo que te pidieron, si no el que mejor le encaja; escritorio, salvo que sea sobre el teléfono, y los dos cuando importa en los dos.
 
 ## Dónde está el cambio
 
@@ -38,7 +38,7 @@ Las capturas las saca un guion, no el navegador paso a paso: así el antes y el 
   {"ver": "role=table"}]}]}
 ```
 
-- Cada captura empieza en un navegador nuevo, ya con su usuario, y termina con la foto de la pantalla tal como quedó: `<navegador>/antes-<n>.png` o `<navegador>/despues-<n>.png`. `"n"` es el número del par.
+- Cada captura empieza en un navegador nuevo, con su usuario ya dentro si la corrida lo dice, y termina con la foto de la pantalla tal como quedó: `<navegador>/antes-<n>.png` o `<navegador>/despues-<n>.png`. `"n"` es el número del par.
 - Los pasos: `"ir"` (una ruta de la app), `"clic"`, `"escribir"` (con `"texto"`), `"esperar"` (a que se vea), `"ver"` (desplazarse hasta un elemento, para el encuadre) y `"pausa"` (milisegundos, como mucho 5000). Los selectores son de Playwright: mejor `role=…[name="…"]` o `text=…` que CSS.
 - Si un paso falla, el comando dice cuál y devuelve el árbol de accesibilidad de la página en ese momento: corrige el guion con eso y vuelve a correrlo. Usa el navegador del MCP solo para lo que el guion no te muestra: encontrar cómo llegar a una pantalla que no conoces, o medir el diseño con `browser_snapshot` y `browser_evaluate`.
 

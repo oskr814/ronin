@@ -20,6 +20,7 @@ const RECENT_MS = 24 * 60 * 60 * 1000;
 const NAME: Record<string, (c: ItemCommand, at: string) => string> = {
   preview: (c, at) => `Preview${typeof c.args.app === 'string' ? ` de ${c.args.app}` : ''} en ${at}`,
   'preview-data': (c, at) => `Datos de la preview de ${at}`,
+  'preview-reseed': (c, at) => `Recargar los datos base de la preview de ${at}`,
   'preview-stop': (c, at) => `Bajar la preview de ${at}`,
   'preview-update': (c, at) => `La preview de ${at} al último commit`,
   'preview-vars': (c, at) => `Variables de la preview de ${at}`,
