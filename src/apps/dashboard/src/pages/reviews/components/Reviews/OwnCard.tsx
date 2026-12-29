@@ -7,13 +7,16 @@ import { OwnRows } from './Rows.js';
 
 const FollowUpDialog = lazyNamed(() => import('./FollowUpDialog.js'), 'FollowUpDialog');
 
-// The person's own pull requests, whom each waits for, and following up on
-// the ones that wait for someone.
+// The person's own pull requests: first the approved ones, which only they
+// have left to merge, then whom each of the rest waits for, and following up
+// on those.
 export function OwnCard({ rows, now }: { rows: OwnReview[]; now: number }) {
   const session = useSession();
   const words = useCommonWords().change;
   const [open, setOpen] = useState(false);
   const reminded = remindedNow(now);
+  const approved = rows.filter((r) => r.state === 'approved');
+  const rest = rows.filter((r) => r.state !== 'approved');
   const steps = rows.flatMap((r) => {
     const step = session.can(r.repo, 'acciones') ? followUpOf(r, now) : null;
 
@@ -31,7 +34,17 @@ export function OwnCard({ rows, now }: { rows: OwnReview[]; now: number }) {
           </button>
         )}
       </h2>
-      <div className="att">{rows.length ? <OwnRows rows={rows} now={now} reminded={reminded} /> : <div className="none">Ninguno abierto.</div>}</div>
+      <div className="att">
+        {approved.length > 0 && (
+          <>
+            <div className="ag ok">Aprobados</div>
+            <OwnRows rows={approved} now={now} />
+            {rest.length > 0 && <div className="ag">Los demás</div>}
+          </>
+        )}
+        <OwnRows rows={rest} now={now} reminded={reminded} />
+        {!rows.length && <div className="none">Ninguno abierto.</div>}
+      </div>
       {open && (
         <Suspense fallback={null}>
           <FollowUpDialog steps={steps} now={now} onClose={() => setOpen(false)} />
