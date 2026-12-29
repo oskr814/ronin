@@ -1,6 +1,7 @@
 import { log } from '@platform/logger.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
+import { membersOf } from './reviewer-lists.js';
 
 // Who is in the team that reviews each repository (Ajustes → its page), for
 // the load of Reviews. Read in the background, as team-asks.ts: the snapshot
@@ -21,12 +22,8 @@ export function forgetReviewTeams(): void {
   known.clear();
 }
 
-async function read(repo: string, team: string): Promise<string[] | null> {
-  const { code, project } = await codeOf(repo);
-  if (!code.teamMembers) return null;
-
-  return (await code.teamMembers(project, team)).flatMap((p) => p.login ?? []);
-}
+// From the list kept in the base, which asks the integration once a day.
+const read = async (repo: string, team: string): Promise<string[] | null> => membersOf(repo, await codeOf(repo), team);
 
 // Each repository's people, only of the ones with a team that could be read.
 export function reviewTeams(entries: Array<Pick<RepoEntry, 'productRepo' | 'reviewers'>>, now = Date.now()): Map<string, string[]> {

@@ -22,6 +22,8 @@ vi.mock('@domains/previews/preview.js', () => ({ listPreviewStates: () => listPr
 const { linkPrs, noteChange, repoGithub, resetGithubCache } = await import('../github.js');
 const { setBranchNames, clearBranchNames } = await import('@platform/git/branch-names.js');
 
+// Past the least between two whole reads.
+const LATER = 3 * 60_000;
 const ENTRY = { productRepo: 'acme/product', productRepoPath: '/tmp/x' };
 const WORK_879 = {
   id: 'acme/product#879',
@@ -66,7 +68,9 @@ describe('repoGithub', () => {
     const first = await repoGithub(ENTRY);
     tracker.failures.failNext('closedWorks', new IntegrationError('transient', 'graphql'));
     // A run changed since: read again, now with the tracker failing on the closed ones.
-    const again = await repoGithub(ENTRY, Date.now() + 1000);
+    await repoGithub(ENTRY, Date.now() + LATER, Date.now() + LATER);
+    await vi.waitFor(() => expect(listOpenIssues).toHaveBeenCalledTimes(2));
+    const again = await repoGithub(ENTRY);
     resetGithubCache();
     tracker.failures.failNext('closedWorks', new IntegrationError('transient', 'graphql'));
     const fresh = await repoGithub(ENTRY);
@@ -127,8 +131,12 @@ describe('repoGithub', () => {
     await repoGithub(ENTRY, 0, now + 1000);
     expect(listOpenIssues).toHaveBeenCalledTimes(1);
 
-    // A run ended after the read: the next call serves the old read and starts a new one.
-    await repoGithub(ENTRY, now + 60_000, now + 2000);
+    // A run ended after the read, a moment ago: what changed comes by its number meanwhile.
+    await repoGithub(ENTRY, now + 60_000, now + 61_000);
+    expect(listOpenIssues).toHaveBeenCalledTimes(1);
+
+    // Later, the next call serves the old read and starts a new one.
+    await repoGithub(ENTRY, now + 60_000, now + LATER);
     await vi.waitFor(() => expect(listOpenIssues).toHaveBeenCalledTimes(2));
   });
 
@@ -171,7 +179,7 @@ describe('repoGithub', () => {
   it('keeps the last good read when GitHub fails, with the error', async () => {
     await repoGithub(ENTRY);
     listOpenIssues.mockRejectedValueOnce(new Error('HTTP 502: Bad Gateway\nmore'));
-    await repoGithub(ENTRY, Date.now() + 60_000);
+    await repoGithub(ENTRY, Date.now() + LATER, Date.now() + LATER);
     await vi.waitFor(async () => expect((await repoGithub(ENTRY))?.error).toBe('HTTP 502: Bad Gateway'));
     expect((await repoGithub(ENTRY))?.issues).toHaveLength(1);
   });

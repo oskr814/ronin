@@ -1345,6 +1345,16 @@ export interface ItemDocsTable {
   used_at: Stamp;
 }
 
+// Whom a review can be asked of in each repo, as last read (0139).
+export interface ReviewerListsTable {
+  repo: string;
+  kind: string;
+  // The team's, in `members`; '' in the others.
+  name: string;
+  list: ColumnType<unknown[], string, string>;
+  read_at: Stamp;
+}
+
 export interface RepoReadsTable {
   repo: string;
   read_at: Stamp;
@@ -1570,6 +1580,7 @@ export interface Database {
   pr_flags: PrFlagsTable;
   // A repository's pull requests and issues as the dashboard lists them (0113, #1293).
   repo_reads: RepoReadsTable;
+  reviewer_lists: ReviewerListsTable;
   // The page of an issue or a pull request (0114).
   item_docs: ItemDocsTable;
   viewing: ViewingTable;

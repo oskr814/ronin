@@ -1,4 +1,4 @@
-import { connection, itemOf, operation, pullById, repoOf, str, type GraphqlContext } from './graphql.js';
+import { connection, itemOf, operation, pullById, pullsByNumber, repoOf, str, type GraphqlContext } from './graphql.js';
 import { actorNode, iso, pullNode, reviewCommentUrl, WEB } from './json.js';
 import {
   SimGraphqlError,
@@ -206,16 +206,19 @@ operation('ChangesList', (ctx) => {
     .filter((i) => typeof head !== 'string' || i.pull.head === head)
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.number - a.number);
   const page = connection(pulls, ctx);
-  const nodes = page.nodes.map((i) => ({
-    ...pullNode(ctx.sim, i),
-    closingIssuesReferences: closingIssues(ctx, i),
-    mergeCommit: i.pull.mergeCommitSha ? { oid: i.pull.mergeCommitSha } : null,
-    reviewRequests: { nodes: askedNodes(i) },
-    timelineItems: { nodes: i.pull.reviewRequests.map((r) => ({ createdAt: r.at.toISOString(), requestedReviewer: actorNode(r.user) })) },
-  }));
 
-  return { repository: { pullRequests: { ...page, nodes } } };
+  return { repository: { pullRequests: { ...page, nodes: page.nodes.map((i) => listedNode(ctx, i)) } } };
 });
+
+const listedNode = (ctx: GraphqlContext, i: Pull) => ({
+  ...pullNode(ctx.sim, i),
+  closingIssuesReferences: closingIssues(ctx, i),
+  mergeCommit: i.pull.mergeCommitSha ? { oid: i.pull.mergeCommitSha } : null,
+  reviewRequests: { nodes: askedNodes(i) },
+  timelineItems: { nodes: i.pull.reviewRequests.map((r) => ({ createdAt: r.at.toISOString(), requestedReviewer: actorNode(r.user) })) },
+});
+
+operation('ListedChangesByNumber', pullsByNumber(listedNode));
 
 // What each says of itself, in the states asked for, or in any (#1292).
 operation('ChangeTexts', (ctx) => {
@@ -237,20 +240,16 @@ const askedNodes = (item: SimItem & { pull: SimPull }) => [
 ];
 
 // It doesn't know who wrote each line: it suggests nobody.
-operation('ReviewerChoices', (ctx) => {
+operation('SuggestedReviewers', (ctx) => {
   pullOfNumber(ctx);
 
-  return {
-    repository: {
-      pullRequest: { suggestedReviewers: [] },
-      assignableUsers: {
-        nodes: ctx.sim
-          .assignable(String(ctx.variables.query ?? ''))
-          .slice(0, 20)
-          .map(actorNode),
-      },
-    },
-  };
+  return { repository: { pullRequest: { suggestedReviewers: [] } } };
+});
+
+operation('FindReviewers', (ctx) => {
+  const found = ctx.sim.repo(repoOf(ctx)) && ctx.sim.assignable(String(ctx.variables.query ?? ''));
+
+  return { repository: { assignableUsers: { nodes: found.slice(0, 20).map(actorNode) } } };
 });
 
 operation('ReviewAsks', (ctx) => ({ repository: { pullRequest: { reviewRequests: { nodes: askedNodes(pullOfNumber(ctx)) } } } }));

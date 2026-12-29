@@ -1,4 +1,4 @@
-import { PULL_REQUEST_FIELDS, type PullRequestNode } from '../code-nodes.js';
+import { PULL_REQUEST_FIELDS, pullRequestsQuery, type PullRequestNode } from '../code-nodes.js';
 
 // The GraphQL GithubCode sends for what the dashboard reads and writes of a
 // pull request (#970), each with its name (the simulator answers by it,
@@ -6,24 +6,34 @@ import { PULL_REQUEST_FIELDS, type PullRequestNode } from '../code-nodes.js';
 
 const AUTHOR = `login ... on User { databaseId } ... on Bot { databaseId } ... on Mannequin { databaseId }`;
 
-export const CHANGES_PER_PAGE = 50;
+// Short pages: GitHub answers each one sooner, and what someone waits for
+// goes in between (lanes.ts).
+export const CHANGES_PER_PAGE = 25;
 
-// A repo's pull requests, the last changed first: the filters GitHub takes,
-// and what a list shows besides what getChange reads. Of a team asked for its
-// review only that it's one: its name needs a permission a token may not have.
-// Whose review it waits for goes only with the open ones (`asked`); of a team,
-// just that it's one: its name needs a permission a token may not have.
+const ASKED = `requestedReviewer { __typename ... on User { login databaseId } }`;
+
+// What a list shows of a pull request besides what getChange reads. Whose
+// review it waits for goes only with the open ones, where `asked` says so; of
+// a team, just that it's one: its name needs a permission a token may not have.
+const listedFields = (asked = '') => `${PULL_REQUEST_FIELDS}
+        closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }
+        mergeCommit { oid }
+        reviewRequests(first: 20) ${asked} { nodes { ${ASKED} } }
+        timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) ${asked} {
+          nodes { ... on ReviewRequestedEvent { createdAt ${ASKED} } }
+        }`;
+
+const LISTED_FIELDS = listedFields('@include(if: $asked)');
+
+// The ones that changed, by their number, as the list gives them.
+export const listedChangesQuery = (count: number) => pullRequestsQuery(count, 'ListedChangesByNumber', listedFields());
+
+// A repo's pull requests, the last changed first, by the filters GitHub takes.
 export const CHANGES_LIST = `query ChangesList($owner: String!, $name: String!, $states: [PullRequestState!], $base: String, $head: String, $first: Int!, $after: String, $asked: Boolean!) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: $states, baseRefName: $base, headRefName: $head, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
       nodes {
-        ${PULL_REQUEST_FIELDS}
-        closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }
-        mergeCommit { oid }
-        reviewRequests(first: 20) @include(if: $asked) { nodes { requestedReviewer { __typename ... on User { login databaseId } } } }
-        timelineItems(last: 20, itemTypes: [REVIEW_REQUESTED_EVENT]) @include(if: $asked) {
-          nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { __typename ... on User { login databaseId } } } }
-        }
+        ${LISTED_FIELDS}
       }
       pageInfo { hasNextPage endCursor }
     }
@@ -186,20 +196,26 @@ const viewedMutation = (name: string, field: string) => `mutation ${name}($pullR
 export const MARK_VIEWED = viewedMutation('MarkFileAsViewed', 'markFileAsViewed');
 export const UNMARK_VIEWED = viewedMutation('UnmarkFileAsViewed', 'unmarkFileAsViewed');
 
-// Whom a review can be asked of: who GitHub suggests, from who wrote those
-// lines, and the first ones found by their name.
-export const REVIEWER_CHOICES = `query ReviewerChoices($owner: String!, $name: String!, $number: Int!, $query: String!) {
+// Who GitHub suggests for a pull request's review, from who wrote those lines.
+export const SUGGESTED_REVIEWERS = `query SuggestedReviewers($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) { suggestedReviewers { reviewer { login databaseId } } }
+  }
+}`;
+
+export interface SuggestedReviewers {
+  repository: { pullRequest: { suggestedReviewers: Array<{ reviewer: { login: string; databaseId: number } } | null> } | null } | null;
+}
+
+// Whom a review can be asked of in the repository, the first ones by their name.
+export const FIND_REVIEWERS = `query FindReviewers($owner: String!, $name: String!, $query: String!) {
+  repository(owner: $owner, name: $name) {
     assignableUsers(first: 20, query: $query) { nodes { login databaseId } }
   }
 }`;
 
-export interface ReviewerChoices {
-  repository: {
-    pullRequest: { suggestedReviewers: Array<{ reviewer: { login: string; databaseId: number } } | null> } | null;
-    assignableUsers: { nodes: Array<{ login: string; databaseId: number }> };
-  } | null;
+export interface FoundReviewers {
+  repository: { assignableUsers: { nodes: Array<{ login: string; databaseId: number }> } } | null;
 }
 
 // Whom a pull request waits for, with its teams' slugs.

@@ -20,6 +20,7 @@ import { expirePersonFiles, knownPending } from '../files.js';
 import { runFilesAction } from '../files-actions.js';
 import { expireItem } from '../freshness.js';
 import { expireGithub, mergedOnGithub } from '../github.js';
+import { rereadGithub } from '../github-moved.js';
 import { reviewersChange } from '../reviewers.js';
 import { optimistically, type Shown } from '../optimistic.js';
 import { pendingRepo, runPendingAction } from '../tracker.js';
@@ -128,14 +129,14 @@ export async function decideFor(person: Person, id: string, given: Record<string
     // Without a pending review the decision left the person's own as it was: read again without making them wait.
     expirePersonFiles(person.session.login, repo, files.prNumber, { wait: pending !== null });
     if (given.decision === 'merge') mergedOnGithub(repo, [files.prNumber]);
-    expireGithub(repo);
+    rereadGithub(repo, [files.prNumber, ...(issueNumber !== undefined ? [issueNumber] : [])]);
     if (asked) await settled(repo, pagesOf(repo, id, ctx.ref, files.prNumber), asked, person.session.login);
     return done;
   } catch (error) {
     // Refused: the page offered it from an old read of the PR, or it moved meanwhile.
     if (given.decision === 'merge') {
       expireItem(repo, [files.prNumber]);
-      expireGithub(repo);
+      rereadGithub(repo, [files.prNumber]);
     }
     if (noted !== null) await dropCloseNote(noted).catch((e) => log.error(`tablero: no se pudo quitar el motivo del pedido P-${noted}`, e));
     throw error;
@@ -184,7 +185,7 @@ export async function filesActionFor(person: Person, id: string, given: Record<s
   if (!(given.action === 'viewed' || given.review || String(given.action).startsWith('pending-'))) expireItem(repo, [ctx.prNumber]);
   // An approval or a request for changes is on the PR's chips, and a thread
   // left to resolve may be what holds its merge.
-  if (given.action === 'submit' || given.action === 'resolve') expireGithub(repo);
+  if (given.action === 'submit' || given.action === 'resolve') rereadGithub(repo, [ctx.prNumber]);
   // Resolving a thread leaves no card (the chat does it at once): only a verdict settles one.
   if (verdict) await settled(repo, [...new Set([id, `${repo}#${ctx.prNumber}`])], verdict, person.session.login);
 
@@ -319,7 +320,7 @@ export async function itemActionFor(person: Person, id: string, asked: AskedActi
     // The next read shows the comment and whatever the action changed.
     expirePage(own, ctx.ref, [], { files: false });
     // Taken, it moves to ronin's issues; closed, it leaves the list; its checks, running again.
-    if (CHANGES_LIST.has(action)) expireGithub(own);
+    if (CHANGES_LIST.has(action)) rereadGithub(own, refNumbers(ctx.ref));
     await settled(own, pagesOf(own, id, ctx.ref), action, person.session.login);
     return done;
   } catch (error) {

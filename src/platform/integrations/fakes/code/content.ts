@@ -41,10 +41,11 @@ export const verdictsOf = (change: StoredChange) =>
 
 export function listChanges(fake: FakeCode, project: ProjectRef, filter: ChangeFilter = {}): ListedChange[] {
   fake.failures.check('listChanges');
-  const state = filter.state ?? 'open';
+  const { numbers } = filter;
+  const state = numbers ? 'all' : (filter.state ?? 'open');
 
   return [...fake.changes.values()]
-    .filter((c) => c.repo === project.repo)
+    .filter((c) => c.repo === project.repo && (!numbers || numbers.includes(c.number)))
     .filter((c) => state === 'all' || c.state === state)
     .filter((c) => filter.base === undefined || c.base === filter.base)
     .filter((c) => filter.branch === undefined || c.branch === filter.branch)
@@ -60,7 +61,10 @@ export function listChanges(fake: FakeCode, project: ProjectRef, filter: ChangeF
 export function changeTexts(fake: FakeCode, project: ProjectRef, opts: ChangeTextsOptions): ChangeTexts {
   fake.failures.check('changeTexts');
   const all = [...fake.changes.values()]
-    .filter((c) => c.repo === project.repo && (!opts.since || c.updatedAt >= opts.since) && (!opts.state || fake.view(c).state === opts.state))
+    .filter(
+      (c) =>
+        c.repo === project.repo && (!opts.since || c.updatedAt >= opts.since) && (!opts.state || (fake.view(c).state === 'open') === (opts.state === 'open')),
+    )
     .sort((a, b) => b.seq - a.seq)
     .map((c) => {
       const { number, title, body, branch, url, state, draft, headSha, author, createdAt, updatedAt } = fake.view(c);

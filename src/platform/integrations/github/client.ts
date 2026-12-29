@@ -1,6 +1,8 @@
 import { IntegrationError, type IntegrationErrorCode } from '../contract/errors.js';
 import { countCall } from '../calls.js';
-import { timedGithub } from '@platform/timing.js';
+import { log } from '@platform/logger.js';
+import { githubCaller, timedGithub } from '@platform/timing.js';
+import { lanesOf, shapeOf } from './lanes.js';
 import { callsAnswered, pauseCalls, pausedUntil, secondaryLimitError } from './secondary-limit.js';
 import { PRIMARY_RATE_LIMIT_RE, UNKNOWN_GITHUB_RESET_MS, readRateLimit, type RateLimitReading } from './rate-limit-headers.js';
 
@@ -187,34 +189,64 @@ export class GithubClient {
     }
 
     const limitKey = `${this.baseUrl} ${token}`;
+    this.mustNotBePaused(limitKey, label);
+    // Read now, while who asked is still on the stack.
+    const caller = githubCaller();
+
+    return lanesOf(limitKey).run(shapeOf(label), async () => {
+      // The limit may have been hit while it waited for its turn.
+      this.mustNotBePaused(limitKey, label);
+
+      // Counted in the tick's and the API's github (timing.ts), as githubFetch's
+      // are: without it, a tick of GraphQL listings said 0 calls.
+      try {
+        const response = await timedGithub(
+          () =>
+            fetch(url, {
+              method,
+              headers: {
+                Accept: 'application/vnd.github+json',
+                'X-GitHub-Api-Version': '2022-11-28',
+                'User-Agent': 'ronin',
+                Authorization: `Bearer ${token}`,
+                ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+                ...extra,
+              },
+              ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+              signal: AbortSignal.timeout(this.timeoutMs),
+            }),
+          caller,
+        );
+        countCall('github', response.status === 304);
+        if (response.status !== 403 && response.status !== 429) callsAnswered(limitKey, this.now());
+
+        return { response, limitKey };
+      } catch (error) {
+        throw networkError(label, error);
+      }
+    });
+  }
+
+  private mustNotBePaused(limitKey: string, label: string): void {
     const paused = pausedUntil(limitKey, this.now());
     if (paused) throw secondaryLimitError(paused, `GitHub ${label}: no se envió, el límite secundario sigue`);
+  }
 
-    // Counted in the tick's and the API's github (timing.ts), as githubFetch's
-    // are: without it, a tick of GraphQL listings said 0 calls.
-    try {
-      const response = await timedGithub(() =>
-        fetch(url, {
-          method,
-          headers: {
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'ronin',
-            Authorization: `Bearer ${token}`,
-            ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-            ...extra,
-          },
-          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-          signal: AbortSignal.timeout(this.timeoutMs),
-        }),
-      );
-      countCall('github', response.status === 304);
-      if (response.status !== 403 && response.status !== 429) callsAnswered(limitKey, this.now());
+  // Said here, whoever asked: a page's request answers the limit without
+  // logging it. With what took GitHub the longest just before, which is what
+  // tells what to make lighter.
+  private limitHit(limitKey: string, retryAfterMs: number | undefined, full: string): Date {
+    const known = pausedUntil(limitKey, this.now());
+    const until = pauseCalls(limitKey, this.now(), retryAfterMs);
 
-      return { response, limitKey };
-    } catch (error) {
-      throw networkError(label, error);
+    if (!known) {
+      const spent = lanesOf(limitKey)
+        .slowest()
+        .map((s) => `${s.what} ×${s.calls} (${(s.ms / 1000).toFixed(1)} s)`);
+      log.error(`GitHub: límite secundario, sin consultas hasta ${until.toISOString()}. ${full}. Último minuto: ${spent.join(', ') || 'nada'}`);
     }
+
+    return until;
   }
 
   private async textOf(response: Response, label: string): Promise<string> {
@@ -243,7 +275,7 @@ export class GithubClient {
     const full = `GitHub ${label}: ${words || response.statusText} (HTTP ${status})`;
     const limit = rateLimitOf(status, headers, words, this.now());
 
-    if (limit?.kind === 'secondary') return secondaryLimitError(pauseCalls(limitKey, this.now(), limit.retryAfterMs), full);
+    if (limit?.kind === 'secondary') return secondaryLimitError(this.limitHit(limitKey, limit.retryAfterMs, full), full);
     if (limit) return new IntegrationError('rate_limited', full, { resetAt: limit.resetAt });
 
     return new IntegrationError(restCodeOf(status, alreadyExists), full);

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSession, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { useSettled } from '@apps/dashboard/src/lib/useSettled.js';
 import { Avatar } from '@apps/dashboard/src/pages/item/model.js';
-import { FULL, has, isTeam, loadOf, loadText, searched, shown, useChoices } from './reviewer-picker.js';
+import { FULL, has, isTeam, limitText, loadOf, loadText, searched, shown, useChoices } from './reviewer-picker.js';
 
 // The reviewers to ask, on the review's card: the ones proposed as chips that
 // are pressed or not, each with how many reviews wait for them, and a search
@@ -36,7 +36,16 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
   const q = useChoices(item, asked, true);
   const team = useChoices(item, '', true).data?.team;
   // While it searches, what's left from the search before isn't said to match.
-  const found = searched({ text: asked, found: team && q.isPlaceholderData ? undefined : q.data, team, loads, not: names, me });
+  const found = searched({
+    text: text.trim(),
+    found: team && (q.isPlaceholderData || asked !== text.trim()) ? undefined : q.data,
+    team,
+    loads,
+    not: names,
+    me,
+  });
+  // Without a search, what's kept is all there is to list.
+  const limited = asked && !q.isPlaceholderData ? q.data?.limitedUntil : undefined;
   const searching = q.isFetching || asked !== text.trim();
 
   useEffect(() => {
@@ -83,7 +92,12 @@ function Search({ item, names, onPick, onClose }: { item: string; names: string[
         {found.names.map(row)}
         {found.outside.length > 0 && <p className="m">Fuera del equipo</p>}
         {found.outside.map(row)}
-        {!found.names.length && !found.outside.length && (
+        {limited && (
+          <p className="m" role="status">
+            {limitText(limited, Boolean(team))}
+          </p>
+        )}
+        {!limited && !found.names.length && !found.outside.length && (
           <p className="m" role="status">
             {q.error
               ? `No se pudo buscar: ${q.error.message}`

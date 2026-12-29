@@ -8,6 +8,7 @@ import { otherTracker } from '@domains/model/tracker-work.js';
 import { branchIdOf } from '@domains/model/stack.js';
 import { delegateIssue } from './actions.js';
 import { expireGithub, updateGithub } from './github.js';
+import { rereadGithub } from './github-moved.js';
 import { createFromDashboard, createInTracker, creationKey, NewIssueError, parseNewIssue, type AfterCreate } from './new-issue.js';
 import { checkRunChoice } from '@domains/workspaces/run-choices.js';
 import type { RunChoice } from '@domains/model/work-run.js';
@@ -73,7 +74,7 @@ export async function createIssueFor(
     ...gh,
     openIssues: [{ number: created.number, title: issue.title, url: created.url }, ...gh.openIssues.filter((i) => i.number !== created.number)],
   }));
-  expireGithub(entry.productRepo);
+  rereadGithub(entry.productRepo, [created.number]);
 
   return { ...created, after: issue.after, ...(issue.app ? { app: issue.app } : {}) };
 }

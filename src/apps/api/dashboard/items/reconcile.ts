@@ -16,6 +16,12 @@ export const RECONCILE_MS = 10 * 60_000;
 
 export const reconcileMs = (): number => (install().probe ? RECONCILE_MS : config.dashboard.githubTtlSeconds * 1000);
 
+// Between a whole read and the next one that something which changed asks
+// for: the periodic queries bring what changed by its number meanwhile.
+const LEAST_MS = 2 * 60_000;
+
+export const leastBetweenReadsMs = (): number => (install().probe ? LEAST_MS : 0);
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // The fields that differ, by name.

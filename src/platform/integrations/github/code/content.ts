@@ -14,9 +14,10 @@ import type {
 } from '@platform/integrations/contract/code-content.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { identityOf } from '../code-nodes.js';
-import { repoOf } from '../shared.js';
+import { repoOf, type Repo } from '../shared.js';
 import type { GithubCodeCore } from './core.js';
-import { CHANGE_TEXTS, CHANGES_LIST, CHANGES_PER_PAGE, type Connection, type ListedNode, type TextNode } from './queries.js';
+import { pullRequestNodes } from './read.js';
+import { CHANGE_TEXTS, CHANGES_LIST, CHANGES_PER_PAGE, listedChangesQuery, type Connection, type ListedNode, type TextNode } from './queries.js';
 
 // What a pull request carries, and the lists of them (#970,
 // contract/code-content.ts), with the connection's own credential.
@@ -26,7 +27,7 @@ const DEFAULT_FIRST = 100;
 // GitHub lists at most this many files of a pull request.
 const MAX_FILES = 3000;
 
-const STATES = { open: ['OPEN'], closed: ['CLOSED'], merged: ['MERGED'], all: null } as const;
+const STATES = { open: ['OPEN'], closed: ['CLOSED'], merged: ['MERGED'], ended: ['CLOSED', 'MERGED'], all: null } as const;
 
 interface RestFile {
   filename: string;
@@ -51,6 +52,8 @@ function fileOf(f: RestFile): ChangedFile {
 // By pages of CHANGES_PER_PAGE until `first` pass the filters GitHub
 // doesn't take (a branch's prefix, the author).
 export async function listChanges(core: GithubCodeCore, project: ProjectRef, filter: ChangeFilter = {}): Promise<ListedChange[]> {
+  if (filter.numbers) return listedByNumber(core, project, filter.numbers);
+
   const repo = repoOf(project.repo);
   const first = filter.first ?? DEFAULT_FIRST;
   const listed: ListedChange[] = [];
@@ -75,17 +78,29 @@ export async function listChanges(core: GithubCodeCore, project: ProjectRef, fil
       if (filter.branchMatch && !filter.branchMatch(node.headRefName)) continue;
       if (filter.author !== undefined && identityOf(node.author)?.id !== filter.author.id) continue;
 
-      listed.push({
-        ...core.view(repo, node),
-        closes: node.closingIssuesReferences.nodes.map((i) => `${i.repository.nameWithOwner}#${i.number}`),
-        mergeCommitSha: node.mergeCommit?.oid ?? null,
-        reviewRequests: reviewRequestsOf(node),
-      });
+      listed.push(listedOf(core, repo, node));
     }
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after && listed.length < first);
 
   return listed.slice(0, first);
+}
+
+const listedOf = (core: GithubCodeCore, repo: Repo, node: ListedNode): ListedChange => ({
+  ...core.view(repo, node),
+  closes: node.closingIssuesReferences.nodes.map((i) => `${i.repository.nameWithOwner}#${i.number}`),
+  mergeCommitSha: node.mergeCommit?.oid ?? null,
+  reviewRequests: reviewRequestsOf(node),
+});
+
+// The few that changed, without going through the whole list.
+async function listedByNumber(core: GithubCodeCore, project: ProjectRef, numbers: number[]): Promise<ListedChange[]> {
+  if (!numbers.length) return [];
+
+  const repo = repoOf(project.repo);
+  const nodes = await pullRequestNodes<ListedNode>(core.client, repo, numbers, listedChangesQuery);
+
+  return [...nodes.values()].map((node) => listedOf(core, repo, node));
 }
 
 // Each with when it was last asked. Whoever isn't a person counts as a team.

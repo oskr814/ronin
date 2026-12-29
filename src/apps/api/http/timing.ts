@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { log } from '@platform/logger.js';
+import { inLane } from '@platform/integrations/github/lanes.js';
 import { measure, onClickTiming, routeOf, RouteTimings, serverTiming, spansOf, writeTimings } from '@platform/timing.js';
 
 // Every request of the API, measured (#235, stage 1): a Server-Timing header
@@ -59,7 +60,8 @@ export function timedRequests(listener: string, handle: Handler, timings = route
         if (ms >= SLOW_REQUEST_MS)
           log.metric('slow_request', { listener, method: req.method, route, status: res.statusCode, durationMs: Math.round(ms), spans: spansOf(measurement) });
       });
-      await handle(req, res);
+      // Someone waits for it: ahead of what else is asked of GitHub.
+      await inLane('person', () => handle(req, res));
     });
   };
 }

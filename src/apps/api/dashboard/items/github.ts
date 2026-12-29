@@ -4,7 +4,9 @@ import type { SpecView, StalledSpec } from '@domains/spec/types.js';
 import { stalledSpecs } from '@domains/spec/approve.js';
 import { config } from '@platform/config/config.js';
 import type { Check, ExternalChange, ReviewDecision } from '@platform/integrations/contract/code.js';
+import { inLane, laneNow } from '@platform/integrations/github/lanes.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
+import type { ListedChange } from '@platform/integrations/contract/code-content.js';
 import { roninBranchOf } from '@platform/git/ronin-branch.js';
 import { workNumber } from './issue-doc.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
@@ -16,7 +18,7 @@ import { activeRepo, withActiveRepo, type RepoEntry } from '@platform/agents/rep
 import { ReadCache } from '@platform/cache/read-cache.js';
 import { getDb } from '@platform/db/db.js';
 import { listPreviewStates } from '@domains/previews/preview.js';
-import { reconcileMs, repoDiff, sayMissed } from './reconcile.js';
+import { leastBetweenReadsMs, reconcileMs, repoDiff, sayMissed } from './reconcile.js';
 import { prReviewOf, reviewAfter } from './reviews.js';
 import { loadRepoRead, saveRepoRead } from './repo-store.js';
 import { modelWorks } from './works.js';
@@ -131,14 +133,21 @@ function withOwnApproval(own: Record<number, OwnApproval>, pr: OpenPr): OpenPr {
   return { ...rest, ...(held && !activeRepo().mergeAsAdmin ? { held } : {}), reviewDecision: 'APPROVED', staleApproval: false };
 }
 
+// The issues of the repo a change closes, by their number.
+export const closingIn = (repo: string, { closes }: Pick<ListedChange, 'closes'>): number[] => closes.flatMap((key) => numberIn(repo, key) ?? []);
+
+const openListed = async (change: ListedChange): Promise<OpenPr> => ({ ...(await openPrOf(change)), review: prReviewOf(change) });
+
+// One of the active repo as it's kept, read on its own (github-moved.ts).
+export const listedPr = async (change: ListedChange): Promise<OpenPr> => withOwnApproval(await getOwnApprovals(), await openListed(change));
+
 // Every open PR with its checks (of the active repo: whose git says if an
 // approval is still of its code), and the issues of the repo each one closes.
 async function openPrs(repo: string): Promise<{ prs: OpenPr[]; closing: Record<number, number[]> }> {
   const code = await codeOf(repo);
   const listed = await code.code.listChanges(code.project, { state: 'open', first: OPEN_PRS_LIMIT });
-  const prs = await Promise.all(listed.map(async (change) => ({ ...(await openPrOf(change)), review: prReviewOf(change) })));
-  const closing: Record<number, number[]> = {};
-  for (const change of listed) closing[change.number] = change.closes.flatMap((key) => numberIn(repo, key) ?? []);
+  const prs = await Promise.all(listed.map(openListed));
+  const closing = Object.fromEntries(listed.map((change) => [change.number, closingIn(repo, change)]));
 
   return { prs, closing };
 }
@@ -178,12 +187,11 @@ async function readOpenIssues(repo: string): Promise<OpenIssue[]> {
 
 async function recentlyClosed(repo: string): Promise<RecentlyClosed> {
   const [code, numbered] = await Promise.all([codeOf(repo), trackerNumbered(repo)]);
-  const [closed, merged, works] = await Promise.all([
-    code.code.listChanges(code.project, { state: 'closed', first: RECENTLY_CLOSED }),
-    code.code.listChanges(code.project, { state: 'merged', first: RECENTLY_CLOSED }),
+  const [{ changes }, works] = await Promise.all([
+    // Only what they say of themselves: their checks and reviews aren't shown.
+    code.code.changeTexts(code.project, { first: RECENTLY_CLOSED, state: 'ended' }),
     numbered?.issues.closedWorks?.({ first: RECENTLY_CLOSED, project: numbered.project }) ?? [],
   ]);
-  const changes = [...closed, ...merged].sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()).slice(0, RECENTLY_CLOSED);
   const issues = works.flatMap((w) => {
     const number = workNumber(numbered!, w);
     return number === null ? [] : [{ number, work: w }];
@@ -214,7 +222,16 @@ export type GithubRead = Omit<RepoGithub, 'previews' | 'issues' | 'prIssue' | 's
   closing: Record<number, number[]>;
 };
 
-async function fetchRepo(entry: RepoEntry): Promise<GithubRead> {
+// Behind whatever else is asked of GitHub, unless someone waits for it: there's
+// nothing of the repo to show yet, or they asked for it again.
+function fetchRepo(entry: RepoEntry): Promise<GithubRead> {
+  const repo = entry.productRepo;
+  const awaited = awaitedReads.delete(repo) || cache.peek(repo) === undefined;
+
+  return inLane(awaited ? laneNow() : 'background', () => readRepo(entry));
+}
+
+async function readRepo(entry: RepoEntry): Promise<GithubRead> {
   return withActiveRepo(entry, async () => {
     const [openIssues, { prs: listed, closing }, closed, own] = await Promise.all([
       readOpenIssues(entry.productRepo),
@@ -303,6 +320,9 @@ async function readPreviews(entry: RepoEntry): Promise<PreviewView[]> {
   }
 }
 
+// The repos whose next read someone waits for (expireGithub, `wait`).
+const awaitedReads = new Set<string>();
+
 const nothingRead = (repo: string): GithubRead => ({ repo, fetchedAt: '', openIssues: [], prs: [], closing: {}, closed: {} });
 
 const cache = new ReadCache<GithubRead>({
@@ -313,6 +333,7 @@ const cache = new ReadCache<GithubRead>({
   },
   label: (repo) => `el repositorio ${repo}`,
   ttlMs: reconcileMs,
+  leastMs: leastBetweenReadsMs,
   // Not ten minutes saying GitHub doesn't answer after a cut of one.
   retryMs: () => config.dashboard.githubTtlSeconds * 1000,
   reconciled: (repo, before, after) => sayMissed(repo, before.error ? [] : repoDiff(before, after)),
@@ -375,13 +396,20 @@ async function readStalled(repo: string): Promise<StalledSpec[]> {
   }
 }
 
-// After something changed the repo from the dashboard or GitHub said so (a
-// webhook): read again right away, the previous read served meanwhile.
+// After something changed the repo and nobody can say what: read again whole,
+// the previous read served meanwhile, and not more often than leastMs. What
+// changed by its number goes to rereadGithub (github-moved.ts).
 // `wait`: the next request waits for that read, for something the person
 // is about to open (an issue they just created).
 export function expireGithub(repo: string, { wait = false }: { wait?: boolean } = {}): void {
+  if (wait) awaitedReads.add(repo);
   cache.expire(repo, { wait });
 }
+
+export const githubInUse = (repo: string): boolean => cache.inUse(repo);
+
+// Once the whole read under way lands, if there's one.
+export const githubLanded = (repo: string): Promise<void> => cache.landed(repo);
 
 // What a write already knows about the repo, in what's kept (a new issue in
 // the list), so it shows before the read that follows lands.

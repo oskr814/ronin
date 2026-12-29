@@ -4,7 +4,7 @@ import { codeOf, personIdentity } from '@platform/integrations/registry/code-of.
 import { ActionError } from '../actions/view.js';
 import { refusedEdit, type TextEdit } from '../edit-text.js';
 import { expireItem } from '../freshness.js';
-import { expireGithub } from '../github.js';
+import { rereadGithub } from '../github-moved.js';
 import { editIssueAs } from '../issue-writes.js';
 import { NO_ITEM } from '../routes/shared.js';
 import { mayAct, type Person } from './acts.js';
@@ -30,7 +30,7 @@ export async function editFor(person: Person, id: string, on: 'issue' | 'pr', ed
   log.info(`tablero: ${login} cambió ${Object.keys(edit).join(' y ')} de ${repo}#${number}`);
   // Its text is on its page, and its title in the sidebar.
   expireItem(repo, [number], { files: false });
-  expireGithub(repo);
+  rereadGithub(repo, [number]);
 
   return done;
 }
