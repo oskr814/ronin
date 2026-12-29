@@ -5,8 +5,10 @@ import { config } from '@platform/config/config.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { appDown, appPause, appStateDir, appUp, checkoutAgent, removeAppCheckout } from '@domains/runtime/app.js';
+import { appDown, appPause, appStateDir, appUp, checkoutAgent, dataName, removeAppCheckout } from '@domains/runtime/app.js';
 import { appsTouched, parseAppManifest, publicUrl } from '@domains/runtime/manifest.js';
+import { mainApp } from '@domains/runtime/box/definition.js';
+import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
 import { parsePortRange } from '../reservations.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
@@ -121,7 +123,10 @@ export async function startPreview(
     await reservations().releasePorts(dir);
     const { apps } = parseAppManifest(manifest);
     const touched = appsTouched(apps, files);
-    const chosen = resolvePreviewArgs(args, Object.keys(apps), touched, await undeclaredAppFolders(dir, apps));
+    const { file } = readAppFile(manifest);
+    const chosen = file
+      ? resolvePreviewArgs(args, Object.keys(apps), touched, [], mainApp(file, touched))
+      : resolvePreviewArgs(args, Object.keys(apps), touched, await undeclaredAppFolders(dir, apps));
     // Only when there's a diff to go by: a PR whose files can't be compared
     // says nothing about which app it is.
     const note = chosen.implicit && files.length > 0 ? untouchedAppNote(chosen.appName, apps[chosen.appName].path) : undefined;
@@ -207,6 +212,8 @@ export async function startPreview(
       prNumber,
       manifest: initial,
       ...(missing ? { missing } : {}),
+      // A person's: what it says is theirs to change.
+      ...(initial !== null && !isOldFormat(initial) ? { written: true } : {}),
       up: bringUpTold,
       check: checkTold,
       // The agent's own tries are in its transcript, not told apart.
@@ -232,7 +239,7 @@ export async function startPreview(
   await opts.stages?.end();
   const { session, appName, instruction, note } = up;
   // For the next one: this one already loaded its own (#1586).
-  if (session.noBaseCopy) await wantBaseData(appName);
+  if (session.noBaseCopy) await wantBaseData(dataName(session.app, appName));
 
   // When the base seed is enough, the data goes with the URL: no agent.
   const seeded = config.previewPrepareData ? await seedOnlyData(prNumber, appName, at.body, instruction) : null;

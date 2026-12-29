@@ -3,11 +3,15 @@ import { getFreePort } from '@platform/git/worktree.js';
 import { log } from '@platform/logger.js';
 import { host } from '@platform/host/host.js';
 import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains/runtime/manifest.js';
-import { DATA_STEP, SEED_STEP, dataServices, liveSteps, upSteps, withDatabaseHealth } from '@domains/runtime/seed-steps.js';
+import { dataServices, databasesIn, hasBaseData, isData, liveSteps, upSteps, withDatabaseHealth } from '@domains/runtime/seed-steps.js';
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
 import { runsTogether } from '@domains/runtime/step-order.js';
-import { baseCopy, emptyData, servicesOf } from './base-copy.js';
+import { boxNetwork, pauseBox, removeBox, removeNetwork, resumeBox } from '@domains/runtime/box/box.js';
+import { boxCompose, withReady } from '@domains/runtime/box/compose.js';
+import type { BoxNetwork } from '@domains/runtime/box/proxy.js';
+import { openBox, prepareBox } from '@domains/runtime/box/stack.js';
+import { baseCopy, dataName, emptyData, servicesOf } from './base-copy.js';
 import { removeImages } from './images.js';
 import { appEnv, appProjectName, onlyServices, quickHealth, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
@@ -20,22 +24,35 @@ import { filledByRonin, hasVars, markerEnv, passVars, type AppVars } from './var
 // in its state directory, with the variables by name. Env files stay as
 // paths (--no-env-resolution), for confineCompose to see where they point;
 // `up` reads them. Leaves in `ctx` the ports it gave.
-async function writeCompose(dir: string, app: AppDefinition, state: AppState, names: string[], ctx: TemplateContext, options: AppUpOptions = {}) {
+async function writeCompose(
+  dir: string,
+  app: AppDefinition,
+  state: AppState,
+  names: string[],
+  ctx: TemplateContext,
+  options: AppUpOptions = {},
+): Promise<BoxNetwork['services']> {
   const args = ['compose', ...app.compose!.files.flatMap((f) => ['-f', f]), 'config', '--format', 'json', '--no-env-resolution'];
   const { stdout } = await host().exec('docker', args, { cwd: dir, env: appEnv(markerEnv(names)), maxBuffer: 16 * 1024 * 1024 });
   const resolved = onlyServices(passVars(JSON.parse(stdout), names), app.compose!.services);
   if (state.as) confineCompose(resolved, dir);
   // Docker takes it from version 25: ronin's own is, another may not be.
-  const { config, ports } = await rewriteComposeConfig(process.env.DOCKER_HOST ? quickHealth(resolved) : resolved, getFreePort, ctx.ports);
+  const asked = app.box ? withReady(resolved, app.compose!.ready ?? {}) : resolved;
+  const quick = process.env.DOCKER_HOST ? quickHealth(asked) : asked;
+  const boxed = app.box ? boxCompose(quick, boxNetwork(state.project)) : null;
+  const { config, ports } = boxed ? { ...boxed, ports: {} } : await rewriteComposeConfig(quick, getFreePort, ctx.ports);
   ctx.ports = ports;
   const env = await serviceEnv(app, names, ctx, options);
 
   state.composeFile = join(await stateDirOf(dir), 'compose.json');
   if (names.length) state.vars = names;
   else delete state.vars;
-  const stack = app.seed ? withDatabaseHealth(config, dataServices(app.seed, config.services ?? {})) : config;
+  const databases = app.box ? databasesIn(config.services ?? {}) : app.seed ? dataServices(app.seed, config.services ?? {}) : [];
+  const stack = withDatabaseHealth(config, databases);
   await host().fs.writeFile(state.composeFile, JSON.stringify(withServiceEnv(stack, env), null, 2));
   await writeState(dir, state);
+
+  return boxed?.services ?? [];
 }
 
 // The manifest's `compose.env` on this app's ports. A person's variable
@@ -99,9 +116,19 @@ export async function beginApp(dir: string, appName: string, options: AppUpOptio
 // ones that hold its data, with `seed`.
 export async function readyStack(dir: string, begun: BegunApp, options: AppUpOptions): Promise<{ steps: AppStep[]; services: string[] }> {
   const { app, state, ctx } = begun;
-  if (app.compose) await writeCompose(dir, app, state, namesOf(options.vars), ctx, options);
+  if (app.box) {
+    // Written first: what fails from here on still takes it down.
+    state.box = '';
+    await writeState(dir, state);
+    await prepareBox(state);
+  }
+  const published = app.compose ? await writeCompose(dir, app, state, namesOf(options.vars), ctx, options) : [];
   ctx.compose = ['docker', ...composeArgs(state)].join(' ');
-  const services = app.seed ? await servicesOf(app, state.composeFile!) : [];
+  if (app.box) {
+    await openBox(dir, app, state, ctx, published, options);
+    await writeState(dir, state);
+  }
+  const services = app.compose && hasBaseData(app) ? await servicesOf(app, state) : [];
 
   return { steps: upSteps(app, services), services };
 }
@@ -115,10 +142,20 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
   try {
     const { steps: order, services } = await readyStack(dir, begun, options);
     // A preview's data, from the copy of an earlier one (snapshot.ts).
-    const run = options.snapshotCommit && !hasVars(options.vars) ? { appName, dir, state, logFile, sha: options.snapshotCommit } : null;
+    const run = options.snapshotCommit && !hasVars(options.vars) ? { appName: dataName(app, appName), dir, state, logFile, sha: options.snapshotCommit } : null;
     const snapshot = run ? appSnapshot(app, run) : null;
     // Or from the main branch's (base-copy.ts).
-    const base = run && app.seed ? baseCopy(app, run, services) : null;
+    const base = run && services.length ? baseCopy(app, run, services) : null;
+    // The base data from scratch, once for all the commands that load it: the
+    // first to fail on the copy loads them all again, up to the ones that go
+    // along with it.
+    let again: Promise<void> | null = null;
+    const loadAgain = async (failed: AppStep, how: StepRun) => {
+      const loading = order.filter(isData);
+      const last = Math.max(...loading.flatMap((step, i) => (step === failed || (step.after && step.after === failed.after) ? [i] : [])));
+      const data = order.find((step) => 'compose' in step && (step.services || step.ready))!;
+      for (const step of [data, ...loading.slice(0, last + 1)]) await runStep(step, how);
+    };
     const steps = await timeSteps(order, order, async (step, signal) => {
       if ((await snapshot?.before(step)) || (await base?.before(step))) return 'skipped';
 
@@ -126,10 +163,12 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
       try {
         await runStep(step, how);
       } catch (error) {
+        if (again && isData(step)) return await again;
         if (signal.aborted || !(await base?.startOver(step))) throw error;
 
         log.error(`aplicación ${appName}: el comando de datos base falló sobre la copia, corre desde una base vacía`, error);
-        for (const again of [order.find((s) => stepLabel(s) === DATA_STEP)!, step]) await runStep(again, how);
+        again = loadAgain(step, how);
+        await again;
       }
       await snapshot?.after(step);
     });
@@ -165,13 +204,13 @@ export function appRerun(dir: string, app: AppDefinition, steps: AppStep[], vars
 // fails, what's up again is the app on what it left.
 export async function appReseed(dir: string, app: AppDefinition, vars?: AppVars): Promise<AppSession> {
   const state = await readState(dir);
-  if (!app.seed || !state?.composeFile) throw new Error(`la aplicación de ${dir} no tiene un comando de datos base`);
+  if (!hasBaseData(app) || !state?.composeFile) throw new Error(`la aplicación de ${dir} no tiene un comando de datos base`);
 
-  const services = await servicesOf(app, state.composeFile);
+  const services = await servicesOf(app, state);
   await appPause(dir);
   await emptyData({ appName: state.appName, dir, state, logFile: '' }, services);
   const order = upSteps(app, services);
-  const back = order.filter((step) => !('run' in step) || step.name === SEED_STEP);
+  const back = order.filter((step) => !('run' in step) || isData(step));
   try {
     return await runAgain(dir, app, order, back, vars);
   } catch (error) {
@@ -186,6 +225,7 @@ async function runAgain(dir: string, app: AppDefinition, order: AppStep[], steps
   const { ctx, baseUrl } = state;
   const logFile = join(await stateDirOf(dir), 'rerun.log');
   await host().fs.writeFile(logFile, '');
+  if (state.box) await resumeBox(state);
   if (app.compose && namesOf(vars).join() !== (state.vars ?? []).join()) await writeCompose(dir, app, state, namesOf(vars), ctx);
   // The steps of the app it doesn't run again are told as skipped.
   const timings = await timeSteps(order, steps, async (step, signal) => {
@@ -210,6 +250,7 @@ export async function appPause(dir: string): Promise<void> {
   if (!state) return;
 
   for (const p of state.processes) await host().stopGroup(p.pid);
+  if (state.box) await pauseBox(state).catch((error) => log.error(`appPause: no se pudo detener ${state.box}`, error));
   if (state.composeFile && (await host().fs.exists(state.composeFile)))
     await host()
       .exec('docker', [...composeArgs(state), 'stop'], { cwd: dir, env: appEnv() })
@@ -253,6 +294,7 @@ export async function appDown(dir: string): Promise<void> {
   const state = await readState(dir);
   if (!state) return;
   for (const p of state.processes) await host().stopGroup(p.pid);
+  if (state.box) await removeBox(state);
   if (state.composeFile && (await host().fs.exists(state.composeFile))) {
     await host()
       .exec('docker', [...composeArgs(state), 'down', '--volumes', '--remove-orphans'], { cwd: dir, env: appEnv() })
@@ -262,6 +304,7 @@ export async function appDown(dir: string): Promise<void> {
     // project keeps its, for the next run to start from cache.
     if (state.instance) await removeImages(state.project).catch((error) => log.error(`appDown: no se pudieron borrar las imágenes de ${state.project}`, error));
   }
+  if (state.box !== undefined) await removeNetwork(state.project);
   await host().fs.rm(join(await stateDirOf(dir), 'state.json'), { force: true });
 }
 

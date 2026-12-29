@@ -11,8 +11,10 @@ import { DATA_STEP } from '@domains/runtime/seed-steps.js';
 import type { AppStep, TemplateContext, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { stackCommand } from '@domains/runtime/confine.js';
 import { appEnv } from './env.js';
+import { readyWithDone, whyDown } from './health.js';
 import { keepImages } from './images.js';
-import { composeArgs, stateDirOf, writeState } from './state.js';
+import { inBox, pidFileOf, stopInBox } from '@domains/runtime/box/box.js';
+import { composeArgs, logOf, stateDirOf, writeState } from './state.js';
 import { composeVars, hasVars, maskError, stepEnv, type AppVars } from './vars.js';
 
 // How a step runs: as ronin, with appEnv; or, for an agent's checkout, as
@@ -42,6 +44,7 @@ function stackStep(state: AppState, template: string, ctx: TemplateContext): str
 }
 
 const NOT_LISTENING_MS = 200;
+const BOX_ASK_MS = 250;
 
 // Any answer below 500 counts as up: a 404 on "/" still means the server is
 // listening, which is all a readiness check needs.
@@ -138,18 +141,42 @@ async function runApart(step: AppStep, run: StepRun): Promise<void> {
   }
 }
 
+// Left running in the box, with docker's client here for its output and to
+// tell when it ends.
+async function startInBox(step: Extract<AppStep, { start: string }>, { appName, dir, state, vars }: StepRun): Promise<void> {
+  const running = state.processes.find((p) => p.name === step.name);
+  log.info(`app ${appName}: ${running ? 'reiniciando' : 'arrancando'} ${step.name}`);
+  await stopInBox(state, step.name);
+  if (running) await host().stopGroup(running.pid);
+
+  const { command, env } = inBox(state, dir, step.start, vars, { pidFile: pidFileOf(step.name) });
+  const pid = host().startLogged(command, { cwd: dir, env, logFile: join(await stateDirOf(dir), logOf(step.name)) });
+  state.processes = [...state.processes.filter((p) => p !== running), { name: step.name, pid }];
+  await writeState(dir, state);
+}
+
 async function runOne(step: AppStep, run: StepRun): Promise<void> {
   const { appName, dir, state, ctx, options, logFile, vars } = run;
   if ('compose' in step) {
-    const only = step.services ? [' --wait --wait-timeout 300', ...step.services].join(' ') : '';
+    const only = step.ready ? ' --wait --wait-timeout 300' : step.services ? [' --wait --wait-timeout 300', ...step.services].join(' ') : '';
     log.info(`app ${appName}: docker compose up (${state.project}${step.services ? `: ${step.services.join(', ')}` : ''})`);
-    await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build${only}`, {
-      cwd: dir,
-      env: appEnv(composeVars(vars)),
-      logFile,
-      timeoutMs: 20 * 60_000,
-    });
+    try {
+      await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build${only}`, {
+        cwd: dir,
+        env: appEnv(composeVars(vars)),
+        logFile,
+        timeoutMs: 20 * 60_000,
+      });
+    } catch (error) {
+      if (!step.ready) throw error;
+      if (!(await readyWithDone(dir))) throw new Error(`${(error as Error).message}${await whyDown(dir, vars)}`);
+    }
     if (!step.services) await keepImages(state, vars);
+  } else if ('run' in step && state.box) {
+    log.info(`app ${appName}: ${stepLabel(step)}`);
+    const seconds = step.timeoutSeconds ?? 600;
+    const { command, env } = inBox(state, dir, step.run, vars, { timeoutSeconds: seconds });
+    await host().runLogged(command, { cwd: dir, env, logFile, timeoutMs: (seconds + 30) * 1000, shown: step.run });
   } else if ('run' in step) {
     await reservePorts([step.run, ...Object.values(step.env ?? {})], ctx, options);
     const own = Object.fromEntries(Object.entries(step.env ?? {}).map(([k, v]) => [k, renderTemplate(v, ctx)]));
@@ -159,6 +186,8 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
     if (state.as && usesCompose(step.run))
       await host().runLogged(stackStep(state, step.run, ctx), { cwd: dir, env: appEnv({ ...own, ...composeVars(vars) }), logFile, timeoutMs });
     else await host().runLogged(renderTemplate(step.run, ctx), { cwd: join(dir, step.cwd ?? '.'), ...stepProcess(state, env, vars), logFile, timeoutMs });
+  } else if ('start' in step && state.box) {
+    await startInBox(step, run);
   } else if ('start' in step) {
     // A no-op without a public host: {{public.…}} renders the same
     // loopback URL — see publicizeTemplate.
@@ -178,7 +207,7 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
     const pid = host().startLogged(renderTemplate(step.start, ctx), {
       cwd: join(dir, step.cwd ?? '.'),
       ...stepProcess(state, env, vars),
-      logFile: join(await stateDirOf(dir), `${step.name}.log`),
+      logFile: join(await stateDirOf(dir), logOf(step.name)),
     });
     state.processes.push({ name: step.name, pid });
     await writeState(dir, state);
@@ -186,6 +215,7 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
     await reservePorts([step.wait], ctx, options);
     const url = renderTemplate(step.wait, ctx);
     log.info(`app ${appName}: esperando ${step.name ?? url}`);
-    await waitForUrl(url, (step.timeoutSeconds ?? 300) * 1000, undefined, run.signal);
+    // The door of a box answers for an app that isn't up yet: asking is cheap.
+    await waitForUrl(url, (step.timeoutSeconds ?? 300) * 1000, state.box ? BOX_ASK_MS : undefined, run.signal);
   }
 }

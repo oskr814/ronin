@@ -53,7 +53,7 @@ export async function checkPreview(prNumber: number, session: AppSession, url: s
     const user = session.app.users[0];
     const found = await checkInBrowser(session, url, user);
     const crashed = await crashedServices(session.dir);
-    const problem = problemOf(found, crashed, user.role);
+    const problem = problemOf(found, crashed, user?.role ?? '');
     if (!problem) return null;
 
     const lines = problem.lines.map((line) => maskVars(line, vars));

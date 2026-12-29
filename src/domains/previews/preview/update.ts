@@ -5,6 +5,7 @@ import { log } from '@platform/logger.js';
 import { APP_MANIFEST_FILE, parseAppManifest, stepsToRerun } from '@domains/runtime/manifest.js';
 import { appRerun, stepLabel, stepsToResume, stepTimingsOf } from '@domains/runtime/app.js';
 import type { AppDefinition, AppSession, AppStep } from '@domains/runtime/types.js';
+import { composeNames } from '@domains/runtime/box/definition.js';
 import { previewCheckout } from './checkout.js';
 import { changedFiles, previewManifest } from './manifest.js';
 import { servePort } from './publish.js';
@@ -51,7 +52,7 @@ export async function planInPlaceUpdate(
 
   const app = parseAppManifest(manifest).apps[state.appName];
   if (!app) return { reason: `el ${APP_MANIFEST_FILE} ya no define la aplicación "${state.appName}"` };
-  if (app.compose?.files.some((file) => changed.includes(normalize(file)))) return { reason: 'cambió el compose de la aplicación' };
+  if (composeNames(app).some((file) => changed.includes(normalize(file)))) return { reason: 'cambió el compose de la aplicación' };
 
   const steps = changed.length === 0 ? [] : stepsToRerun(app, changed);
   if (!steps) return { reason: `ningún paso del ${APP_MANIFEST_FILE} dice cuándo volver a correr (\`rerunOn\`)` };

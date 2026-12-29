@@ -52,7 +52,7 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 ## Opcional
 
 - **Reaccionar al instante y el tablero:** el [servidor de ronin](/ronin/operar/servidor/), con [el tablero](/ronin/operar/tablero/) y el [portal](/ronin/operar/portal/).
-- **Previews y prototipos:** el [manifiesto de aplicaciones](/ronin/referencia/app-json/), que el agente de ronin escribe en la primera preview si el repositorio no trae un `ronin.app.json`, y `pnpm browsers:install` una vez. Las previews necesitan además Tailscale en el runner.
+- **Previews y prototipos:** el [manifiesto](/ronin/referencia/app-json/) de cada repositorio, y `pnpm browsers:install` una vez. Las previews necesitan además Tailscale en el runner.
 - **Un token de solo lectura para los runners de otra máquina:** una GitHub App de ronin, para no enviarles el token de la cuenta. Si ronin ya trabaja como una GitHub App, no hace falta otra. Ver [abajo](#el-token-de-los-runners-de-otra-máquina).
 - **Memoria entre corridas:** en el repositorio del producto, un `docs/agent-notes/INDEX.md` vacío y una sección en su `CLAUDE.md` que apunte a él. Ahí dejan los agentes lo que aprenden. Sin esto la convención queda inerte, sin error.
 

@@ -138,6 +138,13 @@ const until = async (done: () => boolean, ms: number) => {
   while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
 };
 
+// Without a login in the manifest (#1586): whether the page opens.
+export async function openPage(page: Page, watcher: Watcher, url: string): Promise<void> {
+  // One that doesn't answer is already among what failed.
+  await page.goto(url).catch((error) => add(watcher.findings.pageErrors, firstLine(error)));
+  await page.waitForLoadState('networkidle', { timeout: SETTLE_MS }).catch(() => {});
+}
+
 export async function logIn(page: Page, watcher: Watcher, url: string, steps: LoginStep[], user: AppUser): Promise<void> {
   let filled = false;
   for (const step of steps) {
@@ -153,8 +160,8 @@ export async function logIn(page: Page, watcher: Watcher, url: string, steps: Lo
 
   // Steps that end in a wait say it went well. One that ends in the click
   // says nothing: the call it made does.
-  const last = steps.at(-1)!;
-  if (filled && ('waitFor' in last || 'waitForUrl' in last)) watcher.loggedIn();
+  const last = steps.at(-1);
+  if (last && filled && ('waitFor' in last || 'waitForUrl' in last)) watcher.loggedIn();
   await until(() => watcher.answered, ANSWER_MS);
   await page.waitForLoadState('networkidle', { timeout: SETTLE_MS }).catch(() => {});
 }
@@ -198,7 +205,7 @@ function watch(context: BrowserContext, watcher: Watcher): void {
 
 // `session.ctx.publicPorts` has every port the app will be published on;
 // `url`, where it opens.
-export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, url: string, user: AppUser): Promise<BrowserFindings> {
+export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, url: string, user: AppUser | undefined): Promise<BrowserFindings> {
   const locals = Object.keys(session.ctx.publicPorts ?? {}).map(Number);
   const urls = locals.map((local) => ({ local, url: new URL(publicUrl(local, session.ctx)) }));
   const tls = urls.some((u) => u.url.protocol === 'https:') ? await tlsDoors(locals) : null;
@@ -219,7 +226,7 @@ export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, u
           resolve();
         }, BUDGET_MS);
       });
-      await Promise.race([logIn(page, watcher, url, session.app.login, user), late]);
+      await Promise.race([user ? logIn(page, watcher, url, session.app.login, user) : openPage(page, watcher, url), late]);
 
       return structuredClone(watcher.findings);
     } finally {

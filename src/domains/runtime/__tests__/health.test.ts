@@ -14,7 +14,7 @@ vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: () => ({ produc
 const state = { current: { project: 'ronin-app-web-pr-7', composeFile: '/s/compose.json' } as object | null };
 vi.mock('../app/state.js', async (importOriginal) => ({ ...(await importOriginal<object>()), readState: async () => state.current }));
 
-const { crashedServices, parseComposePs, restartCode, serviceLogs } = await import('../app/health.js');
+const { crashedServices, parseComposePs, readyWithDone, restartCode, serviceLogs, whyDown } = await import('../app/health.js');
 
 const service = (Service: string, State: string, ExitCode = 0) => ({ ID: `id-${Service}`, Service, State, ExitCode });
 const lines = (...all: object[]) => all.map((s) => JSON.stringify(s)).join('\n');
@@ -136,5 +136,37 @@ describe('restartCode (#1447)', () => {
 
     expect(names).toEqual([]);
     expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe('un stack con un servicio que termina', () => {
+  it('está listo si terminó bien y los demás responden', async () => {
+    exec.mockResolvedValueOnce({ stdout: lines({ ...service('db', 'running'), Health: 'starting' }, service('migrar', 'exited')) });
+    exec.mockResolvedValueOnce({ stdout: lines({ ...service('db', 'running'), Health: 'healthy' }, service('migrar', 'exited')) });
+
+    const ready = await readyWithDone('/w');
+
+    expect(ready).toBe(true);
+    expect(exec).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['terminó mal', service('migrar', 'exited', 1)],
+    ['no llegó a estar listo', { ...service('db', 'running'), Health: 'unhealthy' }],
+  ])('no lo está si uno %s', async (_, down) => {
+    exec.mockResolvedValueOnce({ stdout: lines(down) });
+
+    const ready = await readyWithDone('/w');
+
+    expect(ready).toBe(false);
+  });
+
+  it('dice cuál falló y lo último que escribió, sin el valor de una variable', async () => {
+    exec.mockResolvedValueOnce({ stdout: lines(service('db', 'running'), service('migrar', 'exited', 1)) });
+    exec.mockResolvedValueOnce({ stdout: 'migrar-1 | clave muy-secreta rechazada\n' });
+
+    const why = await whyDown('/w', { CLAVE: 'muy-secreta' });
+
+    expect(why).toBe('\n\nEl servicio "migrar" terminó con código 1:\nmigrar-1 | clave [CLAVE oculto] rechazada');
   });
 });

@@ -7,6 +7,7 @@ import { isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { issuesOf } from '@platform/integrations/registry/issues-of.js';
 import { getDb } from '@platform/db/db.js';
 import { SettingsError, record } from './settings.js';
+import { composeFilesOf } from '@domains/runtime/compose-files.js';
 import { repoApps, repoOwnManifest } from '@domains/runtime/manifest.js';
 import { isAllowed } from '@platform/agents/egress/hosts.js';
 import { seenHosts, type SeenHost } from '@platform/agents/egress/seen.js';
@@ -67,7 +68,12 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
     maxConcurrency: MAX_REPO_CONCURRENCY,
     repos: await Promise.all(
       entries.map(async (entry) => {
-        const [manifest, own] = await Promise.all([repoApps(entry), repoOwnManifest(entry)]);
+        const [manifest, own, composeFiles] = await Promise.all([
+          repoApps(entry),
+          repoOwnManifest(entry),
+          // A repo whose checkout can't be read has none to offer.
+          composeFilesOf(entry).catch(() => ({})),
+        ]);
         const ids = [...new Set([...manifest, ...Object.keys(entry.portal?.apps ?? {})])];
         return {
           repo: entry.productRepo,
@@ -102,9 +108,10 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
             allowed: entry.egressHosts ?? [],
             seen: (seen.get(entry.productRepo) ?? []).filter((s) => !isAllowed(s.host, entry.egressHosts ?? [])),
           },
-          // Where its apps come from (#925): the one ronin keeps for it,
-          // with its versions, which wins, and the repo's own file.
-          manifest: { own, stored: entry.appManifest ?? null },
+          // Where its apps come from: the repo's own file, which wins
+          // (#1586), and the one ronin keeps, with its versions (#925). And
+          // the compose files there are to choose from.
+          manifest: { own, stored: entry.appManifest ?? null, ref: entry.worktreeBaseRef ?? config.worktreeBaseRef, composeFiles },
         };
       }),
     ),

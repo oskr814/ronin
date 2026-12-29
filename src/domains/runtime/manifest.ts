@@ -4,8 +4,11 @@ import { config } from '@platform/config/config.js';
 import { currentRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { parseAgentBlock } from '@platform/agents/agent-setup/manifest.js';
 import { liveSteps, SEED_STEP, upSteps } from './seed-steps.js';
+import { appNameOf, folderOf } from '@ui/app-file/problems.js';
+import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
+import { definitionsOf, SHARED_DATA } from './box/definition.js';
 import { checkOrder } from './step-order.js';
-import type { AppDefinition, AppSeed, AppSnapshot, AppStep, LoginStep, Viewport, TemplateContext } from './types.js';
+import type { AppDefinition, AppSeed, AppSnapshot, AppStep, LoginStep, Viewport } from './types.js';
 
 // The app manifest: how to bring each of a product repo's apps up in a
 // worktree so ronin can use it — see docs/DESIGN.md §11.2. ronin keeps it
@@ -22,6 +25,8 @@ import type { AppDefinition, AppSeed, AppSnapshot, AppStep, LoginStep, Viewport,
 // can write for something ronin runs as itself (§7.3, confine.ts).
 export const APP_MANIFEST_FILE = 'ronin.app.json';
 
+export { composeEnvTemplates, namedPortsIn, publicizeTemplate, publicPortsIn, publicUrl, renderTemplate, usesCompose } from './templates.js';
+
 const MANIFEST_MAX_BUFFER = 10 * 1024 * 1024;
 
 // A manifest's text and where it came from: the repo's file, or ronin's.
@@ -37,14 +42,19 @@ export function storedManifest(entry?: RepoEntry | null): ManifestText | null {
   return text ? { raw: text, from: 'ronin' } : null;
 }
 
-// ronin's; while it has none, the repo's at `ref`, from its shared
-// checkout by commit (never the agent's).
+// The repo's own file (#1586) or, without one, ronin's. A file of the format
+// before this one only counts while ronin has none.
+function whichOf(own: string | null, stored: ManifestText | null): ManifestText | null {
+  if (own !== null && !isOldFormat(own)) return { raw: own, from: 'repo' };
+
+  return stored ?? (own !== null ? { raw: own, from: 'repo' } : null);
+}
+
+// The one at `ref`, from the repo's shared checkout by commit (never the
+// agent's), or ronin's.
 export async function manifestAt(ref: string, given?: RepoEntry | null): Promise<ManifestText | null> {
   const entry = given === undefined ? currentRepo() : given;
   if (!entry) return null;
-
-  const stored = storedManifest(entry);
-  if (stored) return stored;
 
   const raw = await host()
     .exec('git', ['show', `${ref}:${APP_MANIFEST_FILE}`], { cwd: entry.productRepoPath, maxBuffer: MANIFEST_MAX_BUFFER })
@@ -53,20 +63,16 @@ export async function manifestAt(ref: string, given?: RepoEntry | null): Promise
       () => null,
     );
 
-  return raw !== null ? { raw, from: 'repo' } : null;
+  return whichOf(raw, storedManifest(entry));
 }
 
-// ronin's; while it has none, the one in a checkout (a worktree, the
-// root's clone).
+// The one in a checkout (a worktree, the root's clone), or ronin's.
 export async function manifestIn(dir: string, entry?: RepoEntry | null): Promise<ManifestText | null> {
-  const stored = storedManifest(entry);
-  if (stored) return stored;
-
   const raw = await host()
     .fs.readFile(join(dir, APP_MANIFEST_FILE), 'utf8')
     .catch(() => null);
 
-  return raw !== null ? { raw, from: 'repo' } : null;
+  return whichOf(raw, storedManifest(entry));
 }
 
 export interface AppManifest {
@@ -310,6 +316,12 @@ export function parseAppManifest(raw: string): AppManifest {
     throw new Error(`${APP_MANIFEST_FILE} no es JSON válido: ${(error as Error).message}`);
   }
   if (!isObject(parsed)) throw new Error(`${APP_MANIFEST_FILE} debe ser un objeto`);
+  if (!isOldFormat(raw) && parsed.apps !== undefined) {
+    const { file, error } = readAppFile(raw);
+    if (!file) throw new Error(`${APP_MANIFEST_FILE}: ${error}`);
+
+    return { apps: definitionsOf(file) };
+  }
   // `agent` (#1044): how to prepare the repo for the agent's runs, which
   // platform/agents/agent-setup reads. A repo may have it and no app.
   const agent = parseAgentBlock(parsed.agent, `${APP_MANIFEST_FILE}.agent`);
@@ -355,96 +367,12 @@ export async function loadAppDefinition(checkoutDir: string, appName: string, ma
       `ronin no guarda un manifiesto de aplicaciones para este repositorio, ni hay un ${APP_MANIFEST_FILE} en ${checkoutDir} — ver docs/DESIGN.md §11.2`,
     );
 
-  const app = parseAppManifest(raw).apps[appName];
+  const { apps } = parseAppManifest(raw);
+  // The shared data are of all of them: any says how they're made.
+  const app = apps[appName] ?? (appName === SHARED_DATA ? Object.values(apps).find((a) => a.box) : undefined);
   if (!app) throw new Error(`${APP_MANIFEST_FILE} no define la aplicación "${appName}"`);
+
   return app;
-}
-
-const TEMPLATE_RE = /\{\{\s*([\w.-]+)\s*\}\}/g;
-
-function templateKeys(template: string): string[] {
-  return [...template.matchAll(TEMPLATE_RE)].map((m) => m[1]);
-}
-
-// Whether a step uses the app's compose stack (`{{compose}}`): Docker,
-// which only ronin has.
-export function usesCompose(template: string): boolean {
-  return templateKeys(template).includes('compose');
-}
-
-// Names of the `{{port.<name>}}` (and `{{public.port.<name>}}`,
-// `{{local.port.<name>}}`) a template uses, so the caller can reserve those
-// ports before rendering it.
-export function namedPortsIn(template: string): string[] {
-  return templateKeys(template).flatMap((key) => {
-    const bare = key.replace(/^(public|local)\./, '');
-    return bare.startsWith('port.') ? [bare.slice(5)] : [];
-  });
-}
-
-function portOf(key: string[], ctx: TemplateContext): number | undefined {
-  const [head, ...rest] = key;
-  if (head === 'port' && rest.length === 1) return ctx.port[rest[0]];
-  if (head === 'ports' && rest.length === 2) return ctx.ports[rest[0]]?.[rest[1]];
-  return undefined;
-}
-
-export function publicUrl(port: number, ctx: Pick<TemplateContext, 'publicHost' | 'publicScheme' | 'publicPorts'>): string {
-  return ctx.publicHost ? `${ctx.publicScheme ?? 'https'}://${ctx.publicHost}:${ctx.publicPorts?.[String(port)] ?? port}` : `http://127.0.0.1:${port}`;
-}
-
-// The ports a template exposes through `{{public.…}}` — what a preview has
-// to publish on the tailnet for the app to work from another machine.
-export function publicPortsIn(template: string, ctx: TemplateContext): number[] {
-  return templateKeys(template).flatMap((key) => {
-    const [head, ...rest] = key.split('.');
-    if (head !== 'public') return [];
-    const port = portOf(rest, ctx);
-    return port === undefined ? [] : [port];
-  });
-}
-
-// A loopback URL to one of the app's ports, written as a template:
-// `http://127.0.0.1:{{ports.web.80}}`, `http://localhost:{{port.api}}`.
-const LOOPBACK_URL_RE = /https?:\/\/(?:127\.0\.0\.1|localhost):\{\{\s*(ports?\.[\w.-]+)\s*\}\}/g;
-
-// What a preview does to the env of a `start` step: a loopback URL there is
-// one the process hands to a browser (an SPA's API URL), and a browser on
-// another machine can't reach this host's 127.0.0.1 — so it becomes the
-// port's public URL, without the manifest having to say so. Only `start`
-// env: `run`/`wait` steps talk to the app from this host, before anything is
-// published.
-export function publicizeTemplate(template: string): string {
-  return template.replace(LOOPBACK_URL_RE, (_, key: string) => `{{public.${key}}}`);
-}
-
-// The app's `compose.env`, as its templates are rendered: a loopback URL in
-// it is the browser's too. For a container, its own 127.0.0.1 has none of
-// the app's ports.
-export function composeEnvTemplates(app: Pick<AppDefinition, 'compose'>): Record<string, Record<string, string>> {
-  return Object.fromEntries(
-    Object.entries(app.compose?.env ?? {}).map(([service, env]) => [
-      service,
-      Object.fromEntries(Object.entries(env).map(([name, value]) => [name, publicizeTemplate(value)])),
-    ]),
-  );
-}
-
-export function renderTemplate(template: string, ctx: TemplateContext): string {
-  return template.replace(TEMPLATE_RE, (_, key: string) => {
-    const [head, ...rest] = key.split('.');
-    let value: unknown;
-    if (head === 'compose' && rest.length === 0) value = ctx.compose;
-    else if (head === 'dir' && rest.length === 0) value = ctx.dir;
-    else if (head === 'publicHost' && rest.length === 0) value = ctx.publicHost ?? '127.0.0.1';
-    else if (head === 'public') {
-      const port = portOf(rest, ctx);
-      value = port === undefined ? undefined : publicUrl(port, ctx);
-    } else if (head === 'local') value = portOf(rest, ctx);
-    else value = portOf([head, ...rest], ctx);
-    if (value === undefined) throw new Error(`variable de plantilla desconocida: {{${key}}}`);
-    return String(value);
-  });
 }
 
 // The repo's own ronin.app.json: the one on the base branch ronin works
@@ -462,29 +390,30 @@ export async function repoOwnManifest(entry: RepoEntry): Promise<string | null> 
     .catch(() => null);
 }
 
-// The manifest the repo's apps come from: ronin's (#925), or, while it has
-// none, the repo's own.
+// The manifest the repo's apps come from.
 export async function repoManifest(entry: RepoEntry): Promise<ManifestText | null> {
-  const stored = storedManifest(entry);
-  if (stored) return stored;
-
-  const own = await repoOwnManifest(entry);
-
-  return own !== null ? { raw: own, from: 'repo' } : null;
+  return whichOf(await repoOwnManifest(entry), storedManifest(entry));
 }
 
-// The apps of the repo's manifest, each with its folder. None if there's
-// no manifest.
-export async function repoAppPaths(entry: RepoEntry): Promise<Record<string, string>> {
-  const manifest = await repoManifest(entry);
-  if (!manifest) return {};
+// The apps of a manifest's text, each with its folder, read loosely: none
+// when it can't be read.
+export function appPathsIn(raw: string | undefined): Record<string, string> {
+  if (raw === undefined) return {};
+
+  const { file } = readAppFile(raw);
+  if (file) return Object.fromEntries(file.apps.map((app) => [appNameOf(app), folderOf(app)]));
 
   try {
-    return Object.fromEntries(Object.entries(parseAppManifest(manifest.raw).apps).map(([name, app]) => [name, app.path]));
+    const { apps } = JSON.parse(raw) as { apps?: Record<string, { path?: unknown }> };
+
+    return Object.fromEntries(Object.entries(apps ?? {}).flatMap(([name, app]) => (typeof app?.path === 'string' ? [[name, app.path]] : [])));
   } catch {
     return {};
   }
 }
+
+// The apps of the repo's manifest, each with its folder.
+export const repoAppPaths = async (entry: RepoEntry): Promise<Record<string, string>> => appPathsIn((await repoManifest(entry))?.raw);
 
 // Their names, for /spike, /spec, /prototype and /preview.
 export async function repoApps(entry: RepoEntry): Promise<string[]> {

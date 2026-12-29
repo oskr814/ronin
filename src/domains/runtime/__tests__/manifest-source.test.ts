@@ -95,6 +95,24 @@ describe('the manifest of a repo', () => {
     expect(paths).toEqual({});
   });
 
+  it("is the repo's own, before ronin's, once it has the format of #1586", async () => {
+    const dirOf = join(dir, 'simple');
+    execFileSync('git', ['clone', '-q', withoutFile, dirOf], { stdio: 'pipe' });
+    git(dirOf, 'config', 'user.email', 'test@example.com');
+    git(dirOf, 'config', 'user.name', 'test');
+    const apps = [
+      { run: 'cd ./services/api/ && npm start', url: 'http://localhost:4000' },
+      { run: 'npm run dev', url: 'http://localhost:3000', alias: 'web' },
+    ];
+    await writeFile(join(dirOf, 'ronin.app.json'), JSON.stringify({ apps }));
+    git(dirOf, 'add', '.');
+    git(dirOf, 'commit', '-q', '-m', 'simple');
+
+    const paths = await repoAppPaths(entry(dirOf));
+
+    expect(paths).toEqual({ 'npm start': 'services/api', web: '' });
+  });
+
   it("brings an app up from ronin's in a checkout without the file, the active repo's", async () => {
     const definition = await withActiveRepo(entry(withoutFile), () => loadAppDefinition(withoutFile, 'web'));
 

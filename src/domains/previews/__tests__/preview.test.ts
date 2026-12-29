@@ -371,9 +371,18 @@ describe('chooseManifest', () => {
     expect(chooseManifest(false, null, null)).toBeNull();
   });
 
-  it('takes the one ronin keeps whenever it keeps one, over the PR and its base (#925)', () => {
+  const old = (name: string) => JSON.stringify({ apps: { [name]: {} } });
+  const written = (run: string) => JSON.stringify({ apps: [{ run, url: 'http://localhost:3000' }] });
+
+  it('takes the one ronin keeps over the files of the format before (#925)', () => {
     expect(chooseManifest(false, null, null, 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
-    expect(chooseManifest(false, 'base', null, 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
-    expect(chooseManifest(true, 'base', 'pr', 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
+    expect(chooseManifest(false, old('base'), null, 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
+    expect(chooseManifest(true, old('base'), old('pr'), 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
+  });
+
+  it("takes the repo's app file over the one ronin keeps (#1586)", () => {
+    expect(chooseManifest(false, written('base'), written('pr'), 'ronin')).toEqual({ raw: written('base'), from: 'base' });
+    expect(chooseManifest(true, written('base'), written('pr'), 'ronin')).toEqual({ raw: written('pr'), from: 'pr' });
+    expect(chooseManifest(true, old('base'), written('pr'), 'ronin')).toEqual({ raw: written('pr'), from: 'pr' });
   });
 });

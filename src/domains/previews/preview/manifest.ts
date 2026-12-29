@@ -4,6 +4,7 @@ import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
 import { APP_MANIFEST_FILE, composeEnvTemplates, publicizeTemplate, publicPortsIn, storedManifest } from '@domains/runtime/manifest.js';
+import { isOldFormat } from '@ui/app-file/read.js';
 import { adoptRepoManifest } from '@domains/runtime/manifest-store.js';
 import type { AppSession, AppStep } from '@domains/runtime/types.js';
 
@@ -22,14 +23,17 @@ function stepTemplates(step: AppStep): string[] {
 // calls) or in `compose.env`, or anything the manifest marks `{{public.…}}` explicitly.
 export function previewPorts(session: Pick<AppSession, 'app' | 'ctx' | 'baseUrl'>): number[] {
   const basePort = Number(new URL(session.baseUrl).port);
+  if (session.app.box) return [...new Set([basePort, ...session.app.box.ports.map((port) => session.ctx.port[port]!)])];
+
   if (!basePort) throw new Error(`el baseUrl de la aplicación (${session.baseUrl}) no tiene un puerto explícito`);
   const templates = [...session.app.steps.flatMap(stepTemplates), ...Object.values(composeEnvTemplates(session.app)).flatMap(Object.values)];
   const declared = templates.flatMap((t) => publicPortsIn(t, session.ctx));
   return [...new Set([basePort, ...declared])];
 }
 
-// Which manifest brings the preview up. ronin's (#925) whenever it keeps
-// one: it wins whole, for every branch. While it keeps none, the repo's
+// Which manifest brings the preview up. The repo's, once it's an app file
+// (#1586). One of the format before it only counts while ronin keeps none:
+// ronin's (#925) wins whole, for every branch. The repo's
 // ronin.app.json is where it starts from: the PR's own when the PR changes
 // it, and otherwise its base's. A PR branched before a fix to the manifest
 // (Contoso/contoso#367, from before ALLOWED_DEV_ORIGINS) would otherwise
@@ -41,6 +45,9 @@ export function chooseManifest(
   head: string | null,
   stored: string | null = null,
 ): { raw: string; from: 'pr' | 'base' | 'ronin' } | null {
+  const written = (raw: string | null): raw is string => raw !== null && !isOldFormat(raw);
+  if (changedByPr && written(head)) return { raw: head, from: 'pr' };
+  if (written(base)) return { raw: base, from: 'base' };
   if (stored !== null) return { raw: stored, from: 'ronin' };
   if (changedByPr && head !== null) return { raw: head, from: 'pr' };
   if (base !== null) return { raw: base, from: 'base' };
@@ -67,11 +74,6 @@ export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'
   const repo = activeRepo().productRepoPath;
   await host().exec('git', ['fetch', 'origin', pr.base], { cwd: repo });
   const stored = storedManifest(activeRepo())?.raw ?? null;
-  if (stored !== null) {
-    log.info(`preview: ${APP_MANIFEST_FILE} guardado en ronin`);
-    return stored;
-  }
-
   const baseRef = `origin/${pr.base}`;
   const mergeBase = (await host().exec('git', ['merge-base', baseRef, pr.headSha], { cwd: repo })).stdout.trim();
   // Exit code 1 means there's a difference.
@@ -90,11 +92,11 @@ export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'
       );
   const base = await show(baseRef);
   const head = await show(pr.headSha);
-  const chosen = chooseManifest(changedByPr, base, head);
+  const chosen = chooseManifest(changedByPr, base, head, stored);
   if (!chosen) throw new NoManifestError(pr.base);
 
-  log.info(`preview: ${APP_MANIFEST_FILE} ${chosen.from === 'pr' ? 'del pull request' : `de ${pr.base}`}`);
-  if (chosen.from === 'base') {
+  log.info(`preview: ${APP_MANIFEST_FILE} ${{ pr: 'del pull request', base: `de ${pr.base}`, ronin: 'guardado en Ajustes' }[chosen.from]}`);
+  if (chosen.from === 'base' && isOldFormat(chosen.raw)) {
     await adoptRepoManifest(activeRepo().productRepo, chosen.raw, baseRef).catch((error) =>
       log.error(`preview: no se pudo guardar en ronin el ${APP_MANIFEST_FILE} de ${pr.base}`, error),
     );
@@ -140,14 +142,19 @@ export function resolvePreviewArgs(
   appNames: string[],
   touched: string[] = [],
   undeclared: string[] = [],
+  // Every app comes up, and this is the page that opens unless one is named.
+  main?: string,
 ): { appName: string; instruction?: string; implicit?: true } {
   const text = (args ?? '').trim();
-  const first = text.split(/\s+/)[0];
-  const named = appNames.find((name) => name.toLowerCase() === first.toLowerCase());
+  // A name may have spaces: the longest that starts the text.
+  const starts = (name: string) => `${text} `.toLowerCase().startsWith(`${name.toLowerCase()} `);
+  const named = [...appNames].sort((a, b) => b.length - a.length).find(starts);
   if (named) {
-    const instruction = text.slice(first.length).trim();
+    const instruction = text.slice(named.length).trim();
     return instruction ? { appName: named, instruction } : { appName: named };
   }
+
+  if (main) return text ? { appName: main, instruction: text } : { appName: main };
 
   const words = new Set(text.toLowerCase().split(/[^\p{L}\p{N}_-]+/u));
   const missing = undeclared.find((folder) => words.has(folder.toLowerCase()));

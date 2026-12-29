@@ -1,218 +1,98 @@
 ---
 title: "ronin.app.json"
-description: "El manifiesto que dice cómo levantar cada aplicación, para previews y prototipos, y cómo preparar el entorno del agente: lo guarda y lo repara ronin, y un ronin.app.json en el repositorio es solo su punto de partida."
+description: "El manifiesto que dice cómo levantar las aplicaciones de un repositorio: servicios, instalación, comandos y aplicaciones. Lo escribe una persona, en un formulario o como JSON."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-El manifiesto de aplicaciones dice cómo levantar cada aplicación de un repositorio en un worktree aislado. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos y el portal. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
+El manifiesto dice cómo se levantan las aplicaciones de un repositorio. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos y el portal. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
 
-**Lo guarda ronin, no el repositorio.** Es información que le sirve a ronin, no al equipo: su agente lo escribe y lo arregla cuando una preview no levanta ([abajo](#lo-mantiene-ronin)), y queda en ronin con sus versiones. Un `ronin.app.json` en la raíz del repositorio es solo el punto de partida, mientras ronin no guarda uno. Sus comandos corren en el runner con la misma confianza que el `CLAUDE.md` del repositorio.
-
-El formato es el mismo para los dos:
-
-```json
-{
-  "apps": {
-    "backoffice": {
-      "path": "apps/backoffice",
-      "compose": { "files": ["docker-compose.yml"] },
-      "steps": [
-        { "run": "pnpm install --frozen-lockfile", "name": "install", "rerunOn": ["pnpm-lock.yaml"] },
-        { "compose": "up" },
-        { "start": "pnpm --filter backoffice dev", "name": "web" },
-        { "wait": "http://localhost:5173", "timeoutSeconds": 120 }
-      ],
-      "seed": { "run": "pnpm db:setup", "rerunOn": ["apps/api/src/migrations/**"] },
-      "baseUrl": "http://localhost:5173",
-      "homePath": "/pedidos",
-      "users": [
-        { "role": "admin", "username": "admin@example.com", "password": "seed-admin" },
-        { "role": "bodega", "username": "bodega@example.com", "password": "seed-bodega", "notes": "Lo usa desde el teléfono" }
-      ],
-      "login": [
-        { "goto": "/login" },
-        { "fill": "#email", "value": "{{username}}" },
-        { "fill": "#password", "value": "{{password}}" },
-        { "click": "button[type=submit]" },
-        { "waitForUrl": "**/pedidos" }
-      ],
-      "seedPaths": ["apps/api/seeds"]
-    }
-  }
-}
-```
-
-## Campos de una aplicación
-
-| Campo | Qué es |
-|---|---|
-| `path` | La carpeta de la aplicación en el repositorio. Una preview sin aplicación la usa para saber cuál levantar cuando hay varias. |
-| `compose.files` | Los compose de la aplicación. ronin los levanta con los puertos publicados remapeados a puertos libres, para no chocar con el stack de desarrollo de nadie. |
-| `compose.services` | Opcional. Los servicios del compose que la aplicación necesita ([abajo](#solo-los-servicios-que-hacen-falta)). Sin esto, se levantan todos. |
-| `compose.env` | Opcional. Variables por servicio del compose, que reemplazan a las de su `environment` ([abajo](#variables-de-un-servicio-del-compose)). |
-| `steps` | Cómo levantarla, en orden (abajo). |
-| `baseUrl` | Dónde responde la aplicación una vez arriba. |
-| `homePath` | Adónde llega un usuario logueado. |
-| `users` | Un usuario de prueba por rol: `role`, `username`, `password` y, opcional, `notes` sobre quién usa ese rol y cómo. **Siempre de seed, nunca reales.** |
-| `login` | Los pasos del login en el navegador (Playwright): `goto`, `fill`, `click`, `waitForUrl`, `waitFor`. `{{username}}` y `{{password}}` se llenan por usuario. Conviene que termine en un `waitFor` o `waitForUrl` de algo que solo se ve adentro: con el primer usuario, ronin comprueba cada preview antes de entregarla, y si esa espera pasa, da el login por bueno. |
-| `viewports` | Opcional. `desktop` y `mobile`, con `width`, `height` e `isMobile`. Por defecto, 1440×900 y 390×844. |
-| `seed` | Opcional. El comando que deja la base con su esquema y sus datos ([abajo](#seed)). |
-| `seedPaths` | Opcional. Los archivos y carpetas que definen los datos base, para saber si una rama trae seeds o migraciones que la copia no tiene. Sin esto, ronin los busca por nombre. |
-| `snapshot` | Opcional. Qué servicios del compose guardan los datos y después de qué paso están listos, para que una preview arranque de una copia en vez de sembrar de nuevo ([abajo](#snapshot)). Para un manifiesto nuevo, `seed`. |
-
-## Los pasos
-
-| Paso | Qué hace |
-|---|---|
-| `{ "compose": "up" }` | Levanta los compose de la aplicación. |
-| `{ "run": "…" }` | Un comando que tiene que terminar: instalar, migrar, sembrar. Acepta `name`, `cwd`, `env` y `timeoutSeconds`. |
-| `{ "start": "…", "name": "…" }` | Un proceso que queda corriendo, como un dev server. Acepta `cwd` y `env`. |
-| `{ "wait": "<url>" }` | Espera a que la URL responda, por ejemplo una API que migra al arrancar. Acepta `timeoutSeconds`. |
-
-### Puertos y URLs
-
-Los comandos, el `env` y las URLs de los pasos aceptan variables:
-
-| Variable | Qué da |
-|---|---|
-| `{{ports.<servicio>.<puerto>}}` | El puerto libre al que ronin remapeó ese puerto publicado del compose. |
-| `{{port.<nombre>}}` | Un puerto libre reservado con ese nombre, por ejemplo para un dev server. |
-| `{{public.ports.…}}`, `{{public.port.…}}` | La URL en la que responde ese puerto para quien mira la aplicación. En una preview, la de la tailnet por HTTPS; si no, `http://127.0.0.1:<puerto>`. |
-| `{{local.ports.…}}`, `{{local.port.…}}` | El mismo puerto que sin `local.`, para una URL que tiene que quedar en `127.0.0.1` (abajo). |
-| `{{publicHost}}` | El host de la tailnet en una preview, para un dev server que valida el header `Host`. |
-| `{{compose}}`, `{{dir}}` | El comando de `docker compose` del stack de la aplicación y la carpeta del checkout. |
-
-En el `env` de un `start`, toda URL `http://127.0.0.1:{{port…}}` o `http://localhost:{{port…}}` se vuelve la URL pública de ese puerto: es la que el proceso le pasa al navegador, como la API que llama una SPA. Si quien la llama es el servidor de la aplicación (una server action de Next.js, un middleware), tiene que quedar local: el runner no alcanza su propia URL de la tailnet desde adentro de su contenedor. Para eso, `http://127.0.0.1:{{local.port.api}}`.
-
-Un valor propio de una preview, como una clave de prueba, no va en el manifiesto: se define en [las variables de la preview](/ronin/guias/probar-con-preview/#variables-de-entorno). Reemplaza al valor fijo del `env` de un paso, nunca a uno con `{{…}}`.
-
-### Solo los servicios que hacen falta
-
-Un compose de desarrollo suele traer más de lo que una preview usa: el contenedor de una web que aquí corre como un `start`, un correo, una herramienta de administración. Cada uno se construye, arranca y ocupa memoria. `compose.services` nombra los que sí van:
-
-```json
-{
-  "compose": { "files": ["docker-compose.yml"], "services": ["api"] }
-}
-```
-
-Van también los que esos piden en `depends_on`, como la base de la API: no hace falta nombrarlos. Los demás no existen para la aplicación, así que ningún paso ni `{{ports.…}}`, `compose.env` o `snapshot` puede usarlos. Un servicio que solo usa un paso con `{{compose}} exec` también va en la lista.
-
-### Variables de un servicio del compose
-
-Un compose de desarrollo suele dejar fija la URL de la API que llama el navegador, como `http://localhost:5001`. En una preview los puertos son otros, y esa dirección no responde. `compose.env` la reemplaza, sin cambiar el compose del repositorio:
+**Lo escribe una persona,** en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración) → **Manifiesto**, con un formulario o como JSON. También puede ir en un `ronin.app.json` en la raíz del repositorio: si está ahí, manda el del repositorio y en Ajustes solo se lee. Un pull request que lo cambia usa el suyo en su preview.
 
 ```json
 {
   "compose": {
-    "files": ["docker-compose.dev.yml"],
-    "env": { "web": { "VITE_API_URL": "{{public.ports.api.5000}}/api" } }
-  }
+    "file": "docker-compose.dev.yml",
+    "services": [{ "name": "db" }, { "name": "valkey", "ready": "valkey-cli ping" }]
+  },
+  "install": [{ "run": "pnpm install" }],
+  "commands": [
+    { "run": "pnpm db:migrate", "data": true },
+    { "run": "pnpm seed:catalogo", "group": "seeds", "data": true },
+    { "run": "pnpm seed:usuarios", "group": "seeds", "data": true }
+  ],
+  "apps": [
+    { "run": "pnpm -F dashboard dev", "url": "http://localhost:3000", "alias": "Dashboard" },
+    { "run": "pnpm -F api dev", "url": "http://localhost:4000/health" }
+  ]
 }
 ```
 
-Acepta las mismas variables que los pasos, y ronin publica los puertos que nombra con `public`. Como en el `env` de un `start`, `http://127.0.0.1:{{ports.api.5000}}` se vuelve la URL pública. Las direcciones entre contenedores (`http://api:5000`) funcionan como están.
+Son los mismos comandos que alguien corre en su máquina, siempre desde la raíz del repositorio. Para correr uno en otra carpeta, el comando empieza con `cd`: `cd apps/api && pnpm db:migrate`.
 
-### Pasos a la vez
+## Los campos
 
-Los pasos corren en orden, cada uno después de todos los anteriores. Con `after`, un paso espera solo a los que nombra, y corre a la vez que el resto. Sirve para instalar y compilar la web mientras arrancan la base y la API:
+| Campo | Qué es |
+|---|---|
+| `compose` | Opcional. Los servicios de los que dependen las aplicaciones, como la base. Sin él, no se levanta ninguno. |
+| `compose.file` | Opcional. El archivo. Sin él, el que Docker encuentra solo, como `docker-compose.yml`. |
+| `compose.services` | Opcional. Los que hacen falta, por nombre. Van también los que esos piden en `depends_on`. Sin esto, van todos. |
+| `compose.services[].ready` | Opcional. Un comando que corre dentro del contenedor del servicio: cuando termina bien, el servicio está listo. Sin él se usa el `healthcheck` del compose y, en una base de datos conocida, su comprobación (`pg_isready` en PostgreSQL). |
+| `install` | Opcional. Los comandos que instalan las dependencias. Corren mientras levantan los servicios. |
+| `commands` | Opcional. Lo que corre una vez antes de las aplicaciones, con los servicios listos: migraciones, seeds, un build. |
+| `commands[].data` | `true` en los que cargan los datos base ([abajo](#los-datos-base)). |
+| `group` | Opcional, en `install` y en `commands`. Los que van seguidos y tienen el mismo grupo corren a la vez; los demás, en orden. |
+| `apps` | Las aplicaciones. Arrancan todas a la vez, al final. |
+| `apps[].run` | El comando que la deja corriendo. |
+| `apps[].url` | Dónde responde, en `http://localhost`. Sin puerto, es el 80. ronin espera a que esa URL conteste, así que puede ser una de comprobación, como `/health`. |
+| `apps[].alias` | Opcional. El nombre con que se ve. Sin él, se ve el comando. |
+| `agent` | Opcional. [El entorno del agente](#preparar-el-entorno-del-agente). |
 
-```json
-"steps": [
-  { "compose": "up" },
-  { "run": "{{compose}} exec -T api pnpm db:migrate", "name": "migrar" },
-  { "run": "pnpm install --frozen-lockfile", "name": "install", "after": [] },
-  { "run": "pnpm --filter web build", "name": "compilar", "after": ["install"] },
-  { "start": "pnpm --filter web preview --port {{port.web}}", "name": "web", "after": ["migrar", "compilar"] }
-]
-```
+El manifiesto no lleva usuarios ni contraseñas: vienen de los seeds. Quien no sepa cómo entrar lo pregunta en el chat de la ficha.
 
-- `after` lleva el `name` de pasos que están antes en la lista; el del compose es `compose`. Una lista vacía no espera a nadie.
-- **Sin `after`,** el paso espera a todos los anteriores, también a los que corren a la vez.
-- **Un paso que usa `{{compose}}`** tiene que esperar a `compose`. Con `snapshot`, uno que usa los servicios que se copian va antes o después del paso `after` del snapshot, nunca a la vez. ronin lo comprueba al leer el manifiesto.
-- **Dos pasos a la vez no pueden escribir lo mismo,** como dos instalaciones sobre el mismo `node_modules`. Eso ronin no lo puede comprobar. También suman su memoria.
-- **Si uno falla,** no arranca ninguno más, y los que están corriendo terminan antes de bajar la aplicación.
+## Cada preview, en su propia red
 
-### rerunOn
+Los comandos y las aplicaciones de una preview corren juntos, en un contenedor propio con su `localhost`. Por eso el manifiesto lleva los puertos de siempre: `http://localhost:4000` es la API de esa preview aunque haya otra arriba, y los puertos que publica el compose se alcanzan también en `localhost`, como en la máquina de quien desarrolla.
 
-Cualquier paso puede llevar `rerunOn`: globs sobre las rutas del repositorio que dicen cuándo tiene que volver a correr si la aplicación ya está arriba y el checkout pasa a otro commit. Es lo que permite que una preview [siga al pull request en el lugar](/ronin/guias/probar-con-preview/#sigue-al-pull-request-sola) con cada commit nuevo del pull request:
+Desde afuera, cada aplicación tiene su URL. ronin cambia, en lo que las aplicaciones le responden al navegador, las URLs locales por las de la preview: una página que llama a `http://localhost:4000` llega a la API sin tocar el código.
 
-- un `run` vuelve a correr su comando, `compose` corre `compose up -d --build`, `start` reinicia ese proceso y `wait` vuelve a esperar, en el orden del manifiesto;
-- un paso sin `rerunOn` no se repite, porque los dev servers recompilan solos lo que cambia en el código;
-- **si ningún paso lo declara**, ronin no sabe qué es seguro saltear: la preview no sigue los commits nuevos por su cuenta y el panel de la preview lo dice. Se deja al día levantándola de cero desde **Acciones**.
+- **La página que se abre** es la de la única aplicación que cambia el pull request o, si no, la primera cuya URL no tiene una ruta.
+- **Los comandos corren con Node,** que es lo que trae la imagen de ronin. Un servicio del compose puede ser de cualquier lenguaje.
+- **Una variable de una sola preview,** como una clave de prueba, no va en el manifiesto: se define en [las variables de la preview](/ronin/guias/probar-con-preview/#variables-de-entorno).
 
 <Aside type="caution">
-Los globs son los de `path.matchesGlob` de Node: `**` no entra en carpetas que empiezan con punto.
+Los comandos corren en el servidor de ronin, con la misma confianza que el `CLAUDE.md` del repositorio.
 </Aside>
 
-### seed
+## Los datos base
 
-El comando que prepara los datos base de la aplicación, en el lenguaje que use el repositorio:
+Los comandos con `data` cargan los datos con los que empieza cada preview. La primera preview que la necesita los corre una vez sobre la rama principal y guarda una copia de lo que queda en los servicios: las previews arrancan desde ella, sin sembrar de nuevo.
 
-```json
-{
-  "compose": { "files": ["docker-compose.yml"] },
-  "steps": [
-    { "run": "pnpm install --frozen-lockfile", "name": "install" },
-    { "compose": "up" },
-    { "start": "pnpm --filter backoffice dev", "name": "web" }
-  ],
-  "seed": { "run": "npm run db:setup" }
-}
-```
+- **No caduca** porque cambien los seeds o las migraciones.
+- **Si un pull request trae seeds o migraciones que la copia no tiene,** esos comandos corren sobre la copia, solo en su preview. Por eso conviene que se puedan correr más de una vez.
 
-El comando cumple un contrato, y ronin no mira qué hace por dentro:
+## Con un commit nuevo
 
-- empieza con una base vacía o con una ya usada;
-- la deja con su esquema y sus datos base;
-- se puede correr dos veces.
+Nada de esto se declara. Cuando el pull request recibe un commit, vuelve a correr:
 
-**Cuándo corre.** ronin levanta primero la base de datos, espera a que responda, corre `seed` y después levanta el resto del compose y los demás pasos: nada de la aplicación arranca sobre una base a medias. Lo que el comando necesita instalado va antes del paso `compose`.
+- **`install`,** y arrancan otra vez las aplicaciones, si cambiaron las dependencias (un lockfile, un `package.json`);
+- **los comandos con `data`,** si cambiaron seeds o migraciones;
+- **los demás comandos,** siempre: un build puede depender de cualquier archivo.
 
-Acepta `cwd`, `env`, `timeoutSeconds`, `rerunOn` y `after`, como un paso `run`, y `services`: los servicios del compose que guardan los datos. Sin `services`, son las bases de datos que ronin reconoce por su imagen (PostgreSQL, MySQL, MariaDB, MongoDB y SQL Server). Para correrlo en un contenedor de la aplicación, `{{compose}} run --rm api npm run db:setup`: `exec` no sirve, porque la aplicación todavía no arrancó.
+Los dev servers toman solos los cambios en el código. Si cambia el archivo del compose, la preview sigue como estaba y hay que levantarla de cero.
 
-**La copia compartida.** ronin guarda una copia de los datos y cada preview arranca de ella, sin correr el comando:
+## El formulario
 
-- **Sale solo de la rama principal,** nunca de un pull request: una migración de un pull request no llega a las demás previews. Se prepara aparte cuando una preview no encuentra copia; esa preview carga sus datos por su cuenta.
-- **No caduca** porque cambien los seeds, las migraciones o el manifiesto. Solo deja de servir si cambia la imagen de la base de datos.
-- **Si la rama trae seeds o migraciones que la copia no tiene,** el comando corre sobre la copia, solo en esa preview. Si falla, corre otra vez desde una base vacía.
-- Con [variables propias](/ronin/guias/probar-con-preview/#variables-de-entorno), la preview no usa la copia y corre el comando.
+- **El archivo del compose** se elige de los que hay en el repositorio, y al elegirlo aparecen sus servicios.
+- **El icono de la base de datos,** junto a un comando, dice que carga datos. **El del eslabón** lo hace correr a la vez que el anterior.
+- **El alias, el portal y la bitácora** de cada aplicación están en su desplegable.
+- **JSON** muestra lo mismo como texto, para copiarlo o pegarlo. Lo que se cambia en uno se ve en el otro.
+- **Lo que falta** se dice en cada campo, y no se guarda hasta corregirlo.
 
-`seed` y `snapshot` no van juntos.
+Las 20 versiones anteriores quedan al pie, con quién y cuándo, cada una con **Ver** y **Volver a esta versión**. Cada cambio queda en el Registro.
 
-### snapshot
-
-<Aside>
-Es la forma anterior de copiar los datos, y sigue funcionando. Para un manifiesto nuevo, conviene [`seed`](#seed).
-</Aside>
-
-Una preview levanta su stack desde cero: corre las migraciones y el seed cada vez. Con `snapshot`, ronin guarda una copia de los datos la primera vez y las previews que siguen arrancan de ella:
-
-```json
-{
-  "compose": { "files": ["docker-compose.yml"] },
-  "steps": [
-    { "run": "pnpm install --frozen-lockfile", "name": "install" },
-    { "compose": "up" },
-    { "run": "{{compose}} exec -T api pnpm db:migrate", "name": "migrar" },
-    { "run": "{{compose}} exec -T api pnpm db:seed", "name": "sembrar" },
-    { "start": "pnpm --filter backoffice dev", "name": "web" }
-  ],
-  "snapshot": { "after": "sembrar", "services": ["db"] }
-}
-```
-
-- `after` es el `name` del paso después del cual los datos están listos. Tiene que ir después del paso `compose`.
-- `services` son los servicios del compose cuyos volúmenes (con nombre o anónimos) guardan los datos, como la base. Solo se copian los suyos: los de otros servicios, como un `node_modules` montado, no.
-
-La copia es de una clave: el manifiesto de la aplicación, los archivos de `seedPaths` en el commit de la preview (o los que ronin encuentra por nombre) y la imagen de cada servicio de `services`. Si alguno cambia, la próxima preview siembra de nuevo y guarda otra copia. ronin guarda las dos más recientes de cada aplicación.
-
-- **La primera vez,** después de `after`, ronin detiene esos servicios, copia sus volúmenes y los vuelve a arrancar. Si la copia falla, la preview sigue igual y la próxima vuelve a intentarlo.
-- **Las siguientes,** ronin copia los datos en los volúmenes del stack antes de arrancarlo y se salta los pasos `run` que usan `{{compose}}` entre `compose` y `after` (aquí, `migrar` y `sembrar`). Los demás pasos corren como siempre: las instalaciones, los `wait`, los `start` y los `run` que no usan `{{compose}}`.
-
-<Aside type="caution">
-Un paso que carga datos desde el runner, sin `{{compose}}` (por ejemplo, un seed que se conecta a `{{ports.db.5432}}`), vuelve a correr sobre los datos de la copia: tiene que poder correr dos veces. Si no, conviene pasarlo a `{{compose}} exec`.
+<Aside title="Si el manifiesto tiene el formato anterior">
+El que tenía `steps`, `login` y `users` por aplicación hay que escribirlo otra vez, en Ajustes o en el repositorio: el formulario lo avisa. No hay una conversión automática. Una preview que ya estaba arriba sigue como está: para usar el nuevo, se levanta de cero.
 </Aside>
 
 ## Preparar el entorno del agente
@@ -236,10 +116,10 @@ La imagen de ronin trae Node, git y Chromium. Si el lint o los tests de un repos
 }
 ```
 
-Va en la raíz del manifiesto, junto a `apps`, no dentro de una aplicación:
+Va en la raíz del manifiesto, junto a `apps`:
 
 ```json
-{ "apps": { "backoffice": { "…": "…" } }, "agent": { "setup": { "…": "…" } } }
+{ "apps": [{ "run": "pnpm dev", "url": "http://localhost:3000" }], "agent": { "setup": { "…": "…" } } }
 ```
 
 | Campo | Qué es |
@@ -256,34 +136,3 @@ Va en la raíz del manifiesto, junto a `apps`, no dentro de una aplicación:
 - **Cómo corre:** como un usuario de agente, sin nada del entorno de ronin. Al terminar, la carpeta queda de solo lectura para las corridas del repositorio: ninguna puede cambiarla para las siguientes.
 - **Si falla,** la corrida sigue, y el agente sabe que falló y por qué, para que no intente armar el entorno por su cuenta. ronin vuelve a intentarlo después de una hora, o antes si cambia lo que declara `rerunOn`.
 - **Un repositorio sin aplicaciones** puede tener solo `agent`, sin `apps`.
-
-## Probarlo
-
-En el runner, sin pasar por GitHub:
-
-```bash
-pnpm app up    --repo acme/tienda --app backoffice   # la deja arriba y dice dónde
-pnpm app smoke --repo acme/tienda --app backoffice   # entra con cada usuario y saca capturas
-pnpm app down  --repo acme/tienda --app backoffice
-```
-
-`smoke` deja las capturas, en desktop y mobile, en `logs/app-smoke/`. `--ref` levanta otra rama. Los navegadores se instalan una vez con `pnpm browsers:install`.
-
-## Lo mantiene ronin
-
-- **El de ronin manda.** Una vez que ronin guarda un manifiesto, es el que se usa, entero, en todas las ramas, aunque el repositorio tenga un `ronin.app.json` o un pull request lo cambie. Los dos nunca se mezclan.
-- **El del repositorio es el punto de partida.** Mientras ronin no guarda uno, se usa el `ronin.app.json` del repositorio (en una preview, el del pull request si lo cambia, si no el de la rama base). La primera preview que lo lee de la rama base lo guarda como la primera versión de ronin, con el motivo «Tomado del ronin.app.json del repositorio». Desde ahí, cambiar el del repositorio no cambia nada.
-- **Si no hay ninguno,** la primera preview le pide al agente de ronin que lo escriba leyendo el repositorio: los compose, los scripts de `package.json`, los seeds, los Dockerfiles y los `.env.example`.
-- **Si una preview no levanta** porque falla un paso, el agente lee el error y el final de los logs, mira el repositorio y deja un manifiesto arreglado con el motivo en una línea. ronin lo valida, vuelve a levantar la aplicación con él (hasta dos arreglos por preview) y, si levanta, lo guarda como una versión nueva. La respuesta con la URL lo dice: «ronin ajustó cómo levantar la aplicación: …». Si no levanta, la preview falla con el error original y lo que intentó el agente.
-- **El agente lo prueba antes de entregarlo,** cuando escribe el primero y cuando lo arregla. No tiene acceso a Docker: le pide a ronin que levante la aplicación con lo que lleva escrito, recibe el error y corrige, hasta 8 veces en una misma corrida. Por eso la primera preview de una aplicación que tarda en instalarse puede demorar bastante más que las siguientes.
-- **Un intento fallido no se pierde.** Si la preview no levanta, el último manifiesto queda como borrador de ese pull request, y la próxima preview sigue desde ahí. No aparece en Ajustes ni lo usan otros pull requests.
-- **No entra en el repositorio.** No se copia al checkout: las corridas que lo necesitan lo reciben de ronin.
-- **Las previews que ya están arriba siguen con el anterior.** Con el próximo commit del pull request, la preview ve que el manifiesto cambió y queda como está.
-
-Un ejemplo real: un paso `pnpm turbo run build --filter=…` fallaba en segundos con «Exec format error», porque turbo ejecutaba un binario de pnpm sin shebang. El agente lo cambió por `pnpm --filter '{./apps/dashboard}^...' --if-present run build`, que construye con pnpm lo que la aplicación necesita, y la preview levantó.
-
-### Sus versiones
-
-En Ajustes, en la página del repositorio, sección **Aplicaciones**, la fila **Manifiesto** muestra lo que ronin aprendió: el manifiesto actual (**Ver**), quién hizo la última versión (`ronin` o una persona), cuándo y por qué, y las 20 versiones anteriores, cada una con **Ver** y **Volver a esta versión**. Volver a una versión crea una versión nueva con aquel texto, así que también se puede deshacer.
-
-**Editar** sigue ahí como salida de emergencia: lo que se guarda a mano se valida como cualquier manifiesto (uno que no levantaría la aplicación no se guarda), queda como una versión nueva con el motivo «Editado a mano en Ajustes» y cada cambio queda en el Registro. **Quitar** lo borra con sus versiones: la próxima preview parte otra vez del `ronin.app.json` del repositorio, o le pide al agente uno nuevo. En el [modo personal](/ronin/operar/modo-personal/), también `scripts/local.sh manifest <owner/nombre> <archivo>`.

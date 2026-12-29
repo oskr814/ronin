@@ -28,9 +28,9 @@ export interface EvidenceFile {
 //
 // `services`, on a compose step: only those, waiting for them to answer.
 // Never in a manifest: it's how ronin starts the data ones before the seed
-// (seed-steps.ts).
+// (seed-steps.ts). `ready`: all of them, waiting for them to be ready.
 export type AppStep =
-  | { compose: 'up'; services?: string[]; rerunOn?: string[]; after?: string[] }
+  | { compose: 'up'; services?: string[]; ready?: true; rerunOn?: string[]; after?: string[] }
   | RunStep
   | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[]; after?: string[] }
   | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] };
@@ -43,6 +43,8 @@ export interface RunStep {
   timeoutSeconds?: number;
   rerunOn?: string[];
   after?: string[];
+  // It loads base data (#1586): a copy of it replaces it (app/base-copy.ts).
+  data?: true;
 }
 
 // The command that leaves the base data (#1586): from an empty database or a
@@ -83,7 +85,8 @@ export interface AppDefinition {
   // gives it.
   //
   // `services`: the ones it needs, with what they depend on; without it, all.
-  compose?: { files: string[]; services?: string[]; env?: Record<string, Record<string, string>> };
+  // `ready`: what says each is, run in its container.
+  compose?: { files: string[]; services?: string[]; env?: Record<string, Record<string, string>>; ready?: Record<string, string> };
   steps: AppStep[];
   baseUrl: string;
   // Where a logged-in user lands: where the smoke check starts.
@@ -103,6 +106,9 @@ export interface AppDefinition {
   // In place of `snapshot`: how its base data is made. The copy previews
   // start from comes only from the main branch (app/base-copy.ts).
   seed?: AppSeed;
+  // It runs in a box with a network of its own (box/box.ts), where each app
+  // of the file answers on its port of localhost.
+  box?: { ports: number[] };
 }
 
 export interface AppSnapshot {
@@ -151,6 +157,8 @@ export interface AppState {
   instance?: string;
   composeFile?: string;
   processes: Array<{ name: string; pid: number }>;
+  // The container its processes run in (box/box.ts).
+  box?: string;
   // The agent's user its code runs as (AppUpOptions.as).
   as?: AgentUser;
   // The names of the variables its compose file was written with (app/vars.ts): never a value.

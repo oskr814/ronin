@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { host } from '@platform/host/host.js';
 import { appEnv } from './env.js';
-import { composeArgs, readState, stateDirOf } from './state.js';
+import { composeArgs, logOf, readState, stateDirOf } from './state.js';
 import { maskVars, type AppVars } from './vars.js';
 
 // The services of an app up that went down: `compose up -d` returns once
@@ -24,6 +24,7 @@ interface ComposePs {
   ID: string;
   Service: string;
   State: string;
+  Health?: string;
   ExitCode: number;
 }
 
@@ -50,6 +51,38 @@ export function parseComposePs(stdout: string): ComposePs[] {
 
 // One that ended well (an init job) isn't down: it finished.
 const isDown = (c: ComposePs) => c.State === 'dead' || c.State === 'restarting' || (c.State === 'exited' && c.ExitCode !== 0);
+
+// `up --wait` gives up on a service that ends well, a migration nobody waits
+// for: whether the stack is ready all the same, once the rest is.
+export async function readyWithDone(dir: string, timeoutMs = 5 * 60_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const all = parseComposePs((await compose(dir, ['ps', '-a', '--format', 'json'])) ?? '');
+    if (all.length === 0 || all.some((c) => isDown(c) || c.Health === 'unhealthy')) return false;
+    if (all.every((c) => c.State === 'exited' || (c.State === 'running' && (!c.Health || c.Health === 'healthy')))) return true;
+
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+
+  return false;
+}
+
+// The services that keep the stack from being ready, each with the end of what
+// it printed: Docker only says that one failed.
+export async function whyDown(dir: string, vars: AppVars = {}): Promise<string> {
+  try {
+    const down = parseComposePs((await compose(dir, ['ps', '-a', '--format', 'json'])) ?? '').filter((c) => isDown(c) || c.Health === 'unhealthy');
+    const told = down.map(async (c) => {
+      const what = c.Health === 'unhealthy' ? 'no llegó a estar listo' : `terminó con código ${c.ExitCode}`;
+
+      return `\n\nEl servicio "${c.Service}" ${what}:\n${(await serviceLogs(dir, [c.Service], vars, 20)).trim()}`;
+    });
+
+    return (await Promise.all(told)).join('');
+  } catch {
+    return '';
+  }
+}
 
 async function crashedContainers(dir: string): Promise<CrashedService[]> {
   const down = parseComposePs((await compose(dir, ['ps', '-a', '--no-trunc', '--format', 'json'])) ?? '').filter(isDown);
@@ -95,7 +128,7 @@ export async function crashLogs(dir: string, crashed: CrashedService[], vars: Ap
   const processes = crashed
     .filter((c) => c.process)
     .map(async ({ service }) => {
-      const { stdout } = await host().exec('tail', ['-n', String(lines), join(stateDir, `${service}.log`)], { timeout: TIMEOUT_MS });
+      const { stdout } = await host().exec('tail', ['-n', String(lines), join(stateDir, logOf(service))], { timeout: TIMEOUT_MS });
 
       return maskVars(`${service}:\n${stdout}`, vars);
     });

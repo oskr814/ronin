@@ -4,6 +4,7 @@ import { config } from '@platform/config/config.js';
 import { previewRunGroup, withRunGroup } from '@platform/agents/run-group.js';
 import { appReseed } from '@domains/runtime/app.js';
 import { APP_MANIFEST_FILE, parseAppManifest } from '@domains/runtime/manifest.js';
+import { hasBaseData } from '@domains/runtime/seed-steps.js';
 import { readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { PreviewData } from '../types.js';
 import type { PreviewChange } from './change.js';
@@ -23,7 +24,7 @@ export async function reloadBaseData(prNumber: number, pr: PreviewChange): Promi
 
   const app = parseAppManifest(await host().fs.readFile(await previewManifestPath(state.dir), 'utf8')).apps[state.appName];
   if (!app) throw new Error(`el ${APP_MANIFEST_FILE} ya no define la aplicación "${state.appName}"`);
-  if (!app.seed) return { kind: 'no-seed' };
+  if (!hasBaseData(app)) return { kind: 'no-seed' };
 
   const began = new Date();
   const { vars, version } = await readPreviewVars(prNumber);

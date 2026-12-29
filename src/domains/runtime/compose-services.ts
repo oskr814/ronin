@@ -7,6 +7,7 @@ import type { RunServices } from '@platform/actions/executors.js';
 import { giveBack, type AgentUser } from '@platform/agents/own-user.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
+import { readAppFile } from '@ui/app-file/read.js';
 import { appEnv, rewriteComposeConfig } from './app/env.js';
 import { composeVars, maskVars, type AppVars } from './app/vars.js';
 
@@ -44,6 +45,9 @@ export function mountCheckout(resolved: any, baseDir: string, checkoutDir: strin
 // Every compose file the manifest's apps name, without validating the rest
 // of it: the services don't need the app's steps, users or URLs.
 export function composeFilesOf(manifest: string): string[] {
+  const { file } = readAppFile(manifest);
+  if (file) return file.compose?.file ? [file.compose.file] : [];
+
   let apps: unknown;
   try {
     apps = (JSON.parse(manifest) as { apps?: unknown }).apps;
@@ -131,7 +135,8 @@ export function composeServices(source: ComposeSource): RunServices {
     const raw = await source.prepare();
     if (!raw) throw new ActionRefused(`ni la rama base ni ronin tienen un ${APP_MANIFEST_FILE}: no hay servicios que levantar`);
     const files = composeFilesOf(raw);
-    if (files.length === 0) throw new ActionRefused(`el ${APP_MANIFEST_FILE} no nombra ningún compose`);
+    // Without a name, the one Docker finds by itself.
+    if (files.length === 0 && !readAppFile(raw).file?.compose) throw new ActionRefused(`el ${APP_MANIFEST_FILE} no nombra ningún compose`);
     const { stdout } = await host().exec('docker', ['compose', ...files.flatMap((f) => ['-f', f]), ...ALL_PROFILES, 'config', '--format', 'json'], {
       cwd: baseDir,
       env: appEnv(),
