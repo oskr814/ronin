@@ -5,7 +5,7 @@ import { maskCredentials } from '@platform/mask-credentials.js';
 import { can, teamAccess } from '@domains/access/team.js';
 import { serviceLogs } from '@domains/runtime/app.js';
 import { previewVarsOf } from '@domains/runtime/preview-vars.js';
-import { failureLogs } from './repair.js';
+import { failureLogs } from './attempt.js';
 import { readPreviewOf } from './state.js';
 
 // What a PR's preview printed, as someone asks for it in the chat (#1146):

@@ -1,26 +1,19 @@
-import { createHash } from 'node:crypto';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { stepName, usesCompose } from '@domains/runtime/manifest.js';
 import { seedEntries, type TreeEntry } from '@domains/runtime/seed-files.js';
-import type { AppDefinition, AppState, AppStep } from '@domains/runtime/types.js';
+import type { AppState } from '@domains/runtime/types.js';
 import { appEnv } from './env.js';
 import { composeArgs } from './state.js';
 
-// The data a preview starts from (the manifest's `snapshot`, docs/DESIGN.md
-// §12): the first preview with a given key seeds as always and, once the
-// step `after` succeeds, ronin copies the volumes of the `services` into
-// volumes of its own; every later preview with the same key copies them
-// into its stack before starting it, and skips the steps that only load
-// data. The key is what defines that data: the app's manifest, the files of
-// its seeds at the checkout's commit and the image of each service.
+// The copies of an app's data (base-copy.ts, docs/DESIGN.md §12): the
+// volumes of the services that hold it, in volumes of ronin's, by a key.
 //
 // Everything happens inside the Docker daemon (a dind in the image, which
 // sees none of ronin's files): a volume is copied to another with the
 // service's own image, so nothing is mounted from the host and nothing is
-// pulled. Saving never fails the preview: a copy that doesn't work is
-// logged, and the next preview seeds again.
+// pulled. A copy that can't be used never fails the preview: it's logged,
+// and the data load again.
 
 const LABEL = 'ronin.snapshot';
 const KEY_LABEL = 'ronin.snapshot.key';
@@ -45,7 +38,7 @@ export interface SnapshotVolume {
   service?: string;
   destination?: string;
   created: string;
-  // The commit its data came from, when it's the main branch's (base-copy.ts).
+  // The commit its data came from.
   sha?: string;
   // The marker that the copy is whole, written last.
   complete: boolean;
@@ -66,43 +59,10 @@ export interface StackRun {
   logFile: string;
 }
 
-export interface SnapshotRun extends StackRun {
-  // The commit the checkout is at.
-  sha: string;
-}
-
-// What appUp calls around each step: `before` says whether to skip it.
-export interface SnapshotHooks {
-  before(step: AppStep): Promise<boolean>;
-  after(step: AppStep): Promise<void>;
-}
-
 const docker = (args: string[], cwd?: string) => host().exec('docker', args, { env: appEnv(), maxBuffer: 16 * 1024 * 1024, ...(cwd ? { cwd } : {}) });
 
 export function snapshotOf(appName: string): string {
   return `${activeRepo().productRepo}-${appName}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-}
-
-export function snapshotKey(app: AppDefinition, seeds: TreeEntry[], images: Record<string, string>): string {
-  const hash = createHash('sha256');
-  hash.update(`${JSON.stringify(app)}\n`);
-  for (const e of [...seeds].sort((a, b) => a.path.localeCompare(b.path))) hash.update(`${e.blob} ${e.path}\n`);
-  for (const service of Object.keys(images).sort()) hash.update(`${service} ${images[service]}\n`);
-
-  return hash.digest('hex');
-}
-
-// The steps a stack restored from a copy doesn't run: those that load data
-// into it — the ones that use {{compose}} after the compose step, up to
-// `after`. Installs, builds, waits and dev servers run as always.
-export function snapshotSkips(app: Pick<AppDefinition, 'steps' | 'snapshot'>): AppStep[] {
-  if (!app.snapshot) return [];
-
-  const compose = app.steps.findIndex((s) => 'compose' in s);
-  const after = app.steps.findIndex((s) => stepName(s) === app.snapshot?.after);
-  if (compose < 0 || after < compose) return [];
-
-  return app.steps.slice(compose + 1, after + 1).filter((s) => 'run' in s && usesCompose(s.run));
 }
 
 // ronin's copies, of one repo and app or all.
@@ -194,10 +154,10 @@ function wholeCopies(volumes: SnapshotVolume[], key: string): SnapshotVolume[][]
   return whole.map(({ created }) => mine.filter((v) => v.created === created));
 }
 
-export async function seedFiles(sha: string, seedPaths?: string[]): Promise<TreeEntry[]> {
+export async function seedFiles(sha: string): Promise<TreeEntry[]> {
   const { stdout } = await host().exec('git', ['ls-tree', '-r', '--full-tree', sha], { cwd: activeRepo().productRepoPath, maxBuffer: 64 * 1024 * 1024 });
 
-  return seedEntries(stdout, seedPaths);
+  return seedEntries(stdout);
 }
 
 // The containers of the services that hold the data, created and not
@@ -256,16 +216,17 @@ export async function restore(run: StackRun, services: string[], keyOf: (images:
 }
 
 // The volumes of services already stopped, into a copy of ronin's: whole, or
-// nothing of it stays. `from`: the commit, for the main branch's, which may
-// have more than one of the same key.
-export async function copyOut(appName: string, containers: ServiceContainer[], key: string, from?: { sha: string }): Promise<void> {
+// nothing of it stays. `sha`: the commit its data came from. One key may have
+// more than one.
+export async function copyOut(appName: string, containers: ServiceContainer[], key: string, sha: string): Promise<void> {
   const of = snapshotOf(appName);
   const at = new Date();
-  const prefix = `ronin-snap-${of}-${key.slice(0, 12)}${from ? `-${at.getTime().toString(36)}` : ''}`;
+  const prefix = `ronin-snap-${of}-${key.slice(0, 12)}-${at.getTime().toString(36)}`;
   const labels = (extra: Record<string, string>) =>
-    Object.entries({ [LABEL]: of, [KEY_LABEL]: key, [CREATED_LABEL]: at.toISOString(), ...(from ? { [SHA_LABEL]: from.sha } : {}), ...extra }).flatMap(
-      ([k, v]) => ['--label', `${k}=${v}`],
-    );
+    Object.entries({ [LABEL]: of, [KEY_LABEL]: key, [CREATED_LABEL]: at.toISOString(), [SHA_LABEL]: sha, ...extra }).flatMap(([k, v]) => [
+      '--label',
+      `${k}=${v}`,
+    ]);
   const created: string[] = [];
   try {
     for (const container of containers) {
@@ -282,36 +243,6 @@ export async function copyOut(appName: string, containers: ServiceContainer[], k
     throw error;
   }
   log.info(`aplicación ${appName}: copia de sus datos guardada (${key.slice(0, 12)})`);
-}
-
-// After the step `after`: the services stop, each of their volumes is
-// copied into one of ronin's, then a marker says the copy is whole, and
-// they start again. A copy of the key already there (another preview
-// saving it now) is left alone.
-async function save(run: StackRun, services: string[], key: string): Promise<void> {
-  const of = snapshotOf(run.appName);
-  const args = composeArgs(run.state);
-  let stopped = false;
-  try {
-    if ((await snapshotVolumes(of)).some((v) => v.key === key)) return;
-
-    const containers = await serviceContainers(run, services);
-    if (containers.every((c) => c.mounts.length === 0)) {
-      log.info(`aplicación ${run.appName}: ${services.join(', ')} no tienen volúmenes, no hay datos que copiar`);
-      return;
-    }
-
-    await docker([...args, 'stop', ...services], run.dir);
-    stopped = true;
-    await copyOut(run.appName, containers, key);
-  } catch (error) {
-    log.error(`aplicación ${run.appName}: no se pudo guardar la copia de sus datos`, error);
-  } finally {
-    // Without them the app doesn't work: this one does fail the preview.
-    if (stopped) await docker([...args, 'up', '-d', '--wait', '--no-deps', '--no-recreate', '--no-build', '--wait-timeout', '300', ...services], run.dir);
-  }
-
-  await pruneSnapshots(of).catch((error) => log.error(`aplicación ${run.appName}: no se pudieron borrar las copias viejas de sus datos`, error));
 }
 
 // Keeps the SNAPSHOTS_KEPT newest whole copies of each repo and app (or of
@@ -345,37 +276,4 @@ export async function pruneSnapshots(of?: string, now = Date.now()): Promise<num
   }
 
   return removed;
-}
-
-// The hooks for appUp, when the app's manifest has `snapshot` and a compose
-// stack, and the caller gave the commit.
-export function appSnapshot(app: AppDefinition, run: SnapshotRun): SnapshotHooks | null {
-  const spec = app.snapshot;
-  if (!spec || !app.compose) return null;
-
-  const skips = snapshotSkips(app);
-  const after = app.steps.find((s) => stepName(s) === spec.after);
-  let key: string | null = null;
-  let restored = false;
-
-  return {
-    async before(step) {
-      if ('compose' in step) {
-        const from = await restore(run, spec.services, async (images) => snapshotKey(app, await seedFiles(run.sha, app.seedPaths), images));
-        key = from.key;
-        restored = from.copy !== null;
-        return false;
-      }
-
-      if (!restored || !skips.includes(step)) return false;
-
-      log.info(`aplicación ${run.appName}: ${stepName(step) ?? ('run' in step ? step.run : '')} no corre, los datos vienen de la copia`);
-      return true;
-    },
-    async after(step) {
-      if (step !== after || restored || !key) return;
-
-      await save(run, spec.services, key);
-    },
-  };
 }

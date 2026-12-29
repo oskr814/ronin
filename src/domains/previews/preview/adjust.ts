@@ -123,7 +123,6 @@ async function exploredAdjust(
         baseUrl: session.baseUrl,
         services: describeServices(session.ctx),
         app: await previewStack(session.dir, prNumber, (entry) => written.push(entry)),
-        users: session.app.users,
       }),
     }),
   );

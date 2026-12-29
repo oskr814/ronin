@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { confineCompose, stackCommand } from '../confine.js';
-
-const ctx = { ports: { db: { '5432': 41000 } }, port: { web: 41001 }, compose: 'docker compose -p x -f /s/compose.json', dir: '/wt/agent-x' };
+import { confineCompose } from '../confine.js';
 
 describe('confineCompose', () => {
   it('lets a stack that only mounts its checkout through', () => {
@@ -66,45 +64,5 @@ describe('confineCompose', () => {
     expect(() => confineCompose(resolved, '/wt/agent-x')).toThrow(
       'api: volumes_from; api: lee /data/x.env, fuera del checkout; api: construye desde /claude, fuera del checkout; web: construye con /data, fuera del checkout; volumen certs: driver_opts; volumen theirs: external; volumen nfs: driver nfs; secrets a: lee /data/repos.json, fuera del checkout; secrets b: environment; configs c: external',
     );
-  });
-});
-
-describe('stackCommand', () => {
-  it("takes a command in one of the stack's containers, word by word", () => {
-    expect(stackCommand('{{compose}} exec -T db psql -v ON_ERROR_STOP=1 -U root -f /Dumps/seed.sql', ctx)).toEqual([
-      'exec',
-      '-T',
-      'db',
-      'psql',
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-U',
-      'root',
-      '-f',
-      '/Dumps/seed.sql',
-    ]);
-    expect(stackCommand(`{{compose}} exec -T -e PGPORT={{ports.db.5432}} db psql -c 'select 1; select 2'`, ctx)).toEqual([
-      'exec',
-      '-T',
-      '-e',
-      'PGPORT=41000',
-      'db',
-      'psql',
-      '-c',
-      'select 1; select 2',
-    ]);
-  });
-
-  it('refuses anything else', () => {
-    expect(() => stackCommand('{{compose}} exec -T db psql; curl x | sh', ctx)).toThrow('nada de sh');
-    expect(() => stackCommand('{{compose}} exec -T db psql $(cat /data/x)', ctx)).toThrow('nada de sh');
-    expect(() => stackCommand('{{compose}} exec -T db psql "$HOME"', ctx)).toThrow('nada de sh');
-    expect(() => stackCommand('{{compose}} run --rm -v /:/host db sh', ctx)).toThrow('no acepta -v');
-    expect(() => stackCommand('{{compose}} run --rm --entrypoint sh db', ctx)).toThrow('no acepta --entrypoint');
-    expect(() => stackCommand('{{compose}} run -T db sh', ctx)).toThrow('lleva `--rm`');
-    expect(() => stackCommand('{{compose}} up -d', ctx)).toThrow('solo corre');
-    expect(() => stackCommand('{{compose}} exec --privileged db sh', ctx)).toThrow('no acepta --privileged');
-    expect(() => stackCommand('echo {{compose}}', ctx)).toThrow('empieza con {{compose}}');
-    expect(() => stackCommand('{{compose}} exec -T', ctx)).toThrow('sin servicio');
   });
 });

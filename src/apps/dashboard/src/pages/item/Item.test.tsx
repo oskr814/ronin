@@ -1197,7 +1197,6 @@ describe('an item’s page', () => {
     };
     const preview = {
       prNumber: 42,
-      users: [{ role: 'Administrador', username: 'admin@ejemplo.test', password: 'clave-de-prueba' }],
       data: { preparado: ['Un pedido de cada estado'], noPreparado: ['Pedidos en otra zona horaria'] },
       args: 'con un pedido vencido',
     };
@@ -1234,17 +1233,13 @@ describe('an item’s page', () => {
       expect(container.querySelector('.pvpop')).toBeNull();
     });
 
-    it('shows its URL, who to log in as with the password hidden, and what was prepared', () => {
+    it('shows its URL and what was prepared', () => {
       const { container } = show({ item: { preview: up }, detail: detail({ preview }) });
 
       openPreview(container);
 
       expect(container.querySelector('.pvt .chip')?.textContent).toBe('lista');
       expect(container.querySelector('.pvt a.url')?.getAttribute('href')).toBe(up.url);
-      expect(container.querySelector('.pvt-users li .role')?.textContent).toBe('Administrador');
-      expect(container.querySelector('.pvt-users li .masked')?.textContent).toBe('••••••••');
-      fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseñas' }));
-      expect(container.querySelector('.pvt-users li')?.textContent).toContain('clave-de-prueba');
       expect(container.querySelector('.pvt-data')?.textContent).toContain('«con un pedido vencido»');
       expect([...container.querySelectorAll('.pvt-data li')].map((li) => li.textContent)).toEqual(['Un pedido de cada estado', 'Pedidos en otra zona horaria']);
     });

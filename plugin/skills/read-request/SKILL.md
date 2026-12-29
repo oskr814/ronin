@@ -48,7 +48,7 @@ Si la corrida dice que el equipo decidió hacerlo de otra forma, trae su enfoque
 
 ## Leer el pedido
 
-Este checkout es la rama base, la app como está hoy. La app es una de las claves de `ronin.app.json`, en la raíz del checkout o, si el repositorio no lo tiene, en el manifiesto que ronin te pasa en el prompt.
+Este checkout es la rama base, la app como está hoy. La app es una de las `apps` de `ronin.app.json` (se llama como su `alias` o, sin él, como su `run`, sin el `cd` del principio), en la raíz del checkout o, si el repositorio no lo tiene, en el manifiesto que ronin te pasa en el prompt.
 
 1. **Lee su mensaje y cada imagen primero.** Después investiga como lo haría un senior: las pantallas y el código involucrados en esta app, cómo funciona hoy y qué tomaría el cambio. Solo leer: no edites, crees ni borres archivos de este checkout, no corras la app y nunca escribas en GitHub. Anota dónde lo encuentras (la pantalla, los endpoints, los archivos y sus líneas): si es «menor», la corrida del prototipo arranca desde ahí en vez de buscarlo otra vez.
 

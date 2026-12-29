@@ -29,20 +29,11 @@ vi.mock('@domains/runtime/app.js', async (importOriginal) => ({
 const { restartForChat } = await import('../preview/restart.js');
 const { patchPreview, readPreviewOf, writePreview } = await import('../preview/state.js');
 
-const install = { name: 'dependencias', run: 'pnpm install', rerunOn: ['pnpm-lock.yaml'] };
-const migrate = { name: 'migraciones', run: 'pnpm migrate', rerunOn: ['migrations/**'] };
-const seed = { name: 'seeds', run: 'pnpm seed' };
-const api = { name: 'api', start: 'node api.js' };
 const MANIFEST = JSON.stringify({
-  apps: {
-    api: {
-      path: '.',
-      steps: [install, migrate, seed, api],
-      baseUrl: 'http://127.0.0.1:{{port.api}}',
-      users: [{ role: 'Admin', username: 'persona@example.com', password: 'password' }],
-      login: [{ goto: '/login' }],
-    },
-  },
+  compose: {},
+  install: [{ run: 'pnpm install' }],
+  commands: [{ run: 'pnpm migrate', data: true }],
+  apps: [{ run: 'node api.js', url: 'http://localhost:4000', alias: 'api' }],
 });
 
 const git = (...args: string[]) =>
@@ -89,9 +80,9 @@ describe.skipIf(!TEST_DATABASE_URL)('restartForChat', () => {
   afterEach(() => rm(dir, { recursive: true, force: true }));
   afterAll(() => drop());
 
-  const stepsRun = () => (h.rerun.mock.calls[0]![2] as Array<{ name: string }>).map((s) => s.name);
+  const stepsRun = () => (h.rerun.mock.calls[0]![2] as Array<{ name?: string }>).map((s) => s.name ?? 'compose');
 
-  it('takes commits not sent, edits and new files, and never the seeds; the preview keeps its commit', async () => {
+  it('takes commits not sent, edits and new files; the preview keeps its commit', async () => {
     const before = await readPreviewOf(7);
     await write('pnpm-lock.yaml', 'b');
     git('add', '-A');
@@ -103,7 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('restartForChat', () => {
 
     expect(answer).toEqual({ status: 'up' });
     expect([...(h.code.mock.calls[0]![1] as string[])].sort()).toEqual(['api.js', 'migrations/2.sql', 'pnpm-lock.yaml']);
-    expect(stepsRun()).toEqual(['dependencias', 'migraciones', 'api']);
+    expect(stepsRun()).toEqual(['compose', 'pnpm install', 'pnpm migrate', 'api', 'api responde']);
     expect((await readPreviewOf(7))?.sha).toBe(before?.sha);
     expect(h.release).toHaveBeenCalledTimes(1);
   });
@@ -112,7 +103,7 @@ describe.skipIf(!TEST_DATABASE_URL)('restartForChat', () => {
     const answer = await restartForChat(7, 'persona', turn);
 
     expect(answer).toEqual({ status: 'up' });
-    expect(stepsRun()).toEqual(['api']);
+    expect(stepsRun()).toEqual(['compose', 'api', 'api responde']);
   });
 
   it('runs every step that repeats when its commit is gone', async () => {
@@ -120,7 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('restartForChat', () => {
 
     await restartForChat(7, 'persona', turn);
 
-    expect(stepsRun()).toEqual(['dependencias', 'migraciones', 'api']);
+    expect(stepsRun()).toEqual(['compose', 'pnpm install', 'pnpm migrate', 'api', 'api responde']);
   });
 
   it('says why it failed, with the log, and lets the preview go', async () => {

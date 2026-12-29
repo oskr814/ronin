@@ -1,5 +1,5 @@
 import type { CrashedService } from '@domains/runtime/app.js';
-import type { AppUser, StepTiming } from '@domains/runtime/types.js';
+import type { StepTiming } from '@domains/runtime/types.js';
 import type { DataLoad } from './preview/load.js';
 
 // The types of the domain that more than one of its files uses, or that
@@ -84,7 +84,6 @@ export interface PreviewState {
   // Who to log in as and what was prepared to try the PR with (#518): the
   // tablero shows them in the item's Preview tab. `data` is what the latest
   // preparation left: an update's added to the first's.
-  users?: PreviewUser[];
   data?: PreviewData;
   // What was still to load when it was asked for something else (#1586): it goes with that.
   dataLeft?: string[];
@@ -96,8 +95,8 @@ export interface PreviewState {
   // How long its last bring-up, resume or update took, phase by phase:
   // where its time goes.
   timings?: PreviewTimings;
-  // What the check found when it came up and ronin couldn't fix
-  // (preview/check.ts): it was handed over all the same.
+  // What the check found when it came up (preview/check.ts): it was handed
+  // over all the same.
   check?: PreviewCheck;
   // The services that went down while it was up (preview/watch.ts).
   crashed?: PreviewCrash[];
@@ -107,10 +106,6 @@ export interface PreviewCheck {
   problems: string[];
   // The commit it was checked on: the ones the preview follows after aren't.
   sha?: string;
-  // What ronin changed of the manifest to fix it, and how each ended.
-  tried?: string[];
-  // Why its agent says it isn't the manifest's.
-  diagnosis?: string;
 }
 
 export interface PreviewCrash extends CrashedService {
@@ -128,8 +123,7 @@ export interface PreviewTimings {
   at: string;
   // The manifest's steps (appUp, appRerun), and the wait for its baseUrl.
   steps: StepTiming[];
-  // Whether it works (check.ts): the last check's. After the URL, with an app
-  // file a person wrote.
+  // Whether it works, checked once the URL is handed over (check.ts).
   checkMs?: number;
   // Until the URL was handed over.
   urlMs?: number;
@@ -144,8 +138,6 @@ export interface PreviewTimings {
 
 // The data phases of PreviewTimings, as prepareData measures them.
 export type DataTimings = Pick<PreviewTimings, 'dataScriptMs' | 'dataAgentMs'>;
-
-export type PreviewUser = Pick<AppUser, 'role' | 'username' | 'password'>;
 
 // What prepare-preview-data left ready, or why it couldn't run — the preview
 // is delivered either way. `base`: the seeded records to try the PR with,
@@ -162,13 +154,7 @@ export interface PreviewResult {
   appName: string;
   sha: string;
   url: string;
-  users: AppUser[];
-  // Why this app, when the PR doesn't change it — see untouchedAppNote.
-  note?: string;
-  // What ronin's agent changed in the manifest for the app to come up
-  // (preview/repair.ts), when it did: its one-line reason.
-  learned?: string;
-  // What doesn't work in it, when ronin couldn't fix it (PreviewState.check).
+  // What doesn't work in it (PreviewState.check).
   check?: PreviewCheck;
   data?: PreviewData;
   // Its data as it goes in, with `pendingData`.
@@ -176,8 +162,7 @@ export interface PreviewResult {
   // The data still to prepare, when the URL goes first (#898, part 5):
   // the caller awaits it after handing the URL over.
   pendingData?: () => Promise<PreviewData | undefined>;
-  // The same, whether it works (#1586): what's wrong, if anything. Nobody's
-  // manifest is fixed with it, so the URL doesn't wait.
+  // The same, whether it works (#1586): what's wrong, if anything.
   pendingCheck?: () => Promise<PreviewCheck | undefined>;
 }
 

@@ -20,16 +20,6 @@ type WriteTask = Extract<PreviewTask, { type: 'write-preview-data' }>;
 // piece in a transaction of its own: one that fails doesn't take the rest
 // with it, and goes back once with its error.
 
-// The app's environment, from its manifest: a tenant or a user fixed there
-// is where the data has to be. Never what a name says is a secret.
-const SECRET = /PASS|SECRET|TOKEN|KEY|CREDENTIAL|DSN|DATABASE_URL/i;
-
-export function appSettings(app: Pick<AppSession['app'], 'steps' | 'seed'>): string[] {
-  const all = [...app.steps, ...(app.seed ? [app.seed] : [])].flatMap((step) => ('env' in step && step.env ? Object.entries(step.env) : []));
-
-  return [...new Set(all.filter(([name]) => !SECRET.test(name)).map(([name, value]) => `${name}=${value}`))];
-}
-
 export interface Written {
   data: ReadyData;
   // What ran, in order: what's kept to run it again.
@@ -258,8 +248,7 @@ async function corrected(ask: Ask, first: Pieces, load: DataLoad, run: Construct
 async function asker(opts: WriteOptions): Promise<Ask | null> {
   const { prNumber, pr, session, load } = opts;
   const { app, dir } = session;
-  const settings = appSettings(app);
-  const sheet = await databaseSheet(dir, opts.db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? '', ...settings].join('\n'));
+  const sheet = await databaseSheet(dir, opts.db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? ''].join('\n'));
   if (!sheet) return null;
 
   const code = await codeValues(pr.headSha, app.path, await prFiles(pr));
@@ -278,8 +267,6 @@ async function asker(opts: WriteOptions): Promise<Ask | null> {
           ...(opts.instruction ? { instruction: opts.instruction } : {}),
           ...(opts.adjust ? { adjust: opts.adjust } : {}),
           ...(opts.knowledge ? { knowledge: opts.knowledge } : {}),
-          users: app.users,
-          settings,
           sheet,
           code,
           ...(retry ? { retry } : {}),

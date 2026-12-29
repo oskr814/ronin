@@ -84,7 +84,6 @@ describe('runAgentTask — prepare-preview-data', () => {
     baseUrl: 'http://127.0.0.1:5173',
     services: '- web:80 → http://127.0.0.1:41234',
     app: { exec: vi.fn() },
-    users: [{ role: 'Admin', username: 'admin@x.com', password: 'password' }],
   };
 
   it('runs in the preview checkout, sealed, reaching the stack only through app.exec', async () => {
@@ -104,7 +103,6 @@ describe('runAgentTask — prepare-preview-data', () => {
     expect(prompt).toContain('git diff abc123..HEAD');
     expect(prompt).toContain('- web:80 → http://127.0.0.1:41234');
     expect(prompt).toContain("ronin-act app.exec --service <servicio> --command '<comando>'");
-    expect(prompt).toContain('Admin: admin@x.com / password');
     expect(prompt).toContain(task.outputDir);
     expect(prompt).toContain('como tu último mensaje');
   });
@@ -194,7 +192,6 @@ describe('runAgentTask — prepare-preview-data, what else it is given', () => {
     baseUrl: 'http://127.0.0.1:5173',
     services: '',
     app: { exec: vi.fn() },
-    users: [],
   };
 
   // #898, part 5b: the PR's data script failed; the agent starts from it.
@@ -236,8 +233,6 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     outputDir: '/tmp/out',
     title: 'fix: mostrar todos los catálogos',
     body: '## Cómo probar\n\n**Datos:**\n- un cliente con 12 catálogos',
-    users: [{ role: 'Admin', username: 'admin@example.com', password: 'password' }],
-    settings: ['VITE_TENANT=demo'],
     sheet: '# esquema "public"\n\n## clientes (3 filas)',
     code: '### estados.ts\nenum Estado { Vencido }',
   };
@@ -251,10 +246,8 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     expect(prepared.actions).toBeUndefined();
     expect(prepared.checkout).toEqual({ kind: 'dir', dir: task.checkoutDir });
     expect(prepared.prompt).toContain('- un cliente con 12 catálogos');
-    expect(prepared.prompt).toContain('<<<SETTINGS_START>>>\nVITE_TENANT=demo\n<<<SETTINGS_END>>>');
     expect(prepared.prompt).toContain('enum Estado { Vencido }');
     expect(prepared.prompt).toContain('## clientes (3 filas)');
-    expect(prepared.prompt).toContain('Admin: admin@example.com / password');
     expect(prepared.prompt).not.toContain('REQUEST_START');
     expect(prepared.prompt).not.toContain('FAILED_START');
   });
@@ -269,28 +262,5 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     // Assert
     expect(prompt).toContain('<<<FAILED_START>>>\n-- dato: b\nINSERT 2;\n-- error: ERROR: no\n<<<FAILED_END>>>');
     expect(prompt).toContain('los demás ya quedaron');
-  });
-});
-
-describe('runAgentTask — preview-app-manifest', () => {
-  const task = {
-    type: 'preview-app-manifest' as const,
-    prNumber: 818,
-    checkoutDir: '/tmp/worktrees/preview-pr-818',
-    outputDir: '/tmp/manifest',
-    current: null,
-    app: { exec: vi.fn(), up: vi.fn() },
-    confined: true,
-  };
-
-  it('is sealed, tries what it writes with app.up, and only diagnoses an app that is up', async () => {
-    const first = await buildTask(task);
-    const running = await buildTask({ ...task, current: '{}', running: true });
-
-    expect(first.sealed).toEqual({ outputDir: '/tmp/manifest' });
-    expect(first.actions?.allowed).toEqual(['app.up', 'app.exec']);
-    expect(first.prompt).toContain('pruébalo con `ronin-act app.up`');
-    expect(first.prompt).not.toContain('diagnostico.txt');
-    expect(running.prompt).toContain('diagnostico.txt');
   });
 });

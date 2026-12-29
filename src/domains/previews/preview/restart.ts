@@ -11,7 +11,7 @@ import { APP_MANIFEST_FILE, parseAppManifest, stepsToRerun } from '@domains/runt
 import { readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { PreviewState } from '../types.js';
 import { acquirePreviewLock, releasePreviewLock } from './dirs.js';
-import { failureLogs } from './repair.js';
+import { failureLogs } from './attempt.js';
 import { patchPreview, previewManifestPath, readPreviewOf } from './state.js';
 
 // A preview up, started again from the chat (#1447), for a change its app
@@ -51,7 +51,7 @@ async function restart(state: PreviewState): Promise<void> {
   if (!app) throw new Error(`el ${APP_MANIFEST_FILE} ya no define la aplicación "${state.appName}"`);
 
   const changed = await changedInWorkshop(state.dir, state.sha);
-  const steps = changed ? (stepsToRerun(app, changed) ?? []) : app.steps.filter((step) => step.rerunOn);
+  const steps = changed ? stepsToRerun(app, changed) : app.steps.filter((step) => step.rerunOn);
   const { vars, version } = await readPreviewVars(state.prNumber);
   const services = await restartCode(state.dir, changed ?? []);
   await appRerun(state.dir, app, stepsToResume(app, steps), vars);

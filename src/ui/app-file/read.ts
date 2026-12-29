@@ -96,3 +96,8 @@ export function readAppFile(raw: string): ReadResult {
 }
 
 export const writeAppFile = (file: AppFile) => `${JSON.stringify(file, null, 2)}\n`;
+
+// Whether it says how the apps come up: one of the format before doesn't
+// count, nor one that only has `agent` (#1044). One that can't be read does,
+// for its error to be seen.
+export const bringsApps = (raw: string): boolean => !isOldFormat(raw) && readAppFile(raw).file?.apps.length !== 0;

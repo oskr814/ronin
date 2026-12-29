@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeVars, markerEnv, maskError, maskVars, passVars, reservedVar, stepEnv } from '../app/vars.js';
+import { composeVars, markerEnv, maskError, maskVars, passVars, reservedVar } from '../app/vars.js';
 
 // The variables of a preview (#1162): what ronin writes has their names,
 // and what it reads back, none of their values.
@@ -63,19 +63,7 @@ describe('a compose file with variables', () => {
   });
 });
 
-describe("a step's environment", () => {
-  it("has a person's variable over a fixed one of the manifest, never over one of ronin's", () => {
-    // Arrange
-    const templates = { FLAG: 'false', API_URL: 'http://127.0.0.1:{{port.api}}' };
-    const rendered = { FLAG: 'false', API_URL: 'http://127.0.0.1:4100' };
-
-    // Act
-    const env = stepEnv(templates, rendered, { FLAG: 'true', API_URL: 'https://otra.example.com', PATH: '/x', NEW: 'uno' });
-
-    // Assert
-    expect(env).toEqual({ FLAG: 'true', API_URL: 'http://127.0.0.1:4100', NEW: 'uno' });
-  });
-
+describe('a reserved name', () => {
   it.each(['PATH', 'HOME', 'DOCKER_HOST', 'COMPOSE_FILE', 'LD_PRELOAD', 'RONIN_CONNECTIONS_KEY', 'CI'])('%s is ronin’s', (name) => {
     expect(reservedVar(name)).toBe(true);
   });

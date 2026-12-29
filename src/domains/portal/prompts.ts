@@ -96,7 +96,6 @@ export type PortalTask =
       outputPath: string;
       mcpConfigPath: string;
       baseUrl: string;
-      homePath: string;
       browsers: PrototypeBrowser[];
       // The captures from a script (#411): the command, and where the
       // agent writes the script.
@@ -123,7 +122,6 @@ export type PortalTask =
       outputPath: string;
       mcpConfigPath: string;
       baseUrl: string;
-      homePath: string;
       browsers: PrototypeBrowser[];
       // The running app's stack, to run tests in it (app.exec).
       app: RunApp;

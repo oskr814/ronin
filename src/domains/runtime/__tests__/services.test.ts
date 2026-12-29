@@ -60,10 +60,8 @@ describe('runServices', () => {
     vi.clearAllMocks();
     readFile.mockResolvedValue(
       JSON.stringify({
-        apps: {
-          tienda: { compose: { files: ['docker-compose.dev.yml'] } },
-          backoffice: { compose: { files: ['docker-compose.dev.yml'] } },
-        },
+        compose: { file: 'docker-compose.dev.yml' },
+        apps: [{ run: 'npm run dev', url: 'http://localhost:3000' }],
       }),
     );
     exec.mockImplementation(async (file: string, args: string[]) => ({

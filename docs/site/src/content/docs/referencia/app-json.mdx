@@ -139,3 +139,15 @@ Va en la raíz del manifiesto, junto a `apps`:
 - **Cómo corre:** como un usuario de agente, sin nada del entorno de ronin. Al terminar, la carpeta queda de solo lectura para las corridas del repositorio: ninguna puede cambiarla para las siguientes.
 - **Si falla,** la corrida sigue, y el agente sabe que falló y por qué, para que no intente armar el entorno por su cuenta. ronin vuelve a intentarlo después de una hora, o antes si cambia lo que declara `rerunOn`.
 - **Un repositorio sin aplicaciones** puede tener solo `agent`, sin `apps`.
+
+## Probarlo
+
+En el runner, sin un pull request:
+
+```bash
+pnpm app up    --repo acme/tienda --app Dashboard   # las deja arriba y dice dónde
+pnpm app smoke --repo acme/tienda --app Dashboard   # saca capturas de su página
+pnpm app down  --repo acme/tienda --app Dashboard
+```
+
+`smoke` deja las capturas, en desktop y mobile, en `logs/app-smoke/`. `--ref` levanta otra rama. Los navegadores se instalan una vez con `pnpm browsers:install`.

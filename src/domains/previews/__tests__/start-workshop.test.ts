@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // ronin's PRs, and a compose up of minutes used to run with nothing to keep
 // it (a branch of a person's, the app's files gone halfway).
 const calls: string[] = [];
-let manifestText = '{}';
 const appUp = vi.fn();
 // The group each agent of the preview ran in.
 const groups: string[] = [];
@@ -40,6 +39,7 @@ vi.mock('@domains/runtime/manifest.js', () => ({
   parseAppManifest: () => ({ apps: { dashboard: { path: 'apps/dashboard' } } }),
   publicUrl: () => 'http://preview.localhost:20000',
 }));
+vi.mock('@domains/runtime/box/definition.js', () => ({ mainApp: () => 'dashboard', SHARED_DATA: 'datos-base' }));
 vi.mock('../preview/check.js', () => ({ checkPreview: vi.fn() }));
 vi.mock('../preview/checkout.js', () => ({ previewCheckout: async () => ({ dir: '/w/workshop-fix-x', sha: 'aaaaaaa', moved: false }) }));
 const seedOnlyData = vi.fn();
@@ -53,42 +53,18 @@ vi.mock('../preview/room.js', () => ({
   },
 }));
 vi.mock('../preview/manifest.js', () => ({
-  NoManifestError: class extends Error {},
-  previewManifest: async () => manifestText,
+  previewManifest: async () => '{}',
   prFiles: async () => [],
   previewPorts: () => [3000],
-  resolvePreviewArgs: () => ({ appName: 'dashboard', implicit: false }),
-  undeclaredAppFolders: async () => [],
+  resolvePreviewArgs: () => ({ appName: 'dashboard' }),
 }));
-// The repair loop has tests of its own (repair.test.ts): here, one try, after asking the agent when a test says so.
-let repairs = false;
-// What the agent does with its run: here, try a manifest when a test says so.
-const agent = vi.fn();
-vi.mock('../preview/repair.js', () => ({
-  AppUpFailure: class extends Error {},
-  agentForManifest: () => agent,
-  failureLogs: async () => '',
-  upWithRepair: async ({
-    manifest,
-    up,
-    ask,
-  }: {
-    manifest: string;
-    up: (m: string) => Promise<unknown>;
-    ask: (request: unknown, tryUp: unknown) => Promise<unknown>;
-  }) => {
-    if (repairs) await ask({}, up);
-
-    return { value: await up(manifest), manifest };
-  },
-}));
+vi.mock('../preview/attempt.js', () => ({ AppUpFailure: class extends Error {}, failureLogs: async () => '' }));
 vi.mock('../preview/publish.js', () => ({
   previewHost: async () => ({ publicHost: 'preview.localhost', publicScheme: 'http' }),
   servePort: vi.fn(),
   unservePort: vi.fn(),
 }));
 vi.mock('@domains/runtime/preview-vars.js', () => ({ dropPreviewVars: vi.fn(), readPreviewVars: async () => ({ vars: {}, version: '' }) }));
-vi.mock('../preview/replies.js', () => ({ untouchedAppNote: () => '' }));
 vi.mock('../preview/state.js', () => ({
   deletePreview: vi.fn(),
   markPrepared: vi.fn(),
@@ -113,18 +89,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   config.previewPrepareData = false;
   groups.length = 0;
-  repairs = false;
-  manifestText = '{}';
 });
 
-describe('the check of a preview whose app file a person wrote (#1586)', () => {
-  const WRITTEN = JSON.stringify({ apps: [{ run: 'pnpm dev', url: 'http://localhost:3000' }] });
-  const problem = { lines: ['Falló `/api/pedidos`.'], repairable: true, evidence: '' };
+describe('the check of a preview (#1586)', () => {
+  const problems = ['Falló `/api/pedidos`.'];
 
   beforeEach(() => {
-    manifestText = WRITTEN;
     appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000' });
-    vi.mocked(checkPreview).mockResolvedValue(problem);
+    vi.mocked(checkPreview).mockResolvedValue(problems);
   });
 
   it('is after the URL, and what it finds stays in the preview', async () => {
@@ -136,7 +108,7 @@ describe('the check of a preview whose app file a person wrote (#1586)', () => {
     // Assert
     expect(before).toBe(0);
     expect(result.url).toBe('http://preview.localhost:20000');
-    expect(check).toEqual({ problems: problem.lines, sha: 'aaaaaaa' });
+    expect(check).toEqual({ problems, sha: 'aaaaaaa' });
     expect(patchPreview).toHaveBeenCalledWith(7, { check });
     expect(recordTimings).toHaveBeenCalledWith(7, { checkMs: expect.any(Number) });
   });
@@ -158,7 +130,7 @@ describe('the check of a preview whose app file a person wrote (#1586)', () => {
     const result = await withData(await startPreview(7, pr));
 
     // Assert
-    expect(result.check).toEqual({ problems: problem.lines, sha: 'aaaaaaa' });
+    expect(result.check).toEqual({ problems, sha: 'aaaaaaa' });
     expect(result).not.toHaveProperty('pendingCheck');
   });
 });
@@ -168,7 +140,7 @@ describe('startPreview and its workshop', () => {
     appUp.mockImplementation(async () => {
       calls.push('up');
 
-      return { app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000' };
+      return { app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000' };
     });
 
     await startPreview(7, pr);
@@ -181,11 +153,17 @@ describe('startPreview and its workshop', () => {
       { step: 'compose', ms: 165_000, outcome: 'ran' },
       { step: 'baseUrl', ms: 3_000, outcome: 'ran' },
     ];
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', steps });
+    appUp.mockResolvedValue({ app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', steps });
 
     await startPreview(7, pr);
 
-    expect(writePreview.mock.calls.at(-1)?.[0].timings).toEqual({ kind: 'start', at: expect.any(String), steps, urlMs: expect.any(Number) });
+    expect(writePreview.mock.calls.at(-1)?.[0].timings).toEqual({
+      kind: 'start',
+      at: expect.any(String),
+      steps,
+
+      urlMs: expect.any(Number),
+    });
     expect(recordTimings).toHaveBeenCalledWith(7, {}, true);
   });
 
@@ -205,7 +183,7 @@ describe('startPreview when the base seed is enough', () => {
     config.previewPrepareData = true;
     const seeded = { preparado: [], noPreparado: [], seedOnly: true };
     seedOnlyData.mockReturnValue(seeded);
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
+    appUp.mockResolvedValue({ app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
 
     // Act
     const result = await startPreview(7, { ...(pr as object), body: '' } as never);
@@ -221,7 +199,7 @@ describe('startPreview when the base seed is enough', () => {
     // Arrange
     config.previewPrepareData = true;
     seedOnlyData.mockReturnValue(null);
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
+    appUp.mockResolvedValue({ app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
 
     // Act
     const result = await startPreview(7, { ...(pr as object), body: '' } as never);
@@ -233,18 +211,16 @@ describe('startPreview when the base seed is enough', () => {
   });
 });
 
-describe('the agents of a preview', () => {
-  it('are one run: the one that fixes how it comes up, and the ones of its data', async () => {
+describe('the agent of a preview', () => {
+  it('runs in the group of the preview', async () => {
     config.previewPrepareData = true;
-    repairs = true;
     seedOnlyData.mockReturnValue(null);
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
+    appUp.mockResolvedValue({ app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
 
     const result = await startPreview(7, { ...(pr as object), body: '' } as never);
     await result.pendingData!();
 
-    expect(groups).toHaveLength(2);
-    expect(groups[0]).toBe(groups[1]);
+    expect(groups).toEqual([expect.stringMatching(/^preview:7:/)]);
   });
 });
 
@@ -254,7 +230,6 @@ describe('the data, with the app still coming up (#1586)', () => {
 
   beforeEach(() => {
     config.previewPrepareData = true;
-    repairs = false;
     seedOnlyData.mockReturnValue(null);
     prepareData.mockReset();
     prepareData.mockResolvedValue({ preparado: ['Un pedido vencido'], noPreparado: [] });
@@ -279,7 +254,7 @@ describe('the data, with the app still coming up (#1586)', () => {
     expect(data).toEqual({ preparado: ['Un pedido vencido'], noPreparado: [] });
   });
 
-  it('goes with the try that did not come up', async () => {
+  it('goes with the app that did not come up', async () => {
     // Arrange
     appUp.mockImplementation(async (_dir: string, _app: string, options: { onData: (at: object) => void }) => {
       options.onData(home);
@@ -297,7 +272,7 @@ describe('the data, with the app still coming up (#1586)', () => {
   });
 });
 
-describe('each try at bringing the app up', () => {
+describe('bringing the app up', () => {
   const told = () => {
     const seen: string[] = [];
     const stages = {
@@ -310,24 +285,19 @@ describe('each try at bringing the app up', () => {
 
   it('is told as it starts and once the app is up', async () => {
     const { seen, stages } = told();
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
+    appUp.mockResolvedValue({ app: {}, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
 
     await startPreview(7, pr as never, undefined, { stages });
 
     expect(seen).toEqual(['Levantando la aplicación con el código de `aaaaaaa`.', 'ok']);
   });
 
-  it("leaves out the agent's own tries, which are in its transcript", async () => {
-    const { seen, stages } = told();
-    repairs = true;
-    agent.mockImplementationOnce(async (_request: unknown, tryUp: (manifest: string) => Promise<unknown>) => tryUp('{}'));
-    appUp.mockClear();
-    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' });
+  it('is tried once', async () => {
+    appUp.mockRejectedValue(new Error('no arrancó'));
 
-    await startPreview(7, pr as never, undefined, { stages });
+    await expect(startPreview(7, pr as never)).rejects.toThrow('no arrancó');
 
-    expect(appUp).toHaveBeenCalledTimes(2);
-    expect(seen).toEqual([expect.stringContaining('Levantando la aplicación'), 'ok']);
+    expect(appUp).toHaveBeenCalledTimes(1);
   });
 
   it('says why it did not come up', async () => {

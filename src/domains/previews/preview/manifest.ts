@@ -1,76 +1,38 @@
 import { fetchBase } from './fetch-base.js';
-import { join, normalize } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { APP_MANIFEST_FILE, composeEnvTemplates, publicizeTemplate, publicPortsIn, storedManifest } from '@domains/runtime/manifest.js';
+import { bringsApps } from '@ui/app-file/read.js';
+import { APP_MANIFEST_FILE, NO_MANIFEST, OLD_MANIFEST, storedManifest } from '@domains/runtime/manifest.js';
 import { isOldFormat } from '@ui/app-file/read.js';
-import { adoptRepoManifest } from '@domains/runtime/manifest-store.js';
-import type { AppSession, AppStep } from '@domains/runtime/types.js';
-
-// Read the way appUp renders them: a `start` step's env goes through
-// publicizeTemplate.
-function stepTemplates(step: AppStep): string[] {
-  if ('run' in step) return [step.run, ...Object.values(step.env ?? {})];
-  if ('start' in step) return [step.start, ...Object.values(step.env ?? {}).map(publicizeTemplate)];
-  if ('wait' in step) return [step.wait];
-  return [];
-}
+import type { AppSession } from '@domains/runtime/types.js';
 
 // What has to be on the tailnet for the app to work from another machine:
-// the page itself (baseUrl's port) first, then every port the app hands to
-// the browser — a loopback URL in a `start` step's env (the API an SPA
-// calls) or in `compose.env`, or anything the manifest marks `{{public.…}}` explicitly.
+// the page itself first, then the other apps of the file.
 export function previewPorts(session: Pick<AppSession, 'app' | 'ctx' | 'baseUrl'>): number[] {
-  const basePort = Number(new URL(session.baseUrl).port);
-  if (session.app.box) return [...new Set([basePort, ...session.app.box.ports.map((port) => session.ctx.port[port]!)])];
-
-  if (!basePort) throw new Error(`el baseUrl de la aplicación (${session.baseUrl}) no tiene un puerto explícito`);
-  const templates = [...session.app.steps.flatMap(stepTemplates), ...Object.values(composeEnvTemplates(session.app)).flatMap(Object.values)];
-  const declared = templates.flatMap((t) => publicPortsIn(t, session.ctx));
-  return [...new Set([basePort, ...declared])];
+  return [...new Set([Number(new URL(session.baseUrl).port), ...session.app.box.ports.map((port) => session.ctx.port[port]!)])];
 }
 
-// Which manifest brings the preview up. The repo's, once it's an app file
-// (#1586). One of the format before it only counts while ronin keeps none:
-// ronin's (#925) wins whole, for every branch. The repo's
-// ronin.app.json is where it starts from: the PR's own when the PR changes
-// it, and otherwise its base's. A PR branched before a fix to the manifest
-// (Contoso/contoso#367, from before ALLOWED_DEV_ORIGINS) would otherwise
-// bring the app up broken, and ronin never brings its own PRs up to date
-// with their base.
+// Which manifest brings the preview up: the repo's (#1586), the PR's own when
+// the PR changes it and otherwise its base's, or the one written in Ajustes.
+// One of the format before never counts, nor one without apps.
 export function chooseManifest(
   changedByPr: boolean,
   base: string | null,
   head: string | null,
   stored: string | null = null,
 ): { raw: string; from: 'pr' | 'base' | 'ronin' } | null {
-  const written = (raw: string | null): raw is string => raw !== null && !isOldFormat(raw);
+  const written = (raw: string | null): raw is string => raw !== null && bringsApps(raw);
   if (changedByPr && written(head)) return { raw: head, from: 'pr' };
   if (written(base)) return { raw: base, from: 'base' };
-  if (stored !== null) return { raw: stored, from: 'ronin' };
-  if (changedByPr && head !== null) return { raw: head, from: 'pr' };
-  if (base !== null) return { raw: base, from: 'base' };
+  if (written(stored)) return { raw: stored, from: 'ronin' };
 
-  return head !== null ? { raw: head, from: 'pr' } : null;
-}
-
-// Neither ronin nor the repo has a manifest: ronin's agent writes the first
-// one (repair.ts).
-export class NoManifestError extends Error {
-  constructor(base: string) {
-    super(
-      `ronin no guarda un manifiesto de aplicaciones para este repositorio, y ni este pull request ni \`${base}\` tienen un ${APP_MANIFEST_FILE}: no sé cómo levantar la aplicación`,
-    );
-    this.name = 'NoManifestError';
-  }
+  return written(head) ? { raw: head, from: 'pr' } : null;
 }
 
 // From the shared repo, by commit, like every git ronin runs about the PR:
-// never from the checkout, which the agent can write (#257). The base's,
-// read while ronin keeps none, is taken in as ronin's: from then on it's
-// ronin's to keep. A PR's own isn't, until it's merged.
+// never from the checkout, which the agent can write (#257).
 export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'>): Promise<string> {
   const repo = activeRepo().productRepoPath;
   await fetchBase(pr.base);
@@ -94,15 +56,9 @@ export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'
   const base = await show(baseRef);
   const head = await show(pr.headSha);
   const chosen = chooseManifest(changedByPr, base, head, stored);
-  if (!chosen) throw new NoManifestError(pr.base);
+  if (!chosen) throw new Error([base, head, stored].some((raw) => raw !== null && isOldFormat(raw)) ? OLD_MANIFEST : NO_MANIFEST);
 
   log.info(`preview: ${APP_MANIFEST_FILE} ${{ pr: 'del pull request', base: `de ${pr.base}`, ronin: 'guardado en Ajustes' }[chosen.from]}`);
-  if (chosen.from === 'base' && isOldFormat(chosen.raw)) {
-    await adoptRepoManifest(activeRepo().productRepo, chosen.raw, baseRef).catch((error) =>
-      log.error(`preview: no se pudo guardar en ronin el ${APP_MANIFEST_FILE} de ${pr.base}`, error),
-    );
-  }
-
   return chosen.raw;
 }
 
@@ -127,71 +83,16 @@ export async function prFiles(pr: Pick<PreviewChange, 'base' | 'headSha'>): Prom
 }
 
 // `/preview backoffice un cliente con 40 catálogos`, `/preview un cliente
-// con 40 catálogos` and `/preview` all work: the first word is the app only
-// when the manifest has an app by that name; otherwise it's the manifest's
-// only app, or the only one the PR touches (`touched`), and everything is the
-// instruction for the data.
-//
-// `undeclared`: folders next to the manifest's apps that it doesn't declare
-// (apps/backoffice beside apps/webapp). Text that names one is asking for an
-// app ronin can't bring up, so it stops instead of bringing up another one.
-// Naming a declared app first still goes through, for when the word was
-// about the data. `implicit`: the manifest's only app, picked without the PR
-// or the text saying so.
-export function resolvePreviewArgs(
-  args: string | undefined,
-  appNames: string[],
-  touched: string[] = [],
-  undeclared: string[] = [],
-  // Every app comes up, and this is the page that opens unless one is named.
-  main?: string,
-): { appName: string; instruction?: string; implicit?: true } {
+// con 40 catálogos` and `/preview` all work: every app comes up, and the
+// first words name the page that opens only when the manifest has an app by
+// that name. Otherwise it's `main`, and everything is the instruction for
+// the data.
+export function resolvePreviewArgs(args: string | undefined, appNames: string[], main: string): { appName: string; instruction?: string } {
   const text = (args ?? '').trim();
   // A name may have spaces: the longest that starts the text.
   const starts = (name: string) => `${text} `.toLowerCase().startsWith(`${name.toLowerCase()} `);
   const named = [...appNames].sort((a, b) => b.length - a.length).find(starts);
-  if (named) {
-    const instruction = text.slice(named.length).trim();
-    return instruction ? { appName: named, instruction } : { appName: named };
-  }
+  const instruction = named ? text.slice(named.length).trim() : text;
 
-  if (main) return text ? { appName: main, instruction: text } : { appName: main };
-
-  const words = new Set(text.toLowerCase().split(/[^\p{L}\p{N}_-]+/u));
-  const missing = undeclared.find((folder) => words.has(folder.toLowerCase()));
-  if (missing) {
-    throw new Error(
-      `el ${APP_MANIFEST_FILE} no declara la aplicación «${missing}» (solo ${appNames.join(', ')}), así que no se puede levantar: hay que agregarla al manifiesto. Si «${missing}» era parte de lo que hay que preparar, pide \`/preview ${appNames[0]} <qué preparar>\``,
-    );
-  }
-
-  const only = appNames.length === 1 ? appNames[0] : touched.length === 1 ? touched[0] : null;
-  if (!only) {
-    const which = touched.length > 1 ? `y este pull request toca ${touched.join(' y ')}` : 'y este pull request no toca la carpeta de ninguna';
-    throw new Error(`hay varias aplicaciones en ${APP_MANIFEST_FILE} (${appNames.join(', ')}) ${which}: pide \`/preview <app>\``);
-  }
-
-  const implicit = appNames.length === 1 && !touched.includes(only) ? { implicit: true as const } : {};
-  return text ? { appName: only, instruction: text, ...implicit } : { appName: only, ...implicit };
-}
-
-// The folders next to the manifest's apps (the other entries of apps/, when
-// the manifest declares apps/webapp) that no app of the manifest lives in.
-export async function undeclaredAppFolders(dir: string, apps: Record<string, { path: string }>): Promise<string[]> {
-  const folders = Object.values(apps).map((app) =>
-    normalize(app.path)
-      .replace(/^\.\/?/, '')
-      .replace(/\/+$/, ''),
-  );
-  const declared = new Set([...folders.map((folder) => folder.split('/').pop() ?? ''), ...Object.keys(apps)].map((name) => name.toLowerCase()));
-  const parents = [...new Set(folders.filter((folder) => folder.includes('/')).map((folder) => folder.slice(0, folder.lastIndexOf('/'))))];
-  const found: string[] = [];
-  for (const parent of parents) {
-    const entries = await host()
-      .fs.readdir(join(dir, parent), { withFileTypes: true })
-      .catch(() => []);
-    for (const entry of entries) if (entry.isDirectory() && !declared.has(entry.name.toLowerCase())) found.push(entry.name);
-  }
-
-  return found;
+  return { appName: named ?? main, ...(instruction ? { instruction } : {}) };
 }

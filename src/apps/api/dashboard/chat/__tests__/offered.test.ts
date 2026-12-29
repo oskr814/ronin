@@ -9,7 +9,7 @@ import type { Conversation } from '@domains/chat/types.js';
 const REPO = 'northwind/shoppingcart';
 
 // The preview of PR 51, as its page and its issue's show it.
-const page = vi.hoisted(() => ({ detail: {} as { preview?: { prNumber: number; paused?: boolean; users: [] }; pr?: { state: string } } }));
+const page = vi.hoisted(() => ({ detail: {} as { preview?: { prNumber: number; paused?: boolean }; pr?: { state: string } } }));
 
 // Whether the item's work goes by a plan (#1241).
 const plan = vi.hoisted(() => ({ there: false }));
@@ -52,7 +52,7 @@ describe("the data of the item's preview", () => {
 
   it('is offered while it is up, on its PR, from the issue and from the PR', async () => {
     // Arrange
-    page.detail = { preview: { prNumber: 51, users: [] } };
+    page.detail = { preview: { prNumber: 51 } };
 
     // Act
     const both = await Promise.all([12, 51].map((n) => offeredFor(who, conversation([`${REPO}#${n}`]))));
@@ -67,9 +67,9 @@ describe("the data of the item's preview", () => {
 
     // Act
     const none = await names(who);
-    page.detail = { preview: { prNumber: 51, paused: true, users: [] } };
+    page.detail = { preview: { prNumber: 51, paused: true } };
     const paused = await names(who);
-    page.detail = { preview: { prNumber: 51, users: [] } };
+    page.detail = { preview: { prNumber: 51 } };
     const reader = await names({ login: 'ana-dev', access: READER });
 
     // Assert

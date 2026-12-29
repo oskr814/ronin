@@ -36,13 +36,6 @@ export function Problems({
             Se comprobó en <code>{check.sha.slice(0, 7)}</code>, no en los commits que siguieron.
           </p>
         )}
-        {check?.diagnosis && <p className="m">No es por cómo se levanta: {check.diagnosis}</p>}
-        {check?.tried?.length ? (
-          <>
-            <p className="m">Se intentó ajustar cómo levantarla, sin éxito:</p>
-            {list(check.tried)}
-          </>
-        ) : null}
         {children}
       </div>
     </section>

@@ -90,13 +90,10 @@ export async function previewStack(dir: string, prNumber: number, onWrite?: (ent
   };
 }
 
-export function describeServices(ctx: TemplateContext): string {
-  const compose = Object.entries(ctx.ports).flatMap(([service, byTarget]) =>
-    Object.entries(byTarget).map(([target, port]) => `- ${service}:${target} → http://127.0.0.1:${port}`),
-  );
-  const named = Object.entries(ctx.port).map(([name, port]) => `- ${name} → http://127.0.0.1:${port}`);
-  return [...compose, ...named].join('\n');
-}
+export const describeServices = (ctx: TemplateContext): string =>
+  Object.entries(ctx.port)
+    .map(([name, port]) => `- ${name} → http://127.0.0.1:${port}`)
+    .join('\n');
 
 // The cheat sheet ronin appends to its own PRs says nothing about the data.
 export const ownBody = (body: string) => body.split(HELP_FOOTER_MARKER)[0];
@@ -366,7 +363,6 @@ async function exploredData(opts: PrepareOptions, scriptFailure: string | undefi
           baseUrl: session.baseUrl,
           services: describeServices(session.ctx),
           app: await previewStack(dir, prNumber),
-          users: session.app.users,
         }),
       }),
     );
