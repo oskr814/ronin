@@ -108,6 +108,14 @@ describe('Reviews', () => {
     expect(shell.openItem).toHaveBeenCalledWith(`${REPO}#6`);
   });
 
+  it('says the team is up to date when nothing waits for its people', () => {
+    const { busiest: _busiest, ...repo } = REVIEWS.repos[0]!;
+
+    const { container } = show({ ...REVIEWS, repos: [{ ...repo, team: true }], overloaded: undefined });
+
+    expect(container.querySelector('.rr-row:not(.rr-head) .rr-most')?.textContent).toBe('Equipo al día');
+  });
+
   it('tells the person when the longest queue is theirs', () => {
     show(REVIEWS, 'luis');
 

@@ -21,7 +21,7 @@ function restText(repos: RepoReviews[]): string {
 }
 
 // Every open one of each repo, by how long it has been, how many nobody was
-// asked to review, and who has the most waiting. The bars share a scale: the repo with the most fills it.
+// asked to review, and who has the most waiting (of its team, if it has one). The bars share a scale: the repo with the most fills it.
 export function ReposCard({ reviews }: { reviews: Reviews }) {
   const shell = useShell();
   const { me } = useSession();
@@ -97,6 +97,8 @@ function RepoRow({ r, most, busy }: { r: RepoReviews; most: number; busy: string
             <Avatar login={r.busiest.name} />
             {r.busiest.name} <b className={r.busiest.name === busy ? 'busy' : ''}>{r.busiest.count}</b>
           </>
+        ) : r.team ? (
+          'Equipo al día'
         ) : (
           'Sin pendientes'
         )}
