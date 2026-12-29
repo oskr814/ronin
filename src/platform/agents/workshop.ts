@@ -260,13 +260,16 @@ export interface Reading {
 
 // The PR's clone, brought to the branch on origin if nobody is working in
 // it (`fresh`), as it is if a run is; made, once the run that makes it is done.
-export async function workshopClone(branch: string, purpose: string): Promise<{ dir: string; user: AgentLease; fresh: boolean }> {
+export async function workshopClone(branch: string, purpose: string): Promise<{ dir: string; user: AgentLease; fresh: boolean; fetched: boolean }> {
   const dir = workshopDirFor(branch);
   let user: AgentLease | null = null;
+  // Whether origin was just asked for all it has.
+  let fetched = false;
   // Used from now, before the lock goes: the sweep would take a clone just
   // made, whose state says nothing or an old date, from who asked for it.
   const make = async () => {
     user = await ready(dir, branch, { kind: 'pr-branch' }, purpose);
+    fetched = true;
     await writeState(dir, { ...(await readState(dir)), branch, at: new Date().toISOString() });
   };
   const fresh = await withResourceLock(lockOf(dir), 'skip', make);
@@ -276,7 +279,7 @@ export async function workshopClone(branch: string, purpose: string): Promise<{ 
   // With pending changes (part 6) it stayed where they are, as when a run works in it.
   const changes = Boolean((await readState(dir))?.changes);
 
-  return { dir, user: user!, fresh: fresh && Boolean(user) && !changes };
+  return { dir, user: user!, fresh: fresh && Boolean(user) && !changes, fetched };
 }
 
 // The workshop's pending changes (part 6): who asked for them and the

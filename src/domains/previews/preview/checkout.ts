@@ -3,6 +3,7 @@ import { asAgent } from '@platform/agents/agent-user.js';
 import { workshopClone } from '@platform/agents/workshop.js';
 import { fetchPrHead } from '@platform/git/worktree.js';
 import { host } from '@platform/host/host.js';
+import { noteFetched } from './fetch-base.js';
 
 // A preview runs from its PR's workshop (#898, part 4): the clone ronin
 // develops the PR in, its dependencies already installed, brought to the
@@ -12,7 +13,9 @@ import { host } from '@platform/host/host.js';
 export async function previewCheckout(prNumber: number, pr: Pick<PreviewChange, 'branch' | 'headSha'>): Promise<{ dir: string; sha: string; moved: boolean }> {
   // The shared repo has the PR's head, for the manifest and the diffs.
   await fetchPrHead(prNumber, pr.headSha);
-  const { dir, user, fresh } = await workshopClone(pr.branch, `preview #${prNumber}`);
+  const { dir, user, fresh, fetched } = await workshopClone(pr.branch, `preview #${prNumber}`);
+  if (fetched) noteFetched();
+
   const { stdout } = await host().exec('git', ['rev-parse', 'HEAD'], asAgent(user, { cwd: dir }));
 
   return { dir, sha: stdout.trim(), moved: fresh };

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // ronin's PRs, and a compose up of minutes used to run with nothing to keep
 // it (a branch of a person's, the app's files gone halfway).
 const calls: string[] = [];
+let manifestText = '{}';
 const appUp = vi.fn();
 // The group each agent of the preview ran in.
 const groups: string[] = [];
@@ -53,7 +54,7 @@ vi.mock('../preview/room.js', () => ({
 }));
 vi.mock('../preview/manifest.js', () => ({
   NoManifestError: class extends Error {},
-  previewManifest: async () => '{}',
+  previewManifest: async () => manifestText,
   prFiles: async () => [],
   previewPorts: () => [3000],
   resolvePreviewArgs: () => ({ appName: 'dashboard', implicit: false }),
@@ -100,8 +101,9 @@ vi.mock('../preview/state.js', () => ({
   writePreview,
 }));
 
-const { startPreview } = await import('../preview/start.js');
-const { recordTimings } = await import('../preview/state.js');
+const { startPreview, withData } = await import('../preview/start.js');
+const { patchPreview, recordTimings } = await import('../preview/state.js');
+const { checkPreview } = await import('../preview/check.js');
 
 const pr = { branch: 'fix/x', headSha: 'aaaaaaa', base: 'main' } as never;
 
@@ -112,6 +114,53 @@ beforeEach(() => {
   config.previewPrepareData = false;
   groups.length = 0;
   repairs = false;
+  manifestText = '{}';
+});
+
+describe('the check of a preview whose app file a person wrote (#1586)', () => {
+  const WRITTEN = JSON.stringify({ apps: [{ run: 'pnpm dev', url: 'http://localhost:3000' }] });
+  const problem = { lines: ['Falló `/api/pedidos`.'], repairable: true, evidence: '' };
+
+  beforeEach(() => {
+    manifestText = WRITTEN;
+    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000' });
+    vi.mocked(checkPreview).mockResolvedValue(problem);
+  });
+
+  it('is after the URL, and what it finds stays in the preview', async () => {
+    // Act
+    const result = await startPreview(7, pr);
+    const before = vi.mocked(checkPreview).mock.calls.length;
+    const check = await result.pendingCheck!();
+
+    // Assert
+    expect(before).toBe(0);
+    expect(result.url).toBe('http://preview.localhost:20000');
+    expect(check).toEqual({ problems: problem.lines, sha: 'aaaaaaa' });
+    expect(patchPreview).toHaveBeenCalledWith(7, { check });
+    expect(recordTimings).toHaveBeenCalledWith(7, { checkMs: expect.any(Number) });
+  });
+
+  it('says nothing when all is well', async () => {
+    // Arrange
+    vi.mocked(checkPreview).mockResolvedValue(null);
+
+    // Act
+    const check = await (await startPreview(7, pr)).pendingCheck!();
+
+    // Assert
+    expect(check).toBeUndefined();
+    expect(patchPreview).not.toHaveBeenCalled();
+  });
+
+  it('comes with the result of one that hands all over at once', async () => {
+    // Act
+    const result = await withData(await startPreview(7, pr));
+
+    // Assert
+    expect(result.check).toEqual({ problems: problem.lines, sha: 'aaaaaaa' });
+    expect(result).not.toHaveProperty('pendingCheck');
+  });
 });
 
 describe('startPreview and its workshop', () => {

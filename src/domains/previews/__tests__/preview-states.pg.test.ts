@@ -14,7 +14,7 @@ vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }
 vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'ronin-agent', mode: 'personal' } }));
 
 const { listPreviewStates, publishedPreviewPorts, readPreviewOf } = await import('../preview.js');
-const { writePreview } = await import('../preview/state.js');
+const { patchPreview, recordTimings, writePreview } = await import('../preview/state.js');
 const { inTheWay, previewsUp } = await import('../preview/limits.js');
 
 const preview = (pr: number, state: Record<string, unknown>) =>
@@ -59,6 +59,27 @@ describe.skipIf(!TEST_DATABASE_URL)('the previews in pr_previews', () => {
     expect(up).toMatchObject({ status: 'up', dir: '/w/workshop-410', users: [{ username: 'admin@ejemplo.test' }], data: { preparado: ['Un pedido vencido'] } });
     expect(none).toBeNull();
     expect(elsewhere).toBeNull();
+  });
+
+  it('keeps all of what is written at the same time: its check, its data and their times (#1586)', async () => {
+    // Arrange
+    await preview(413, { status: 'paused', timings: { kind: 'start', at: '2026-12-01T10:00:00Z', steps: [], urlMs: 8_000 } });
+
+    // Act
+    await Promise.all([
+      patchPreview(413, { check: { problems: ['Falló `/api`.'] } }),
+      recordTimings(413, { checkMs: 900 }),
+      patchPreview(413, { data: { preparado: ['Un cupón'], noPreparado: [] } }),
+      recordTimings(413, { dataMs: 12_000 }),
+    ]);
+
+    // Assert
+    expect(await readPreviewOf(413)).toMatchObject({
+      check: { problems: ['Falló `/api`.'] },
+      data: { preparado: ['Un cupón'] },
+      timings: { urlMs: 8_000, checkMs: 900, dataMs: 12_000 },
+    });
+    await db!.deleteFrom('pr_previews').where('pr', '=', 413).execute();
   });
 
   it('opens the ports of the previews up only, never a paused one', async () => {

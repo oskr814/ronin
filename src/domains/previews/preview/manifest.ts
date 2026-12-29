@@ -1,3 +1,4 @@
+import { fetchBase } from './fetch-base.js';
 import { join, normalize } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { PreviewChange } from './change.js';
@@ -72,7 +73,7 @@ export class NoManifestError extends Error {
 // ronin's to keep. A PR's own isn't, until it's merged.
 export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'>): Promise<string> {
   const repo = activeRepo().productRepoPath;
-  await host().exec('git', ['fetch', 'origin', pr.base], { cwd: repo });
+  await fetchBase(pr.base);
   const stored = storedManifest(activeRepo())?.raw ?? null;
   const baseRef = `origin/${pr.base}`;
   const mergeBase = (await host().exec('git', ['merge-base', baseRef, pr.headSha], { cwd: repo })).stdout.trim();

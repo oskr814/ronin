@@ -48,8 +48,8 @@ export function timingRows(t: Timings): TimingRow[] {
     return { key: `step-${i}`, label, ms: s.ms, state: s.outcome === 'failed' ? 'crit' : 'ok', ...(s.outcome === 'failed' ? { note: 'falló' } : {}) };
   });
   const phases: Array<[keyof Timings, string, string?]> = [
-    ['checkMs', 'Comprobación'],
     ['urlMs', 'URL lista', FROM_START],
+    ['checkMs', 'Comprobación'],
     ['dataScriptMs', 'Datos guardados'],
     ['dataAgentMs', 'Preparación de los datos'],
     ['firstDataMs', 'Primer dato', FROM_START],

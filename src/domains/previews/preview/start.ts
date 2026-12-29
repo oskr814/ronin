@@ -5,7 +5,7 @@ import { config } from '@platform/config/config.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { appDown, appPause, appStateDir, appUp, checkoutAgent, dataName, removeAppCheckout } from '@domains/runtime/app.js';
+import { appDown, appPause, appStateDir, appUp, checkoutAgent, dataName, removeAppCheckout, type AppVars } from '@domains/runtime/app.js';
 import { appsTouched, parseAppManifest, publicUrl } from '@domains/runtime/manifest.js';
 import { mainApp } from '@domains/runtime/box/definition.js';
 import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
@@ -210,6 +210,9 @@ export async function startPreview(
   // alone while it builds, which takes minutes, not only once it's up. A PR
   // whose branch isn't ronin's has no open head in the sweep to keep it.
   await markWorkshopApp(dir, true);
+  // A person's app file: what the check finds is told, not fixed, so it's
+  // looked at with the URL already handed over (#1586).
+  const written = initial !== null && !isOldFormat(initial);
   const askForManifest = agentForManifest({ prNumber, dir, branch: pr.branch, confined: Boolean(as) });
   let up: Awaited<ReturnType<typeof bringUp>>;
   let manifest: string;
@@ -228,10 +231,8 @@ export async function startPreview(
       prNumber,
       manifest: initial,
       ...(missing ? { missing } : {}),
-      // A person's: what it says is theirs to change.
-      ...(initial !== null && !isOldFormat(initial) ? { written: true } : {}),
+      ...(written ? { written: true } : { check: checkTold }),
       up: bringUpTold,
-      check: checkTold,
       // The agent's own tries are in its transcript, not told apart.
       ask: async (request, tryUp) => {
         asking = true;
@@ -305,6 +306,7 @@ export async function startPreview(
       ...(seeded ? { data: seeded } : {}),
       ...(learned ? { learned } : {}),
       ...(problem ? { check: problem } : {}),
+      ...(written ? { pendingCheck: () => checkLater(prNumber, { session, url, vars, sha }) } : {}),
     };
   } catch (error) {
     await early.drop();
@@ -339,13 +341,29 @@ export async function startPreview(
   return { ...result, load, pendingData };
 }
 
-// The result with its data in it, for a caller that hands both over at
+// Whether the preview already handed over works; what's wrong stays in its state.
+async function checkLater(prNumber: number, up: { session: AppSession; url: string; vars: AppVars; sha: string }): Promise<PreviewCheck | undefined> {
+  let checkMs = 0;
+  const found = await measure(
+    () => checkPreview(prNumber, up.session, up.url, up.vars),
+    (ms) => (checkMs = ms),
+  );
+  await recordTimings(prNumber, { checkMs });
+  if (!found) return undefined;
+
+  const check = { problems: found.lines, sha: up.sha };
+  await patchPreview(prNumber, { check });
+
+  return check;
+}
+
+// The result with its data and its check in it, for a caller that hands both over at
 // once (an update that had to rebuild).
 export async function withData(result: PreviewResult): Promise<PreviewResult> {
-  if (!result.pendingData) return result;
+  const { pendingData, pendingCheck, load: _, ...rest } = result;
+  const [data, check] = await Promise.all([pendingData?.(), pendingCheck?.()]);
 
-  const { pendingData, load: _, ...rest } = result;
-  return { ...rest, data: await pendingData() };
+  return { ...rest, ...(data ? { data } : {}), ...(check ? { check } : {}) };
 }
 
 // Stops the PR's preview and keeps its data (#898, part 4): its time ran
