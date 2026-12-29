@@ -1,3 +1,4 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { Glyph } from '@ui/components/Glyph.js';
 import { useEffect, useState } from 'react';
 import { Composer } from '@ui/components/conversation/Composer.js';
@@ -125,14 +126,31 @@ export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, 
         files={picked && <Picked pick={picked} onUnpick={onUnpick} />}
         pills={
           live.edits && (
-            <select className="cv-pill" aria-label="Modo" value={chosen} onChange={(e) => setChosen(e.target.value as Mode)}>
-              <option value="change">Cambiar</option>
-              <option value="ask">Preguntar</option>
-            </select>
+            <span className="lc-mode">
+              <select className="cv-pill" aria-label="Modo" value={chosen} onChange={(e) => setChosen(e.target.value as Mode)}>
+                <option value="change">Cambiar</option>
+                <option value="ask">Preguntar</option>
+              </select>
+              <Chevron />
+            </span>
           )
         }
+        hint={<Model view={view} />}
         actions={<PickButton picking={picking} onPick={onPick} />}
       />
     </div>
+  );
+}
+
+// What answers, as the dashboard's box names it (shell/context/ChatMeta.tsx): it's chosen there.
+function Model({ view }: { view: LiveChatView }) {
+  const { model, effort } = view.session;
+  const name = view.options.models?.find((m) => m.id === model)?.label ?? (model || 'Predeterminado');
+
+  return (
+    <span className="lc-model" title="El modelo con el que responde">
+      {name}
+      {effort && ` ${effort}`}
+    </span>
   );
 }

@@ -119,6 +119,18 @@ describe('the chat of a live preview', () => {
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('a medio escribir');
   });
 
+  it('says which model answers, by its name', async () => {
+    // Arrange
+    const session = { ...chatView().session, model: 'opus-5-6', effort: 'high' };
+    serve(chatView({ session, options: { models: [{ id: 'opus-5-6', label: 'Opus 5.6', efforts: ['high'] }] } as unknown as LiveChatView['options'] }));
+
+    // Act
+    render(<LiveChat />);
+
+    // Assert
+    expect(await screen.findByText('Opus 5.6 high')).toBeTruthy();
+  });
+
   it('left open, shows the panel and not the minimized button while it reads the first time', () => {
     // Arrange
     vi.stubGlobal(

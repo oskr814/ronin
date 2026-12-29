@@ -90,6 +90,12 @@ export function withoutOurCookie(header: string | undefined): string | undefined
 }
 
 // The loader's tag, before </body> (or </html>, or at the end).
+// The chat loads again with each page of the app: from the browser's copy, or
+// it blinks (#1586). What Vite names by its content never changes; the page
+// and the loader are used as they were and asked for again behind.
+const cacheOf = (path: string) =>
+  path.startsWith(`assets${sep}`) ? 'private, max-age=31536000, immutable' : 'private, max-age=60, stale-while-revalidate=86400';
+
 export function injectLoader(html: string): string {
   const tag = `<script src="${PREFIX}loader.js" defer></script>`;
   const at = html.search(/<\/body>/i);
@@ -275,7 +281,10 @@ export function createLiveProxy(opts: LiveProxyOptions): Server {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, { 'Content-Type': MIME[extname(full)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(full)] ?? 'application/octet-stream',
+      'Cache-Control': cacheOf(full.slice(normalize(within).length + 1)),
+    });
     res.end(readFileSync(full));
   }
 
