@@ -447,6 +447,21 @@ export interface LiveRequestsTable {
   ended_at: MaybeStamp;
 }
 
+// The shared copy of an app's base data (0137, #1586).
+export interface BaseDataTable {
+  repo: string;
+  app: string;
+  status: 'building' | 'ready' | 'failed';
+  tried_sha: string | null;
+  error: string | null;
+  steps: ColumnType<unknown, string | undefined, string>;
+  requested_by: string | null;
+  started_at: ColumnType<Date, never, unknown>;
+  finished_at: ColumnType<Date | null, never, unknown>;
+  sha: string | null;
+  copied_at: ColumnType<Date | null, never, unknown>;
+}
+
 // The SQL of the data of a pull request's preview (0136, #1586).
 export interface PreviewDataTable {
   repo: string;
@@ -1501,6 +1516,7 @@ export interface Database {
   follows: FollowsTable;
   egress_hosts: EgressHostsTable;
   preview_data: PreviewDataTable;
+  base_data: BaseDataTable;
   seen_versions: SeenVersionsTable;
   spec_messages: SpecMessagesTable;
   staged_changes: StagedChangesTable;

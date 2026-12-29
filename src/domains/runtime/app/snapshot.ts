@@ -28,6 +28,7 @@ const SERVICE_LABEL = 'ronin.snapshot.service';
 const DESTINATION_LABEL = 'ronin.snapshot.destination';
 const CREATED_LABEL = 'ronin.snapshot.created';
 const COMPLETE_LABEL = 'ronin.snapshot.complete';
+const SHA_LABEL = 'ronin.snapshot.sha';
 
 // The copies kept per repo and app: the newest ones, the rest go.
 export const SNAPSHOTS_KEPT = 2;
@@ -44,11 +45,13 @@ export interface SnapshotVolume {
   service?: string;
   destination?: string;
   created: string;
+  // The commit its data came from, when it's the main branch's (base-copy.ts).
+  sha?: string;
   // The marker that the copy is whole, written last.
   complete: boolean;
 }
 
-interface ServiceContainer {
+export interface ServiceContainer {
   service: string;
   id: string;
   image: string;
@@ -56,11 +59,14 @@ interface ServiceContainer {
   mounts: Array<{ name: string; destination: string }>;
 }
 
-export interface SnapshotRun {
+export interface StackRun {
   appName: string;
   dir: string;
   state: AppState;
   logFile: string;
+}
+
+export interface SnapshotRun extends StackRun {
   // The commit the checkout is at.
   sha: string;
 }
@@ -123,6 +129,7 @@ export async function snapshotVolumes(of?: string): Promise<SnapshotVolume[]> {
       ...(labels[SERVICE_LABEL] ? { service: labels[SERVICE_LABEL] } : {}),
       ...(labels[DESTINATION_LABEL] ? { destination: labels[DESTINATION_LABEL] } : {}),
       created: labels[CREATED_LABEL] ?? '',
+      ...(labels[SHA_LABEL] ? { sha: labels[SHA_LABEL] } : {}),
       complete: labels[COMPLETE_LABEL] === '1',
     };
   });
@@ -179,42 +186,64 @@ async function fillVolumes(containers: ServiceContainer[], copy: SnapshotVolume[
   }
 }
 
-async function seedFiles(sha: string, seedPaths?: string[]): Promise<TreeEntry[]> {
+// The whole copies of a key, the newest first.
+function wholeCopies(volumes: SnapshotVolume[], key: string): SnapshotVolume[][] {
+  const mine = volumes.filter((v) => v.key === key);
+  const whole = mine.filter((v) => v.complete).sort((a, b) => b.created.localeCompare(a.created));
+
+  return whole.map(({ created }) => mine.filter((v) => v.created === created));
+}
+
+export async function seedFiles(sha: string, seedPaths?: string[]): Promise<TreeEntry[]> {
   const { stdout } = await host().exec('git', ['ls-tree', '-r', '--full-tree', sha], { cwd: activeRepo().productRepoPath, maxBuffer: 64 * 1024 * 1024 });
 
   return seedEntries(stdout, seedPaths);
 }
 
-// Before the compose step: the snapshotted services' containers, created
-// and not started, give the key; with a whole copy for it, it goes into
-// their volumes. Null key when it couldn't be known (nothing is saved).
-async function restore(app: AppDefinition, run: SnapshotRun, services: string[]): Promise<{ key: string | null; restored: boolean }> {
+// The containers of the services that hold the data, created and not
+// started, with the image of each.
+export async function createServices(run: StackRun, services: string[]): Promise<{ containers: ServiceContainer[]; images: Record<string, string> }> {
+  const args = [...composeArgs(run.state), 'create', '--build', ...services];
+  await host().runLogged(`docker ${args.join(' ')}`, { cwd: run.dir, env: appEnv(), logFile: run.logFile, timeoutMs: 20 * 60_000 });
+  const containers = await serviceContainers(run, services);
+
+  return { containers, images: Object.fromEntries(containers.map((c) => [c.service, c.image])) };
+}
+
+export interface Restored {
+  key: string | null;
+  // The copy its data came from, null without one. `sha`: its commit's.
+  copy: { sha?: string } | null;
+}
+
+// Before the data services start: their containers, created and not started,
+// give the key; with a whole copy for it, the newest goes into their volumes.
+// Null key when it couldn't be known (nothing is saved).
+export async function restore(run: StackRun, services: string[], keyOf: (images: Record<string, string>) => string | Promise<string>): Promise<Restored> {
   const of = snapshotOf(run.appName);
   let key: string;
   let containers: ServiceContainer[];
-  let copy: SnapshotVolume[];
+  let copy: SnapshotVolume[] | undefined;
   try {
-    const args = [...composeArgs(run.state), 'create', '--build', ...services];
-    await host().runLogged(`docker ${args.join(' ')}`, { cwd: run.dir, env: appEnv(), logFile: run.logFile, timeoutMs: 20 * 60_000 });
-    containers = await serviceContainers(run, services);
-    const images = Object.fromEntries(containers.map((c) => [c.service, c.image]));
-    key = snapshotKey(app, await seedFiles(run.sha, app.seedPaths), images);
-    copy = (await snapshotVolumes(of)).filter((v) => v.key === key);
+    const created = await createServices(run, services);
+    containers = created.containers;
+    key = await keyOf(created.images);
+    [copy] = wholeCopies(await snapshotVolumes(of), key);
   } catch (error) {
     log.error(`aplicación ${run.appName}: no se pudo saber si hay una copia de sus datos, se cargan desde cero`, error);
-    return { key: null, restored: false };
+    return { key: null, copy: null };
   }
 
-  if (!copy.some((v) => v.complete)) {
+  if (!copy) {
     log.info(`aplicación ${run.appName}: sin copia de sus datos (${key.slice(0, 12)}), se cargan desde cero`);
-    return { key, restored: false };
+    return { key, copy: null };
   }
 
   try {
     await fillVolumes(containers, copy);
     log.info(`aplicación ${run.appName}: datos desde la copia ${key.slice(0, 12)}`);
 
-    return { key, restored: true };
+    return { key, copy: copy[0]!.sha ? { sha: copy[0]!.sha } : {} };
   } catch (error) {
     // Nothing has started yet: the stack goes whole, and comes up empty.
     log.error(`aplicación ${run.appName}: no se pudo restaurar la copia de sus datos, se cargan desde cero`, error);
@@ -222,18 +251,45 @@ async function restore(app: AppDefinition, run: SnapshotRun, services: string[])
       log.error(`aplicación ${run.appName}: 'docker compose down' falló`, e),
     );
 
-    return { key: null, restored: false };
+    return { key: null, copy: null };
   }
+}
+
+// The volumes of services already stopped, into a copy of ronin's: whole, or
+// nothing of it stays. `from`: the commit, for the main branch's, which may
+// have more than one of the same key.
+export async function copyOut(appName: string, containers: ServiceContainer[], key: string, from?: { sha: string }): Promise<void> {
+  const of = snapshotOf(appName);
+  const at = new Date();
+  const prefix = `ronin-snap-${of}-${key.slice(0, 12)}${from ? `-${at.getTime().toString(36)}` : ''}`;
+  const labels = (extra: Record<string, string>) =>
+    Object.entries({ [LABEL]: of, [KEY_LABEL]: key, [CREATED_LABEL]: at.toISOString(), ...(from ? { [SHA_LABEL]: from.sha } : {}), ...extra }).flatMap(
+      ([k, v]) => ['--label', `${k}=${v}`],
+    );
+  const created: string[] = [];
+  try {
+    for (const container of containers) {
+      for (const [i, mount] of container.mounts.entries()) {
+        const name = `${prefix}-${container.service}-${i}`;
+        await docker(['volume', 'create', ...labels({ [SERVICE_LABEL]: container.service, [DESTINATION_LABEL]: mount.destination }), name]);
+        created.push(name);
+        await copyVolume(mount.name, name, container.image);
+      }
+    }
+    await docker(['volume', 'create', ...labels({ [COMPLETE_LABEL]: '1' }), `${prefix}-ok`]);
+  } catch (error) {
+    for (const name of created) await docker(['volume', 'rm', name]).catch(() => undefined);
+    throw error;
+  }
+  log.info(`aplicación ${appName}: copia de sus datos guardada (${key.slice(0, 12)})`);
 }
 
 // After the step `after`: the services stop, each of their volumes is
 // copied into one of ronin's, then a marker says the copy is whole, and
 // they start again. A copy of the key already there (another preview
 // saving it now) is left alone.
-async function save(app: AppDefinition, run: SnapshotRun, services: string[], key: string): Promise<void> {
+async function save(run: StackRun, services: string[], key: string): Promise<void> {
   const of = snapshotOf(run.appName);
-  const prefix = `ronin-snap-${of}-${key.slice(0, 12)}`;
-  const created: string[] = [];
   const args = composeArgs(run.state);
   let stopped = false;
   try {
@@ -247,22 +303,9 @@ async function save(app: AppDefinition, run: SnapshotRun, services: string[], ke
 
     await docker([...args, 'stop', ...services], run.dir);
     stopped = true;
-    const at = new Date().toISOString();
-    const labels = (extra: Record<string, string>) =>
-      Object.entries({ [LABEL]: of, [KEY_LABEL]: key, [CREATED_LABEL]: at, ...extra }).flatMap(([k, v]) => ['--label', `${k}=${v}`]);
-    for (const container of containers) {
-      for (const [i, mount] of container.mounts.entries()) {
-        const name = `${prefix}-${container.service}-${i}`;
-        await docker(['volume', 'create', ...labels({ [SERVICE_LABEL]: container.service, [DESTINATION_LABEL]: mount.destination }), name]);
-        created.push(name);
-        await copyVolume(mount.name, name, container.image);
-      }
-    }
-    await docker(['volume', 'create', ...labels({ [COMPLETE_LABEL]: '1' }), `${prefix}-ok`]);
-    log.info(`aplicación ${run.appName}: copia de sus datos guardada (${key.slice(0, 12)})`);
+    await copyOut(run.appName, containers, key);
   } catch (error) {
     log.error(`aplicación ${run.appName}: no se pudo guardar la copia de sus datos`, error);
-    for (const name of created) await docker(['volume', 'rm', name]).catch(() => undefined);
   } finally {
     // Without them the app doesn't work: this one does fail the preview.
     if (stopped) await docker([...args, 'up', '-d', '--wait', '--no-deps', '--no-recreate', '--no-build', '--wait-timeout', '300', ...services], run.dir);
@@ -276,7 +319,8 @@ async function save(app: AppDefinition, run: SnapshotRun, services: string[], ke
 // copies went.
 export async function pruneSnapshots(of?: string, now = Date.now()): Promise<number> {
   const byKey = new Map<string, SnapshotVolume[]>();
-  for (const volume of await snapshotVolumes(of)) byKey.set(`${volume.of} ${volume.key}`, [...(byKey.get(`${volume.of} ${volume.key}`) ?? []), volume]);
+  const idOf = (volume: SnapshotVolume) => `${volume.of} ${volume.key} ${volume.created}`;
+  for (const volume of await snapshotVolumes(of)) byKey.set(idOf(volume), [...(byKey.get(idOf(volume)) ?? []), volume]);
 
   const whole = [...byKey.values()].filter((volumes) => volumes.some((v) => v.complete));
   const kept = new Set<string>();
@@ -285,7 +329,7 @@ export async function pruneSnapshots(of?: string, now = Date.now()): Promise<num
       .filter((volumes) => volumes[0].of === owner)
       .sort((a, b) => b[0].created.localeCompare(a[0].created))
       .slice(0, SNAPSHOTS_KEPT)
-      .forEach((volumes) => kept.add(`${owner} ${volumes[0].key}`));
+      .forEach((volumes) => kept.add(idOf(volumes[0])));
   }
 
   let removed = 0;
@@ -317,7 +361,9 @@ export function appSnapshot(app: AppDefinition, run: SnapshotRun): SnapshotHooks
   return {
     async before(step) {
       if ('compose' in step) {
-        ({ key, restored } = await restore(app, run, spec.services));
+        const from = await restore(run, spec.services, async (images) => snapshotKey(app, await seedFiles(run.sha, app.seedPaths), images));
+        key = from.key;
+        restored = from.copy !== null;
         return false;
       }
 
@@ -329,7 +375,7 @@ export function appSnapshot(app: AppDefinition, run: SnapshotRun): SnapshotHooks
     async after(step) {
       if (step !== after || restored || !key) return;
 
-      await save(app, run, spec.services, key);
+      await save(run, spec.services, key);
     },
   };
 }

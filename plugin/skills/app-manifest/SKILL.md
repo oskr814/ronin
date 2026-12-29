@@ -68,12 +68,12 @@ Errores comunes: un puerto fijo donde va `{{port.<nombre>}}`; un dev server que 
       "path": "apps/web",
       "compose": { "files": ["docker-compose.yml"] },
       "steps": [
-        { "compose": "up" },
         { "run": "pnpm install --frozen-lockfile", "name": "install", "rerunOn": ["pnpm-lock.yaml"] },
-        { "run": "{{compose}} exec -T api pnpm db:migrate", "name": "migrar", "rerunOn": ["apps/api/migrations/**"] },
+        { "compose": "up" },
         { "start": "pnpm --filter web dev --port {{port.web}} --host 0.0.0.0", "name": "web", "env": { "API_URL": "http://127.0.0.1:{{ports.api.3000}}" } },
         { "wait": "http://127.0.0.1:{{port.web}}", "timeoutSeconds": 180 }
       ],
+      "seed": { "run": "pnpm db:setup", "env": { "DATABASE_URL": "postgres://dev:dev@127.0.0.1:{{ports.db.5432}}/app" }, "rerunOn": ["apps/api/migrations/**"] },
       "baseUrl": "http://127.0.0.1:{{port.web}}",
       "homePath": "/",
       "users": [{ "role": "admin", "username": "admin@example.com", "password": "seed-admin" }],
@@ -84,9 +84,10 @@ Errores comunes: un puerto fijo donde va `{{port.<nombre>}}`; un dev server que 
 }
 ```
 
-- **Una app:** `path` (su carpeta), `steps`, `baseUrl` (con un puerto explícito), `users` (al menos uno: `role`, `username`, `password`, `notes` opcional) y `login` (al menos un paso: `goto`, `fill` + `value`, `click`, `waitForUrl`, `waitFor`). Opcionales: `compose.files` (obligatorio si hay un paso `compose`), `compose.services`, `compose.env`, `homePath`, `viewports`, `seedPaths`.
+- **Una app:** `path` (su carpeta), `steps`, `baseUrl` (con un puerto explícito), `users` (al menos uno: `role`, `username`, `password`, `notes` opcional) y `login` (al menos un paso: `goto`, `fill` + `value`, `click`, `waitForUrl`, `waitFor`). Opcionales: `compose.files` (obligatorio si hay un paso `compose`), `compose.services`, `compose.env`, `homePath`, `viewports`, `seed`, `seedPaths`.
 - **Los pasos, en orden:** `{ "compose": "up" }` levanta el stack; `{ "run": "…" }` un comando que termina (acepta `name`, `cwd`, `env`, `timeoutSeconds`, 600 s por defecto); `{ "start": "…", "name": "…" }` un proceso que queda corriendo (acepta `cwd`, `env`; el `name` no se repite); `{ "wait": "<url>" }` espera a que la URL responda con menos de 500 (acepta `name`, `timeoutSeconds`, 300 s por defecto). Cualquiera acepta `rerunOn`, globs de rutas del repo que dicen cuándo volver a correrlo si el PR suma commits.
 - **Pasos a la vez, con `after`:** sin él, un paso espera a todos los anteriores. Con `"after": ["install"]` espera solo a esos (por `name`, que estén antes en la lista; el del compose es `compose`), y con `[]` a ninguno. Úsalo cuando instalar o compilar no necesita el stack: `install` con `"after": []`, la compilación con `"after": ["install"]`, y el `start` que los junta con todos los que necesita. Mira antes qué lee y qué escribe cada uno: dos que escriben lo mismo (dos instalaciones sobre el mismo `node_modules`, un cliente generado que el otro compila) van uno después del otro. Ante la duda, sin `after`.
+- **`seed`, los datos base:** un solo comando (`run`, con `cwd`, `env`, `timeoutSeconds`, `rerunOn` y `after` como un paso) que deja la base con su esquema y sus datos. Contrato: sirve desde una base vacía y desde una ya usada, y se puede correr dos veces. Busca si el repo ya tiene uno (`db:setup`, `bin/setup`, `rake db:prepare`); si migrar y sembrar van aparte, júntalos con `&&` cuando corren desde el checkout. ronin levanta primero la base, espera a que responda, corre `seed` y después levanta el resto del compose: lo que `seed` necesita instalado va **antes** del paso `compose` (o en su `after`). No pongas además un paso que migre o siembre. Los servicios con los datos se reconocen por su imagen; si ronin no los reconoce, o los datos están en más de uno, `"services": ["db", "search"]`. Con `seed`, cada preview arranca de una copia de los datos de la rama principal. No va junto con `snapshot`, que es la forma anterior.
 - **Las variables:** `{{port.<nombre>}}` un puerto libre con ese nombre; `{{ports.<servicio>.<puerto>}}` el puerto libre al que ronin remapeó ese puerto publicado del compose; `{{public.port.…}}` / `{{public.ports.…}}` la URL con que lo ve el navegador de quien prueba; `{{local.…}}` la URL que queda en `127.0.0.1`; `{{publicHost}}`; `{{compose}}` el `docker compose` del stack; `{{dir}}` la carpeta del checkout. En el `env` de un `start`, una URL `http://127.0.0.1:{{port…}}` se vuelve sola la pública.
 - **`compose.services`:** los servicios del compose que la app necesita, `["api", "db"]`; van también los de su `depends_on`. Sin él se levantan todos, y cada uno de más se construye, arranca y ocupa memoria. Ponlo cuando sobre alguno: el contenedor de una app que corres con un `start`, un correo, un panel de administración. Antes de dejar uno afuera, busca quién lo usa (el código, un `.env`, un paso con `{{compose}} exec`): si la app falla sin él, va.
 - **`compose.env`:** variables por servicio del compose, `{ "<servicio>": { "<VARIABLE>": "<valor>" } }`, que reemplazan a las de su `environment`. Aceptan las mismas plantillas. Es para lo que el compose deja fijo y en la preview cambia, sobre todo la URL de la API que llama el navegador. Entre contenedores, el nombre del servicio (`http://api:5000`) ya funciona: esas no se tocan.
@@ -97,7 +98,7 @@ Errores comunes: un puerto fijo donde va `{{port.<nombre>}}`; un dev server que 
 
 La corrida te dice si el checkout es de un agente. Si lo es, ronin corre el stack por ti y solo deja:
 
-- un paso `run` que usa el stack con la forma `{{compose}} exec [-T|-e|-u|-w|--index] <servicio> <comando…>`: nada de sh (ni `&&`, `|`, `;`, `$`, redirecciones o comillas dobles con `$`), y solo esas opciones de `exec`;
+- un paso `run` (o `seed`) que usa el stack con la forma `{{compose}} exec [-T|-e|-u|-w|--index] <servicio> <comando…>`, o `{{compose}} run --rm [-T|-e|-u|-w|--build|--no-deps] <servicio> <comando…>`, en un contenedor nuevo: nada de sh (ni `&&`, `|`, `;`, `$`, redirecciones o comillas dobles con `$`), y solo esas opciones. `seed` corre antes de que arranque la aplicación, así que para un comando de la API usa `run --rm`, no `exec`;
 - ningún `start` que use `{{compose}}`;
 - compose que no salen del checkout: sin montar ni leer archivos de afuera, sin `privileged`, `cap_add`, `network_mode` ni volúmenes externos.
 

@@ -3,14 +3,16 @@ import { getFreePort } from '@platform/git/worktree.js';
 import { log } from '@platform/logger.js';
 import { host } from '@platform/host/host.js';
 import { composeEnvTemplates, loadAppDefinition, renderTemplate } from '@domains/runtime/manifest.js';
+import { DATA_STEP, SEED_STEP, dataServices, liveSteps, upSteps, withDatabaseHealth } from '@domains/runtime/seed-steps.js';
 import type { AppDefinition, AppStep, TemplateContext, AppSession, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { confineCompose } from '@domains/runtime/confine.js';
 import { runsTogether } from '@domains/runtime/step-order.js';
+import { baseCopy, emptyData, servicesOf } from './base-copy.js';
 import { removeImages } from './images.js';
 import { appEnv, appProjectName, onlyServices, quickHealth, rewriteComposeConfig, withServiceEnv } from './env.js';
 import { APP_STATE_DIR, composeArgs, outsideStateDir, readState, stateDirOf, writeState } from './state.js';
 import { appSnapshot } from './snapshot.js';
-import { reservePorts, runStep, stepLabel, waitForUrl } from './steps.js';
+import { reservePorts, runStep, stepLabel, waitForUrl, type StepRun } from './steps.js';
 import { timeStep, timeSteps } from './timings.js';
 import { filledByRonin, hasVars, markerEnv, passVars, type AppVars } from './vars.js';
 
@@ -31,7 +33,8 @@ async function writeCompose(dir: string, app: AppDefinition, state: AppState, na
   state.composeFile = join(await stateDirOf(dir), 'compose.json');
   if (names.length) state.vars = names;
   else delete state.vars;
-  await host().fs.writeFile(state.composeFile, JSON.stringify(withServiceEnv(config, env), null, 2));
+  const stack = app.seed ? withDatabaseHealth(config, dataServices(app.seed, config.services ?? {})) : config;
+  await host().fs.writeFile(state.composeFile, JSON.stringify(withServiceEnv(stack, env), null, 2));
   await writeState(dir, state);
 }
 
@@ -49,9 +52,17 @@ async function serviceEnv(app: AppDefinition, names: string[], ctx: TemplateCont
 
 const namesOf = (vars: AppVars = {}) => Object.keys(vars).sort();
 
-// Brings the app up in `dir` (any checkout of the product repo). On failure it
-// tears down whatever it already started before rethrowing.
-export async function appUp(dir: string, appName: string, options: AppUpOptions = {}): Promise<AppSession> {
+export interface BegunApp {
+  app: AppDefinition;
+  state: AppState;
+  ctx: TemplateContext;
+  stateDir: string;
+  logFile: string;
+}
+
+// The app of `dir` with its state recorded and nothing started: what was up
+// there is taken down.
+export async function beginApp(dir: string, appName: string, options: AppUpOptions = {}): Promise<BegunApp> {
   const app = await loadAppDefinition(dir, appName, options.manifest);
   const stateDir = options.as ? outsideStateDir(dir) : join(dir, APP_STATE_DIR);
   await host().fs.mkdir(stateDir, { recursive: true, ...(options.as ? { mode: 0o700 } : {}) });
@@ -81,26 +92,45 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
   await host().fs.writeFile(logFile, '');
   await writeState(dir, state);
 
+  return { app, state, ctx, stateDir, logFile };
+}
+
+// Its compose file written, and the steps that bring it up. `services`: the
+// ones that hold its data, with `seed`.
+export async function readyStack(dir: string, begun: BegunApp, options: AppUpOptions): Promise<{ steps: AppStep[]; services: string[] }> {
+  const { app, state, ctx } = begun;
+  if (app.compose) await writeCompose(dir, app, state, namesOf(options.vars), ctx, options);
+  ctx.compose = ['docker', ...composeArgs(state)].join(' ');
+  const services = app.seed ? await servicesOf(app, state.composeFile!) : [];
+
+  return { steps: upSteps(app, services), services };
+}
+
+// Brings the app up in `dir` (any checkout of the product repo). On failure it
+// tears down whatever it already started before rethrowing.
+export async function appUp(dir: string, appName: string, options: AppUpOptions = {}): Promise<AppSession> {
+  const begun = await beginApp(dir, appName, options);
+  const { app, state, ctx, stateDir, logFile } = begun;
+
   try {
-    if (app.compose) await writeCompose(dir, app, state, namesOf(options.vars), ctx, options);
-    ctx.compose = ['docker', ...composeArgs(state)].join(' ');
-
+    const { steps: order, services } = await readyStack(dir, begun, options);
     // A preview's data, from the copy of an earlier one (snapshot.ts).
-    const snapshot = options.snapshotCommit && !hasVars(options.vars) ? appSnapshot(app, { appName, dir, state, logFile, sha: options.snapshotCommit }) : null;
-    const steps = await timeSteps(app.steps, app.steps, async (step, signal) => {
-      if (await snapshot?.before(step)) return 'skipped';
+    const run = options.snapshotCommit && !hasVars(options.vars) ? { appName, dir, state, logFile, sha: options.snapshotCommit } : null;
+    const snapshot = run ? appSnapshot(app, run) : null;
+    // Or from the main branch's (base-copy.ts).
+    const base = run && app.seed ? baseCopy(app, run, services) : null;
+    const steps = await timeSteps(order, order, async (step, signal) => {
+      if ((await snapshot?.before(step)) || (await base?.before(step))) return 'skipped';
 
-      await runStep(step, {
-        appName,
-        dir,
-        state,
-        ctx,
-        options,
-        logFile,
-        signal,
-        apart: runsTogether(app.steps),
-        ...(options.vars ? { vars: options.vars } : {}),
-      });
+      const how: StepRun = { appName, dir, state, ctx, options, logFile, signal, apart: runsTogether(order), ...(options.vars ? { vars: options.vars } : {}) };
+      try {
+        await runStep(step, how);
+      } catch (error) {
+        if (signal.aborted || !(await base?.startOver(step))) throw error;
+
+        log.error(`aplicación ${appName}: el comando de datos base falló sobre la copia, corre desde una base vacía`, error);
+        for (const again of [order.find((s) => stepLabel(s) === DATA_STEP)!, step]) await runStep(again, how);
+      }
       await snapshot?.after(step);
     });
 
@@ -110,7 +140,7 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
     await writeState(dir, { ...state, baseUrl, ctx });
     log.info(`aplicación ${appName}: arriba en ${baseUrl}`);
 
-    return { appName, app, dir, baseUrl, ctx, stateDir, steps };
+    return { appName, app, dir, baseUrl, ctx, stateDir, steps, ...(base?.missing() ? { noBaseCopy: true } : {}) };
   } catch (error) {
     log.error(`aplicación ${appName}: no levantó, bajando lo que alcanzó a arrancar`, error);
     await appDown(dir);
@@ -125,7 +155,32 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
 // the caller decides (a preview brings the app up from scratch instead).
 // The log of this run is <stateDir>/rerun.log. With other `vars` than the
 // ones it has, its compose file is written again, on the same ports.
-export async function appRerun(dir: string, app: AppDefinition, steps: AppStep[], vars?: AppVars): Promise<AppSession> {
+export function appRerun(dir: string, app: AppDefinition, steps: AppStep[], vars?: AppVars): Promise<AppSession> {
+  return runAgain(dir, app, liveSteps(app), steps, vars);
+}
+
+// The base data of the app up in `dir`, made again by its own code (#1586):
+// from an empty base, with the rest of the app stopped meanwhile and started
+// again after. Nothing of the shared copy is read or changed. If the seed
+// fails, what's up again is the app on what it left.
+export async function appReseed(dir: string, app: AppDefinition, vars?: AppVars): Promise<AppSession> {
+  const state = await readState(dir);
+  if (!app.seed || !state?.composeFile) throw new Error(`la aplicación de ${dir} no tiene un comando de datos base`);
+
+  const services = await servicesOf(app, state.composeFile);
+  await appPause(dir);
+  await emptyData({ appName: state.appName, dir, state, logFile: '' }, services);
+  const order = upSteps(app, services);
+  const back = order.filter((step) => !('run' in step) || step.name === SEED_STEP);
+  try {
+    return await runAgain(dir, app, order, back, vars);
+  } catch (error) {
+    await appRerun(dir, app, stepsToResume(app, []), vars).catch((e) => log.error(`aplicación ${state.appName}: no se pudo volver a arrancar`, e));
+    throw error;
+  }
+}
+
+async function runAgain(dir: string, app: AppDefinition, order: AppStep[], steps: AppStep[], vars?: AppVars): Promise<AppSession> {
   const state = await readState(dir);
   if (!state?.baseUrl || !state.ctx) throw new Error(`no hay una aplicación arriba en ${dir}`);
   const { ctx, baseUrl } = state;
@@ -133,9 +188,9 @@ export async function appRerun(dir: string, app: AppDefinition, steps: AppStep[]
   await host().fs.writeFile(logFile, '');
   if (app.compose && namesOf(vars).join() !== (state.vars ?? []).join()) await writeCompose(dir, app, state, namesOf(vars), ctx);
   // The steps of the app it doesn't run again are told as skipped.
-  const timings = await timeSteps(app.steps, steps, async (step, signal) => {
+  const timings = await timeSteps(order, steps, async (step, signal) => {
     try {
-      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, signal, apart: runsTogether(app.steps), ...(vars ? { vars } : {}) });
+      await runStep(step, { appName: state.appName, dir, state, ctx, options: {}, logFile, signal, apart: runsTogether(order), ...(vars ? { vars } : {}) });
     } catch (error) {
       throw new Error(`falló "${stepLabel(step)}": ${(error as Error).message}`);
     }
@@ -166,7 +221,7 @@ export async function appPause(dir: string): Promise<void> {
 // and every process, and the waits between them, in the manifest's order;
 // of the rest, only `rerun` (the steps the commits since touched).
 export function stepsToResume(app: AppDefinition, rerun: AppStep[]): AppStep[] {
-  return app.steps.filter((step) => 'compose' in step || 'start' in step || 'wait' in step || rerun.includes(step));
+  return liveSteps(app).filter((step) => 'compose' in step || 'start' in step || 'wait' in step || rerun.includes(step));
 }
 
 // The compose stack appUp left running in `dir`, from its state — never

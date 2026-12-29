@@ -84,7 +84,7 @@ export type AskForManifest = (request: RepairRequest, tryUp: TryManifest) => Pro
 export function validateAgentManifest(text: string, opts: { appName?: string; confined: boolean }): AppManifest {
   const manifest = parseAppManifest(text);
   if (opts.appName && !manifest.apps[opts.appName]) throw new Error(`el manifiesto ya no define la aplicación "${opts.appName}"`);
-  if (opts.confined) for (const app of Object.values(manifest.apps)) confineSteps(app.steps);
+  if (opts.confined) for (const app of Object.values(manifest.apps)) confineSteps(app.seed ? [...app.steps, app.seed] : app.steps);
 
   return manifest;
 }

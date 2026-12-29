@@ -47,7 +47,7 @@ describe('validateAgentManifest', () => {
 
     expect(otherApp).toThrow(/ya no define la aplicación "dashboard"/);
     expect(shell).toThrow(/no lleva nada de sh/);
-    expect(run).toThrow(/solo corre `\{\{compose\}\} exec`/);
+    expect(run).toThrow(/`\{\{compose\}\} run` lleva `--rm`/);
     expect(validateAgentManifest(manifest('{{compose}} run api pnpm migrate'), { confined: false }).apps.dashboard).toBeTruthy();
   });
 });

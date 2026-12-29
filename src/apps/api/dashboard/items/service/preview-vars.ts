@@ -66,7 +66,7 @@ function roninsNames(entry: RepoEntry): Set<string> {
   if (!raw) return new Set();
 
   try {
-    const steps = Object.values(parseAppManifest(raw).apps).flatMap((app) => app.steps);
+    const steps = Object.values(parseAppManifest(raw).apps).flatMap((app) => (app.seed ? [...app.steps, app.seed] : app.steps));
     const envs = steps.flatMap((step) => ('run' in step || 'start' in step ? Object.entries(step.env ?? {}) : []));
 
     return new Set(envs.filter(([, template]) => filledByRonin(template)).map(([name]) => name));

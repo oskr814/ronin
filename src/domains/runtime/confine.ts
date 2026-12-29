@@ -82,6 +82,16 @@ const EXEC_OPTIONS: Record<string, boolean> = {
   '--index': true,
 };
 
+// `docker compose run`'s, for a command in a container of its own: what a
+// seed needs, before the rest of the stack is up. Always gone after (--rm).
+const RUN_OPTIONS: Record<string, boolean> = {
+  ...EXEC_OPTIONS,
+  '--rm': false,
+  '--build': false,
+  '--no-deps': false,
+};
+delete RUN_OPTIONS['--index'];
+
 // Words as sh would split them, for a step without anything of sh in it:
 // quotes are taken literally, and anything sh would expand or run is
 // refused.
@@ -111,8 +121,8 @@ function words(text: string): string[] {
 }
 
 // A step that uses the stack, as the arguments that follow `docker compose
-// -p … -f …`: only `{{compose}} exec [options] <service> <command…>`, with
-// nothing for sh. Throws when it is anything else.
+// -p … -f …`: only `{{compose}} exec [options] <service> <command…>`, or
+// `run --rm`, with nothing for sh. Throws when it is anything else.
 export function stackCommand(template: string, ctx: TemplateContext): string[] {
   const match = STEP_RE.exec(template);
   if (!match) throw new Error(`en un checkout del agente, un paso que usa el stack empieza con {{compose}}: "${template}"`);
@@ -122,14 +132,18 @@ export function stackCommand(template: string, ctx: TemplateContext): string[] {
   } catch (error) {
     throw new Error(`en un checkout del agente, un paso que usa el stack no lleva nada de sh (${(error as Error).message}): "${template}"`);
   }
-  if (args[0] !== 'exec') throw new Error(`en un checkout del agente, un paso que usa el stack solo corre \`{{compose}} exec\`: "${template}"`);
+  const [verb] = args;
+  if (verb !== 'exec' && verb !== 'run')
+    throw new Error(`en un checkout del agente, un paso que usa el stack solo corre \`{{compose}} exec\` o \`{{compose}} run --rm\`: "${template}"`);
+  const options = verb === 'run' ? RUN_OPTIONS : EXEC_OPTIONS;
   let i = 1;
   while (i < args.length && args[i].startsWith('-')) {
     const [flag] = args[i].split('=');
-    if (!(flag in EXEC_OPTIONS)) throw new Error(`\`{{compose}} exec\` no acepta ${flag} en un checkout del agente: "${template}"`);
-    i += EXEC_OPTIONS[flag] && !args[i].includes('=') ? 2 : 1;
+    if (!(flag in options)) throw new Error(`\`{{compose}} ${verb}\` no acepta ${flag} en un checkout del agente: "${template}"`);
+    i += options[flag] && !args[i].includes('=') ? 2 : 1;
   }
-  if (i >= args.length) throw new Error(`\`{{compose}} exec\` sin servicio: "${template}"`);
+  if (i >= args.length) throw new Error(`\`{{compose}} ${verb}\` sin servicio: "${template}"`);
+  if (verb === 'run' && !args.slice(1, i).includes('--rm')) throw new Error(`\`{{compose}} run\` lleva \`--rm\`: "${template}"`);
   return args;
 }
 

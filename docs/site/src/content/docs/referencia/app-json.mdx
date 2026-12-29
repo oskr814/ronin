@@ -18,12 +18,12 @@ El formato es el mismo para los dos:
       "path": "apps/backoffice",
       "compose": { "files": ["docker-compose.yml"] },
       "steps": [
-        { "compose": "up" },
         { "run": "pnpm install --frozen-lockfile", "name": "install", "rerunOn": ["pnpm-lock.yaml"] },
-        { "run": "pnpm db:migrate && pnpm db:seed", "name": "migrar", "rerunOn": ["apps/api/src/migrations/**"] },
+        { "compose": "up" },
         { "start": "pnpm --filter backoffice dev", "name": "web" },
         { "wait": "http://localhost:5173", "timeoutSeconds": 120 }
       ],
+      "seed": { "run": "pnpm db:setup", "rerunOn": ["apps/api/src/migrations/**"] },
       "baseUrl": "http://localhost:5173",
       "homePath": "/pedidos",
       "users": [
@@ -57,8 +57,9 @@ El formato es el mismo para los dos:
 | `users` | Un usuario de prueba por rol: `role`, `username`, `password` y, opcional, `notes` sobre quién usa ese rol y cómo. **Siempre de seed, nunca reales.** |
 | `login` | Los pasos del login en el navegador (Playwright): `goto`, `fill`, `click`, `waitForUrl`, `waitFor`. `{{username}}` y `{{password}}` se llenan por usuario. Conviene que termine en un `waitFor` o `waitForUrl` de algo que solo se ve adentro: con el primer usuario, ronin comprueba cada preview antes de entregarla, y si esa espera pasa, da el login por bueno. |
 | `viewports` | Opcional. `desktop` y `mobile`, con `width`, `height` e `isMobile`. Por defecto, 1440×900 y 390×844. |
-| `seedPaths` | Opcional. Los archivos y carpetas que definen los datos base, para saber cuándo sirve todavía la copia de `snapshot`. Sin esto, ronin los busca por nombre. |
-| `snapshot` | Opcional. Qué servicios del compose guardan los datos y después de qué paso están listos, para que una preview arranque de una copia en vez de sembrar de nuevo ([abajo](#snapshot)). |
+| `seed` | Opcional. El comando que deja la base con su esquema y sus datos ([abajo](#seed)). |
+| `seedPaths` | Opcional. Los archivos y carpetas que definen los datos base, para saber si una rama trae seeds o migraciones que la copia no tiene. Sin esto, ronin los busca por nombre. |
+| `snapshot` | Opcional. Qué servicios del compose guardan los datos y después de qué paso están listos, para que una preview arranque de una copia en vez de sembrar de nuevo ([abajo](#snapshot)). Para un manifiesto nuevo, `seed`. |
 
 ## Los pasos
 
@@ -145,7 +146,46 @@ Cualquier paso puede llevar `rerunOn`: globs sobre las rutas del repositorio que
 Los globs son los de `path.matchesGlob` de Node: `**` no entra en carpetas que empiezan con punto.
 </Aside>
 
+### seed
+
+El comando que prepara los datos base de la aplicación, en el lenguaje que use el repositorio:
+
+```json
+{
+  "compose": { "files": ["docker-compose.yml"] },
+  "steps": [
+    { "run": "pnpm install --frozen-lockfile", "name": "install" },
+    { "compose": "up" },
+    { "start": "pnpm --filter backoffice dev", "name": "web" }
+  ],
+  "seed": { "run": "npm run db:setup" }
+}
+```
+
+El comando cumple un contrato, y ronin no mira qué hace por dentro:
+
+- empieza con una base vacía o con una ya usada;
+- la deja con su esquema y sus datos base;
+- se puede correr dos veces.
+
+**Cuándo corre.** ronin levanta primero la base de datos, espera a que responda, corre `seed` y después levanta el resto del compose y los demás pasos: nada de la aplicación arranca sobre una base a medias. Lo que el comando necesita instalado va antes del paso `compose`.
+
+Acepta `cwd`, `env`, `timeoutSeconds`, `rerunOn` y `after`, como un paso `run`, y `services`: los servicios del compose que guardan los datos. Sin `services`, son las bases de datos que ronin reconoce por su imagen (PostgreSQL, MySQL, MariaDB, MongoDB y SQL Server). Para correrlo en un contenedor de la aplicación, `{{compose}} run --rm api npm run db:setup`: `exec` no sirve, porque la aplicación todavía no arrancó.
+
+**La copia compartida.** ronin guarda una copia de los datos y cada preview arranca de ella, sin correr el comando:
+
+- **Sale solo de la rama principal,** nunca de un pull request: una migración de un pull request no llega a las demás previews. Se prepara aparte cuando una preview no encuentra copia; esa preview carga sus datos por su cuenta.
+- **No caduca** porque cambien los seeds, las migraciones o el manifiesto. Solo deja de servir si cambia la imagen de la base de datos.
+- **Si la rama trae seeds o migraciones que la copia no tiene,** el comando corre sobre la copia, solo en esa preview. Si falla, corre otra vez desde una base vacía.
+- Con [variables propias](/ronin/guias/probar-con-preview/#variables-de-entorno), la preview no usa la copia y corre el comando.
+
+`seed` y `snapshot` no van juntos.
+
 ### snapshot
+
+<Aside>
+Es la forma anterior de copiar los datos, y sigue funcionando. Para un manifiesto nuevo, conviene [`seed`](#seed).
+</Aside>
 
 Una preview levanta su stack desde cero: corre las migraciones y el seed cada vez. Con `snapshot`, ronin guarda una copia de los datos la primera vez y las previews que siguen arrancan de ella:
 

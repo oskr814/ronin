@@ -55,8 +55,11 @@ export function appWorktreeDirFor(appName: string): string {
   return join(activeRepo().worktreeBasePath, `app-${appName}`);
 }
 
-export async function ensureAppWorktree(appName: string, ref = activeRepo().worktreeBaseRef ?? config.worktreeBaseRef): Promise<string> {
-  const dir = appWorktreeDirFor(appName);
+export async function ensureAppWorktree(
+  appName: string,
+  ref = activeRepo().worktreeBaseRef ?? config.worktreeBaseRef,
+  dir = appWorktreeDirFor(appName),
+): Promise<string> {
   const repo = activeRepo().productRepoPath;
   await host().exec('git', ['fetch', 'origin'], { cwd: repo });
   if (agentUsersOn()) {
