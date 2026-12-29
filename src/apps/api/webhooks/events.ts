@@ -27,6 +27,12 @@ import { roninBranchOf } from '@platform/git/ronin-branch.js';
 // for the event's issue or PR (see Scope). Everything else (push, label,
 // etc.) is noise nothing reacts to.
 const PR_ACTIVITY: Flow[] = ['issues', 'review'];
+// A merge too: the merged slice is checked off, its stack retargeted,
+// its worktree and /preview taken down, and a PR stacked on it can
+// auto-merge now. A spec ronin wrote, merged by hand, starts its work
+// (#772). Without webhooks, the periodic queries ask for the same
+// (jobs/watch/), and Actualizar for one it finds over.
+export const PR_CLOSED: Flow[] = ['assign', 'sweeps', 'issues', 'auto-merge'];
 const FLOWS: Record<string, Record<string, Flow[]>> = {
   // An issue closing ends its work in the model, which tells a portal
   // request's person (#838, portal/progress.ts). Assigning one to ronin's
@@ -44,11 +50,7 @@ const FLOWS: Record<string, Record<string, Flow[]>> = {
     // A new commit also moves the PR's /preview to it.
     synchronize: ['previews', 'issues', 'review'],
     reopened: ['issues', 'review'],
-    // A merge too: the merged slice is checked off, its stack retargeted,
-    // its worktree and /preview taken down, and a PR stacked on it can
-    // auto-merge now. A spec ronin wrote, merged by hand, starts its work
-    // (#772).
-    closed: ['assign', 'sweeps', 'issues', 'auto-merge'],
+    closed: PR_CLOSED,
   },
   issue_comment: { created: PR_ACTIVITY },
   pull_request_review_comment: { created: PR_ACTIVITY },
