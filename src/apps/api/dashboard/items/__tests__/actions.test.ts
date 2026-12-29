@@ -285,6 +285,29 @@ describe('listActions', () => {
     expect(empty).not.toContain('approve-spec');
   });
 
+  it('offers starting again the work of an approved spec that could not start, until it has parts', () => {
+    // Arrange
+    const work = { id: 'tienda/ENG-12', key: 'ENG-12', title: '', url: '', status: 'other' as const, slices: [], undelegated: true as const };
+    const stalledSpecs = [{ id: 'sp1', issue: 'eng-12', why: 'Linear: no.' }];
+    const at = (over: object) =>
+      listActions(WORK_REF, gh({ issues: [{ ...work, ...over }], stalledSpecs }), { fetchedAt: '', work: WORK_DOC }, 'Oskr814', APPS);
+
+    // Act
+    const stopped = at({});
+    const parted = at({
+      slices: gh().issues[0]!.slices.length ? gh().issues[0]!.slices : [{ index: 0, title: 'La tabla', status: 'pending', prNumber: null }],
+    });
+
+    // Assert
+    expect(stopped.find((a) => a.id === 'retry-spec')).toMatchObject({
+      label: 'Volver a intentar',
+      place: 'menu',
+      help: expect.stringContaining('no pudo empezar: Linear: no. Se vuelve'),
+    });
+    expect(ids(stopped)).toContain('spec');
+    expect(ids(parted)).not.toContain('retry-spec');
+  });
+
   it('does not offer opening the pull request of a spec that has it open, asked for, or in the specs git, which is approved instead', () => {
     // Arrange
     const withPr = gh({

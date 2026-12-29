@@ -20,6 +20,20 @@ describe('approving a spec', () => {
   });
 });
 
+describe('starting again the work of an approved spec', () => {
+  it('says what it does, not that it comments or closes', () => {
+    // Arrange
+    const retry = { id: 'retry-spec', label: 'Volver a intentar' } as never;
+
+    // Act
+    const said = saidText(retry, { me: 'ana-dev', tracker: 'Linear', pr: 'pull request', repo: 'acme/tienda', typed: '' });
+
+    // Assert
+    expect(said).toContain('Como ana-dev, vuelves a intentarlo con el spec aprobado. Se crea un proyecto en Linear');
+    expect([confirmLabel(retry), hintVerb(retry)]).toEqual(['Volver a intentar', 'volver a intentar']);
+  });
+});
+
 describe("a spec's dialogs", () => {
   const dialog = (opens: string, label: string) => ({ id: opens === 'spec' ? 'spec' : 'approve-spec', opens, label, target: 41 }) as never;
 

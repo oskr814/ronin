@@ -35,6 +35,8 @@ export abstract class ChatSessionState {
   protected newsSince: string;
   // Since when its issue's spec was told (#1121): the same.
   protected specSince: string;
+  // What it was last told of its issue's approved spec.
+  protected toldApproved: string | undefined;
   // The steps of the answer under way.
   protected steps: StepLog | null = null;
   protected choice: AgentChoice;

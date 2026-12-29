@@ -233,6 +233,8 @@ Los títulos que escribe ronin (el del spec, los de sus partes, los de los issue
 
 Después, ronin arma el plan leyendo el spec del repositorio de specs, crea una por parte en el tracker, con su detalle, y abre un pull request por parte. Cada parte y su review interna reciben el `spec.md`, que no está en el repositorio del producto. Al mergearse la última, cierra el issue como completado. Si es el de un pedido del portal, recién ahí le llega a la persona que está resuelto. Sin cuota de Claude, el spec queda aprobado y el trabajo empieza cuando vuelve.
 
+Si el trabajo no pudo empezar (por ejemplo, porque el tracker rechazó el proyecto), el encabezado del issue ofrece **Volver a intentar**, con el motivo: usa el mismo spec, y sirve cuando lo que falló ya se resolvió. También se puede pedir en el chat del issue. Para cambiar un spec aprobado que todavía no tiene partes, pide el cambio en ese chat («que el título sea más corto»): ronin empieza un spec nuevo a partir del aprobado, y hay que aprobarlo.
+
 Los specs que se estaban conversando cuando se instaló esta versión pasan a ronin con su borrador como estaba, y la conversación sigue igual. Si tenían su pull request draft, ronin lo cierra con un comentario que dice dónde sigue el spec (ver [Al desplegar](/ronin/operar/docker/#el-día-a-día)). Los que ya se habían aprobado y mergeado siguen con sus partes como estaban, leyendo el spec del repositorio.
 
 Al planear las partes, ronin deja también la propuesta técnica del trabajo entero, y el diff de cada parte se compara con ella al mergearse.

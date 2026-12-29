@@ -3,7 +3,7 @@ import { TEST_DATABASE_URL } from '@platform/db/testing.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
 import type { Db } from '@platform/db/db.js';
 import { MAX_SAID } from '../said.js';
-import { specTalk } from '../spec.js';
+import { approvedSpecText, specTalk } from '../spec.js';
 import { newConversation } from './helpers.js';
 import type { Conversation } from '../types.js';
 
@@ -147,5 +147,27 @@ describe.skipIf(!TEST_DATABASE_URL)("the issue's spec, for the chat's agent", ()
 
     // Assert
     expect(talks).toEqual([null, null]);
+  });
+
+  it('says an approved one is no draft, and why its work could not start', async () => {
+    // Arrange
+    const conversation = await newConversation(db());
+    const session = await specOf(db(), conversation);
+    const approve = (state: string, error: string | null) =>
+      db().updateTable('spec_sessions').set({ status: 'closed', approved_by: 'persona', plan_state: state, error }).where('id', '=', session).execute();
+
+    // Act
+    const open = await approvedSpecText(db(), conversation);
+    await approve('blocked', 'Linear: Argument Validation Error');
+    const blocked = await approvedSpecText(db(), conversation);
+    await approve('started', null);
+    const started = await approvedSpecText(db(), conversation);
+
+    // Assert
+    expect(open).toBeNull();
+    expect(blocked).toContain('ya está aprobado (por persona): no es un borrador');
+    expect(blocked).toContain('no pudo empezar');
+    expect(blocked).toContain('Linear: Argument Validation Error');
+    expect(started).toContain('Su trabajo ya empezó.');
   });
 });

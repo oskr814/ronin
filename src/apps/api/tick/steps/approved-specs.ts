@@ -16,7 +16,7 @@ import { readRepoIssue, setRepoIssueBody } from '@domains/model/repo-issues.js';
 import { branchIdOf } from '@domains/model/stack.js';
 import { githubTaskIssue } from '@domains/develop/slices/prompts.js';
 import type { TaskIssue } from '@domains/develop/slices/types.js';
-import { approvedFiles, approvedSpecText, approvedWaiting, setPlanState, type ApprovedFile } from '@domains/spec/approve.js';
+import { approvedFiles, approvedSpecText, approvedWaiting, blockPlan, setPlanState, type ApprovedFile } from '@domains/spec/approve.js';
 import { conversationUrl, workTargetOf } from '@domains/spec/milestones.js';
 import type { SpecSession } from '@domains/spec/store.js';
 import { claim, issueUrl, setState, targetOf, taskIssueOf } from '../work.js';
@@ -63,7 +63,7 @@ export async function startApprovedSpecs(): Promise<TrackingIssue[]> {
         reason: `No se pudo empezar el trabajo del spec aprobado: ${(error as Error).message}`,
         cause: 'exception',
       });
-      await setPlanState(db, session.id, 'blocked').catch(() => {});
+      await blockPlan(db, session.id, (error as Error).message).catch(() => {});
     }
   }
 

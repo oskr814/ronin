@@ -7,7 +7,17 @@ import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import { config } from '@platform/config/config.js';
 import { commitSpecCheckout, ensureSpecRepo, specCheckout, startSpecBranch, takeSpecHead } from '@platform/git/spec-repo.js';
-import { ApproveRefused, approvedFiles, approvedSpecOf, approvedWaiting, approveLocalSpec, setPlanState } from '../approve.js';
+import {
+  ApproveRefused,
+  approvedFiles,
+  approvedSpecOf,
+  approvedWaiting,
+  approveLocalSpec,
+  blockPlan,
+  retryPlan,
+  setPlanState,
+  stalledSpecs,
+} from '../approve.js';
 import { folderInRepo, freeSpecDir, localBranchOf } from '../local.js';
 import { addMessage, createSession, getSession, updateSession, type SpecSession } from '../store.js';
 import { newSession } from './conversation-helpers.js';
@@ -134,5 +144,30 @@ describe.skipIf(!TEST_DATABASE_URL)('approving a spec of the specs git (#1141)',
     const waiting = (await approvedWaiting(db, started.repo)).map((s) => s.id);
     expect(waiting).not.toContain(started.id);
     expect(waiting).not.toContain(blocked.id);
+  });
+
+  it('starts again one whose work could not start, once, and only the last of its issue', async () => {
+    // Arrange
+    const session = await drafted({ 'spec.md': '# Descuentos\n' });
+    await approveLocalSpec(db, session, 'ana-dev');
+    await blockPlan(db, session.id, 'Linear: no');
+    const stalled = async () => (await stalledSpecs(db, session.repo)).filter((s) => s.issue === session.issue);
+
+    // Act
+    const before = await stalled();
+    const again = await retryPlan(db, session.id);
+    const twice = await retryPlan(db, session.id);
+    const waiting = (await approvedWaiting(db, session.repo)).map((s) => s.id);
+    const after = await stalled();
+    await blockPlan(db, session.id, 'Linear: no');
+    await createSession(db, newSession({ specRepo: '7', specDir: SPEC_DIR, issue: session.issue }));
+    const replaced = await stalled();
+
+    // Assert
+    expect(before).toEqual([{ id: session.id, issue: session.issue, why: 'Linear: no' }]);
+    expect([again, twice]).toEqual([true, false]);
+    expect(waiting).toContain(session.id);
+    expect(after).toEqual([]);
+    expect(replaced).toEqual([]);
   });
 });

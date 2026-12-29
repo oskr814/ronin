@@ -26,7 +26,7 @@ import { BUILD_COMMANDS } from '@domains/review/companion/commit.js';
 import { runServices } from '@domains/runtime/services.js';
 import { aboutOf } from './about.js';
 import { partsTalk, placeOfTurn } from './parts-talk.js';
-import { specTalk } from './spec.js';
+import { approvedSpecText, specTalk } from './spec.js';
 import { changeOps } from './change-ops.js';
 import { execOnItem, logsOnItem, restartOnItem, type PreviewExec, type PreviewLogs, type PreviewRestart } from './actions/preview.js';
 import { CHAT_COMMANDS, chatActionNews, startChatActions, type ChatBy } from './actions/session.js';
@@ -275,6 +275,7 @@ async function converse(
             return block ? blockedText(block) : null;
           },
           spec: (since: string | null) => specTalk(db, conversation, since),
+          approved: () => approvedSpecText(db, conversation),
           parts: (since: string | null) => partsTalk(db, conversation, since),
           page: () => placeOfTurn(db, conversation),
         }

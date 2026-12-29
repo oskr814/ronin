@@ -9,9 +9,11 @@ import { issueResource } from '@platform/locks/locks.js';
 import { stuckScope } from '../detail.js';
 import { closeIssueAs, commentOnIssueAs } from '../issue-writes.js';
 import type { ActionView, ItemDetail, ItemRef, Wake } from '../types.js';
+import { retrySpec } from '@apps/api/dashboard/spec/retry.js';
 import { stopSpecOf } from '@apps/api/dashboard/spec/stop.js';
 import { askRonin } from './ask.js';
 import { checkBase } from './branches.js';
+import { specIssueOf } from './list.js';
 import { checkRun, type AskedRun } from './run-choice.js';
 import { cancelRuns, closeWork, delegateIssue, pauseWork, unblockIssue } from './model.js';
 import { ActionError, actionComment, MAX_TEXT, READ_ONLY_ISSUE } from './view.js';
@@ -102,6 +104,11 @@ export async function runAction(
     const handled = await unblockStuckWrites(db, entry.productRepo, stuckScope(ref), action.id === 'retry-writes' ? 'retry' : 'discard', session.login);
     await (wake ?? (async () => {}))(entry.productRepo, [], ['issues']).catch((error) => log.error(`tablero: no se pudo despertar ${ref.id}`, error));
     log.info(`tablero: ${session.login} ${action.id === 'retry-writes' ? 'reintentó' : 'descartó'} ${handled} escritura(s) de ${ref.id}`);
+    return {};
+  }
+  // The work of an approved spec, which couldn't start: the tick takes it up again.
+  if (action.id === 'retry-spec') {
+    await retrySpec(getDb(), entry.productRepo, specIssueOf(ref), session.login);
     return {};
   }
   // Paused or resumed (#973), in the model and without a comment, on a work of any tracker.

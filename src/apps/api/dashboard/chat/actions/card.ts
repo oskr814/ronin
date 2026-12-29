@@ -13,6 +13,7 @@ import { unreachedBy } from './mentions.js';
 const VERBS: Record<string, string> = {
   approve: 'Aprobar',
   'approve-spec': 'Aprobar el spec de',
+  'retry-spec': 'Volver a intentar el spec de',
   'request-changes': 'Pedir cambios en',
   merge: 'Mergear',
   'close-pr': 'Cerrar',
@@ -44,6 +45,7 @@ const ON_ISSUE = new Set([
   'unblock',
   'spec',
   'approve-spec',
+  'retry-spec',
   'pause-work',
   'cancel-run',
   'resume-work',

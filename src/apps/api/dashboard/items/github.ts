@@ -1,6 +1,7 @@
 import { keptOf, openSessions } from '@domains/previews/live-edit/store.js';
 import { specViews } from '@domains/spec/store.js';
-import type { SpecView } from '@domains/spec/types.js';
+import type { SpecView, StalledSpec } from '@domains/spec/types.js';
+import { stalledSpecs } from '@domains/spec/approve.js';
 import { config } from '@platform/config/config.js';
 import type { Check, ExternalChange, ReviewDecision } from '@platform/integrations/contract/code.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
@@ -202,7 +203,7 @@ const lastClosed = new Map<string, RecentlyClosed>();
 
 // What's cached of a repo: GitHub's read, without the works and the PR links
 // that depend on them.
-export type GithubRead = Omit<RepoGithub, 'previews' | 'issues' | 'prIssue' | 'specs' | 'blocks'> & {
+export type GithubRead = Omit<RepoGithub, 'previews' | 'issues' | 'prIssue' | 'specs' | 'stalledSpecs' | 'blocks'> & {
   // The open issues each open PR closes, by PR number.
   closing: Record<number, number[]>;
 };
@@ -327,7 +328,7 @@ export async function repoGithub(
   { firstWaitMs }: { firstWaitMs?: number } = {},
 ): Promise<RepoGithub | undefined> {
   const key = entry.productRepo;
-  const [github, blocks, previews, issues, specs] = await Promise.all([
+  const [github, blocks, previews, issues, specs, stalled] = await Promise.all([
     cache.get(key, () => fetchRepo(entry), {
       tags: [key],
       changedSince,
@@ -338,11 +339,12 @@ export async function repoGithub(
     readPreviews(entry),
     readWorks(key),
     readSpecs(key),
+    readStalled(key),
   ]);
   if (!github) return undefined;
   const { closing, ...read } = github;
   const open = new Set([...read.openIssues.map((i) => i.number), ...issues.flatMap((i) => (i.number !== undefined ? [i.number] : []))]);
-  return { ...read, repo: key, blocks, issues, prIssue: linkPrs(read.prs, closing, issues, open, key), previews, specs };
+  return { ...read, repo: key, blocks, issues, prIssue: linkPrs(read.prs, closing, issues, open, key), previews, specs, stalledSpecs: stalled };
 }
 
 async function readSpecs(repo: string): Promise<SpecView[]> {
@@ -351,6 +353,16 @@ async function readSpecs(repo: string): Promise<SpecView[]> {
     return await specViews(db, repo);
   } catch (error) {
     log.error(`tablero: no se pudieron leer los specs en curso de ${repo}`, error);
+    return [];
+  }
+}
+
+async function readStalled(repo: string): Promise<StalledSpec[]> {
+  try {
+    return await stalledSpecs(getDb(), repo);
+  } catch (error) {
+    log.error(`tablero: no se pudieron leer los specs que no empezaron de ${repo}`, error);
+
     return [];
   }
 }

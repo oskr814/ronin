@@ -90,6 +90,7 @@ async function run(person: Person, row: ChatAction, wake?: Wake, app?: string): 
     // questions' box sends it, or without one to try again.
     case 'unblock':
       return itemActionFor(person, item, { action: 'unblock', ...(str(input.answer) ? { text: input.answer } : {}) }, wake);
+    case 'retry-spec':
     case 'retry-writes':
     case 'rerun-checks':
     // The rest of the page's buttons (#1146, 1), as each one sends it.

@@ -35,6 +35,7 @@ vi.mock('@domains/spec/approve.js', () => ({
   approvedWaiting: async () => h.waiting,
   approvedFiles: async () => h.files,
   approvedSpecText: async () => [{ path: 'spec.md', content: 'R1. Por cliente.' }],
+  blockPlan: async (_db: unknown, id: string, why: string) => void h.states.push([id, `blocked: ${why}`]),
   setPlanState: async (_db: unknown, id: string, state: string) => void h.states.push([id, state]),
 }));
 vi.mock('@domains/spec/milestones.js', () => ({
@@ -154,7 +155,7 @@ describe('the start of a spec approved in ronin (#1141)', () => {
     await startApprovedSpecs();
 
     // Assert
-    expect(h.states).toEqual([['s1', 'blocked']]);
+    expect(h.states).toEqual([['s1', expect.stringMatching(/^blocked: ENG-12 no está en el modelo/)]]);
     expect(h.blockers).toEqual([expect.objectContaining({ reason: expect.stringContaining('ENG-12 no está en el modelo') })]);
   });
 });

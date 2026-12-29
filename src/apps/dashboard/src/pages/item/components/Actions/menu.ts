@@ -8,7 +8,7 @@ import type { Action } from '@apps/dashboard/src/pages/item/model.js';
 // Destrabar goes with every tab: a blocked issue opens on its PR's. So do
 // the writes that didn't go out, the issue's and its PR's, the work's pause (#973)
 // and cancelling what runs for it (#1192).
-const EVERY_TAB = new Set(['unblock', 'retry-writes', 'discard-writes', 'pause-work', 'resume-work', 'cancel-run', 'refresh', 'approve-spec']);
+const EVERY_TAB = new Set(['unblock', 'retry-writes', 'discard-writes', 'pause-work', 'resume-work', 'cancel-run', 'refresh', 'approve-spec', 'retry-spec']);
 
 // What a pull request offers and the menu leaves out: asked in the chat, in
 // the person's words (its preview's data, starting it over, bringing the
