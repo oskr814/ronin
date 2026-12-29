@@ -6,6 +6,11 @@ vi.mock('@platform/integrations/registry/code-of.js', () => ({
   codeOf: async (repo: string) => ({ project: { repo }, code: { teamMembers: members } }),
 }));
 
+// Kept in the base: reviewer-lists.pg.test.ts.
+vi.mock('../reviewer-lists.js', () => ({
+  membersOf: async (_repo: string, { project }: { project: object }, team: string) => (await members(project, team)).map((p: { login: string }) => p.login),
+}));
+
 const { forgetReviewTeams, reviewTeams } = await import('../review-team.js');
 
 const REPO = 'northwind/shoppingcart';

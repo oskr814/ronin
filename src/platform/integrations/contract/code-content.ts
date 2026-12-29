@@ -46,6 +46,9 @@ export interface ChangeCommit {
 // Which changes listChanges brings. Without `state`, the open ones.
 export interface ChangeFilter {
   state?: 'open' | 'closed' | 'merged' | 'all';
+  // Only the ones with these numbers, in any state; one that isn't a change
+  // of the project is left out. The rest of the filter doesn't count.
+  numbers?: number[];
   // Only those that merge into this branch.
   base?: string;
   // Only the one(s) of this branch, or of the branches that start like this.
@@ -101,7 +104,8 @@ export interface ChangeText {
 export interface ChangeTextsOptions {
   first: number;
   since?: Date;
-  state?: 'open';
+  // `ended`: closed or merged.
+  state?: 'open' | 'ended';
 }
 
 export interface ChangeTexts {
@@ -127,7 +131,7 @@ export interface ChangeContent {
   listChanges(project: ProjectRef, filter?: ChangeFilter): Promise<ListedChange[]>;
   // What every change of a project says of itself, the last changed first: up
   // to `first`, only those changed since `since`, and in any state unless
-  // `state` asks for the open ones.
+  // `state` asks for the open or the ended ones.
   changeTexts(project: ProjectRef, opts: ChangeTextsOptions): Promise<ChangeTexts>;
   // Its files as its diff shows them, between its base and its head.
   changeFiles(ref: ExternalRef): Promise<ChangeFiles>;

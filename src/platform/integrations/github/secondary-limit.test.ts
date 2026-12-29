@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { log } from '@platform/logger.js';
 import { expectIntegrationError } from '../contract-tests/common.js';
 import { GithubClient } from './client.js';
 import { startGithubSimulator, type RunningSimulator } from './simulator/server.js';
@@ -73,5 +74,20 @@ describe('the secondary limit', () => {
     const errors = await Promise.all([1, 2, 3].map(() => expectIntegrationError(client.rest('GET', '/user'), 'rate_limited')));
 
     expect(errors.map((e) => e.resetAt!.getTime() - now)).toEqual([60_000, 60_000, 60_000]);
+  });
+
+  it('says once in the log which call hit it and what was asked just before', async () => {
+    const said = vi.spyOn(log, 'error').mockImplementation(() => {});
+    const { token } = gh.sim.addUser('ana');
+    const client = clientFor(token);
+    await client.rest('GET', '/user');
+    gh.sim.failNext({ kind: 'secondary_rate_limit' });
+
+    await expectIntegrationError(client.graphql(VIEWER), 'rate_limited');
+    await expectIntegrationError(client.graphql(VIEWER), 'rate_limited');
+
+    expect(said).toHaveBeenCalledOnce();
+    expect(said.mock.calls[0]![0]).toMatch(/límite secundario.*GitHub graphql Viewer: .*Último minuto: .*GET \/user ×1/);
+    said.mockRestore();
   });
 });

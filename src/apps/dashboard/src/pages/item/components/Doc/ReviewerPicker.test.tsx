@@ -142,6 +142,19 @@ describe('asking for the first review', () => {
     expect(listed()).toEqual(['marcos', 'Fuera del equipo', 'marta']);
   });
 
+  it('with the integration’s limit hit, still searches the team and says when the rest is back', async () => {
+    choices = { knows: [], people: [], teams: [], team: ['luis', 'eva', 'iris', 'marina'], limitedUntil: new Date(2099, 0, 1, 15, 42).toISOString() };
+    const { card } = show([], REVIEWS([], { marina: 3 }));
+    fireEvent.click(await within(card).findByRole('button', { name: 'Buscar a otra persona o a un equipo' }));
+
+    fireEvent.change(within(card).getByRole('searchbox'), { target: { value: 'mar' } });
+    const atOnce = [...card.querySelectorAll('.rp-found .nm')].map((e) => e.textContent);
+    const said = await within(card).findByText(/vuelve a las/);
+
+    expect(atOnce).toEqual(['marina']);
+    expect(said.textContent).toBe('La búsqueda fuera del equipo vuelve a las 15:42.');
+  });
+
   it('asks a team too, and takes it back', async () => {
     choices = { knows: [], people: [], teams: ['pagos'] };
     const { card, shell } = show([]);

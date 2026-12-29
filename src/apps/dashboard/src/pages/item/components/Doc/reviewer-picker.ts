@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { client, ok, type Snapshot } from '@apps/dashboard/src/api.js';
+import { hhmm } from '@apps/dashboard/src/lib/format.js';
 import { itemParam } from '@apps/dashboard/src/pages/item/model.js';
 
 // Whom the review of a pull request is asked of (ReviewerPicker.tsx): the
@@ -14,6 +15,8 @@ export interface Choices {
   teams: string[];
   // Who reviews this repository (Ajustes → its page), if it has a team that can be read. Only without a search.
   team?: string[];
+  // The integration's limit was hit: until when only what's kept is searched.
+  limitedUntil?: string;
 }
 
 // A team goes among the names as the server takes it.
@@ -97,10 +100,14 @@ export function useChoices(item: string, q: string, enabled: boolean) {
     queryKey: ['reviewers', item, q],
     queryFn: async (): Promise<Choices> => (await ok(client.api.items[':id'].reviewers.$get({ param: itemParam(item), query: { q } }))) as Choices,
     enabled,
-    staleTime: 5 * 60_000,
+    // What was said without the integration is asked again once it answers.
+    staleTime: ({ state }) => (state.data?.limitedUntil ? Math.max(0, Date.parse(state.data.limitedUntil) - state.dataUpdatedAt) : 5 * 60_000),
     placeholderData: (previous) => previous,
   });
 }
+
+// «La búsqueda fuera del equipo vuelve a las 15:42».
+export const limitText = (until: string, team: boolean): string => `La búsqueda ${team ? 'fuera del equipo' : 'de más personas'} vuelve a las ${hhmm(until)}.`;
 
 export const reviewingIn = (reviews: Snapshot['reviews'], repo: string) => reviews?.repos.find((r) => r.repo === repo)?.people ?? [];
 

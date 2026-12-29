@@ -142,6 +142,12 @@ export interface MergeOptions {
   overrideRules?: boolean;
 }
 
+// A team by its name in the address, and the one people read.
+export interface ProjectTeam {
+  slug: string;
+  name: string;
+}
+
 // A project the connection's credential reaches (#1438), to choose from.
 export interface ReachableProject {
   repo: string;
@@ -216,11 +222,13 @@ export interface CodeIntegration extends Connection<CodeCapabilities>, ChangeCon
   reviewAsks?(ref: ExternalRef): Promise<{ people: IdentityRef[]; teams: string[] }>;
   // A team's people. `not_found` or `forbidden` when it can't be read.
   teamMembers?(project: ProjectRef, team: string): Promise<IdentityRef[]>;
-  // Whom a review can be asked of, by what's searched ('' for anybody): the
-  // first ones, since a big organization has thousands. `knows`: the ones the
-  // integration suggests, because they worked on that code. `teams`: by their
-  // name in the address, none when they can't be read.
-  reviewerChoices?(ref: ExternalRef, query: string): Promise<{ knows: IdentityRef[]; people: IdentityRef[]; teams: string[] }>;
+  // The teams that can review in the project; none when they can't be read.
+  projectTeams?(project: ProjectRef): Promise<ProjectTeam[]>;
+  // Whom the integration suggests for a change's review, because they worked on that code.
+  suggestedReviewers?(ref: ExternalRef): Promise<IdentityRef[]>;
+  // Whom a review can be asked of in the project, by what's searched ('' for
+  // anybody): the first ones, since a big organization has thousands.
+  findReviewers?(project: ProjectRef, query: string): Promise<IdentityRef[]>;
   // The open changes that wait for someone's review, asked by name or through a team they're in.
   askedOf?(projects: ProjectRef[], login: string): Promise<Array<{ repo: string; number: number }>>;
   // The API calls its credential has left (#508); null if it can't say.

@@ -159,14 +159,13 @@ export function describeChangeReview({ h, open }: CodeContext): void {
 
   it('busca a quién pedirle la review', async (ctx) => {
     const login = h().person.login;
-    if (!code().reviewerChoices || !login) return ctx.skip();
-    const { ref } = await open();
+    if (!code().findReviewers || !login) return ctx.skip();
 
-    const found = await code().reviewerChoices!(ref, login);
-    const nobody = await code().reviewerChoices!(ref, 'nadie-se-llama-asi');
+    const found = await code().findReviewers!(h().project, login);
+    const nobody = await code().findReviewers!(h().project, 'nadie-se-llama-asi');
 
-    expect(found.people).toContainEqual(expect.objectContaining({ login }));
-    expect(nobody.people).toEqual([]);
+    expect(found).toContainEqual(expect.objectContaining({ login }));
+    expect(nobody).toEqual([]);
   });
 
   it('no pide la review a quien no tiene acceso', async (ctx) => {

@@ -42,6 +42,10 @@ export interface ReadCacheOptions<T> {
   // Where from, for the log too: GitHub without it.
   from?: string;
   ttlMs: () => number;
+  // The least between two reads nobody waits for, however much changed
+  // meanwhile: what's there is served until then, and the next request after
+  // it reads again. A failed read doesn't count.
+  leastMs?: () => number;
   // How long a failure is kept, where `ttlMs` is long.
   retryMs?: () => number;
   forgetMs?: number;
@@ -159,6 +163,8 @@ export class ReadCache<T> {
     }
     const keepMs = entry.broken ? Math.min(ttlMs, this.options.retryMs?.() ?? ttlMs) : ttlMs;
     if (entry.data !== undefined && !entry.behind && now - entry.readAt < keepMs && entry.readAt >= changedSince) return Promise.resolve(entry.data);
+    if (!looked && !entry.reading && this.tooSoon(entry, now)) return Promise.resolve(entry.data!);
+
     const reading = entry.reading ?? this.refresh(key, entry, !looked && entry.readAt > 0 && entry.readAt >= changedSince);
     // Never read, here or in the base: what's coming, if it comes in time.
     if (entry.data === undefined && first) return within(reading, first.waitMs, first.meanwhile);
@@ -202,7 +208,7 @@ export class ReadCache<T> {
         void this.refresh(key, entry);
       } else if (entry.reading) {
         entry.again = true;
-      } else if (!idle) {
+      } else if (!idle && !this.tooSoon(entry, now)) {
         void this.refresh(key, entry);
       }
     }
@@ -249,6 +255,30 @@ export class ReadCache<T> {
   // and waits for it (what it's read with changed, like a repo's settings).
   forget(tag: string): void {
     for (const [key, entry] of this.entries) if (entry.tags.includes(tag)) this.entries.delete(key);
+  }
+
+  // Read a moment ago, with nobody behind a write waiting for the next one.
+  private tooSoon(entry: Entry<T>, now: number): boolean {
+    const leastMs = this.options.leastMs?.() ?? 0;
+
+    return entry.data !== undefined && !entry.behind && !entry.broken && !entry.old && entry.landedAt > 0 && now - entry.landedAt < leastMs;
+  }
+
+  // What's kept under `key`, without asking for it.
+  peek(key: string): T | undefined {
+    return this.entries.get(key)?.data;
+  }
+
+  // Asked for a moment ago: it's open on someone's screen.
+  inUse(key: string, now = Date.now()): boolean {
+    const entry = this.entries.get(key);
+
+    return entry !== undefined && now - entry.usedAt < IN_USE_MS;
+  }
+
+  // Once the read under way lands, if there's one, whatever it brings.
+  async landed(key: string): Promise<void> {
+    await this.entries.get(key)?.reading?.catch(() => {});
   }
 
   // Whether anything is kept under `key`, read or on its way.
@@ -343,7 +373,7 @@ export class ReadCache<T> {
         if (entry.again) {
           entry.again = false;
           entry.readAt = 0;
-          void this.refresh(key, entry);
+          if (!this.tooSoon(entry, Date.now())) void this.refresh(key, entry);
         }
       });
     entry.reading = reading;

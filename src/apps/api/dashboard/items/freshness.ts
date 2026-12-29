@@ -2,6 +2,7 @@ import { distrustDetails, expireDetails, expireWorkDetails } from './detail.js';
 import { expireFiles, expireReviewsOf } from './files.js';
 import { expireCommits } from './commits.js';
 import { distrustGithub, expireGithub, forgetGithub, mergedOnGithub } from './github.js';
+import { rereadGithub } from './github-moved.js';
 import { expireOpen } from './tracker.js';
 import { forgetReadiness } from './service/snapshot.js';
 import type { LiveEvent } from '@platform/events/bus.js';
@@ -60,7 +61,7 @@ export function githubChangeOf(eventName: string, payload: Payload, trackedRepos
 
 export function applyGithubChange(change: GithubChange): void {
   if (change.merged) mergedOnGithub(change.repo, change.numbers);
-  if (change.sidebar) expireGithub(change.repo);
+  if (change.sidebar) rereadGithub(change.repo, change.numbers);
   for (const n of change.numbers) {
     if (change.page) expireDetails(change.repo, n);
     if (change.files) {
@@ -130,7 +131,7 @@ export function applyLiveEvent(event: LiveEvent): void {
   const listed = event.type === 'github' ? event.numbers : [event.number];
   const numbers = (Array.isArray(listed) ? listed : []).filter((n): n is number => typeof n === 'number');
   if (event.type === 'github' && event.merged === true) mergedOnGithub(repo, numbers);
-  expireGithub(repo);
+  rereadGithub(repo, numbers);
   expireItem(repo, numbers);
 }
 

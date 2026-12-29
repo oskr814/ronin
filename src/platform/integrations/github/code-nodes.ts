@@ -41,11 +41,11 @@ export const PULL_REQUEST_QUERY = `query PullRequest($owner: String!, $name: Str
 
 // Several pull requests of a repo in one query (#548), an alias each: pK
 // is the number in $nK. The numbers go as variables, never in the text.
-export function pullRequestsQuery(count: number): string {
+export function pullRequestsQuery(count: number, name = 'PullRequestsByNumber', wanted = PULL_REQUEST_FIELDS): string {
   const vars = Array.from({ length: count }, (_, i) => `, $n${i}: Int!`).join('');
-  const fields = Array.from({ length: count }, (_, i) => `p${i}: pullRequest(number: $n${i}) { ${PULL_REQUEST_FIELDS} }`).join('\n    ');
+  const fields = Array.from({ length: count }, (_, i) => `p${i}: pullRequest(number: $n${i}) { ${wanted} }`).join('\n    ');
 
-  return `query PullRequestsByNumber($owner: String!, $name: String!${vars}) {
+  return `query ${name}($owner: String!, $name: String!${vars}) {
   repository(owner: $owner, name: $name) {
     ${fields}
   }

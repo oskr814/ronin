@@ -142,6 +142,36 @@ export function describeChangeContent({ h, open }: CodeContext): void {
     expect(later).toEqual({ changes: [], more: false });
   });
 
+  it('lee solo los cambios terminados', async () => {
+    const closed = await open({ title: 'Cerrado' });
+    const still = await open({ title: 'Abierto' });
+    await code().closeChange(closed.ref, null);
+
+    const { changes } = await code().changeTexts(h().project, { first: 100, state: 'ended' });
+
+    expect(changes.map((c) => c.branch)).toContain(closed.branch);
+    expect(changes.map((c) => c.branch)).not.toContain(still.branch);
+  });
+
+  it('lista los que se nombran por su número, en cualquier estado, sin los que no son un cambio', async () => {
+    const closed = await open({ title: 'Cerrado' });
+    const still = await open({ title: 'Abierto' });
+    await open({ title: 'Otro' });
+    await code().closeChange(closed.ref, null);
+    const numbers = await Promise.all([closed, still].map(async ({ ref }) => (await code().getChange(ref)).number));
+
+    const listed = await code().listChanges(h().project, { numbers: [...numbers, 999_999] });
+    const none = await code().listChanges(h().project, { numbers: [] });
+
+    expect(listed.map((c) => [c.number, c.state]).sort()).toEqual(
+      [
+        [numbers[0], 'closed'],
+        [numbers[1], 'open'],
+      ].sort(),
+    );
+    expect(none).toEqual([]);
+  });
+
   it('dice si el cambio viene de otro repositorio', async () => {
     const { ref } = await open();
 

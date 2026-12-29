@@ -1,9 +1,18 @@
-import type { ProjectRef } from '@platform/integrations/contract/code.js';
+import type { ProjectRef, ProjectTeam } from '@platform/integrations/contract/code.js';
 import type { ExternalRef, IdentityRef } from '@platform/integrations/contract/common.js';
 import { IntegrationError, isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { repoOf } from '../shared.js';
 import type { GithubCodeCore } from './core.js';
-import { ASKED_OF, type AskedOf, REVIEW_ASKS, REVIEWER_CHOICES, type ReviewAsks, type ReviewerChoices } from './queries.js';
+import {
+  ASKED_OF,
+  FIND_REVIEWERS,
+  REVIEW_ASKS,
+  SUGGESTED_REVIEWERS,
+  type AskedOf,
+  type FoundReviewers,
+  type ReviewAsks,
+  type SuggestedReviewers,
+} from './queries.js';
 
 // Whom a mention reaches (#1198): GitHub notifies who can read the
 // repository, and says nothing of the rest. In a public one, anybody with an
@@ -55,35 +64,32 @@ export async function unrequestReview(core: GithubCodeCore, ref: ExternalRef, lo
   });
 }
 
-export async function reviewerChoices(
-  core: GithubCodeCore,
-  ref: ExternalRef,
-  query: string,
-): Promise<{ knows: IdentityRef[]; people: IdentityRef[]; teams: string[] }> {
+const personOf = (user: { login: string; databaseId: number }): IdentityRef => ({ id: String(user.databaseId), login: user.login });
+
+export async function suggestedReviewers(core: GithubCodeCore, ref: ExternalRef): Promise<IdentityRef[]> {
   const { repo, number } = core.parseRef(ref);
-  const [data, teams] = await Promise.all([
-    core.client.graphql<ReviewerChoices>(REVIEWER_CHOICES, { owner: repo.owner, name: repo.name, number, query }),
-    query ? teamsOf(core, repo.fullName, query) : [],
-  ]);
-  const found = data.repository;
-  if (!found?.pullRequest) throw new IntegrationError('not_found', `GitHub: no hay un pull request ${repo.fullName}#${number}`);
+  const data = await core.client.graphql<SuggestedReviewers>(SUGGESTED_REVIEWERS, { owner: repo.owner, name: repo.name, number });
+  const pull = data.repository?.pullRequest;
+  if (!pull) throw new IntegrationError('not_found', `GitHub: no hay un pull request ${repo.fullName}#${number}`);
 
-  const who = (user: { login: string; databaseId: number }): IdentityRef => ({ id: String(user.databaseId), login: user.login });
+  return pull.suggestedReviewers.flatMap((s) => (s ? [personOf(s.reviewer)] : []));
+}
 
-  return {
-    knows: found.pullRequest.suggestedReviewers.flatMap((s) => (s ? [who(s.reviewer)] : [])),
-    people: found.assignableUsers.nodes.map(who),
-    teams,
-  };
+export async function findReviewers(core: GithubCodeCore, project: ProjectRef, query: string): Promise<IdentityRef[]> {
+  const repo = repoOf(project.repo);
+  const { repository } = await core.client.graphql<FoundReviewers>(FIND_REVIEWERS, { owner: repo.owner, name: repo.name, query });
+  if (!repository) throw new IntegrationError('not_found', `GitHub: no hay un repositorio ${repo.fullName}`);
+
+  return repository.assignableUsers.nodes.map(personOf);
 }
 
 // The teams with access to the repository. A token that can't read them, or
 // a person's repository, has none.
-async function teamsOf(core: GithubCodeCore, repo: string, query: string): Promise<string[]> {
+export async function projectTeams(core: GithubCodeCore, project: ProjectRef): Promise<ProjectTeam[]> {
   try {
-    const teams = await core.client.paginate<{ slug: string; name: string }>(`/repos/${repo}/teams`);
+    const teams = await core.client.paginate<ProjectTeam>(`/repos/${repoOf(project.repo).fullName}/teams`);
 
-    return teams.filter((t) => `${t.slug} ${t.name}`.toLowerCase().includes(query.toLowerCase())).map((t) => t.slug);
+    return teams.map(({ slug, name }) => ({ slug, name }));
   } catch (error) {
     if (isIntegrationError(error, 'not_found') || isIntegrationError(error, 'forbidden')) return [];
 

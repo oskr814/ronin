@@ -46,7 +46,7 @@ import { changeCommits, changeFiles, changeTexts, commitFiles, compareFiles, fil
 import { DEFAULT_CAPS } from './code/capabilities.js';
 import { listProjects } from './code/projects.js';
 import { defaultBranch, listBranches } from './code/branches.js';
-import { askedOf, requestReview, reviewAsks, reviewerChoices, teamMembers, unreachable, unrequestReview } from './code/reach.js';
+import * as reach from './code/reach.js';
 import {
   closeChange,
   commentAs,
@@ -175,7 +175,7 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
   readonly defaultBranch: NonNullable<CodeIntegration['defaultBranch']> = (project) => defaultBranch(this, project);
   readonly changeTexts: CodeIntegration['changeTexts'] = (project, opts) => changeTexts(this, project, opts);
   readonly listBranches: NonNullable<CodeIntegration['listBranches']> = (project, filter) => listBranches(this, project, filter);
-  readonly unreachable: NonNullable<CodeIntegration['unreachable']> = (project, logins) => unreachable(this, project, logins);
+  readonly unreachable: NonNullable<CodeIntegration['unreachable']> = (project, logins) => reach.unreachable(this, project, logins);
   readonly changeFiles: CodeIntegration['changeFiles'] = (ref) => changeFiles(this, ref);
   readonly changeCommits: CodeIntegration['changeCommits'] = (ref) => changeCommits(this, ref);
   readonly commitFiles: CodeIntegration['commitFiles'] = (project, sha) => commitFiles(this, project, sha);
@@ -192,12 +192,14 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
   readonly resolveThread: CodeIntegration['resolveThread'] = (ref, thread, resolved, as) => resolveThread(this, ref, thread, resolved, as);
   readonly review: CodeIntegration['review'] = (ref, input, as) => review(this, ref, input, as);
   readonly closeChange: CodeIntegration['closeChange'] = (ref, as) => closeChange(this, ref, as);
-  readonly requestReview: NonNullable<CodeIntegration['requestReview']> = (ref, logins, as, teams) => requestReview(this, ref, logins, as, teams);
-  readonly unrequestReview: NonNullable<CodeIntegration['unrequestReview']> = (ref, logins, as, teams) => unrequestReview(this, ref, logins, as, teams);
-  readonly askedOf = (projects: ProjectRef[], login: string) => askedOf(this, projects, login);
-  readonly reviewAsks = (ref: ExternalRef) => reviewAsks(this, ref);
-  readonly teamMembers = (project: ProjectRef, team: string) => teamMembers(this, project, team);
-  readonly reviewerChoices = (ref: ExternalRef, query: string) => reviewerChoices(this, ref, query);
+  readonly requestReview: NonNullable<CodeIntegration['requestReview']> = (ref, logins, as, teams) => reach.requestReview(this, ref, logins, as, teams);
+  readonly unrequestReview: NonNullable<CodeIntegration['unrequestReview']> = (ref, logins, as, teams) => reach.unrequestReview(this, ref, logins, as, teams);
+  readonly askedOf = (projects: ProjectRef[], login: string) => reach.askedOf(this, projects, login);
+  readonly reviewAsks = (ref: ExternalRef) => reach.reviewAsks(this, ref);
+  readonly teamMembers = (project: ProjectRef, team: string) => reach.teamMembers(this, project, team);
+  readonly projectTeams = (project: ProjectRef) => reach.projectTeams(this, project);
+  readonly suggestedReviewers = (ref: ExternalRef) => reach.suggestedReviewers(this, ref);
+  readonly findReviewers = (project: ProjectRef, query: string) => reach.findReviewers(this, project, query);
 
   // With a user's token (a service account, the dev's), the identity is
   // whoever GET /user says. An installation token can't ask that: an app's

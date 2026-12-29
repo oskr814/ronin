@@ -115,7 +115,9 @@ operations.set('IssuesChangedSince', (ctx) => {
 
 operations.set('PullRequest', (ctx) => ({ repository: { pullRequest: pullNode(ctx.sim, itemOf(ctx, 'pullRequest') as SimItem & { pull: SimPull }) } }));
 
-const pullsByNumber = (nodeOf: typeof pullNode | typeof watchedNode) => (ctx: GraphqlContext) => {
+type PullItem = SimItem & { pull: SimPull };
+
+export const pullsByNumber = (nodeOf: (ctx: GraphqlContext, item: PullItem) => unknown) => (ctx: GraphqlContext) => {
   const fullName = repoOf(ctx);
   const repository: Record<string, unknown> = {};
   const errors: SimGraphqlError[] = [];
@@ -127,7 +129,7 @@ const pullsByNumber = (nodeOf: typeof pullNode | typeof watchedNode) => (ctx: Gr
     const item = ctx.sim.repos.get(fullName)!.items.get(Number(value));
     const key = `p${alias[1]}`;
     if (item?.pull) {
-      repository[key] = nodeOf(ctx.sim, item as SimItem & { pull: SimPull });
+      repository[key] = nodeOf(ctx, item as PullItem);
     } else {
       repository[key] = null;
       errors.push(new SimGraphqlError('NOT_FOUND', `Could not resolve to a PullRequest with the number of ${Number(value)}.`, ['repository', key]));
@@ -137,8 +139,14 @@ const pullsByNumber = (nodeOf: typeof pullNode | typeof watchedNode) => (ctx: Gr
   return new SimPartial({ repository }, errors);
 };
 
-operations.set('PullRequestsByNumber', pullsByNumber(pullNode));
-operations.set('WatchedPullRequests', pullsByNumber(watchedNode));
+operations.set(
+  'PullRequestsByNumber',
+  pullsByNumber((ctx, item) => pullNode(ctx.sim, item)),
+);
+operations.set(
+  'WatchedPullRequests',
+  pullsByNumber((ctx, item) => watchedNode(ctx.sim, item)),
+);
 
 operations.set('PullRequestsByUpdated', (ctx) => {
   const fullName = repoOf(ctx);

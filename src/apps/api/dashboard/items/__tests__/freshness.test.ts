@@ -9,6 +9,7 @@ vi.mock('../github.js', () => ({
   forgetGithub: (repo: string) => expired.push(`forgot ${repo}`),
   distrustGithub: () => expired.push('every repo'),
 }));
+vi.mock('../github-moved.js', () => ({ rereadGithub: (repo: string, numbers: number[]) => expired.push(`repo ${repo}#${numbers.join(',')}`) }));
 vi.mock('../service/snapshot.js', () => ({ forgetReadiness: () => expired.push('readiness') }));
 vi.mock('../detail.js', () => ({
   expireDetails: (repo: string, n: number, opts?: { wait?: boolean }) => expired.push(`page ${repo}#${n}${waits(opts)}`),
@@ -43,7 +44,7 @@ describe('what a webhook changes on the dashboard', () => {
   it("a review: the sidebar, the page, the files and everyone's own", () => {
     expired.length = 0;
     applyGithubChange(githubChangeOf('pull_request_review', { repository, pull_request: { number: 12 } }, TRACKED)!);
-    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12', 'files acme/tienda#12', 'mine acme/tienda#12']);
+    expect(expired).toEqual(['repo acme/tienda#12', 'page acme/tienda#12', 'files acme/tienda#12', 'mine acme/tienda#12']);
   });
 
   it('one merged: out of the open ones at once, before it is read again (#1171)', () => {
@@ -52,7 +53,12 @@ describe('what a webhook changes on the dashboard', () => {
     applyGithubChange(githubChangeOf('pull_request', { repository, pull_request: { number: 12, merged: true } }, TRACKED)!);
     applyLiveEvent({ type: 'github', repo: 'acme/tienda', numbers: [13], merged: true });
 
-    expect(expired.filter((e) => /^(merged|repo)/.test(e))).toEqual(['merged acme/tienda#12', 'repo acme/tienda', 'merged acme/tienda#13', 'repo acme/tienda']);
+    expect(expired.filter((e) => /^(merged|repo)/.test(e))).toEqual([
+      'merged acme/tienda#12',
+      'repo acme/tienda#12',
+      'merged acme/tienda#13',
+      'repo acme/tienda#13',
+    ]);
   });
 
   it('a check suite: the sidebar and its page, for each of its PRs', () => {
@@ -75,7 +81,7 @@ describe('what the event bus changes on the dashboard', () => {
 
     applyLiveEvent({ type: 'command', repo: 'acme/tienda', number: 12, status: 'done' });
 
-    expect(expired).toEqual(['repo acme/tienda', 'page acme/tienda#12 (waits)', 'files acme/tienda#12 (waits)']);
+    expect(expired).toEqual(['repo acme/tienda#12', 'page acme/tienda#12 (waits)', 'files acme/tienda#12 (waits)']);
   });
 
   it("the companion's changes: the PR's files, read again and waited for, and its commits (#1028)", () => {
@@ -109,7 +115,7 @@ describe('what the event bus changes on the dashboard', () => {
     applyLiveEvent({ type: 'github', repo: 'acme/tienda', numbers: [7, 12] });
 
     expect(expired).toEqual([
-      'repo acme/tienda',
+      'repo acme/tienda#7,12',
       'page acme/tienda#7 (waits)',
       'files acme/tienda#7 (waits)',
       'page acme/tienda#12 (waits)',

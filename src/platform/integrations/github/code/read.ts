@@ -10,15 +10,20 @@ import type { Repo } from '../shared.js';
 
 // The pull requests of a repo by number, in as few queries as fit; one
 // that isn't a pull request is left out.
-export async function pullRequestNodes(client: GithubClient, repo: Repo, numbers: number[]): Promise<Map<number, PullRequestNode>> {
-  const nodes = new Map<number, PullRequestNode>();
+export async function pullRequestNodes<T = PullRequestNode>(
+  client: GithubClient,
+  repo: Repo,
+  numbers: number[],
+  queryOf: (count: number) => string = pullRequestsQuery,
+): Promise<Map<number, T>> {
+  const nodes = new Map<number, T>();
 
   for (let start = 0; start < numbers.length; start += PULLS_PER_QUERY) {
     const chunk = numbers.slice(start, start + PULLS_PER_QUERY);
     const variables: Record<string, unknown> = { owner: repo.owner, name: repo.name };
     chunk.forEach((n, i) => (variables[`n${i}`] = n));
 
-    const data = await client.graphql<{ repository: Record<string, PullRequestNode | null> | null }>(pullRequestsQuery(chunk.length), variables, {
+    const data = await client.graphql<{ repository: Record<string, T | null> | null }>(queryOf(chunk.length), variables, {
       missingOk: true,
     });
     if (!data?.repository) throw new IntegrationError('not_found', `GitHub: no hay un repositorio ${repo.fullName}`);
