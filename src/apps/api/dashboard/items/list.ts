@@ -5,6 +5,7 @@ import type { BlockRecord } from '@platform/state/local-state.js';
 import type { WorkPause } from '@domains/model/types.js';
 import { itemKey, workRunKey, type RunState, type RunSummary } from '@platform/agents/runs.js';
 import type { IssueView } from './github.js';
+import type { ItemNews } from './news.js';
 import type { PreviewView, RepoGithub, UnassignedView, WorkSlice } from './types.js';
 
 // The dashboard's sidebar (#65, #100): every open issue of each repo, put
@@ -72,6 +73,10 @@ export interface Item {
   github?: GithubState;
   // What it's waiting for, when no agent is on it.
   note?: string;
+  // How its pull request that's moving stands.
+  stage?: PrStage;
+  // What the person hasn't seen of it yet (added by the snapshot, news.ts).
+  news?: ItemNews;
   lastRun?: RunSummary;
   runs: number;
   slices?: SliceView[];
@@ -113,17 +118,32 @@ function prView(pr: OpenPr): PrView {
   };
 }
 
-// What an open PR waits for, in the words of someone looking at it.
-export function prNote(pr: OpenPr): string {
+// What an open PR waits for: the sidebar draws each one its own way.
+export type PrStage = 'conflicts' | 'checks-failed' | 'checks-running' | 'approved' | 'changes' | 'draft' | 'review';
+
+export function prStage(pr: OpenPr): PrStage {
   const checks = checksOf(pr);
-  if (pr.mergeable === 'CONFLICTING') return `conflictos en #${pr.number}`;
-  if (checks === 'failed') return `checks fallando en #${pr.number}`;
-  if (checks === 'pending') return `checks corriendo en #${pr.number}`;
-  if (pr.reviewDecision === 'APPROVED') return `aprobado, falta el merge de #${pr.number}`;
-  if (pr.reviewDecision === 'CHANGES_REQUESTED') return `cambios pedidos en #${pr.number}`;
-  if (pr.isDraft) return `#${pr.number} en borrador`;
-  return `esperando review en #${pr.number}`;
+  if (pr.mergeable === 'CONFLICTING') return 'conflicts';
+  if (checks === 'failed') return 'checks-failed';
+  if (checks === 'pending') return 'checks-running';
+  if (pr.reviewDecision === 'APPROVED') return 'approved';
+  if (pr.reviewDecision === 'CHANGES_REQUESTED') return 'changes';
+
+  return pr.isDraft ? 'draft' : 'review';
 }
+
+const STAGE_NOTE: Record<PrStage, (ref: string) => string> = {
+  conflicts: (ref) => `conflictos en ${ref}`,
+  'checks-failed': (ref) => `checks fallando en ${ref}`,
+  'checks-running': (ref) => `checks corriendo en ${ref}`,
+  approved: (ref) => `aprobado, falta el merge de ${ref}`,
+  changes: (ref) => `cambios pedidos en ${ref}`,
+  draft: (ref) => `${ref} en borrador`,
+  review: (ref) => `esperando review en ${ref}`,
+};
+
+// The same, in the words of someone looking at it.
+export const prNote = (pr: OpenPr): string => STAGE_NOTE[prStage(pr)](`#${pr.number}`);
 
 function byKey(runs: RunSummary[]): Map<string, RunSummary[]> {
   const map = new Map<string, RunSummary[]>();
@@ -289,7 +309,7 @@ export function buildItems(repos: string[], runs: RunSummary[], github: Array<Re
         ...(itemRuns[0] ? { lastRun: itemRuns[0] } : {}),
         runs: itemRuns.length,
         ...(slices.length ? { slices } : {}),
-        ...(movingPr ? { pr: prView(movingPr) } : {}),
+        ...(movingPr ? { pr: prView(movingPr), stage: prStage(movingPr) } : {}),
         ...(preview ? { preview } : {}),
         ...(spec ? { spec: { id: spec.id, working: spec.working } } : {}),
         ...(block ? { block } : {}),
@@ -334,7 +354,7 @@ export function buildItems(repos: string[], runs: RunSummary[], github: Array<Re
         (number !== undefined ? gh?.closedTitles?.[number] : undefined) ??
         last.sliceTitle ??
         (last.issueNumber !== undefined ? `Issue #${last.issueNumber}` : last.prNumber !== undefined ? `Pull request #${last.prNumber}` : last.label),
-      ...(open ? { url: open.url, pr: prView(open) } : {}),
+      ...(open ? { url: open.url, pr: prView(open), stage: prStage(open) } : {}),
       ...(state ? { github: state } : {}),
       status: runStatus(itemRuns),
       lastRun: last,

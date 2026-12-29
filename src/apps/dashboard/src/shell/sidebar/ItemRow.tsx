@@ -1,42 +1,38 @@
 import { useEffect } from 'react';
-import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { announce, useFlash } from '@apps/dashboard/src/lib/motion.js';
-import { RunDot } from '@apps/dashboard/src/lib/runs.js';
+import { hideTip, tip } from '@apps/dashboard/src/lib/tip.js';
 import type { Words } from '@apps/dashboard/src/lib/words.js';
 import { useWords } from '../hooks.js';
 import { Live } from '../Live.js';
-import { ProjectIcon } from '@apps/dashboard/src/lib/projects.js';
 import { ProgressRing } from '@ui/components/progress-ring/ProgressRing.js';
 import { type Item, openSliceOf, projectColor, S, select } from '../state.js';
-import { itemAge, itemLast, itemSub } from './itemText.js';
+import { itemAge, itemSub } from './itemText.js';
 import { SideRow } from './Rows.js';
 import { groupSlices, isSlicePage, SliceMark, workingSlice } from './SliceMark.js';
+import { NewsDot, NewsTag, TipMark } from './StateMark.js';
 
-// What an item is or how it stands, on its row and in the rail. The open
-// one's page says it's going on: it doesn't spin here too (#519). A blocked
-// group says so.
-export function ItemMark({ item }: { item: Item }) {
-  if (groupSlices(item).length && item.status !== 'blocked') return <ProjectIcon label="Issue con partes" />;
-
-  return <RunDot state={item.status} still={S.sel === item.id} />;
-}
-
-// An item's preview, on its sidebar row: ready to open, or still on its way
-// (its data being prepared).
-function PreviewTag({ preview, w }: { preview: Item['preview']; w: Words }) {
+// An item's preview, by its age: ready to open, or still on its way (its
+// data being prepared).
+function PreviewIcon({ preview, w }: { preview: Item['preview']; w: Words }) {
   // A paused one (#898) has nothing to open: its tab says so.
   if (!preview || preview.paused) return null;
-  const ready = !preview.preparing;
   const of = w.change.ref(preview.prNumber);
-  const title = ready ? `Preview de ${of} lista` : `Preview de ${of}: preparando los datos`;
+  const says = preview.preparing ? `Preview de ${of}: preparando los datos` : `Preview de ${of} lista`;
+  const { onPointerMove, onPointerLeave } = tip(says);
+
   return (
-    <span className={`pvtag ${ready ? 'ok' : 'prep'}`} title={title}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="13" rx="2" />
-        <path d="M8 21h8M12 17v4" />
-      </svg>
-      {ready ? 'preview' : 'preview…'}
-    </span>
+    <svg
+      className={`pv-ic ${preview.preparing ? 'run' : 'ok'}`}
+      viewBox="0 0 24 24"
+      role="img"
+      aria-label={says}
+      onPointerMove={onPointerMove}
+      onPointerLeave={onPointerLeave}
+      onClick={hideTip}
+    >
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </svg>
   );
 }
 
@@ -48,6 +44,8 @@ const pedidoOf = (item: Item) => (item.kind === 'issue' ? (S.snap?.pedidos ?? []
 // the last one each item was seen in.
 const NOTICED = ['running', 'blocked', 'waiting'];
 const seenStatus = new Map<string, string>();
+// The same for its news, by when each one happened.
+const seenNews = new Map<string, string>();
 
 // `hit`: the PR number the search found the issue by, whose slice shows highlighted.
 export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
@@ -56,8 +54,10 @@ export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
   useEffect(() => {
     if (flash && item.status === 'blocked') announce(`${item.title}: quedó bloqueado.`);
   }, [flash, item.status, item.title]);
+  const fresh = useFlash(item.id, item.news?.at ?? '', seenNews, Boolean);
   const pedido = pedidoOf(item);
-  const last = itemLast(item);
+  // What the agent does now; once it ends, its row says how it stands.
+  const last = item.status === 'running' ? item.lastRun?.lastStep : undefined;
   // A slice's page (its issue's, its PR's) keeps its issue's slices in sight.
   const slices = groupSlices(item);
   const showSlices =
@@ -67,46 +67,41 @@ export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
   const merged = slices.filter((s) => s.status === 'merged').length;
   // Its only slice has no row of its own: its PR's page marks the issue's.
   const current = S.sel === item.id || (!slices.length && (item.slices ?? []).some((slice) => isSlicePage(item, slice, S.sel)));
-  // An issue with several slices is a group, like a tracker's project (#954): its
-  // icon, how many are merged, and its slices in its box.
+  // An issue with several slices is a group, like a tracker's project (#954): how
+  // it stands, how many are merged, and its slices in its box.
   const row = (
     <SideRow
       id={item.id}
-      className={flash ? 'flash' : ''}
-      mark={<ItemMark item={item} />}
+      className={`${flash || fresh ? 'flash' : ''}${item.news ? ' news' : ''}`}
+      mark={<TipMark item={item} still={S.sel === item.id} />}
       title={item.title}
       current={current}
       age={
-        slices.length ? (
-          <span className="age ring-c" title={`${merged} de ${slices.length} partes mergeadas`}>
-            <ProgressRing done={merged} total={slices.length} />
-            {merged} / {slices.length}
-          </span>
-        ) : (
-          <Live className="age" since={item.status === 'running' && item.lastRun ? item.lastRun.startedAt : undefined} text={itemAge(item)} />
-        )
+        <span className="row-end">
+          <PreviewIcon preview={item.preview} w={w} />
+          {slices.length ? (
+            <span className="age ring-c" title={`${merged} de ${slices.length} partes mergeadas`}>
+              <ProgressRing done={merged} total={slices.length} />
+              {merged} / {slices.length}
+            </span>
+          ) : (
+            <Live className="age" since={item.status === 'running' && item.lastRun ? item.lastRun.startedAt : undefined} text={itemAge(item)} />
+          )}
+          <NewsDot news={item.news} />
+        </span>
       }
       sub={
         <>
-          <PreviewTag preview={item.preview} w={w} />
-          {item.spec && (
-            <span
-              className={`pvtag ${item.spec.working ? 'prep' : 'live'}`}
-              title={item.spec.working ? 'Spec: respondiendo…' : 'Spec: borrador, espera al equipo'}
-            >
-              spec
-            </span>
-          )}
+          <NewsTag news={item.news} />
           {pedido ? (
             <span className="pd-pn" title={`Del pedido P-${pedido.number} del portal`}>
               P-{pedido.number}
             </span>
           ) : null}
-          <GhIcon kind={item.kind} state={item.github} repo={item.repo} />
           {itemSub(item, w)}
           {item.linear?.project && !S.project && (
             <>
-              ,{' '}
+              {' · '}
               <span className="ptag">
                 <i style={{ background: projectColor(item.linear.project.id) }} />
                 {item.linear.project.name}

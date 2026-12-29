@@ -32,6 +32,7 @@ import {
 } from './state.js';
 import { watchFresh } from '@apps/dashboard/src/lib/fresh.js';
 import { keepOpen } from './state/kept.js';
+import { seeOpen } from './state/news.js';
 
 // The dashboard (#65): the login, or the shell (the sidebar, the page, the
 // right column and the status bar) with what opens on top of it. All of
@@ -169,6 +170,13 @@ export function Shell() {
       clearInterval(clocks);
       stop();
     };
+  }, []);
+  // What ended on the item open is seen, now or once the tab is back in sight.
+  useEffect(seeOpen);
+  useEffect(() => {
+    document.addEventListener('visibilitychange', seeOpen);
+
+    return () => document.removeEventListener('visibilitychange', seeOpen);
   }, []);
   const at = S.booted && S.snap ? route() : null;
   setWideShown(at?.wide ?? false);

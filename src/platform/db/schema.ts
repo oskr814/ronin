@@ -1392,6 +1392,13 @@ export interface PrVisitsTable {
   visited_at: Stamp;
 }
 
+// Up to when each person saw what ended on an item (0138, items/news.ts).
+export interface ItemSeenTable {
+  login: string;
+  item: string;
+  seen_at: ColumnType<Date, string, string>;
+}
+
 // A branch of ronin with another name on the repository (#991, platform/git/branch-names.ts).
 // A machine that runs a workspace's work (#1340). `code_hash` until it joins,
 // `secret_hash` from then on; `machine`, what its last beat said of it.
@@ -1571,6 +1578,7 @@ export interface Database {
   repo_changes: RepoChangesTable;
   repo_issues: RepoIssuesTable;
   pr_visits: PrVisitsTable;
+  item_seen: ItemSeenTable;
   branch_names: BranchNamesTable;
   finding_issues: FindingIssuesTable;
   // The machines that run a workspace's work (0119, #1340).

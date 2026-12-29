@@ -1,9 +1,9 @@
-import { RunDot } from '@apps/dashboard/src/lib/runs.js';
 import { unfollowIt, useFollows, type Follow } from '@apps/dashboard/src/lib/follows.js';
 import { useWords } from '../hooks.js';
 import { itemById, openProject, openRequest, repoShort, S, select } from '../state.js';
 import { ProjectRow } from './ProjectRow.js';
 import { itemRef } from './itemText.js';
+import { NewsDot, NewsTag, TipMark } from './StateMark.js';
 
 // One of what the person follows (Siguiendo): the item as the sidebar has
 // it now when it's there, else as it was when followed.
@@ -21,15 +21,17 @@ function FollowRow({ f }: { f: Follow }) {
   return (
     <div className="follow-row">
       <button
-        className="item"
+        className={`item${known?.news ? ' news' : ''}`}
         data-id={f.item}
         aria-current={current}
         onClick={() => (n !== null ? openRequest(n) : f.kind === 'project' ? openProject(f.item) : void select(f.item, f.kind === 'pr' ? 'pr' : 'issue'))}
       >
-        {known ? <RunDot state={known.status} still={current} /> : <span className="dot pending" aria-hidden="true" />}
+        {known ? <TipMark item={known} still={current} /> : <span className="dot pending" aria-hidden="true" />}
         {/* Its title now when the sidebar lists it; one only known by its id has none yet. */}
         <span className="t">{(listed && known?.title) || f.title || ref}</span>
+        <NewsDot news={known?.news} />
         <span className="sub">
+          <NewsTag news={known?.news} />
           {n !== null ? <span className="pd-pn">{ref}</span> : f.kind === 'project' ? null : ref}
           {f.kind === 'project' ? '' : ' · '}
           {repoShort(f.repo)}

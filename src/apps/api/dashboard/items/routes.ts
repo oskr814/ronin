@@ -6,6 +6,7 @@ import { TASK_SKILL } from '@platform/agents/skills.js';
 import type { Wake } from './types.js';
 import { repoGithub } from './github.js';
 import { itemRunKeys } from './list.js';
+import { markSeen } from './news.js';
 import { partOf, runsOfItem } from './item-runs.js';
 import { getDb } from '@platform/db/db.js';
 import { listCommands } from '@platform/commands/store.js';
@@ -46,6 +47,7 @@ import { MAX_BODY, NO_ITEM } from './routes/shared.js';
 //   GET  /api/items/<id>                     one item's runs (14 days)
 //   GET  /api/items/<id>/detail              its issue and PR from GitHub, with its comments and what can be asked of it (#85)
 //   POST /api/items/<id>/look                someone opened it, or came back to it: read again from its source if that's due
+//   POST /api/items/<id>/seen                the person saw what ended on it, up to when
 //   GET  /api/items/<id>/files               its PR's changed files and review threads, as "Files changed" (#111)
 //   GET  /api/items/<id>/files/content?path= one of those files at the PR's head, for the lines around its hunks
 //   GET  /api/items/<id>/run-files?seen=     what its run going on has changed so far, not in its PR yet (#1345)
@@ -183,6 +185,14 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
       .post('/:id/look', onlyJson, jsonBody(1024, 'falta el motivo'), body(z.object({ why: z.enum(['open', 'focus']) })), async (c) => {
         const looked = await lookAt(c.env.access, c.req.param('id'), c.req.valid('json').why);
         return looked ? c.json(looked, 200) : c.json(NO_ITEM, 404);
+      })
+      // { at }: its news' own time. It only touches what the person themself saw.
+      .post('/:id/seen', onlyJson, jsonBody(1024, 'falta hasta cuándo se vio'), body(z.object({ at: z.iso.datetime() })), async (c) => {
+        const id = c.req.param('id');
+        if (id.length > 300) return c.json(NO_ITEM, 404);
+        await markSeen(getDb(), c.env.session.login, id, c.req.valid('json').at);
+
+        return c.json({ ok: true as const }, 200);
       })
       .route('/', filesRoutes({ wake }))
       .route('/', presentationRoutes())
