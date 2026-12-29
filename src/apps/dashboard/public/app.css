@@ -7213,6 +7213,17 @@ table.fdiff td.asked {
 .arow:hover {
   background: var(--hover);
 }
+/* One's own pull request, approved: only the merge is left. */
+.att .ag.ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+.arow.ready {
+  background: var(--ok-bg);
+}
+.arow.ready:hover {
+  background: color-mix(in srgb, var(--ok) 12%, var(--ok-bg));
+}
 .arow .t {
   white-space: nowrap;
   overflow: hidden;
