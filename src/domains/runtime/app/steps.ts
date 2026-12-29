@@ -11,6 +11,7 @@ import { DATA_STEP } from '@domains/runtime/seed-steps.js';
 import type { AppStep, TemplateContext, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { stackCommand } from '@domains/runtime/confine.js';
 import { appEnv } from './env.js';
+import { readyWithDone, whyDown } from './health.js';
 import { keepImages } from './images.js';
 import { inBox, pidFileOf, stopInBox } from '@domains/runtime/box/box.js';
 import { composeArgs, logOf, stateDirOf, writeState } from './state.js';
@@ -159,12 +160,17 @@ async function runOne(step: AppStep, run: StepRun): Promise<void> {
   if ('compose' in step) {
     const only = step.ready ? ' --wait --wait-timeout 300' : step.services ? [' --wait --wait-timeout 300', ...step.services].join(' ') : '';
     log.info(`app ${appName}: docker compose up (${state.project}${step.services ? `: ${step.services.join(', ')}` : ''})`);
-    await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build${only}`, {
-      cwd: dir,
-      env: appEnv(composeVars(vars)),
-      logFile,
-      timeoutMs: 20 * 60_000,
-    });
+    try {
+      await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build${only}`, {
+        cwd: dir,
+        env: appEnv(composeVars(vars)),
+        logFile,
+        timeoutMs: 20 * 60_000,
+      });
+    } catch (error) {
+      if (!step.ready) throw error;
+      if (!(await readyWithDone(dir))) throw new Error(`${(error as Error).message}${await whyDown(dir, vars)}`);
+    }
     if (!step.services) await keepImages(state, vars);
   } else if ('run' in step && state.box) {
     log.info(`app ${appName}: ${stepLabel(step)}`);
