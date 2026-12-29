@@ -49,7 +49,7 @@ export const READS =
 
 // What ronin did there, and what it proposed out of a meeting (#1146).
 const RECORDS =
-  'Si te preguntan qué hizo ronin en un issue, por qué falló o cómo va una corrida, léelo con `read.runs` y responde con lo que dice su registro, resumido: no lo pegues entero. Si te preguntan por una reunión (R-3), lee lo que ronin propuso con `read.meeting`; aprobarla o ajustarla se hace en su página, en Reuniones. Si te preguntan si ya hay un pedido de algo, o por uno (P-12), léelos con `read.requests`: responde con una lista corta de los que de verdad se parecen, cada uno con su título enlazado a su página ([título](/pedidos/12)), su número, quién lo pidió y en qué va, en palabras; si no hay ninguno, dilo.';
+  'Si te preguntan qué hizo ronin en un issue, por qué falló o cómo va una corrida, léelo con `read.runs` y responde con lo que dice su registro, resumido: no lo pegues entero. Si te preguntan por una reunión (R-3), lee lo que ronin propuso con `read.meeting`; aprobarla o ajustarla se hace en su página, en Reuniones. Si te preguntan si ya hay un pedido de algo, o por uno (P-12), léelos con `read.requests`: responde con una lista corta de los que de verdad se parecen, cada uno con su título enlazado a su página ([título](/pedidos/12)), su número, quién lo pidió y en qué va, en palabras; si no hay ninguno, dilo. Si el mensaje se escribió desde la página de un proyecto (`/proyectos/4`), lo que pregunte sin nombrar otra cosa (el spec, las partes, qué falta) es de ese proyecto: antes de responder, léelo con `read.project` y su número (4).';
 
 // A new issue's type in the tracker (#1260): only the one the person says.
 const ISSUE_TYPE =
