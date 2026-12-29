@@ -17,7 +17,7 @@ Si el repositorio tiene varias aplicaciones, se elige una: viene marcada la que 
 
 <Steps>
 
-1. Levanta la aplicación con el código del pull request, su base y sus seeds, en el mismo clon donde ronin trabaja el pull request: con sus dependencias ya instaladas, arranca más rápido.
+1. Levanta la aplicación con el código del pull request, su base y sus seeds, en el mismo clon donde ronin trabaja el pull request: con sus dependencias ya instaladas, arranca más rápido. Si el manifiesto tiene [`seed`](/ronin/referencia/app-json/#seed), los datos base salen de una copia de la rama principal, y el comando corre encima solo si el pull request trae seeds o migraciones que la copia no tiene.
 
 2. Comprueba que funcione, antes de entregarla: entra con el primer usuario de prueba, en un navegador, y mira que los servicios sigan arriba ([abajo](#si-levanta-pero-no-funciona)).
 
@@ -93,7 +93,7 @@ Con la preview arriba, pídele a ronin en el chat de la ficha, o en el de la pre
 Volver a pedir una preview que ya está arriba en el último commit no la reconstruye: con un texto, ajusta sus datos; sin texto, ronin avisa que ya está arriba.
 
 - **Quién:** cualquier persona con permiso de acciones en el repositorio, aunque la preview la haya levantado otra.
-- **Solo en la preview:** cambia su base, no el código. No es un commit, y se pierde si la preview se levanta de cero. Para que quede, pide ese dato al levantarla de cero: ronin lo prepara junto con los demás.
+- **Solo en la preview:** cambia su base, no el código. No es un commit. Lo que cambia con SQL en la base queda guardado con el pull request y vuelve si la preview se levanta de cero; lo que se cambia usando la aplicación, no.
 - **Con la preview pausada o sin levantar,** primero se levanta. Una pausada vuelve con los datos que tenía.
 - **Un flag que es una variable de entorno** no está en los datos: se prende en [las variables de la preview](#variables-de-entorno).
 

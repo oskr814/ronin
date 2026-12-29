@@ -24,6 +24,8 @@ export type PreviewWorkerRequest =
   | { repo: string; prNumber: number; action: 'update' }
   // What someone asks of the data of a preview up (#1073), on its stack.
   | { repo: string; prNumber: number; action: 'data'; text: string; command?: string }
+  // Its base data, loaded again by its own code (#1586).
+  | { repo: string; prNumber: number; action: 'reseed'; command?: string }
   // Its variables changed (#1162): the app starts again with them. Never
   // the values here: the request is an argument of the process.
   | { repo: string; prNumber: number; action: 'vars'; command?: string }
@@ -114,7 +116,7 @@ export interface PreviewCrash extends CrashedService {
 // count from `at`, the rest are each its own phase's. A phase that didn't
 // happen isn't there.
 export interface PreviewTimings {
-  kind: 'start' | 'resume' | 'update';
+  kind: 'start' | 'resume' | 'update' | 'reseed';
   at: string;
   // The manifest's steps (appUp, appRerun), and the wait for its baseUrl.
   steps: StepTiming[];

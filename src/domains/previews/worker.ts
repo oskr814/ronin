@@ -13,6 +13,7 @@ import {
   adjustPreviewData,
   alreadyUp,
   releasePreviewLock,
+  reloadBaseData,
   renderDataAdjusted,
   renderPreviewAlreadyUp,
   renderPreviewData,
@@ -22,6 +23,7 @@ import {
   renderPreviewUpdated,
   renderPreviewUpdateFailed,
   renderPreviewVarsFailed,
+  renderReseeded,
   previewOrigin,
   readPreviewOf,
   reloadPreviewVars,
@@ -40,6 +42,7 @@ import { createCommand, endStage, finishCommand, noteCommand, startCommand, star
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
+import { renderReseedFailed } from './preview/replies.js';
 import { patchPreview } from './preview/state.js';
 
 const request = workerRequest<PreviewWorkerRequest>();
@@ -148,6 +151,17 @@ async function restart(): Promise<void> {
   }
 }
 
+// Its base data again, by its own code (#1586).
+async function reseed(): Promise<void> {
+  try {
+    const done = await reloadBaseData(request.prNumber, await readChange());
+    await reply(renderReseeded(done), done.kind !== 'done');
+  } catch (error) {
+    log.error(`preview pull request #${request.prNumber}: no se pudieron recargar sus datos base`, error);
+    await reply(renderReseedFailed(error as Error), true);
+  }
+}
+
 // What someone asks of its data (#1073), on the app as it is.
 async function adjustData(text: string): Promise<void> {
   const adjusted = await adjustPreviewData(request.prNumber, await readChange(), text);
@@ -162,6 +176,10 @@ async function adjustData(text: string): Promise<void> {
 async function run(): Promise<void> {
   if (request.action === 'data') {
     await adjustData(request.text);
+    return;
+  }
+  if (request.action === 'reseed') {
+    await reseed();
     return;
   }
   if (request.action === 'vars') {
@@ -244,7 +262,7 @@ async function main(): Promise<void> {
         // New variables wait for whoever has it: it may have read the ones
         // before. So does what's asked of the data, which isn't lost.
         const locked =
-          request.action === 'vars' || request.action === 'data' || request.action === 'restart'
+          request.action === 'vars' || request.action === 'data' || request.action === 'reseed' || request.action === 'restart'
             ? await waitPreviewLock(request.prNumber)
             : await acquirePreviewLock(request.prNumber);
         if (!locked) {

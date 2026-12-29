@@ -26,7 +26,7 @@ export function compactDuration(ms: number): string {
   return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}m`;
 }
 
-const KIND = { start: 'al levantarla', resume: 'al reanudarla', update: 'al actualizarla' };
+const KIND = { start: 'al levantarla', resume: 'al reanudarla', update: 'al actualizarla', reseed: 'al recargar los datos base' };
 
 // The phases that happened, in order, as the log tells them. A step that
 // wasn't run is left out.

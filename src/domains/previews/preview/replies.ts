@@ -1,6 +1,7 @@
 import { normalize } from 'node:path';
 import { APP_MANIFEST_FILE } from '@domains/runtime/manifest.js';
 import { personal } from './publish.js';
+import type { Reseeded } from './reseed.js';
 import type { AdjustedData, PreviewCheck, PreviewData, PreviewResult, PreviewState, PreviewUpdate } from '../types.js';
 
 export function describeTtl(minutes: number): string {
@@ -123,6 +124,17 @@ export function renderPreviewUpdated(update: Exclude<PreviewUpdate, { kind: 'cur
 
 export function renderPreviewUpdateFailed(error: Error): string {
   return renderPreviewFailed(error).replace('❌ No pude levantar la aplicación:', '❌ No pude actualizar la preview con el commit nuevo, y quedó abajo:');
+}
+
+export function renderReseeded(done: Reseeded): string {
+  if (done.kind === 'down') return 'La preview ya no está arriba: sus datos base se recargan cuando vuelva a estarlo.';
+  if (done.kind === 'no-seed') return 'La aplicación no tiene un comando de datos base en su manifiesto: levantarla de cero vuelve a cargarlos.';
+
+  return ['📋 Se recargaron los datos base de la preview con el código de este pull request.', '', ...renderData(done.data)].join('\n').trim();
+}
+
+export function renderReseedFailed(error: Error): string {
+  return `⚠️ No se pudieron recargar los datos base: ${error.message.split('\n')[0]!.slice(0, 300)}. La base puede haber quedado incompleta; levantar la preview de cero la vuelve a preparar.`;
 }
 
 export function renderPreviewVarsFailed(error: Error): string {
