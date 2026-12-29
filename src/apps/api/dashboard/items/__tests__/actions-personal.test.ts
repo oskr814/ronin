@@ -10,7 +10,7 @@ vi.mock('@domains/model/resume.js', () => ({
     writes.delegate(target, by, ...(Object.keys(opts).length ? [opts] : [])),
 }));
 vi.mock('@platform/config/config.js', () => ({
-  config: { githubLogin: 'ana', mode: 'personal' },
+  config: { githubLogin: 'ana', mode: 'personal', previewsEnabled: true },
 }));
 vi.mock('@domains/model/writes.js', () => ({
   modelWrites: () => ({

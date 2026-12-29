@@ -6,7 +6,7 @@ import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 // launched with it, without a word on GitHub.
 const launchPreviewWorker = vi.fn();
 vi.mock('@domains/previews/preview.js', () => ({ launchPreviewWorker: (...args: unknown[]) => launchPreviewWorker(...args) }));
-vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'ronin-agent' } }));
+vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'ronin-agent', previewsEnabled: true } }));
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 // The model's writes (#501, B2c): unblocking is the model's, the label its reflection.
 const unblock = vi.fn(async (..._args: unknown[]) => {});

@@ -114,6 +114,13 @@ async function forgetOldData(): Promise<void> {
 
 // True when it paused the preview.
 async function pauseIfDue(state: PreviewState, now: Date): Promise<boolean> {
+  if (!config.previewsEnabled) {
+    log.info(`preview pull request #${state.prNumber}: las previews están apagadas, se pausa`);
+    await withLock(state.prNumber, () => pausePreview(state.prNumber, 'off'));
+
+    return true;
+  }
+
   const ttlMinutes = config.previewTtlMinutes;
   if (!(ttlMinutes > 0)) return false;
 
@@ -148,6 +155,8 @@ function launchUpdate(prNumber: number): void {
 // is skipped: an update reads the PR's head again before it ends, and a
 // /preview still coming up is left to the sweep.
 export async function launchPreviewUpdates(prs: number[]): Promise<void> {
+  if (!config.previewsEnabled) return;
+
   for (const pr of prs) {
     if ((await readPreviewOf(pr))?.status !== 'up' || (await previewWorkerBusy(pr))) continue;
 

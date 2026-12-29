@@ -51,6 +51,7 @@ export const SETTINGS: SettingDef[] = [
   int('tick.concurrency', ['tickConcurrency'], 3, 1, 10),
   // Each is a process of the agent that stays up between messages (#1079).
   int('chat.maxLive', ['chatMaxLive'], 6, 1, 20),
+  { key: 'preview.enabled', path: ['previewsEnabled'], type: 'bool', default: false },
   { key: 'metrics.enabled', path: ['metricsEnabled'], type: 'bool', default: false },
   { key: 'reviews.enabled', path: ['reviewsEnabled'], type: 'bool', default: false },
   { key: 'requests.inDashboard', path: ['requestsInDashboard'], type: 'bool', default: false },

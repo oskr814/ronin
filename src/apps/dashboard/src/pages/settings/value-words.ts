@@ -41,6 +41,11 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'En toda la instalación, una por persona y conversación: cada una ocupa memoria del servidor. Con el cupo lleno se pausa la que lleva más tiempo quieta, y sigue donde quedó con su próximo mensaje.',
     'en total',
   ],
+  'preview.enabled': [
+    'Previews',
+    `Levantar la aplicación con el código de ${words.change.one}, para probarla. Apagadas, no se pueden pedir y las que están arriba se pausan con sus datos.`,
+    '',
+  ],
   'metrics.enabled': [
     'Métricas',
     'Cómo se mueve el trabajo, los pedidos del portal, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',

@@ -22,7 +22,7 @@ function useSetValue() {
       const { setting } = (await ok(client.api.settings.values.$post({ json: { key, value } }))) as { setting: Setting };
       queryClient.setQueryData<Page>(['settings'], (d) => d && { ...d, valores: d.valores.map((s) => (s.key === key ? setting : s)) });
       // The snapshot says whether the dashboard has them.
-      if (key === 'metrics.enabled' || key === 'reviews.enabled') void refresh();
+      if (key === 'preview.enabled' || key === 'metrics.enabled' || key === 'reviews.enabled') void refresh();
       // The accounts say whether the role Pedidos can be given.
       if (key === 'requests.inDashboard') void queryClient.invalidateQueries({ queryKey: ['portal-admin'] });
       shell.toast(value === null ? `${named[key]?.[0] ?? key}: vuelve al de por defecto (${word(setting.value)}).` : 'Guardado. Vale desde ahora.');
@@ -122,6 +122,7 @@ export function General({ d }: { d: Page }) {
       </Sec>
       <Sec title="Chat">{row('chat.maxLive')}</Sec>
       <Sec title="Experimental" lead="En prueba: puede cambiar o desaparecer en una versión próxima.">
+        {row('preview.enabled')}
         {row('metrics.enabled')}
         {row('reviews.enabled')}
         {onePerson ? null : row('requests.inDashboard')}
@@ -146,6 +147,9 @@ export function Previews({ d }: { d: Page }) {
           </>
         )}
       </p>
+      {d.valores.find((s) => s.key === 'preview.enabled')?.value === false ? (
+        <div className="aj-note">Las previews están en prueba y apagadas. Se encienden en General → Experimental.</div>
+      ) : null}
       <Sec title="Previews">
         {row('preview.prepareData')}
         {row('preview.prepareDataAlways')}

@@ -38,7 +38,12 @@ function stateOf(up: ItemView['item']['preview'], paused: boolean, last: ItemCom
 }
 
 // Why a preview was paused (#898), in the words of its note.
-const PAUSED_BY = { ttl: 'se cumplió su tiempo', limit: 'otra preview necesitaba su lugar', restart: 'se reinició el servidor' };
+const PAUSED_BY = {
+  ttl: 'se cumplió su tiempo',
+  limit: 'otra preview necesitaba su lugar',
+  restart: 'se reinició el servidor',
+  off: 'las previews se apagaron en Ajustes',
+};
 const pausedWhen = (at: string) => {
   const ago = short(Date.now() - Date.parse(at));
   return ago === 'recién' ? 'Pausada recién' : `Pausada hace ${ago}`;

@@ -2,6 +2,7 @@ import { branchIdOf } from '@domains/model/stack.js';
 import type { MergeReadiness } from '@domains/develop/merge.js';
 import { appsTouched } from '@domains/runtime/manifest.js';
 import { getDb } from '@platform/db/db.js';
+import { config } from '@platform/config/config.js';
 import { install } from '@platform/config/reach.js';
 import type { ActionDraft, ActionId, ActionView, IssueView, ItemDetail, ItemRef, ListedAction, RepoGithub } from '../types.js';
 import { decideActions, isSomeoneElses, type ActionPerson } from './decide.js';
@@ -305,7 +306,8 @@ function baseActions({ ref, gh, detail, apps: paths = {}, running = [] }: ListCo
       : touched.length === 1
         ? { app: touched[0], appNote: 'la que cambia el pull request' }
         : {};
-    if (preview && !preview.paused)
+    // Off (Ajustes → General → Experimental), one left can only be taken down.
+    if (config.previewsEnabled && preview && !preview.paused)
       actions.push({
         id: 'preview-data',
         label: `Ajustar los datos de la preview${on}`,
@@ -314,24 +316,25 @@ function baseActions({ ref, gh, detail, apps: paths = {}, running = [] }: ListCo
         help: 'Sobre los que ya tiene, sin volver a levantarla: agregar, corregir o quitar.',
         text: { required: true, label: 'Qué cambiar', placeholder: 'Por ejemplo: deja vencido el último pedido' },
       });
-    actions.push({
-      id: 'preview',
-      label: `${preview?.paused ? 'Reanudar la preview' : preview ? 'Levantar de cero la preview' : 'Levantar una preview'}${on}`,
-      command: '/preview',
-      target: prNumber,
-      ...(apps.length > 1 ? { apps, ...pick } : {}),
-      ...(preview && !preview.paused ? { rebuilds: { current: !preview.held } } : {}),
-      help: preview?.paused
-        ? 'Vuelve con sus datos, en el último commit. Con otro texto, se levanta de cero.'
-        : preview
-          ? 'Con una base y datos nuevos: lo que se preparó o se cambió en ella se pierde.'
-          : 'Con los datos que piden los pasos de prueba del pull request.',
-      text: {
-        required: false,
-        label: 'Qué preparar, además de los pasos de prueba (opcional)',
-        placeholder: 'Por ejemplo: un cliente con más de 10 pedidos creados',
-      },
-    });
+    if (config.previewsEnabled)
+      actions.push({
+        id: 'preview',
+        label: `${preview?.paused ? 'Reanudar la preview' : preview ? 'Levantar de cero la preview' : 'Levantar una preview'}${on}`,
+        command: '/preview',
+        target: prNumber,
+        ...(apps.length > 1 ? { apps, ...pick } : {}),
+        ...(preview && !preview.paused ? { rebuilds: { current: !preview.held } } : {}),
+        help: preview?.paused
+          ? 'Vuelve con sus datos, en el último commit. Con otro texto, se levanta de cero.'
+          : preview
+            ? 'Con una base y datos nuevos: lo que se preparó o se cambió en ella se pierde.'
+            : 'Con los datos que piden los pasos de prueba del pull request.',
+        text: {
+          required: false,
+          label: 'Qué preparar, además de los pasos de prueba (opcional)',
+          placeholder: 'Por ejemplo: un cliente con más de 10 pedidos creados',
+        },
+      });
     if (preview)
       actions.push({
         id: 'preview-stop',
