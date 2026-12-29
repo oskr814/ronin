@@ -12,6 +12,8 @@ interface PreviewContext {
   files: string[] | undefined;
 }
 
+const shown = ({ appName, pages }: PreviewView) => (pages ? new Intl.ListFormat('es').format(pages.map((page) => page.name)) : appName);
+
 // The apps to pick from: the ones it has, when there's a preview; if not, the
 // ones the pull request is about.
 function choicesOf(apps: UpApp[], preview: PreviewView | undefined, files: string[] = []): AppChoice[] {
@@ -73,7 +75,7 @@ export function previewActions({ prNumber, on, preview, apps, files }: PreviewCo
       label: `Bajar la preview${on}`,
       command: '/preview stop',
       target: prNumber,
-      help: preview.paused ? `${preview.appName}, pausada: se borran también sus datos.` : `${preview.appName}, arriba ahora.`,
+      help: preview.paused ? `${shown(preview)}, pausada: se borran también sus datos.` : `${shown(preview)}, arriba ahora.`,
     });
 
   return actions;

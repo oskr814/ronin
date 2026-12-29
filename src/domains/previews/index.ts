@@ -9,7 +9,16 @@ export { RELAY_KEY, RELAY_LOGIN } from './live-edit/relay.js';
 export { getSession, issueToken, keptOf, listRequests, openSessionOf, openSessions, relayedBy, updateSession } from './live-edit/store.js';
 export type { LiveSession } from './live-edit/types.js';
 export { startLocalPublisher } from './local-publisher.js';
-export { launchPreviewUpdates, launchPreviewWorker, listPreviewStates, missingVarsIn, previewWorkerBusy, readPreviewOf, sweepPreviews } from './preview.js';
+export {
+  launchPreviewUpdates,
+  launchPreviewWorker,
+  listPreviewStates,
+  missingVarsIn,
+  previewWorkerBusy,
+  readPreviewOf,
+  resolvePreviewArgs,
+  sweepPreviews,
+} from './preview.js';
 export { execInPreview } from './preview/exec.js';
 export { DataLoad, shortError, type FailedPiece } from './preview/load.js';
 export { logsOfPreview } from './preview/logs.js';

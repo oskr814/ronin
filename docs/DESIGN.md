@@ -1024,7 +1024,7 @@ Desde la ficha se le piden a ronin los comandos que hoy se piden comentando en G
 
 En un issue, las acciones de PR van al PR de su slice que avanza ("Resolver conflictos en #849").
 
-**Lo que el menú no muestra** (`askedElsewhere`, `pages/item/components/Actions/menu.ts`): ajustar los datos de la preview, levantarla de cero y poner al día un PR sin conflictos se piden en el chat, y bajar la preview está en el panel de su chip. Siguen en la lista del ítem, porque el chat y el chip las ejecutan desde ahí.
+**Lo que el menú no muestra** (`askedElsewhere`, `pages/item/components/Actions/menu.ts`): ajustar los datos de la preview y poner al día un PR sin conflictos se piden en el chat. Siguen en la lista del ítem, porque el chat las ejecuta desde ahí. Levantar de cero la preview sí está: su diálogo es donde se cambian las aplicaciones (#1586).
 
 **Con el teclado.** `M` abre y cierra el menú, con el foco en la primera acción. Con el menú abierto, `1`–`9` piden esa acción, `j`/`k` (o `↓`/`↑`) se mueven y `↵` pide la que tiene el foco; `Esc` lo cierra. Cada acción muestra su número, y `?` las lista.
 

@@ -11,14 +11,12 @@ import type { Action } from '@apps/dashboard/src/pages/item/model.js';
 const EVERY_TAB = new Set(['unblock', 'retry-writes', 'discard-writes', 'pause-work', 'resume-work', 'cancel-run', 'refresh', 'approve-spec', 'retry-spec']);
 
 // What a pull request offers and the menu leaves out: asked in the chat, in
-// the person's words (its preview's data, starting it over, bringing the
-// branch up to date with no conflicts to solve), or on the preview's chip
-// (taking it down). They stay in the list: the chat and the chip run them.
+// the person's words (its preview's data, bringing the branch up to date with
+// no conflicts to solve). They stay in the list: the chat runs them.
 function askedElsewhere(action: Action): boolean {
   if (action.id === 'resolve-conflicts') return !action.primary;
-  if (action.id === 'preview') return Boolean(action.rebuilds);
 
-  return action.id === 'preview-data' || action.id === 'preview-stop';
+  return action.id === 'preview-data';
 }
 
 // An issue with its PR (`hosted`, its number): the PR's tabs offer what's

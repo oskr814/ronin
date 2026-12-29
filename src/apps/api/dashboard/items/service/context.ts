@@ -9,7 +9,7 @@ import { HISTORY_DAYS, itemKey } from '@platform/agents/runs.js';
 import { autoMergeOf } from '@domains/model/pr-flags.js';
 import { stuckWritesOf } from '@domains/model/stuck-writes.js';
 import type { StuckWrites } from '@domains/model/types.js';
-import { readPreviewOf } from '@domains/previews/preview.js';
+import { readPreviewOf, resolvePreviewArgs } from '@domains/previews/preview.js';
 import { itemDetail, movingPr, previewPrOf, refNumbers, resolveItem, sliceOfIssue, stuckScope } from '../detail.js';
 import type { Discussion, ItemRef, PreviewDetail, RepoGithub } from '../types.js';
 import { prFiles, warmPrFiles } from '../files.js';
@@ -178,11 +178,15 @@ async function previewOn(ctx: { entry: RepoEntry; ref: ItemRef; gh?: RepoGithub 
   try {
     const state = await withActiveRepo(ctx.entry, () => readPreviewOf(prNumber));
     if (!state) return null;
+
+    // Without the apps it was asked with: only what to prepare.
+    const asked = resolvePreviewArgs(state.args, state.chosen ?? [state.appName]).instruction;
+
     return {
       prNumber,
       ...(state.status === 'paused' ? { paused: true } : {}),
       ...(state.data ? { data: state.data } : {}),
-      ...(state.args ? { args: state.args } : {}),
+      ...(asked ? { args: asked } : {}),
       ...(state.timings ? { timings: state.timings } : {}),
       ...(state.check ? { check: state.check } : {}),
       ...(state.crashed ? { crashed: state.crashed } : {}),

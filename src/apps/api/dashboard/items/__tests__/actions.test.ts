@@ -137,6 +137,15 @@ describe('listActions', () => {
       expect(marked(choicesFor([], MORE, [{ ...up, chosen: undefined }]))).toHaveLength(3);
     });
 
+    it('names every page that taking it down ends', () => {
+      const pages = APPS.map((name) => ({ name, url: '' }));
+      const up = { prNumber: 849, appName: 'webapp', url: '', chosen: APPS, pages };
+
+      const actions = listActions(PR_REF, gh({ previews: [up] } as never), changes([]), 'Oskr814', MORE, PATHS);
+
+      expect(actions.find((a) => a.id === 'preview-stop')?.help).toBe('webapp y backoffice, arriba ahora.');
+    });
+
     it('has nothing to pick with a single one', () => {
       expect(choicesFor(['apps/backoffice/a.ts'], ['backoffice'])).toBeUndefined();
     });
