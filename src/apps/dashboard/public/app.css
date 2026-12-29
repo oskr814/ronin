@@ -5219,18 +5219,6 @@ details.sec li {
 .ftreex {
   display: none;
 }
-.fdir {
-  padding: var(--s-2) var(--s-2) 2px;
-  color: var(--faint);
-  font:
-    11.5px 'JetBrains Mono',
-    monospace;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
-}
 .ffile {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr) auto auto;
@@ -5240,6 +5228,7 @@ details.sec li {
   padding: var(--s-1) var(--s-2);
   border-radius: 5px;
   font-size: 12.5px;
+  text-align: left;
 }
 .ffile:hover {
   background: var(--hover);
@@ -5276,21 +5265,18 @@ details.sec li {
   height: 11px;
 }
 /* A long name cut in the middle: its end, with the extension, stays (#960). */
-.nm.mid,
 .fn.mid {
   display: flex;
   min-width: 0;
   overflow: hidden;
   text-overflow: clip;
 }
-.nm.mid .h,
 .fn.mid .h {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.nm.mid .t,
 .fn.mid .t {
   flex: 0 0 auto;
   white-space: nowrap;
@@ -17380,6 +17366,10 @@ table.fdiff tr.inctx.flash td {
 .rdir:hover {
   background: var(--hover);
 }
+.rdir[aria-current='true'] {
+  background: var(--raise);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
 .rdir .nm {
   min-width: 0;
   overflow: hidden;
@@ -17400,6 +17390,16 @@ table.fdiff tr.inctx.flash td {
   margin-left: auto;
   border-radius: 50%;
   background: var(--warn);
+}
+/* What a folded folder hides: how many files, and whether something in them waits. */
+.rdir .rsum {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11px;
 }
 .ffile.rfile {
   grid-template-columns: 14px minmax(0, 1fr);
@@ -17464,7 +17464,7 @@ table.fdiff tr.inctx.flash td {
     pointer-events: none;
   }
   .rdir,
-  .ffile.rfile,
+  .ffile,
   .ftree .tfilt button,
   .fcard.whole .link {
     min-height: 36px;

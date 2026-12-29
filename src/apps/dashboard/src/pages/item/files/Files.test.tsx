@@ -250,6 +250,58 @@ describe('Archivos, its tree (#1077)', () => {
   });
 });
 
+describe('Archivos, the folders of its tree', () => {
+  const doc = { path: 'docs/guia/uso.md', status: 'added', additions: 1, deletions: 0, patch: '@@ -0,0 +1,1 @@\n+Uso' };
+  const row = (path: string) => document.querySelector<HTMLElement>(`.ffile[data-path="${path}"]`);
+  const folder = (path: string) => document.querySelector<HTMLElement>(`.rdir[data-dir="${path}"]`)!;
+  beforeEach(() => void files.files.push(doc));
+  afterEach(() => void files.files.pop());
+
+  it('folds a whole folder, says how many files it hides, and keeps their diffs', async () => {
+    // Arrange
+    show(person());
+    await screen.findByText('0 / 3 vistos');
+    const before = Boolean(row(doc.path));
+
+    // Act
+    fireEvent.click(folder('docs/guia'));
+
+    // Assert
+    expect([before, row(doc.path)]).toEqual([true, null]);
+    expect(folder('docs/guia').textContent).toBe('docs/guia1');
+    expect(folder('docs/guia').getAttribute('aria-current')).toBe('true');
+    expect(row('web/src/orden.ts')).not.toBeNull();
+    expect(document.querySelector(`.fcard[data-file="${doc.path}"]`)).not.toBeNull();
+  });
+
+  it('marks a folded folder with a conversation still open in it', async () => {
+    // Arrange
+    show(person());
+    await screen.findByText('0 / 3 vistos');
+
+    // Act
+    fireEvent.click(folder('docs/guia'));
+    fireEvent.click(folder('web/src'));
+
+    // Assert
+    expect(folder('web/src').querySelector('.rdot')).not.toBeNull();
+    expect(folder('docs/guia').querySelector('.rdot')).toBeNull();
+  });
+
+  it('finds a file inside a folded folder', async () => {
+    // Arrange
+    show(person());
+    await screen.findByText('0 / 3 vistos');
+    fireEvent.click(folder('docs/guia'));
+
+    // Act
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filtrar archivos' }), { target: { value: 'uso' } });
+
+    // Assert
+    expect(row(doc.path)).not.toBeNull();
+  });
+});
+
 describe('Archivos', () => {
   it('on a touch screen, the comment box says no keyboard shortcut (#1237)', async () => {
     // Arrange

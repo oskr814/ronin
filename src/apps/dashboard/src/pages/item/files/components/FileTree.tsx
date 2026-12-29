@@ -1,8 +1,8 @@
 import { Glyph } from '@ui/components/Glyph.js';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { FILE_STATUS, type DiffThread, type pendingOf, type PrFile } from '../diff.js';
-import { byFolder } from '../folders.js';
-import { MidName } from './MidName.js';
+import { foldersOf, pathsIn } from '../folders.js';
+import { FoldedSum, FolderRows, indent } from './FolderRows.js';
 import type { PrChange } from '../changes.js';
 import { unresolved, type FindingKind } from '../findings/model.js';
 
@@ -24,6 +24,9 @@ interface Props {
   tree: boolean;
   setTree(on: boolean): void;
   go(path: string): void;
+  // The folders the person folded, by path: to leave out what they won't review.
+  folded: Record<string, boolean>;
+  setFolded(f: Record<string, boolean>): void;
   // Each file's findings still to resolve (#1149), and the gravest one's kind.
   findings?: Map<string, { n: number; kind: FindingKind }>;
   // What was asked of ronin on each file (#960), and whether only those are shown.
@@ -50,6 +53,8 @@ export function FileTree({
   tree,
   setTree,
   go,
+  folded,
+  setFolded,
   findings,
   ronin,
   onlyRonin,
@@ -63,87 +68,83 @@ export function FileTree({
   const lower = filter.toLowerCase();
   const withRonin = files.filter((f) => ronin.has(f.path)).length;
   const only = onlyRonin && withRonin > 0;
-  const rows = byFolder(files.filter((x) => (!lower || x.path.toLowerCase().includes(lower)) && (!only || ronin.has(x.path)))).map(([dir, list]) => (
-    <Fragment key={dir}>
-      {dir && (
-        <div className="fdir" title={dir}>
-          <bdi>{dir}/</bdi>
-        </div>
-      )}
-      {list.map((f) => {
-        const talk = open(f.path);
-        const seen = viewed.has(f.path);
-        const pd = pendingIn(f.path);
-        const rn = ronin.get(f.path) ?? 0;
-        const ahead = unsent?.get(f.path) ?? [];
-        const fx = findings?.get(f.path);
+  const rows = files.filter((x) => (!lower || x.path.toLowerCase().includes(lower)) && (!only || ronin.has(x.path)));
+  const byPath = new Map(rows.map((f) => [f.path, f]));
+  const waits = (path: string) => Boolean(findings?.get(path) || unsent?.get(path)?.length) || open(path) > 0 || pendingIn(path) > 0;
+  const row = (path: string, depth: number) => {
+    const f = byPath.get(path)!;
+    const talk = open(f.path);
+    const seen = viewed.has(f.path);
+    const pd = pendingIn(f.path);
+    const rn = ronin.get(f.path) ?? 0;
+    const ahead = unsent?.get(f.path) ?? [];
+    const fx = findings?.get(f.path);
 
-        return (
-          <button
-            key={f.path}
-            className={`ffile${seen ? ' seen' : ''}${f.status === 'removed' ? ' gone' : ''}`}
-            data-path={f.path}
-            title={f.path}
-            aria-current={f.path === shown}
-            onClick={() => go(f.path)}
-          >
-            <span className={`fst ${f.status}`} title={f.status}>
-              {FILE_STATUS[f.status] ?? '?'}
+    return (
+      <button
+        key={f.path}
+        className={`ffile${seen ? ' seen' : ''}${f.status === 'removed' ? ' gone' : ''}`}
+        style={indent(depth)}
+        data-path={f.path}
+        title={f.path}
+        aria-current={f.path === shown}
+        onClick={() => go(f.path)}
+      >
+        <span className={`fst ${f.status}`} title={f.status}>
+          {FILE_STATUS[f.status] ?? '?'}
+        </span>
+        <span className="nm">{f.path.split('/').pop()}</span>
+        <span className="fbadges">
+          {ahead.length > 0 && (
+            // Ahead of the PR, as git marks commits not pushed: its first one opens.
+            <span
+              className="ahead"
+              role="link"
+              title={`${ahead.length === 1 ? '1 commit del agente sin enviar' : `${ahead.length} commits del agente sin enviar`}: ${ahead.map((c) => c.commitSha!.slice(0, 7)).join(', ')}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                openCommit?.(ahead[0]!);
+              }}
+            >
+              ↑{ahead.length}
             </span>
-            <MidName name={f.path.split('/').pop()!} />
-            <span className="fbadges">
-              {ahead.length > 0 && (
-                // Ahead of the PR, as git marks commits not pushed: its first one opens.
-                <span
-                  className="ahead"
-                  role="link"
-                  title={`${ahead.length === 1 ? '1 commit del agente sin enviar' : `${ahead.length} commits del agente sin enviar`}: ${ahead.map((c) => c.commitSha!.slice(0, 7)).join(', ')}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openCommit?.(ahead[0]!);
-                  }}
-                >
-                  ↑{ahead.length}
-                </span>
-              )}
-              {fx && (
-                <span className={`fxc fxk-${fx.kind}`} title={unresolved(fx.n)}>
-                  {fx.n}
-                </span>
-              )}
-              {rn > 0 && (
-                <span className="rnk" title={`${rn} con ronin: preguntas y pedidos`}>
-                  <img src="/favicon.svg" alt="" />
-                  {rn}
-                </span>
-              )}
-              {pd > 0 && (
-                <span className="pd" title={`${pd} en tu revisión`}>
-                  <Glyph name="pencil" />
-                  {pd}
-                </span>
-              )}
-              {talk > 0 && (
-                <span className="talk" title={`${talk} sin resolver en GitHub`}>
-                  {TALK}
-                  {talk}
-                </span>
-              )}
+          )}
+          {fx && (
+            <span className={`fxc fxk-${fx.kind}`} title={unresolved(fx.n)}>
+              {fx.n}
             </span>
-            {seen ? (
-              <span className="ck" title="Visto">
-                <Glyph name="check" />
-              </span>
-            ) : (
-              <span className="addel">
-                <span className="a">+{f.additions}</span> <span className="d">−{f.deletions}</span>
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </Fragment>
-  ));
+          )}
+          {rn > 0 && (
+            <span className="rnk" title={`${rn} con ronin: preguntas y pedidos`}>
+              <img src="/favicon.svg" alt="" />
+              {rn}
+            </span>
+          )}
+          {pd > 0 && (
+            <span className="pd" title={`${pd} en tu revisión`}>
+              <Glyph name="pencil" />
+              {pd}
+            </span>
+          )}
+          {talk > 0 && (
+            <span className="talk" title={`${talk} sin resolver en GitHub`}>
+              {TALK}
+              {talk}
+            </span>
+          )}
+        </span>
+        {seen ? (
+          <span className="ck" title="Visto">
+            <Glyph name="check" />
+          </span>
+        ) : (
+          <span className="addel">
+            <span className="a">+{f.additions}</span> <span className="d">−{f.deletions}</span>
+          </span>
+        )}
+      </button>
+    );
+  };
 
   return (
     <div className="ftree">
@@ -181,7 +182,20 @@ export function FileTree({
         </div>
       )}
       <div className="frows" id="ftrows">
-        {repo?.on ? repo.rows : rows.length ? rows : <p className="none">Ningún archivo coincide.</p>}
+        {repo?.on ? (
+          repo.rows
+        ) : rows.length ? (
+          <FolderRows
+            root={foldersOf(rows.map((f) => f.path))}
+            // What a search finds is shown, folded or not.
+            isOpen={(d) => Boolean(lower) || !folded[d.path]}
+            toggle={(d, on) => !lower && setFolded({ ...folded, [d.path]: !on })}
+            file={row}
+            folded={(d) => <FoldedSum n={pathsIn(d).length} waits={pathsIn(d).some(waits)} />}
+          />
+        ) : (
+          <p className="none">Ningún archivo coincide.</p>
+        )}
       </div>
     </div>
   );
