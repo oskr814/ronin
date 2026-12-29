@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@apps/dashboard/src/api.js';
 import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.js';
 import { Item } from '@apps/dashboard/src/pages/item/Item.js';
-import { detail, doc, item, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
+import type { Doc } from '@apps/dashboard/src/pages/item/model.js';
+import { detail, doc, headAction, item, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
 import { askLabel, changeReviewers, firstChoice, proposed, type Choices } from './reviewer-picker.js';
 import type { Reviewer } from './review-card.js';
 
@@ -39,9 +40,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function show(reviewers: Reviewer[], reviews = REVIEWS(['carla', 'eva'], { carla: 2, luis: 1 })) {
-  const pr = doc({ number: 42, author: 'ana-dev', baseRefName: 'main', headRefName: 'feat/cupones', reviewers });
-  const read = itemRead({ doc: 'pr', item: { pr: { ...item().pr!, reviewDecision: '' } }, detail: detail({ pr, actions: [] }) });
+function show(
+  reviewers: Reviewer[],
+  reviews = REVIEWS(['carla', 'eva'], { carla: 2, luis: 1 }),
+  { author = 'ana-dev', actions = [] as ReturnType<typeof headAction>[], over = {} as Partial<Doc>, checks = item().pr!.checks } = {},
+) {
+  const pr = doc({ number: 42, author, baseRefName: 'main', headRefName: 'feat/cupones', reviewers, ...over });
+  const read = itemRead({ doc: 'pr', item: { pr: { ...item().pr!, reviewDecision: '', checks } }, detail: detail({ pr, actions }) });
   const shell = testShell();
   showPage(<Item id={read.id} />, { shell, snap: { ...read.snap, reviews }, data: read.data });
 
@@ -65,6 +70,48 @@ describe('asking for the first review', () => {
 
     await waitFor(() => expect(posted).toEqual([{ decision: 'reviewers', ask: ['luis'], drop: [] }]));
     await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Se pidió la review a luis.'));
+  });
+
+  it('says it on their own even when they may approve it, but not on another person’s', async () => {
+    const actions = [headAction('approve')];
+    const { card } = show([], undefined, { actions });
+    await within(card).findByRole('button', { name: 'Pedir a luis' });
+    const own = card.textContent;
+    cleanup();
+
+    const others = show([], undefined, { author: 'eva', actions }).card;
+
+    expect(own).toContain('Falta pedir review');
+    expect(own).not.toContain('Pendiente tu review');
+    expect(others.textContent).toContain('Pendiente tu review');
+    expect(others.querySelector('.rp')).toBeNull();
+  });
+
+  it('comes first on their own with a check failing or a conflict, and the checks still open', async () => {
+    const checks = [{ name: 'lint', outcome: 'failed' as const }];
+    const { card } = show([], undefined, { over: { mergeable: 'CONFLICTING' }, checks });
+    await within(card).findByRole('button', { name: 'Pedir a luis' });
+
+    fireEvent.click(within(card).getByRole('button', { name: 'Ver los checks: Checks 0/1' }));
+
+    expect(card.textContent).toContain('Falta pedir review');
+    expect(card.querySelector('.rv-list')?.textContent).toBe('lintFalló');
+  });
+
+  it('is not there on a draft', () => {
+    const { card } = show([], undefined, { over: { isDraft: true } });
+
+    expect(card.textContent).toContain('En borrador');
+    expect(card.querySelector('.rp')).toBeNull();
+  });
+
+  it('leaves their own to them with nobody else in the repository', async () => {
+    choices = { knows: [], people: [], teams: [] };
+    const { card } = show([], REVIEWS([], {}), { actions: [headAction('approve')] });
+
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/reviewers'))).toBe(true));
+
+    expect(card.textContent).toContain('Pendiente tu review');
   });
 
   it('asks someone found by their name too', async () => {
