@@ -51,6 +51,11 @@ export const readRef = z
   })
   .describe('#27 en este repositorio, dueño/nombre#27 en otro, o la clave de un issue de Jira o Linear (PROJ-12)');
 
+// The issue, in the workspace's chat: an item's chat is about its own.
+export const namedIssue = readRef
+  .optional()
+  .describe('En el chat del workspace, el issue: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va');
+
 export const isTrackerKey = (ref: string) => trackerKey.test(ref);
 
 export const repoPath = z

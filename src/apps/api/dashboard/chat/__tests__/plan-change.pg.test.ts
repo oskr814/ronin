@@ -10,6 +10,8 @@ const REPO = 'northwind/shoppingcart';
 const ITEM = `${REPO}#14`;
 let db: Db | null = null;
 let acts = true;
+// Issue #15, which isn't a spec's: ronin has no plan for it.
+const LOOSE = `${REPO}#15`;
 
 vi.mock('@platform/db/db.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@platform/db/db.js')>()),
@@ -24,7 +26,8 @@ vi.mock('@domains/access/team.js', async (importOriginal) => ({
   teamAccess: async () => access(),
 }));
 vi.mock('@apps/api/dashboard/items/service.js', () => ({
-  itemRef: async (_access: Access, id: string) => (id === ITEM ? { entry: { productRepo: REPO }, ref: { kind: 'issue', number: 14 }, gh: null } : null),
+  itemRef: async (_access: Access, id: string) =>
+    [ITEM, LOOSE].includes(id) ? { entry: { productRepo: REPO }, ref: { kind: 'issue', number: Number(id.split('#')[1]) }, gh: null } : null,
 }));
 // GitHub's, which shows the parts as sub-issues.
 vi.mock('@domains/model/writes-tracker.js', async (importOriginal) => ({
@@ -48,6 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
   let drop: () => Promise<void>;
   let work: string;
   let conversation: string;
+  let workspace: string;
 
   beforeAll(async () => {
     const made = await testDb();
@@ -67,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
         .returning('id')
         .executeTakeFirstOrThrow()
     ).id;
-    const workspace = (
+    workspace = (
       await db!
         .insertInto('workspaces')
         .values({ slug: 'tienda', name: 'Tienda', issues_scope: '{}', issues_connection_id: connection, code_connection_id: connection })
@@ -110,12 +114,12 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
   });
 
   const PERSON = () => ({ session: { login: 'ana-dev', token: '' }, access: access() });
-  const asked = async (name: keyof typeof CHAT_ACTION_OF, input: Record<string, unknown> = {}) => {
+  const asked = async (name: keyof typeof CHAT_ACTION_OF, input: Record<string, unknown> = {}, item = ITEM) => {
     const { id } = await askChatAction(db!, {
       conversationId: conversation,
       messageN: null,
       repo: REPO,
-      item: ITEM,
+      item,
       name,
       action: CHAT_ACTION_OF[name]!.action,
       input,
@@ -125,6 +129,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
     return id;
   };
   const ask = async (name: keyof typeof CHAT_ACTION_OF, input: Record<string, unknown> = {}) => (await takeChatAction(await asked(name, input)))!;
+  const fromWorkspace = async (name: keyof typeof CHAT_ACTION_OF, input: Record<string, unknown> = {}) =>
+    (await takeChatAction(await asked(name, input, `workspace:${workspace}`)))!;
   // A card left pending before the chat did things at once (#1334).
   const left = async (name: keyof typeof CHAT_ACTION_OF, input: Record<string, unknown>) => {
     const id = await asked(name, input);
@@ -290,6 +296,62 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
     expect(moved.status).toBe(409);
     expect(moved.error).toContain('El plan cambió');
     expect((await parts()).map((p) => p[1])).toEqual(['La lista', 'Los filtros']);
+  });
+
+  it('reads and changes the plan of the spec the workspace’s chat names, on a card that links to it (#1608)', async () => {
+    // Act
+    const read = await fromWorkspace('read.plan', { item: ITEM });
+    const added = await fromWorkspace('plan.add-part', { item: ITEM, title: 'El buscador', body: 'Busca por número', dependsOn: [1] });
+    const edited = await fromWorkspace('plan.edit-part', { item: ITEM, part: 3, title: 'Exportar a CSV' });
+    const removed = await fromWorkspace('plan.remove-part', { item: ITEM, part: 4 });
+
+    // Assert
+    expect(read.result!.parts).toHaveLength(3);
+    expect(added).toMatchObject({
+      status: 'done',
+      item: ITEM,
+      card: { title: 'Agregar la parte 4: El buscador', item: { id: ITEM, title: 'Historial de pedidos' } },
+    });
+    expect([edited.status, removed.status]).toEqual(['done', 'done']);
+    expect((await parts()).map((p) => p[1])).toEqual(['La lista', 'Los filtros', 'Exportar a CSV']);
+  });
+
+  it('tries again one asked in the workspace’s chat, on the same plan (#1608)', async () => {
+    // Arrange
+    const id = await asked('plan.remove-part', { item: ITEM, part: 3, from: 'workspace' });
+    await moveChatAction(db!, id, ['asking'], 'running', {
+      decidedBy: 'ana-dev',
+      card: { title: 'Quitar la parte 3', button: 'Quitar la parte', notes: [] },
+      headSha: planMark((await planOfItem(REPO, ITEM))!),
+    });
+    await moveChatAction(db!, id, ['running'], 'failed', { error: 'Algo falló' });
+
+    // Act
+    const done = await retryChatAction(PERSON(), id);
+
+    // Assert
+    expect(done).toMatchObject({ status: 200, view: { status: 'done', item: { id: ITEM } } });
+    expect((await parts()).map((p) => p[1])).toEqual(['La lista', 'Los filtros']);
+  });
+
+  it('refuses from the workspace’s chat what names no issue, one without a plan, a part that started, or without permission (#1608)', async () => {
+    // Act
+    const unnamed = await fromWorkspace('read.plan');
+    const unseen = await fromWorkspace('read.plan', { item: `${REPO}#99` });
+    const loose = await fromWorkspace('read.plan', { item: LOOSE });
+    const started = await fromWorkspace('plan.edit-part', { item: ITEM, part: 1, title: 'Otra lista' });
+    const elsewhere = await ask('plan.remove-part', { item: LOOSE, part: 3 });
+    acts = false;
+    const reader = await fromWorkspace('plan.remove-part', { item: ITEM, part: 3 });
+
+    // Assert
+    expect([unnamed, unseen, loose, started, elsewhere, reader].map((row) => row.status)).toEqual(Array(6).fill('refused'));
+    expect(unnamed.error).toContain('Falta el issue');
+    expect(unseen.error).toContain('no existe');
+    expect(loose.error).toBe('Este trabajo no tiene un plan con partes.');
+    expect(started.error).toContain('ya empezó');
+    expect(elsewhere.error).toContain('Desde aquí se hace con el issue de esta página');
+    expect((await parts()).map((p) => p[1])).toEqual(['La lista', 'Los filtros', 'Exportar']);
   });
 
   it('refuses who can’t act in the repository, and a work that ended', async () => {

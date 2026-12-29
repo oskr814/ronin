@@ -113,7 +113,7 @@ describe('what the chat offers', () => {
     ]);
   });
 
-  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue and deciding a request on a card, and reading what needs someone (#1083)', () => {
+  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts and deciding a request on a card, and reading what needs someone (#1083)', () => {
     // Act
     const all = chatActionsFor([...WORKSPACE_ACTION_IDS]);
     const reads = chatActionsFor(['attention']);
@@ -121,6 +121,10 @@ describe('what the chat offers', () => {
 
     // Assert
     expect(all.filter((name) => !CHAT_READS.includes(name))).toEqual([
+      'plan.edit-part',
+      'plan.add-part',
+      'plan.remove-part',
+      'read.plan',
       'work.delegate',
       'work.spec',
       'spec.retry',

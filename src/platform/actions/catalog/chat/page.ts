@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { app, readRef, repoName, text } from './fields.js';
+import { app, namedIssue as item, repoName, text } from './fields.js';
 
 // The page's buttons the chat didn't ask for yet (#1146, 1): each one the
 // same as its button, done at once with a card of what was done (#1334). Their text is the
@@ -8,11 +8,6 @@ import { app, readRef, repoName, text } from './fields.js';
 const reason = text.optional().describe('Por qué, si la persona lo dijo: queda como comentario suyo');
 
 const focus = (what: string) => text.optional().describe(what);
-
-// The issue, in the workspace's chat: an item's chat is about its own.
-const item = readRef
-  .optional()
-  .describe('En el chat del workspace, el issue: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va');
 
 export const PAGE_CHAT_ACTIONS = {
   'work.spec': {

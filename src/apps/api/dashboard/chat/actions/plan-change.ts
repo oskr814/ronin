@@ -2,6 +2,7 @@ import { can } from '@domains/access/team.js';
 import type { Access } from '@domains/access/types.js';
 import type { ChatAction, ChatActionCard } from '@domains/chat/actions/store.js';
 import { workOfItems } from '@domains/chat/parts.js';
+import { workItemId } from '@domains/model/keys.js';
 import { changePlan, edited, planMark, planOf, refusedChange, type Plan, type PlanChange } from '@domains/model/plan-parts.js';
 import { modelWrites } from '@domains/model/writes.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
@@ -11,7 +12,9 @@ import { getDb } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
 import { publishQuietly } from '@platform/events/bus.js';
 import { notifyChange } from '@platform/events/changes.js';
+import { isFromWorkspace } from '../workspace.js';
 import { GONE, NO_PERMISSION } from './check.js';
+import { NO_PLAN } from './delegate.js';
 
 // The parts of a plan already made, changed from the chat (#1241): ronin
 // does it at once (#1334), with a card of the part as it is now: the model
@@ -30,7 +33,6 @@ export const isPlanChange = (row: Pick<ChatAction, 'action'>) => Object.hasOwn(K
 export const isPlanRead = (row: Pick<ChatAction, 'action'>) => row.action === PLAN_READ;
 
 export const PLAN_MOVED = 'El plan cambió desde que se pidió: no se hizo nada. Pídelo otra vez en el chat.';
-const NO_PLAN = 'Este trabajo no tiene un plan con partes.';
 
 // The plan of the work an item is of: its issue, a part's, or one of its pull requests.
 export async function planOfItem(repo: string, item: string): Promise<Plan | null> {
@@ -72,8 +74,19 @@ export async function readPlan(row: ChatAction, person: Person): Promise<{ resul
   };
 }
 
-// As the catalog's schema left it (catalog/chat/plan.ts).
-const changeOf = (row: ChatAction) => ({ ...row.input, kind: KINDS[row.action] }) as PlanChange;
+// As the catalog's schema left it (catalog/chat/plan.ts), without where it was asked (delegate.ts).
+function changeOf(row: ChatAction): PlanChange {
+  const { item: _item, from: _from, ...change } = row.input;
+
+  return { ...change, kind: KINDS[row.action] } as PlanChange;
+}
+
+// The spec the plan is of, which the card names when the workspace's chat asked (#1608).
+async function specOf(row: ChatAction): Promise<ChatActionCard['item']> {
+  const work = await workOfItems(getDb(), row.repo, [row.item]);
+
+  return work?.key ? { id: workItemId(work.key, work.slug), title: work.title } : undefined;
+}
 
 const needsText = (dependsOn: number[]) =>
   dependsOn.length ? `Depende de ${dependsOn.length === 1 ? 'la parte' : 'las partes'} ${dependsOn.join(', ')}.` : 'No depende de otra parte.';
@@ -123,8 +136,10 @@ export async function planChangeCard(row: ChatAction, person: Person): Promise<{
   if ('why' in found) return found;
   const change = changeOf(row);
   const why = refusedChange(found.plan, change);
+  if (why) return { why };
+  const item = isFromWorkspace(row) ? await specOf(row) : undefined;
 
-  return why ? { why } : { card: cardFor(found.plan, change), mark: planMark(found.plan) };
+  return { card: { ...cardFor(found.plan, change), ...(item ? { item } : {}) }, mark: planMark(found.plan) };
 }
 
 // Whether trying it again would be on another plan than the one it was asked on.
