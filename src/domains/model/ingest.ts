@@ -295,7 +295,9 @@ async function apply(trx: Querier, repo: string, connectionId: string, ext: Exte
 
   if (ext.status === 'open') {
     // A tracker that doesn't show a block (GitHub Issues) doesn't say: nothing to follow.
-    if (ext.blocked !== undefined && ext.blocked !== shown && ext.blocked && !has(BLOCK_LABELED)) {
+    // Nor does one nobody delegated (#1601): there's nothing of ronin's to stop.
+    // Delegating it takes the label off, with the work's reflection.
+    if (ext.blocked !== undefined && ext.blocked !== shown && ext.blocked && !has(BLOCK_LABELED) && work.state !== 'new') {
       log.info(`modelo: ${where}: una persona lo marcó como bloqueado en el tracker, queda bloqueado`);
       await openBlock(trx, CTX, { on, reason: BLOCK_LABELED, detail: null, unblock: { source: 'tracker' } });
       changed = true;

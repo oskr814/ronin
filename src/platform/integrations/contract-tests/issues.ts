@@ -264,6 +264,18 @@ export function describeIssuesContract(name: string, makeHarness: () => Promise<
       expect(await issues.get(ref)).toMatchObject({ blocked: false, stateName: before.stateName });
     });
 
+    it('con keepStatus, muestra o saca el bloqueo sin mover el estado (#1601)', async () => {
+      const ref = await h.world.createWork({ title: 'En manos del equipo' });
+      await issues.reflectState(ref, { state: 'in_progress', blocked: true });
+      const before = await issues.get(ref);
+
+      await issues.reflectState(ref, { state: 'new', blocked: false, keepStatus: true });
+
+      const after = await issues.get(ref);
+      expect(after.stateName).toBe(before.stateName);
+      expect(after.blocked).toBe(before.blocked === undefined ? undefined : false);
+    });
+
     it('cierra como hecho o como descartado', async () => {
       const done = await h.world.createWork({ title: 'Hecho' });
       const discarded = await h.world.createWork({ title: 'Descartado' });

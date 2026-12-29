@@ -4,6 +4,7 @@ import { useSession, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { fileAnchor, type PrFile } from '../diff.js';
 import { toolbarHeight } from '../toolbarHeight.js';
 import { byFile, inDiffOrder, isPending, pendingByFile, useFindings, useFindingToggle, type Finding } from './model.js';
+import { markSelector } from './mark.js';
 import type { PopHandle } from './Popover.js';
 import { stepFinding } from './step.js';
 import { findingRef, takeFindingJump } from './chat.js';
@@ -44,7 +45,8 @@ export function useFindingsView({ key, files, on, go, failed }: Args) {
 
   const goFinding = (f: Finding) => {
     cur.current = f.id;
-    go(f.path, undefined, `#fx-${f.id}`);
+    // One whose file left the diff has only its card.
+    if (files.some((x) => x.path === f.path)) go(f.path, undefined, markSelector(f.id));
     pop.current?.pin(f.id);
   };
   const step = (dir: 1 | -1) => {
@@ -91,7 +93,7 @@ function firstBelow(order: Finding[]): number {
   const top = list.getBoundingClientRect().top + toolbarHeight(list);
 
   return order.findIndex((f) => {
-    const node = document.getElementById(`fx-${f.id}`) ?? document.getElementById(fileAnchor(f.path));
+    const node = document.querySelector(markSelector(f.id)) ?? document.getElementById(fileAnchor(f.path));
 
     return (node?.getBoundingClientRect().top ?? 0) >= top;
   });

@@ -63,6 +63,7 @@ function paused(work: WorkSnapshot): Action {
 function withoutChanges(work: WorkSnapshot): Action {
   if (work.plan === 'running') return { kind: 'wait', reason: 'plan' };
   if (work.plan === 'due') return agent(work, { kind: 'plan' });
+  if (work.plan === 'linked') return { kind: 'wait', reason: 'linked' };
   // The plan or the seed never got to write the tasks.
   if (work.plan === 'ended' || work.tasks.length === 0) return { kind: 'block', reason: 'empty_checklist' };
 

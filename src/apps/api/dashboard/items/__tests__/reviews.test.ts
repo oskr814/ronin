@@ -240,6 +240,25 @@ describe('what each repo has waiting', () => {
     expect(overloaded).toEqual({ name: 'luis', count: 4, oldest: `${REPO}#4` });
   });
 
+  it('counts only the load of its team in a repo that has one, and of everyone in the others', () => {
+    const NOTES = 'northwind/notas';
+    const ofCarla = [1, 2, 3, 4].map((n) => pr(n, { asked: [{ name: 'carla', at: ago(n) }] }));
+    const ofLuis = pr(5, { asked: [{ name: 'Luis', at: ago(1) }] });
+    const reads = [
+      { repo: REPO, prs: [...ofCarla, ofLuis] },
+      { repo: NOTES, prs: [ofCarla[0]!] },
+    ];
+
+    const { repos, overloaded, loads } = reviewsOf('ana', reads, NOW, new Set(), new Map([[REPO, ['luis', 'eva']]]));
+
+    expect(repos.map((r) => [r.repo, r.busiest, r.team])).toEqual([
+      [REPO, { name: 'Luis', count: 1 }, true],
+      [NOTES, { name: 'carla', count: 1 }, undefined],
+    ]);
+    expect(overloaded).toBeUndefined();
+    expect(loads).toEqual({ carla: 5, Luis: 1 });
+  });
+
   it('goes on with a read kept from before, without its reviews', () => {
     const { review: _review, ...old } = pr(1);
 

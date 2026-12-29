@@ -9,6 +9,8 @@ export interface Mark {
   from: number;
   to: number;
   finding: Finding;
+  // The ones it covers: on the same code, without an underline of their own.
+  under?: Finding[];
 }
 
 export function spanIn(text: string, snippet: string | null): [number, number] {
@@ -31,7 +33,8 @@ export function findingsOn(list: Finding[] | undefined, l: Line, cell: 'LEFT' | 
   );
 }
 
-// A line's marks, without overlapping: the first one (by where it starts) wins.
+// A line's marks, without overlapping: one still to resolve wins over one
+// resolved, then the first by where it starts. The winner keeps the ones it covers.
 export function marksOf(text: string, findings: Finding[]): Mark[] {
   const all = findings.map((finding) => {
     const [from, to] = spanIn(text, finding.snippet);
@@ -39,12 +42,21 @@ export function marksOf(text: string, findings: Finding[]): Mark[] {
     return { from, to, finding };
   });
   const out: Mark[] = [];
-  for (const m of all.sort((a, b) => a.from - b.from)) if (m.to > m.from && (!out.length || m.from >= out[out.length - 1].to)) out.push(m);
+  for (const m of all.sort((a, b) => Number(isDone(a.finding)) - Number(isDone(b.finding)) || a.from - b.from)) {
+    if (m.to <= m.from) continue;
 
-  return out;
+    const over = out.find((o) => m.from < o.to && o.from < m.to);
+    if (over) over.under = [...(over.under ?? []), m.finding];
+    else out.push(m);
+  }
+
+  return out.sort((a, b) => a.from - b.from);
 }
 
 export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' })[c]!);
+
+// Where a finding is on the page: its underline, or the one that covers it.
+export const markSelector = (id: string) => `#fx-${id}, [data-under~="${id}"]`;
 
 // The classes of a finding's underline: its kind, and how it's seen.
 export const markClass = (f: Finding) => `fx fxk-${f.kind}${isDone(f) ? ' done' : ''}${f.status === 'stale' ? ' stale' : ''}`;
@@ -68,7 +80,8 @@ export function markHtml(html: string, marks: Mark[]): string {
     if (!m) return;
 
     if (!inside && pos === m.from) {
-      out += `${closeAll()}<span class="${markClass(m.finding)}" id="fx-${m.finding.id}" data-fx="${m.finding.id}" tabindex="0">${reopen()}`;
+      const under = m.under ? ` data-under="${m.under.map((f) => f.id).join(' ')}"` : '';
+      out += `${closeAll()}<span class="${markClass(m.finding)}" id="fx-${m.finding.id}" data-fx="${m.finding.id}"${under} tabindex="0">${reopen()}`;
       inside = true;
     }
     if (inside && pos === m.to) {
