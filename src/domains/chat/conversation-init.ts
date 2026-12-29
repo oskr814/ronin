@@ -54,6 +54,8 @@ export interface ChatInit {
   blocked?: () => Promise<string | null>;
   // What was said in its issue's spec while it goes on (#1121), since `since` (all, with null); null when nothing.
   spec?: (since: string | null) => Promise<string | null>;
+  // Where its issue's spec is once approved (approvedSpecText).
+  approved?: () => Promise<string | null>;
   // In a spec's chat (#1209): the page the person writes from and what may be
   // done there, and what was said in its other parts since `since`.
   page?: () => Promise<string | null>;

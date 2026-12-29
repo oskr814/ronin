@@ -14,7 +14,10 @@ export {
   approvedSpecsOf,
   approvedSpecText,
   approvedWaiting,
+  blockPlan,
+  retryPlan,
   setPlanState,
+  stalledSpecs,
 } from './approve.js';
 export type { ApprovedFile } from './approve.js';
 export { AttachmentRefused, keepAttachments, refusalOf } from './attachments.js';
@@ -30,4 +33,4 @@ export { addMessage } from './store-messages.js';
 export { SPEC_EVENT, SpecTaken, createSession, getSession, lastSessionOf, listMessages, openSessionOf, specViews } from './store.js';
 export type { SpecMessage, SpecSession } from './store.js';
 export { conversationOf } from './talk.js';
-export type { SpecOffered, SpecPrototype, SpecView } from './types.js';
+export type { SpecOffered, SpecPrototype, SpecView, StalledSpec } from './types.js';

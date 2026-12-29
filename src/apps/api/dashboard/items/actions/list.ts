@@ -1,5 +1,6 @@
 import { branchIdOf } from '@domains/model/stack.js';
 import type { MergeReadiness } from '@domains/develop/merge.js';
+import type { StalledSpec } from '@domains/spec/types.js';
 import { getDb } from '@platform/db/db.js';
 import { install } from '@platform/config/reach.js';
 import type { ActionDraft, ActionId, ActionView, IssueView, ItemDetail, ItemRef, ListedAction, RepoGithub } from '../types.js';
@@ -17,6 +18,7 @@ import {
   pendingActions,
   resumeActions,
   resumedInstead,
+  retrySpecActions,
   stuckActions,
   unblockAction,
   type OpenSpec,
@@ -92,6 +94,7 @@ const PLACE: Partial<Record<ActionId, ActionView['place']>> = {
 const CONFIRM: Record<ActionId, boolean> = {
   approve: true,
   'approve-spec': true,
+  'retry-spec': true,
   'request-changes': true,
   merge: true,
   'close-pr': true,
@@ -157,6 +160,7 @@ export function listActions(ctx: ListContext): ActionView[] {
   const pr = ctx.detail?.pr;
   const theirs = pr !== undefined && isSomeoneElses(pr, ctx.person);
   const listed = [
+    ...retrySpecActions(stalledSpecOf(ctx.ref, ctx.gh)),
     ...withSpec(baseActions(ctx), ctx.ref, ctx.gh).filter((a) => !(theirs && a.id === 'auto-merge-on')),
     ...decideActions(ctx.detail?.pr, ctx.person, ctx.merge),
     ...commentAction(ctx.detail),
@@ -200,6 +204,15 @@ function openSpecOf(ref: ItemRef, gh: RepoGithub | undefined): OpenSpec | undefi
   const issue = specIssueOf(ref);
 
   return issue !== null ? gh?.specs?.find((s) => s.issue === issue) : undefined;
+}
+
+// Its last spec, approved, whose work couldn't start: none once it has parts.
+function stalledSpecOf(ref: ItemRef, gh: RepoGithub | undefined): StalledSpec | undefined {
+  const issue = specIssueOf(ref);
+  const work = gh?.issues.find((i) => (ref.kind === 'work' ? i.id === ref.id : ref.kind === 'issue' && i.number === ref.number));
+  if (issue === null || work?.slices.length) return undefined;
+
+  return gh?.stalledSpecs?.find((s) => s.issue === issue);
 }
 
 export const APPROVE_SPEC: ListedAction = {

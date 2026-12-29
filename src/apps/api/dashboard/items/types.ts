@@ -4,7 +4,7 @@ import type { PrQuestion } from '@platform/integrations/contract/change-body.js'
 import type { ClosedWorkView } from '@domains/model/resume.js';
 import type { StuckWrites, WorkPause } from '@domains/model/types.js';
 import type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from '@domains/previews/types.js';
-import type { SpecView } from '@domains/spec/types.js';
+import type { SpecView, StalledSpec } from '@domains/spec/types.js';
 import type { BlockRecord } from '@platform/state/local-state.js';
 import type { Slice } from '@platform/integrations/github/checklist.js';
 
@@ -45,6 +45,8 @@ export type ActionId =
   // What a person decides on a pull request (actions/decide.ts).
   | 'approve'
   | 'approve-spec'
+  // The work of an approved spec, which couldn't start.
+  | 'retry-spec'
   | 'request-changes'
   | 'merge'
   | 'close-pr'
@@ -386,6 +388,8 @@ export interface RepoGithub {
   fetchedAt: string;
   // The specs being talked over (#772), read again on every call like the previews.
   specs?: SpecView[];
+  // The approved ones whose work couldn't start.
+  stalledSpecs?: StalledSpec[];
   // ronin's works of the repo, from the model (works.ts).
   issues: IssueView[];
   // Every open issue, ronin's included.

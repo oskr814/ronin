@@ -127,6 +127,13 @@ export interface SpecView {
   local: boolean;
 }
 
+// An approved spec whose work couldn't start, and why when it's known.
+export interface StalledSpec {
+  id: string;
+  issue: string;
+  why: string | null;
+}
+
 // What the team changed live in a prototype (#931), with what ronin answered to each.
 export interface LiveAsks {
   n: number;

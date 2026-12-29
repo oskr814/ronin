@@ -77,6 +77,7 @@ export function saidText(action: Action, { me, tracker, repo, typed }: { me: str
     return pausing(action)
       ? `Como ${me}, lo pausas: no empieza nada más de este trabajo hasta que alguien lo reanude. No se escribe nada en ${tracker}`
       : `Como ${me}, lo reanudas: sigue en el siguiente tick`;
+  if (action.id === 'retry-spec') return `Como ${me}, vuelves a intentarlo con el spec aprobado. ${approvedIn(tracker)}`;
   const done = (action.id === 'finish-work' ? 'lo marcas como hecho' : 'lo descartas') + ': se deja de trabajar';
   // Delegating and closing comment only when there's something to say; on a
   // work of another tracker (no number), only delegating, as ronin.
@@ -133,6 +134,7 @@ export function baseText(base: { name: string; root: string; valid: boolean }, p
 export function hintVerb(action: Action): string {
   if (cancelling(action)) return 'cancelar la corrida';
   if (PAUSES.has(action.id)) return pausing(action) ? 'pausar' : 'reanudar';
+  if (action.id === 'retry-spec') return 'volver a intentar';
   if (action.opens) return action.opens === 'spec-approve' ? 'aprobar' : 'pedir';
 
   return action.id === 'assign'
@@ -157,7 +159,7 @@ export function confirmLabel(action: Action): string {
   if (cancelling(action)) return 'Cancelar la corrida';
   if (PAUSES.has(action.id)) return pausing(action) ? 'Pausar' : 'Reanudar';
   // A spec asked for or approved leaves no comment: the button says what it does.
-  if (action.opens) return action.label;
+  if (action.opens || action.id === 'retry-spec') return action.label;
 
   return action.id === 'assign'
     ? action.label
@@ -214,6 +216,8 @@ export function modelDoneText(
   if (cancelling(action)) return 'Listo: la corrida se corta en unos segundos, y el trabajo queda pausado hasta Reanudar.';
   if (PAUSES.has(action.id))
     return pausing(action) ? 'Listo: lo pausaste. No se lanza nada más de este trabajo hasta Reanudar.' : 'Listo: lo reanudaste. Sigue en el siguiente tick.';
+
+  if (action.id === 'retry-spec') return 'Listo: se vuelve a intentar enseguida.';
 
   return action.id === 'link-pr'
     ? `Listo: vinculaste ${ref(pr!)}. ${several ? `El issue pasa a la siguiente transición de ${tracker} cuando se mergee el último que quede abierto.` : `Cuando se mergee, el issue pasa a la siguiente transición de ${tracker}.`}`

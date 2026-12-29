@@ -10,6 +10,11 @@ const reason = text.optional().describe('Por qué, si la persona lo dijo: queda 
 const focus = (what: string) => text.optional().describe(what);
 
 export const PAGE_CHAT_ACTIONS = {
+  'spec.retry': {
+    summary:
+      'Pide volver a intentar el trabajo de un spec ya aprobado que no pudo empezar, con el mismo spec, como Volver a intentar. No cambia el spec. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+    input: z.object({}).strict(),
+  },
   // No button of the page: only the chat asks for it.
   'pr.ask-review': {
     summary:
@@ -98,6 +103,7 @@ export const PAGE_CHAT_ACTIONS = {
 // The id of each one in the item's list (items/types.ts's ActionId): all leave a card but
 // asking for a review, a step of the answer that says of whom.
 export const PAGE_CHAT_ACTION_OF = {
+  'spec.retry': { action: 'retry-spec', card: true },
   'pr.ask-review': { action: 'ask-review', card: false },
   'pr.resolve-conflicts': { action: 'resolve-conflicts', card: true },
   'pr.auto-merge-on': { action: 'auto-merge-on', card: true },

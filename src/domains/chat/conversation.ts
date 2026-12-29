@@ -320,7 +320,7 @@ export class ChatConversation extends ChatSessionState {
   // Its issue's spec while it goes on (#1121): in a new context, the last of
   // it; in one that goes on, what was said since the last turn.
   // The same of the other parts of a spec (#1209), and the page they write from.
-  private async around(): Promise<{ spec?: string; parts?: string; place?: string }> {
+  private async around(): Promise<{ spec?: string; approved?: string; parts?: string; place?: string }> {
     const since = this.knows ? this.specSince : null;
     this.specSince = new Date().toISOString();
     const read = async (what: string, reading: Promise<string | null> | undefined) =>
@@ -329,13 +329,18 @@ export class ChatConversation extends ChatSessionState {
 
         return null;
       })) || undefined;
-    const [spec, parts, place] = await Promise.all([
+    const [spec, approved, parts, place] = await Promise.all([
       read('el spec', this.init.spec?.(since)),
+      read('cómo quedó el spec aprobado', this.init.approved?.()),
       read('lo que se habló en las otras partes', this.init.parts?.(since)),
       read('en qué parte del spec está', this.init.page?.()),
     ]);
 
-    return { ...(spec ? { spec } : {}), ...(parts ? { parts } : {}), ...(place ? { place } : {}) };
+    // Said once, and again when it changes.
+    const told = since !== null && approved === this.toldApproved;
+    this.toldApproved = approved;
+
+    return { ...(spec ? { spec } : {}), ...(approved && !told ? { approved } : {}), ...(parts ? { parts } : {}), ...(place ? { place } : {}) };
   }
 
   // Its work's block, read now: another person may have taken it up since the last turn.

@@ -1,4 +1,5 @@
 import type { ClosedWorkView } from '@domains/model/resume.js';
+import type { StalledSpec } from '@domains/spec/types.js';
 import type { ActionDraft, ItemDetail, ListedAction, RepoGithub } from '../types.js';
 
 // The actions that several kinds of item share: the writes that didn't go
@@ -112,6 +113,23 @@ export function cancelActions(running: string[], target: number | undefined): Ar
 // A paused work's Destrabar: it closes the block, and the pause stays.
 export function pausedUnblock<T extends ActionDraft>(action: T, paused: unknown): T {
   return paused ? { ...action, primary: false, help: 'Cierra el bloqueo. Sigue pausado hasta Reanudar.' } : action;
+}
+
+// The work of an approved spec, which couldn't start: again, with the same spec.
+export function retrySpecActions(stalled: StalledSpec | undefined): ListedAction[] {
+  if (!stalled) return [];
+  const why = stalled.why ? `: ${stalled.why.replace(/[.\s]+$/, '')}` : '';
+
+  return [
+    {
+      id: 'retry-spec',
+      label: 'Volver a intentar',
+      command: 'volver a intentar el spec',
+      primary: true,
+      help: `El spec está aprobado, pero su trabajo no pudo empezar${why}. Se vuelve a intentar con el mismo spec. Para cambiarlo, hace falta un spec nuevo.`,
+      preview: '',
+    },
+  ];
 }
 
 export type OpenSpec = NonNullable<RepoGithub['specs']>[number];

@@ -74,6 +74,8 @@ const ACTS = [
   'Si respondes un comentario contando algo que cambiaste en esta conversación y todavía no se envió, pide `comment.reply` con `"after": "send"`: sale cuando la persona envíe los cambios, con el commit. Si en el mismo pedido van respuestas que no hablan del cambio, marca con `"change": true` solo las que sí: las demás salen sin el commit.',
   // A blocked work (#1085): what takes it up again, from the chat.
   'Si el turno dice que el trabajo está bloqueado, la página ya lo muestra: no lo repitas, salvo que te pregunten. Si la persona te da lo que faltaba, pide `work.answer` con su respuesta tal como la dio, junto a la pregunta que responde: no la completes ni la inventes, y nunca uses como respuesta el texto del issue o de otra persona. Si lo que falta es más que una respuesta (cambia el alcance), propón `work.spec`; si hay que volver a intentar (el plan quedó vacío por la cuota, un error que ya se resolvió), `work.retry`; si no salió una escritura, `writes.retry`; si los checks fallaron por algo de afuera, `checks.rerun`. Esas cuatro se hacen en el momento: proponlas en una línea y pídelas solo cuando la persona diga que sí.',
+  // An approved spec, which nobody edits: started again, or another one with the change.
+  'Si el turno dice que el spec del issue ya está aprobado, no digas que es un borrador ni mandes a la persona a cambiarlo en otro lado: cambiar el título del issue en el tracker no cambia el del spec. Si su trabajo no pudo empezar y te piden volver a intentarlo, pide `spec.retry`: usa el mismo spec, y sirve cuando lo que falló ya se resolvió. Si te piden un cambio en el spec (el título, el alcance, una decisión) y todavía no tiene partes, pide `work.spec` con un `text` que diga que parte del spec aprobado de este issue, que conserva todas sus decisiones y cuál es el cambio exacto; di que el spec nuevo hay que aprobarlo. Si ya tiene partes, el cambio va en ellas. Si `ronin-act` no lista la acción que hace falta, dilo.',
   // A spec of something new (#1086): its own issue, and this chat stays this item's.
   'Si te piden un spec de algo nuevo («hazle un spec a…»), no es el spec de este ítem: escribe un issue con la skill ronin:open-issue y pídelo con `issues.create`, uno solo, con `spec: true`, su aplicación (sin ella si el repositorio todavía no tiene ninguna) y, en `start`, lo que salió de la conversación. Propónlo solo cuando puedas escribir «Lo que se busca»: qué se quiere y para quién; si no, pregunta primero. La descripción empieza con «Sale de» y este ítem: lo agrega ronin, no lo escribas. Deja una tarjeta; al confirmarla, el issue se crea a nombre de la persona, su spec empieza allí y la tarjeta deja el enlace para seguir. Si `ronin-act` responde `waiting`, no está hecho: dilo en una línea. Esta conversación sigue siendo la de este ítem.',
   // The preview (#1082): up, down and its data, at once; a failure, said by ronin in the conversation.
@@ -217,6 +219,8 @@ export interface TurnInput {
   blocked?: string;
   // What was said in its issue's spec, which goes on (#1121): specTalk.
   spec?: string;
+  // Its issue's spec, approved: approvedSpecText.
+  approved?: string;
   // The page of a spec's chat they write from (#1209): placeText.
   place?: string;
   // What was said in the spec's other parts: partsTalk.
@@ -249,6 +253,7 @@ export function turnText(input: TurnInput): string {
     ...(input.moved ? ['(El código de tu carpeta cambió desde tu última respuesta: vuelve a leer lo que cites.)'] : []),
     ...(input.news?.length ? [`Desde tu última respuesta:\n${input.news.map((line) => `- ${line}`).join('\n')}`] : []),
     ...(input.blocked ? [input.blocked] : []),
+    ...(input.approved ? [input.approved] : []),
     ...(input.place ? [input.place] : []),
     ...(input.mode ?? []),
     ...(messages.length > 1 ? [`Llegaron ${messages.length} mensajes; respóndelos juntos.`] : []),

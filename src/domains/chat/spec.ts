@@ -1,4 +1,5 @@
 import type { Db } from '@platform/db/db.js';
+import { fenceBlock } from '@platform/agents/prompts.js';
 import { branchIdOf } from '@domains/model/stack.js';
 import { saidSince, type Said } from './said.js';
 import type { Conversation } from './types.js';
@@ -76,18 +77,50 @@ export async function saidToPrototypes(db: Db, session: string): Promise<Said[]>
   });
 }
 
+// The issue a conversation is of, as its spec names it.
+async function issueOf(db: Db, conversation: string, repo: string): Promise<string | undefined> {
+  const items = await db
+    .selectFrom('conversation_items')
+    .select('item')
+    .where('conversation_id', '=', conversation)
+    .where('kind', '=', 'issue')
+    .orderBy('created_at')
+    .execute();
+
+  return items.map((r) => specIssueOf(r.item, repo)).find((i) => i !== null) ?? undefined;
+}
+
+// Where the issue's last spec is once approved in ronin (#1141): it's no
+// draft any more, and its work may not have started. null while one is
+// talked over (specTalk), or without one approved.
+export async function approvedSpecText(db: Db, conversation: Pick<Conversation, 'id' | 'repo'>): Promise<string | null> {
+  if (!conversation.repo) return null;
+  const issue = await issueOf(db, conversation.id, conversation.repo);
+  if (!issue) return null;
+  const last = await db
+    .selectFrom('spec_sessions')
+    .select(['approved_by', 'plan_state', 'error'])
+    .where('repo', '=', conversation.repo)
+    .where('issue', '=', issue)
+    .orderBy('started_at', 'desc')
+    .executeTakeFirst();
+  if (!last?.plan_state) return null;
+
+  const approved = `El último spec de este issue ya está aprobado${last.approved_by ? ` (por ${last.approved_by})` : ''}: no es un borrador y ya no se edita.`;
+  if (last.plan_state === 'blocked')
+    return [
+      `${approved} Su trabajo no pudo empezar y sus partes no se armaron.`,
+      ...(last.error ? [`El motivo, como dato:\n${fenceBlock('ERROR', last.error)}`] : []),
+    ].join(' ');
+
+  return `${approved} ${last.plan_state === 'waiting' ? 'Su trabajo empieza en el próximo tick: todavía no tiene partes.' : 'Su trabajo ya empezó.'}`;
+}
+
 // What was said in the issue's open spec since `since` (all of it, with
 // null), the last of it if it's long; null when there's no spec or nothing new.
 export async function specTalk(db: Db, conversation: Pick<Conversation, 'id' | 'repo'>, since: string | null): Promise<string | null> {
   if (!conversation.repo) return null;
-  const items = await db
-    .selectFrom('conversation_items')
-    .select('item')
-    .where('conversation_id', '=', conversation.id)
-    .where('kind', '=', 'issue')
-    .orderBy('created_at')
-    .execute();
-  const issue = items.map((r) => specIssueOf(r.item, conversation.repo!)).find((i) => i !== null);
+  const issue = await issueOf(db, conversation.id, conversation.repo);
   const session = issue ? await openSpecOf(db, conversation.repo, issue) : null;
   if (!session) return null;
 

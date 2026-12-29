@@ -5,7 +5,7 @@ import { sameProcess } from '@platform/workers/process.js';
 import { launchWorker } from '@platform/workers/worker-launch.js';
 import { dropSpecBranch, mergeSpecBranch, specFilesAt, specRepoDir } from '@platform/git/spec-repo.js';
 import { folderInRepo, localBranchOf } from './local.js';
-import { getSession, listMessages, RONIN, SPEC_WORKER, type SpecSession } from './store.js';
+import { getSession, listMessages, RONIN, SPEC_WORKER, type SpecSession, type StalledSpec } from './store.js';
 import { changed } from './store-sessions.js';
 
 // Approving a spec of the specs git (#1141): its branch goes into the
@@ -85,6 +85,46 @@ export async function approvedWaiting(db: Db, repo: string): Promise<SpecSession
 
 export async function setPlanState(db: Db, id: string, state: PlanState): Promise<void> {
   await db.updateTable('spec_sessions').set({ plan_state: state }).where('id', '=', id).execute();
+}
+
+// Its work couldn't start: `why`, for its page and its issue's chat.
+export async function blockPlan(db: Db, id: string, why: string): Promise<void> {
+  const row = await db
+    .updateTable('spec_sessions')
+    .set({ plan_state: 'blocked', error: why })
+    .where('id', '=', id)
+    .returning(['id', 'repo', 'issue'])
+    .executeTakeFirst();
+  if (row) changed(db, row);
+}
+
+// Approved, and its work couldn't start: only the issue's last spec counts,
+// since a newer one, open or approved, goes instead of it.
+export async function stalledSpecs(db: Db, repo: string): Promise<StalledSpec[]> {
+  const last = await db
+    .selectFrom('spec_sessions')
+    .distinctOn('issue')
+    .select(['id', 'issue', 'plan_state', 'error'])
+    .where('repo', '=', repo)
+    .orderBy('issue')
+    .orderBy('started_at', 'desc')
+    .execute();
+
+  return last.filter((s) => s.plan_state === 'blocked').map((s) => ({ id: s.id, issue: s.issue, why: s.error }));
+}
+
+// Its work starts again on the next tick, with the same spec. False when it isn't stopped any more.
+export async function retryPlan(db: Db, id: string): Promise<boolean> {
+  const row = await db
+    .updateTable('spec_sessions')
+    .set({ plan_state: 'waiting', error: null })
+    .where('id', '=', id)
+    .where('plan_state', '=', 'blocked')
+    .returning(['id', 'repo', 'issue'])
+    .executeTakeFirst();
+  if (row) changed(db, row);
+
+  return row !== undefined;
 }
 
 // The issue's approved spec of the specs git, the last one: null for an
