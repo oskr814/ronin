@@ -386,6 +386,20 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     expect(row.result).toMatchObject({ preview: { status: 'up', url: 'https://previews.example.com:20001' } });
   });
 
+  it('asks for data on the preview that is up, and stops what is loading (#1586)', async () => {
+    // Arrange
+    page.actions = [listed('preview-data', { text: { required: true, label: 'Qué cambiar', placeholder: '' } })];
+
+    // Act
+    const more = await asked('preview.data', { text: 'Que los pedidos sean de otro cliente' });
+    const enough = await asked('preview.data', { stop: true });
+
+    // Assert
+    expect([more.status, enough.status]).toEqual(['done', 'done']);
+    expect(acts.itemActionFor).toHaveBeenCalledTimes(1);
+    expect((acts.itemActionFor.mock.calls[0] as unknown[])[2]).toEqual({ action: 'preview-data', text: 'Que los pedidos sean de otro cliente' });
+  });
+
   it('brings a preview up from scratch only when the person asks for it (#1073)', async () => {
     // Arrange
     page.actions = [listed('preview', { apps: ['web'], app: 'web' })];

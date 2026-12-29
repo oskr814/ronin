@@ -117,6 +117,8 @@ export function stepText(line: RunLine): string {
 
 // What a run reports to while a run streams.
 export interface RunSink {
+  // What it answers as it's written, all of it so far.
+  text?(text: string): void;
   step(step: RunStep): void;
   result(result: RunResult): void;
 }

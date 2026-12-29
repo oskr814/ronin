@@ -8,6 +8,7 @@ import { clearInternalReviewFailure } from '@platform/state/local-state.js';
 import { launchConflictsWorker } from '@domains/develop/conflicts.js';
 import { setAutoMerge } from '@domains/develop/auto-merge.js';
 import { launchPreviewWorker } from '@domains/previews/preview.js';
+import { conversationOfPreview } from '@apps/api/dashboard/chat/preview-data.js';
 import { refIssue, stuckScope } from '../detail.js';
 import type { ItemRef, Wake, ActionView } from '../types.js';
 import { unblockIssue } from './model.js';
@@ -107,7 +108,14 @@ export async function askRonin(
   // other, so none is taken for one that's already going.
   if (action.id === 'preview-data') {
     const { command } = await createCommand(db, { repo: entry.productRepo, number: action.target, kind: action.id, args: { text }, requestedBy: login });
-    launchPreviewWorker({ repo: entry.productRepo, prNumber: action.target, action: 'data', text, command: command.id });
+    launchPreviewWorker({
+      repo: entry.productRepo,
+      prNumber: action.target,
+      action: 'data',
+      text,
+      command: command.id,
+      ...(await conversationOfPreview(db, entry, action.target)),
+    });
     log.info(`tablero: ${login} pidió ajustar los datos de la preview de ${entry.productRepo}#${action.target} (comando ${command.id})`);
     return { command, existing: false };
   }
@@ -140,7 +148,13 @@ export async function askRonin(
     prNumber: action.target,
     ...(stop
       ? { action: 'stop' as const }
-      : { action: 'up' as const, ...(args ? { args } : {}), by: login, ...(fresh || action.rebuilds ? { fresh: true } : {}) }),
+      : {
+          action: 'up' as const,
+          ...(args ? { args } : {}),
+          by: login,
+          ...(fresh || action.rebuilds ? { fresh: true } : {}),
+          ...(await conversationOfPreview(db, entry, action.target)),
+        }),
     command: command.id,
   });
   log.info(`tablero: ${login} pidió ${action.id} en ${entry.productRepo}#${action.target} (comando ${command.id})`);

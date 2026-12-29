@@ -25,9 +25,9 @@ Se levantan todas las aplicaciones del manifiesto. Si hay varias, se elige cuál
 
 2. Comprueba que funcione, antes de entregarla: abre la página en un navegador y mira que los servicios sigan arriba ([abajo](#si-levanta-pero-no-funciona)).
 
-3. Responde donde se pidió (en el pull request, o en la conversación del ítem si fue desde el tablero) con la URL apenas la aplicación está arriba (solo se abre desde la tailnet). Mientras prepara los datos, la aplicación ya se abre con los seeds base.
+3. Responde donde se pidió (en el pull request, o en la conversación del ítem si fue desde el tablero) con la URL apenas la aplicación está arriba (solo se abre desde la tailnet). La URL nunca espera a los datos: mientras se preparan, la aplicación ya se abre con los seeds base.
 
-4. Prepara los datos que pide **Cómo probar** en la descripción del pull request, plegado o como título, más lo que escribiste al pedirla. Un agente recibe la forma de la base y los pasos, y escribe los datos de una sola vez, por lo general en menos de medio minuto. Si uno falla, los demás quedan, y la respuesta dice cuál y por qué. Si el cambio está detrás de un feature flag (u otro interruptor por tenant, por usuario o de configuración), lo deja **encendido** para los usuarios de prueba, aunque los pasos empiecen con el flag apagado, y la respuesta dice cómo apagarlo. Si el flag es una variable de entorno, no lo toca: la respuesta dice que hay que encenderlo ahí, y se hace en [sus variables de entorno](#variables-de-entorno).
+4. Prepara los datos que pide **Cómo probar** en la descripción del pull request, plegado o como título, más lo que escribiste al pedirla. Un agente recibe la forma de la base y los pasos, y escribe los datos mientras la aplicación termina de arrancar. Cada uno entra en cuanto está escrito, sin esperar a los demás. Si uno falla, los demás quedan, y la respuesta dice cuál y por qué. Si el cambio está detrás de un feature flag (u otro interruptor por tenant, por usuario o de configuración), lo deja **encendido** para los usuarios de prueba, aunque los pasos empiecen con el flag apagado, y la respuesta dice cómo apagarlo. Si el flag es una variable de entorno, no lo toca: la respuesta dice que hay que encenderlo ahí, y se hace en [sus variables de entorno](#variables-de-entorno).
 
    Los datos quedan donde la aplicación los muestra: si entra siempre a un tenant fijo, se preparan en ese. No se comprueban uno por uno en las pantallas: si algo no quedó como esperabas, pídelo en el chat.
 
@@ -37,7 +37,7 @@ Se levantan todas las aplicaciones del manifiesto. Si hay varias, se elige cuál
 
    Con una base que no es PostgreSQL, el agente la explora y tarda uno o dos minutos, y sus datos no quedan guardados.
 
-5. Vuelve a responder con qué datos quedaron listos y cuáles no pudo preparar.
+5. Cuenta los datos en la conversación del pull request, en un solo mensaje que se va completando ([abajo](#los-datos-en-el-chat)). Si se pidió con un comentario en el pull request, también responde ahí con qué datos quedaron listos y cuáles no.
 
 </Steps>
 
@@ -89,9 +89,20 @@ Muchas aplicaciones recargan solas el código que cambia. Las que no, siguen cor
 
 La URL y los datos son los mismos, y toma los cambios sin enviar. Vuelve a correr los comandos del manifiesto que dependen de los archivos cambiados, como una migración, así que puede tardar minutos. Si no arranca, la respuesta dice qué falló.
 
+## Los datos en el chat
+
+Mientras los datos entran, el chat de la ficha y el de la preview muestran el mismo mensaje, con una fila por dato: los que esperan, el que se está cargando, los que ya están, con un enlace a la pantalla donde se ven, y los que no se pudieron cargar, con el motivo.
+
+- **Si con los que hay alcanza,** escribe «con esos basta» o usa **Detener**. Los que ya están se quedan, y los que faltaban no se cargan.
+- **Si algo no es lo que hace falta,** dilo sin esperar a que termine: «que los pedidos sean de otro cliente». Lo que faltaba pasa a ese pedido, con la corrección.
+- **Si uno falló,** su fila tiene **Volver a intentar**, que carga solo ese. Un dato que no se puede preparar, como un correo que llega de afuera, lo dice y no tiene el botón.
+- **Al levantarla de cero,** los datos guardados vuelven en segundos y el mensaje lo dice.
+
+Un dato que falla nunca baja la preview.
+
 ## Cambiar los datos de la preview
 
-Con la preview arriba, pídele a ronin en el chat de la ficha, o en el de la preview, lo que hace falta en sus datos: «prende el flag de cupones», «deja vencido el último pedido», «¿qué rol tiene este usuario?». Lo hace en el momento, sin levantarla otra vez y sin una tarjeta que confirmar, en **Preguntar** y en **Cambiar**. La respuesta dice qué cambió, y entre sus pasos queda *Corrió un comando en la preview*.
+Con la preview arriba, pídele a ronin en el chat de la ficha, o en el de la preview, lo que hace falta en sus datos: «prende el flag de cupones», «deja vencido el último pedido», «¿qué rol tiene este usuario?». Lo hace en el momento, sin levantarla otra vez y sin una tarjeta que confirmar, en **Preguntar** y en **Cambiar**. Los datos que se cargan, se corrigen o se quitan salen con [una fila cada uno](#los-datos-en-el-chat). Un cambio puntual o una consulta quedan entre los pasos de la respuesta, como *Corrió un comando en la preview*.
 
 Volver a pedir una preview que ya está arriba en el último commit no la reconstruye: con un texto, ajusta sus datos; sin texto, ronin avisa que ya está arriba.
 

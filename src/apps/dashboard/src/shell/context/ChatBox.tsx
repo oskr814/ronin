@@ -231,7 +231,11 @@ export function ChatBox({ item, view }: { item: string | null; view: ChatView })
         }
         label="Mensaje"
         canSend={!empty}
-        {...(working ? { onStop: () => void stop(), stopTitle: 'Detener la respuesta: lo que lleva escrito queda' } : {})}
+        {...(working
+          ? { onStop: () => void stop(), stopTitle: 'Detener la respuesta: lo que lleva escrito queda' }
+          : view.session.loading !== undefined
+            ? { onStop: () => void stop(), stopTitle: 'Detener la carga: los datos que ya entraron quedan' }
+            : {})}
         {...(o.max > 0
           ? {
               onFiles: attach,

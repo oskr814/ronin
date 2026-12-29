@@ -11,6 +11,7 @@ import { askedOf, type AgentChoice, type ChatAgent, type ChatInit, type TurnOutc
 import { changeRefused, failedText, stopWaiting, waitFor } from './lines.js';
 import { StepLog } from '@platform/agents/conversation/step-log.js';
 import { addMessage, changed, heldFor, listMessages, moveToEnd, requeue, takeQueued, updateMessage, updateSession } from './store.js';
+import { dataOf } from './preview-data.js';
 import { historyOf, messageText, turnText } from './turn.js';
 import type { ChatMessage, ChatMode } from './types.js';
 
@@ -371,7 +372,9 @@ export class ChatConversation extends ChatSessionState {
     const after = this.knows ? this.toldN : session.contextFrom;
     const { messages, more } = await listMessages(db, conversation.id, this.login, { after, limit: HISTORY });
     const others = (m: ChatMessage) => m.sessionLogin !== this.login;
-    const open = messages.findIndex((m) => (m.status === 'working' || m.held) && others(m));
+    // A preview's data on its way is told as far as it got (#1586).
+    const writing = (m: ChatMessage) => m.status === 'working' && !dataOf(m);
+    const open = messages.findIndex((m) => (writing(m) || m.held) && others(m));
     const ended = open < 0 ? messages : messages.slice(0, open);
     this.telling = ended.at(-1)?.n ?? this.toldN;
 
@@ -380,7 +383,7 @@ export class ChatConversation extends ChatSessionState {
     const waiting = (m: ChatMessage) => m.kind === 'person' && !others(m) && ['queued', 'taken', 'told'].includes(m.status);
 
     return historyOf(
-      (this.knows ? ended.filter(others) : messages).filter((m) => m.status !== 'working' && !asked.has(m.n) && !waiting(m) && !m.held),
+      (this.knows ? ended.filter(others) : messages).filter((m) => !writing(m) && !asked.has(m.n) && !waiting(m) && !m.held),
       more,
     );
   }

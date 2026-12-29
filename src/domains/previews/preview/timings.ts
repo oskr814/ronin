@@ -37,6 +37,7 @@ export function timingsLine(t: PreviewTimings): string {
     t.urlMs !== undefined ? `URL a los ${compactDuration(t.urlMs)}` : null,
     t.dataScriptMs !== undefined ? `datos guardados ${compactDuration(t.dataScriptMs)}` : null,
     t.dataAgentMs !== undefined ? `agente de datos ${compactDuration(t.dataAgentMs)}` : null,
+    t.firstDataMs !== undefined ? `primer dato a los ${compactDuration(t.firstDataMs)}` : null,
     t.dataMs !== undefined ? `datos listos a los ${compactDuration(t.dataMs)}` : null,
   ].filter((p): p is string => p !== null);
 

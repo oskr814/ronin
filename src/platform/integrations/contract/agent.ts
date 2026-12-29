@@ -67,6 +67,8 @@ export interface AgentTask {
   // the run ends with comes back in the totals (sessionId). `fork`: it goes
   // on from a copy, and the session resumed stays as it was.
   session?: { resume?: string; fork?: boolean; dir: string };
+  // What it answers as it's written, all of it so far. An agent that can't tell it says nothing.
+  onText?: (text: string) => void;
   // Every step and the totals, as they stream.
   onStep?: (step: AgentStep) => void;
   onStats?: (stats: AgentStats) => void;

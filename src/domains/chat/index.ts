@@ -37,6 +37,9 @@ export { askedOfPart } from './parts-talk.js';
 export { sweepParts } from './summary.js';
 export { currentPart, isClosed, partName, partOf, partSays, threadOf, workOfItems } from './parts.js';
 export type { PartState, SpecPart, SpecThread } from './parts.js';
+// The data a preview loads, told in its conversation (#1586).
+export { claimRow, closeLeftLoads, dataOf, lastDataIn, loadingIn, tellData } from './preview-data.js';
+export { DataTalk, heedChat } from './preview-talk.js';
 export { stopAnswer, sweepChats, tellConnection, wake } from './lifecycle.js';
 export { handoverTokens, keepsSession, switchLine } from './switch.js';
 export {

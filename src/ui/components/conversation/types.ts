@@ -30,13 +30,15 @@ export interface DataRow {
   id: string;
   what: string;
   // The screen it's seen on: its name and its path in the app.
-  where?: { label: string; path: string };
+  where?: { label: string; path?: string };
   state: 'waiting' | 'loading' | 'done' | 'failed';
   // Of the ones that go by many: how many are in.
   done?: number;
   total?: number;
   // It failed: why.
   why?: string;
+  // It failed, and trying again wouldn't change it.
+  final?: true;
 }
 
 export interface Message {

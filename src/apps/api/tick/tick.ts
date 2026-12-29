@@ -13,10 +13,11 @@ import { canLaunch, githubWait } from '@platform/quotas/gate.js';
 import { pruneInternalReviewedSha } from '@platform/state/local-state.js';
 import { sweepOrphanedWorktrees } from '@platform/git/worktree.js';
 import { sweepWorkshops } from '@platform/agents/workshop.js';
-import { sweepPreviews } from '@domains/previews/preview.js';
+import { previewWorkerBusy, sweepPreviews } from '@domains/previews/preview.js';
 import { sweepSpecs } from '@domains/spec/lifecycle.js';
 import { sweepChatDirs, sweepChatFiles } from '@domains/chat/cleanup.js';
 import { sweepChats } from '@domains/chat/lifecycle.js';
+import { closeLeftLoads } from '@domains/chat/preview-data.js';
 import { sweepParts } from '@domains/chat/summary.js';
 import { branchOfConversation } from '@apps/api/dashboard/chat/viewed.js';
 import { followDeploys } from '@domains/deploys/follow.js';
@@ -194,6 +195,10 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
       const db = getDb();
       await sweepSpecs(db).catch((error) => log.error('specs: no se pudieron retomar las conversaciones que esperaban', error));
       await sweepChats(db, branchOfConversation).catch((error) => log.error('chat: no se pudieron retomar las conversaciones que esperaban', error));
+      // A preview's data whose worker died, still said to be on its way (#1586).
+      await closeLeftLoads(db, activeRepo().productRepo, { busy: previewWorkerBusy }).catch((error) =>
+        log.error('previews: no se pudieron cerrar las cargas de datos cortadas', error),
+      );
       await sweepParts(db).catch((error) => log.error('chat: no se pudieron cerrar las conversaciones de las partes mergeadas', error));
       if (!scope) await sweepAsks(db).catch((error) => log.error('review: no se pudo leer lo que se pidió en los pull requests mergeados', error));
       if (!scope) await sweepChatDirs(db).catch((error) => log.error('chat: no se pudo borrar lo que dejaron las conversaciones sin uso', error));

@@ -3,7 +3,6 @@ import type { ChatBlockView, ChatMessageView, ChatView } from '@apps/dashboard/s
 import type { ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
 import { chatLiveKey } from '@apps/dashboard/src/lib/chat/events.js';
 import { editSent, isHeld } from '@apps/dashboard/src/lib/chat/held.js';
-import { enterUrl } from '@apps/dashboard/src/lib/live.js';
 import { retryData } from '@apps/dashboard/src/lib/chat/api.js';
 import { Glyph } from '@ui/components/Glyph.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
@@ -77,8 +76,9 @@ export function drawing({
     },
     useLive: (m) => useLiveText(chatLiveKey(conversationOf(m) ?? ''), by.get(m.id)?.n ?? 0, m.text),
     place: (where) =>
-      item && (
-        <a href={`${enterUrl(item)}?page=${encodeURIComponent(where.path)}`} target="_blank" rel="noopener">
+      view.previewDoor &&
+      where.path && (
+        <a href={`${view.previewDoor}?page=${encodeURIComponent(where.path)}`} target="_blank" rel="noopener">
           {where.label} <Glyph name="out" />
         </a>
       ),

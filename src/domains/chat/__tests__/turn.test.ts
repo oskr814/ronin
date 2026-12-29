@@ -141,7 +141,7 @@ describe('reading beyond its folder (#959)', () => {
 });
 
 describe("the data of the item's preview", () => {
-  it("says, only in an item's chat, when to change them, that they are lost, and to bring the preview up first", () => {
+  it("says, only in an item's chat, how to change them, and to bring the preview up first", () => {
     // Arrange
     const of = (acts: boolean, workspace = false) =>
       introOf({ repo: 'northwind/shoppingcart', branch: null, base: 'main', about: { items: [], change: null }, acts, workspace });
@@ -152,12 +152,13 @@ describe("the data of the item's preview", () => {
     // Assert
     expect(item).toContain('prender un feature flag');
     expect(item).toContain('nunca contra otra cosa que la preview');
-    expect(item).toContain('se pierde si la preview se levanta de cero');
-    expect(item).toContain('En Preguntar es lo único que escribes');
+    expect(item).toContain('los datos que te piden cargar, corregir o quitar se piden con `preview.data`');
+    expect(item).toContain('En Preguntar, eso y `preview.data` son lo único que escribes');
     expect(item).toContain('Si `ronin-act` no lista `app.exec`, la preview no está arriba: di que primero se levanta');
     expect(item).toContain('reiníciala tú con `ronin-act preview.restart`');
     expect(item).toContain('Nunca le digas a la persona que reinicie la preview');
     expect(workspace).not.toContain('preview.restart');
+    expect(workspace).not.toContain('preview.data');
     expect(workspace).not.toContain('app.exec');
     expect(alone).not.toContain('app.exec');
   });

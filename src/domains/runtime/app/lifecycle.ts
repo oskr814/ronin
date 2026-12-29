@@ -156,7 +156,7 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
       const data = order.find((step) => 'compose' in step && (step.services || step.ready))!;
       for (const step of [data, ...loading.slice(0, last + 1)]) await runStep(step, how);
     };
-    const steps = await timeSteps(order, order, async (step, signal) => {
+    const bring = async (step: AppStep, signal: AbortSignal): Promise<void | 'skipped'> => {
       if ((await snapshot?.before(step)) || (await base?.before(step))) return 'skipped';
 
       const how: StepRun = { appName, dir, state, ctx, options, logFile, signal, apart: runsTogether(order), ...(options.vars ? { vars: options.vars } : {}) };
@@ -171,6 +171,13 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
         await again;
       }
       await snapshot?.after(step);
+    };
+    const loading = new Set(hasBaseData(app) ? order.filter(isData) : []);
+    const steps = await timeSteps(order, order, async (step, signal) => {
+      const outcome = await bring(step, signal);
+      if (loading.delete(step) && !loading.size) options.onData?.({ appName, app, dir });
+
+      return outcome;
     });
 
     await reservePorts([app.baseUrl], ctx, options);

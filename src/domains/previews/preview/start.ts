@@ -13,7 +13,8 @@ import { parsePortRange } from '../reservations.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
 import { manifestDraft } from './draft.js';
-import { prepareData, seedOnlyData } from './data.js';
+import { seedOnlyData } from './data.js';
+import { EarlyData } from './early.js';
 import { legacyPreviewDirFor } from './dirs.js';
 import { makeRoom } from './room.js';
 import { NoManifestError, prFiles, previewManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './manifest.js';
@@ -21,13 +22,23 @@ import { missingVars } from './missing-vars.js';
 import { AppUpFailure, agentForManifest, failureLogs, upWithRepair } from './repair.js';
 import { previewHost, servePort, unservePort } from './publish.js';
 import { untouchedAppNote } from './replies.js';
-import { deletePreview, markPrepared, patchPreview, previewManifestPath, readPreviewOf, recordTimings, reservations, writePreview } from './state.js';
+import {
+  deletePreview,
+  markPrepared,
+  patchPreview,
+  rememberLeft,
+  previewManifestPath,
+  readPreviewOf,
+  recordTimings,
+  reservations,
+  writePreview,
+} from './state.js';
 import { measure } from './timings.js';
 import { lookAfterData } from './watch.js';
 import { wantBaseData } from '@domains/runtime/base-data.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
-import type { DataTimings, PreviewCheck, PreviewResult, PreviewState } from '../types.js';
+import type { PreviewCheck, PreviewResult, PreviewState } from '../types.js';
 
 // What the app printed, which may have the values of its variables (#1162):
 // it goes once nobody is to read it.
@@ -114,11 +125,14 @@ export async function startPreview(
   const owner = { dir, prNumber };
   const range = parsePortRange(config.previewPortRange);
   const publicPort = () => reservations().allocatePort(range, owner);
+  // Its data begins before the app is up, when its base data is known to be in.
+  const early = new EarlyData({ prNumber, pr: at, group });
   let tries = 0;
   let asking = false;
   // Which app, from a manifest, and up with it. A failure on a step is the
   // manifest's to fix: its ports go back for the next try.
   const bringUp = async (manifest: string) => {
+    await early.drop();
     // The ones of a try before this one, whose app was up.
     await reservations().releasePorts(dir);
     const { apps } = parseAppManifest(manifest);
@@ -140,10 +154,12 @@ export async function startPreview(
         snapshotCommit: sha,
         vars,
         ...(as ? { as } : {}),
+        ...(config.previewPrepareData && !asking ? { onData: (home) => early.begin(home, chosen.instruction) } : {}),
       });
 
       return { session, ...chosen, note };
     } catch (error) {
+      await early.drop();
       await reservations().releasePorts(dir);
       const logs = await failureLogs(dir, vars);
       await dropLogs(dir);
@@ -229,6 +245,7 @@ export async function startPreview(
       stopped: async () => !(await host().fs.exists(dir)),
     }));
   } catch (error) {
+    await early.drop();
     await appDown(dir);
     await reservations().releasePorts(dir);
     await deletePreview(prNumber);
@@ -290,6 +307,7 @@ export async function startPreview(
       ...(problem ? { check: problem } : {}),
     };
   } catch (error) {
+    await early.drop();
     await takeDown(dir, await readPreviewOf(prNumber));
     await deletePreview(prNumber);
     await markWorkshopApp(dir, false);
@@ -306,17 +324,19 @@ export async function startPreview(
     return result;
   }
 
+  const { load, timings, data: preparing } = early.take(session, instruction);
   const pendingData = async () => {
-    const timings: DataTimings = {};
-    const data = await withRunGroup(group, () => prepareData({ prNumber, pr: at, session, timings, ...(instruction ? { instruction } : {}) }));
+    const data = await preparing;
     await lookAfterData(prNumber);
     await markPrepared(prNumber, data);
-    await recordTimings(prNumber, { ...timings, dataMs: Date.now() - began.getTime() }, true);
+    await rememberLeft(prNumber, load);
+    const firstDataMs = load.firstAt === null ? undefined : load.firstAt - began.getTime();
+    await recordTimings(prNumber, { ...timings, ...(firstDataMs !== undefined ? { firstDataMs } : {}), dataMs: Date.now() - began.getTime() }, true);
 
     return data;
   };
 
-  return { ...result, pendingData };
+  return { ...result, load, pendingData };
 }
 
 // The result with its data in it, for a caller that hands both over at
@@ -324,7 +344,7 @@ export async function startPreview(
 export async function withData(result: PreviewResult): Promise<PreviewResult> {
   if (!result.pendingData) return result;
 
-  const { pendingData, ...rest } = result;
+  const { pendingData, load: _, ...rest } = result;
   return { ...rest, data: await pendingData() };
 }
 

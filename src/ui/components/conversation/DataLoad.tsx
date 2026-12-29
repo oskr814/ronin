@@ -29,7 +29,7 @@ export function DataLoad({
             )}
             {row.why && <span className="why">{row.why}</span>}
           </span>
-          {row.state === 'failed' && onRetry ? (
+          {row.state === 'failed' && onRetry && !row.final ? (
             <button type="button" className="btn-s" onClick={() => onRetry(row.id)}>
               Volver a intentar
             </button>

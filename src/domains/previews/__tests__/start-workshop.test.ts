@@ -43,7 +43,8 @@ vi.mock('../preview/check.js', () => ({ checkPreview: vi.fn() }));
 vi.mock('../preview/checkout.js', () => ({ previewCheckout: async () => ({ dir: '/w/workshop-fix-x', sha: 'aaaaaaa', moved: false }) }));
 const seedOnlyData = vi.fn();
 const writePreview = vi.fn();
-vi.mock('../preview/data.js', () => ({ prepareData: vi.fn(), seedOnlyData }));
+const prepareData = vi.fn();
+vi.mock('../preview/data.js', () => ({ prepareData: (...args: unknown[]) => prepareData(...args), seedOnlyData }));
 vi.mock('../preview/dirs.js', () => ({ legacyPreviewDirFor: () => '/w/legacy' }));
 vi.mock('../preview/room.js', () => ({
   makeRoom: async () => {
@@ -94,6 +95,7 @@ vi.mock('../preview/state.js', () => ({
   previewManifestPath: async () => '/w/workshop-fix-x/.ronin-app/manifest.json',
   readPreviewOf: async () => null,
   recordTimings: vi.fn(),
+  rememberLeft: vi.fn(),
   reservations: () => ({ allocatePort: async () => 20000, releasePorts: vi.fn(), releaseSlots: vi.fn() }),
   writePreview,
 }));
@@ -194,6 +196,55 @@ describe('the agents of a preview', () => {
 
     expect(groups).toHaveLength(2);
     expect(groups[0]).toBe(groups[1]);
+  });
+});
+
+describe('the data, with the app still coming up (#1586)', () => {
+  const session = { app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000', stateDir: '/w/state' };
+  const home = { appName: 'dashboard', app: { users: [] }, dir: '/w/workshop-fix-x' };
+
+  beforeEach(() => {
+    config.previewPrepareData = true;
+    repairs = false;
+    seedOnlyData.mockReturnValue(null);
+    prepareData.mockReset();
+    prepareData.mockResolvedValue({ preparado: ['Un pedido vencido'], noPreparado: [] });
+  });
+
+  it('begins once the base data is in, and only once', async () => {
+    // Arrange
+    appUp.mockImplementation(async (_dir: string, _app: string, options: { onData: (at: object) => void }) => {
+      options.onData(home);
+      expect(prepareData).toHaveBeenCalledTimes(1);
+
+      return session;
+    });
+
+    // Act
+    const result = await startPreview(7, pr as never);
+    const data = await result.pendingData!();
+
+    // Assert
+    expect(prepareData).toHaveBeenCalledTimes(1);
+    expect(await prepareData.mock.calls[0]![0].up).toBe(session);
+    expect(data).toEqual({ preparado: ['Un pedido vencido'], noPreparado: [] });
+  });
+
+  it('goes with the try that did not come up', async () => {
+    // Arrange
+    appUp.mockImplementation(async (_dir: string, _app: string, options: { onData: (at: object) => void }) => {
+      options.onData(home);
+      throw new Error('El paso web no arrancó');
+    });
+
+    // Act
+    const failed = await startPreview(7, pr as never).catch((error: Error) => error.message);
+
+    // Assert
+    expect(failed).toContain('El paso web no arrancó');
+    const { load, up } = prepareData.mock.calls[0]![0];
+    expect(load.cut).toBe('drop');
+    await expect(up).rejects.toThrow('no levantó');
   });
 });
 

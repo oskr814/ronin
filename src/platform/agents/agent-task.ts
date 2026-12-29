@@ -12,7 +12,7 @@ import {
   removeAgentPrClone,
 } from '../git/worktree.js';
 import { requireAgentQuota } from '../quotas/gate.js';
-import { AgentTimeoutError, AgentQuotaError, isCancelled } from './errors.js';
+import { AgentCancelledError, AgentTimeoutError, AgentQuotaError, isCancelled } from './errors.js';
 import { cancelledError, leftBehind, watchCancel } from './cancel.js';
 import { repoAccount, repoAgent, repoEgress } from './repo-agent.js';
 import type { AgentIntegration, AgentTask as ContractTask, AgentWorkspace } from '../integrations/contract/agent.js';
@@ -290,6 +290,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   const mark = agentRunMark(record.runId);
   // A person may cancel it from the dashboard (#1192).
   const cancel = watchCancel(record.runId, mark);
+  const signal = task.signal ? AbortSignal.any([cancel.signal, task.signal]) : cancel.signal;
   const changes = watchChanges(record.runId, { dir: worktreeDir, repoPath: activeRepo().productRepoPath, branch, user: as }, showsOf(preparedTask));
   let server: ActionsServer | null = null;
   let services: RunServices | null = null;
@@ -324,7 +325,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     // tools need of ronin's environment, none of its secrets. No credential of
     // GitHub, with an App or without it: it reads and writes there through
     // ronin's actions.
-    const remote = await remoteFor(preparedTask, { record, label: `${task.type} #${tag}`, dir: worktreeDir, as, signal: cancel.signal, tools, server });
+    const remote = await remoteFor(preparedTask, { record, label: `${task.type} #${tag}`, dir: worktreeDir, as, signal, tools, server });
     const workspace: AgentWorkspace = {
       path: worktreeDir,
       env: {
@@ -337,7 +338,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
       ...(as ? { runAs: as } : {}),
       ...(server ? { onSpawn: server.bind } : {}),
       ...(remote ? { remote } : {}),
-      signal: cancel.signal,
+      signal,
     };
     const result = await runOn(
       agent,
@@ -356,6 +357,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
         // ronin's skills, in every run: each task's behavior is its skill
         // (#257), with actions or without.
         pluginDir: PLUGIN_DIR,
+        ...(task.onText ? { onText: (text: string) => task.onText?.(text) } : {}),
         onStep: (step) => {
           record.step(step);
           task.onStep?.(step);
@@ -391,7 +393,11 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     return status ? `${result}\nRONIN_STATUS: ${status}` : result;
   } catch (failed) {
     const by = cancel.by();
-    const error = by ? cancelledError(by, await leftBehind(worktreeDir, activeRepo().productRepoPath, branch, as)) : failed;
+    const error = by
+      ? cancelledError(by, await leftBehind(worktreeDir, activeRepo().productRepoPath, branch, as))
+      : task.signal?.aborted
+        ? new AgentCancelledError('Se detuvo: ya no hacía falta.')
+        : failed;
     // A run cut by the quota or its time goes on, in the next, from its session (#950).
     if (conversation && sessionId && (error instanceof AgentQuotaError || error instanceof AgentTimeoutError))
       await conversation.onSession(sessionId).catch((e) => log.error(`${task.type} for ${label}: no se pudo guardar la sesión del agente`, e));
@@ -399,7 +405,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     recordAgentRun(durationMs);
     log.metric('agent_run', { taskType: task.type, issueNumber, prNumber, durationMs, success: false });
     await record.end(runOutcome(error), error);
-    if (by) log.info(`${task.type} for ${label}: ${(error as Error).message}`);
+    if (isCancelled(error)) log.info(`${task.type} for ${label}: ${error.message}`);
     else log.error(`${task.type} for ${label} failed`, error);
     throw error;
   } finally {

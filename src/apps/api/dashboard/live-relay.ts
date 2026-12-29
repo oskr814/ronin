@@ -8,7 +8,6 @@ import { can } from '@domains/access/team.js';
 import { PERM_REFUSAL } from '@domains/access/visible.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 import { getChatAction } from '@domains/chat/actions/store.js';
-import { stopAnswer } from '@domains/chat/lifecycle.js';
 import { specIssueOf } from '@domains/chat/spec.js';
 import { markRead } from '@domains/chat/store.js';
 import { previewOwner } from '@domains/previews/live-edit/launch.js';
@@ -21,6 +20,7 @@ import { limited, readForm } from './form.js';
 import { personFrom } from './chat/actions/check.js';
 import { cancelChatAction, confirmChatAction, type Answered } from './chat/actions/confirm.js';
 import type { ChatPlace } from './chat/place.js';
+import { retryDatumIn, stopIn } from './chat/preview-data.js';
 import { MISSING, send } from './chat/send.js';
 import type { ChatView } from './chat/types.js';
 import { viewOf } from './chat/view.js';
@@ -36,6 +36,7 @@ import { joined } from './spec/thread.js';
 //   POST /chat/messages                { clientId, text, mode, refs } a message, in it
 //   POST /chat/<id>/stop | read        as in /api/chat, only in its conversation
 //   POST /chat/actions/<id>/confirm | cancel  a card of the preview's (PREVIEW_CARDS); the rest, in the dashboard
+//   POST /chat/data/<row>/retry        one of the preview's data that failed, again; only who brought it up
 //   POST /changes/<send|discard>       the changes not sent, as Archivos does
 
 export type LiveRelayEnv = { Bindings: DashboardEnv['Bindings'] & { live: LiveSession } };
@@ -171,9 +172,18 @@ export function liveRelayRoutes({ wake }: { wake?: Wake } = {}) {
       const db = getDb();
       const what = await itemViewed(viewer(c), db, itemOf(c.env.live));
       if (!what?.conversation || what.conversation.id !== c.req.param('id')) return c.json(NOT_THERE, 404);
-      await stopAnswer(db, what.conversation, c.env.session.login);
+      await stopIn(db, what.conversation, viewer(c));
 
       return c.json({ ok: true }, 200);
+    })
+    .post('/chat/data/:row/retry', onlyJson, async (c) => {
+      const db = getDb();
+      const what = await itemViewed(viewer(c), db, itemOf(c.env.live));
+      if (!what?.conversation) return c.json(NOT_THERE, 404);
+      if (!ownsPreview(c.env.live, c.env.session.login)) throw new DomainError(notOwner(previewOwner(c.env.live)!), { status: 409 });
+      await retryDatumIn(db, what.conversation, c.req.param('row'), viewer(c));
+
+      return c.json({ ok: true }, 202);
     })
     .post(
       '/chat/:id/read',

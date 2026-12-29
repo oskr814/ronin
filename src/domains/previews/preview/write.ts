@@ -9,93 +9,16 @@ import { prFiles } from './manifest.js';
 import { withOutputDir } from './output.js';
 import type { ReadyData } from './saved.js';
 import { databaseSheet } from './sheet.js';
+import { parseDataAnswer, pieceLine, readAnswer, type DataAnswer, type DataPiece, type PieceHead } from './answer.js';
+import { partOf, shortError, type DataLoad, type FailedPiece, type PieceRan } from './load.js';
 
 type WriteTask = Extract<PreviewTask, { type: 'write-preview-data' }>;
 
 // The data of a preview, written in one go (#1586): an agent without tools
 // gets the shape of the database, the values the code declares and what the
-// PR asks for, and answers with SQL. ronin runs it, each piece in a
-// transaction of its own: one that fails doesn't take the rest with it, and
-// goes back once with its error.
-
-export interface DataPiece {
-  // What it leaves, as who tries the preview reads it, and the screen it's seen on.
-  what: string;
-  where?: string;
-  sql: string;
-  // Changes or takes away what was there, and adds nothing to the list.
-  change?: true;
-}
-
-export interface DataAnswer {
-  pieces: DataPiece[];
-  // What SQL can't leave ready, and why.
-  missing: string[];
-  // The seeded records to try the PR with, when they're enough.
-  base: string[];
-  // When adjusting: the lines of the data that no longer hold, and what has
-  // to be found out in the app before touching anything.
-  gone: string[];
-  look?: string;
-}
-
-const LISTS = { no: 'missing', base: 'base', quita: 'gone' } as const;
-const MARK = /^--[^\S\n]*(dato|cambio|no|base|quita|mirar):[^\S\n]*(.*)$/i;
-
-export function parseDataAnswer(raw: string): DataAnswer {
-  const answer: DataAnswer = { pieces: [], missing: [], base: [], gone: [] };
-  let piece: { head: string; change: boolean; lines: string[] } | null = null;
-  const close = () => {
-    if (!piece) return;
-    const [what, where] = piece.head.split(/\s+\|\s+/);
-    const sql = piece.lines.join('\n').trim();
-    if (sql)
-      answer.pieces.push({ what: what!.trim(), ...(where?.trim() ? { where: where.trim() } : {}), sql, ...(piece.change ? { change: true as const } : {}) });
-    piece = null;
-  };
-
-  for (const line of raw.split('\n')) {
-    if (/^\s*```/.test(line)) continue;
-
-    const mark = line.trim().match(MARK);
-    if (!mark) {
-      piece?.lines.push(line);
-      continue;
-    }
-
-    close();
-    const text = mark[2]!.trim();
-    const kind = mark[1]!.toLowerCase();
-    if (kind === 'dato' || kind === 'cambio') piece = { head: text, change: kind === 'cambio', lines: [] };
-    else if (kind === 'mirar') answer.look = text;
-    else if (text) answer[LISTS[kind as keyof typeof LISTS]].push(text);
-  }
-  close();
-
-  const said = answer.pieces.length + answer.missing.length + answer.base.length + answer.gone.length > 0 || answer.look !== undefined;
-  if (!said && !/^\s*--\s*nada\b/im.test(raw)) throw new Error(`la respuesta no trae datos: ${raw.trim().slice(0, 120)}`);
-
-  return answer;
-}
-
-export const pieceLine = (piece: Pick<DataPiece, 'what' | 'where'>) => (piece.where ? `${piece.what} (${piece.where})` : piece.what);
-
-export interface FailedPiece {
-  piece: DataPiece;
-  error: string;
-}
-
-export async function runPieces(dir: string, db: PreviewDatabase, pieces: DataPiece[]): Promise<{ done: DataPiece[]; failed: FailedPiece[] }> {
-  const done: DataPiece[] = [];
-  const failed: FailedPiece[] = [];
-  for (const piece of pieces) {
-    const ran = await runPiece(dir, db, piece.sql);
-    if (ran.ok) done.push(piece);
-    else failed.push({ piece, error: ran.error });
-  }
-
-  return { done, failed };
-}
+// PR asks for, and answers with SQL. ronin runs it as it's written, each
+// piece in a transaction of its own: one that fails doesn't take the rest
+// with it, and goes back once with its error.
 
 // The app's environment, from its manifest: a tenant or a user fixed there
 // is where the data has to be. Never what a name says is a secret.
@@ -109,37 +32,242 @@ export function appSettings(app: Pick<AppSession['app'], 'steps' | 'seed'>): str
 
 export interface Written {
   data: ReadyData;
+  // What ran, in order: what's kept to run it again.
   pieces: DataPiece[];
   gone: string[];
 }
 
-// Null when the database can't be told in a sheet, or something has to be
-// looked at in the app first: the long way, then.
-export async function writeData(opts: {
+// A piece that failed, with its row in the load.
+export type FailedRow = FailedPiece & { id: string };
+
+// `failed`: what it was, when it goes in corrected.
+interface Row {
+  id: string;
+  failed?: FailedPiece;
+}
+
+// The pieces of an answer, each run as soon as it's whole while the rest is
+// still being written. `rows`: the ones that wait for them already.
+class Pieces {
+  readonly done: DataPiece[] = [];
+  readonly failed: FailedRow[] = [];
+  private taken = 0;
+  private planned = 0;
+  // The row of the piece being written.
+  private open: Row | null = null;
+  private queue = Promise.resolve();
+
+  constructor(
+    private load: DataLoad,
+    private run: (sql: string, n?: number) => Promise<PieceRan>,
+    private rows: Array<Row & { what: string }> = [],
+    // What's in already: written again, it doesn't go in twice.
+    private there: ReadonlySet<string> = new Set(),
+  ) {}
+
+  // What it wrote so far, up to its last whole line.
+  read(text: string): void {
+    const { answer, open } = readAnswer(text.slice(0, text.lastIndexOf('\n') + 1));
+    this.take(answer);
+    if (open && !this.there.has(open.what)) this.open ??= this.rowOf(open);
+  }
+
+  async end(answer: DataAnswer): Promise<void> {
+    this.take(answer);
+    await this.settled();
+  }
+
+  settled(): Promise<void> {
+    return this.queue;
+  }
+
+  private take(answer: DataAnswer): void {
+    for (const what of answer.plan.slice(this.planned)) this.rows.push({ id: this.load.add({ what }), what });
+    this.planned = Math.max(this.planned, answer.plan.length);
+
+    for (const piece of answer.pieces.slice(this.taken)) {
+      if (this.there.has(piece.what)) continue;
+
+      const row = this.open ?? this.rowOf(piece);
+      this.open = null;
+      this.queue = this.queue.then(() => this.runOne(row, piece));
+    }
+    this.taken = Math.max(this.taken, answer.pieces.length);
+  }
+
+  // The row that waits for this piece: the one that names it, or the next.
+  private rowOf(head: PieceHead): Row {
+    const named = this.rows.findIndex((r) => r.what === head.what);
+    const [row] = this.rows.splice(Math.max(named, 0), 1);
+
+    return row ?? { id: this.load.add(head) };
+  }
+
+  private async runOne({ id, failed }: Row, piece: DataPiece): Promise<void> {
+    const ran = await this.load.run(id, goingOn(piece, failed), this.runOf(piece));
+    if (!ran) return;
+
+    if (!('error' in ran)) this.done.push(ran.piece);
+    else {
+      if (ran.done && ran.done > (ran.piece.from ?? 0)) this.done.push({ ...ran.piece, times: ran.done });
+      this.failed.push({ ...ran, id });
+      this.load.again(id);
+    }
+  }
+
+  private runOf = (piece: DataPiece) => (n?: number) => this.run(piece.sql, n);
+}
+
+// One corrected, of those that go by many: it goes on after the ones that are in.
+function goingOn(piece: DataPiece, failed?: FailedPiece): DataPiece {
+  const times = piece.times ?? (/:'?n\b/.test(piece.sql) ? failed?.piece.times : undefined);
+  if (!times) return piece;
+
+  return { ...piece, times, ...(failed?.done ? { from: failed.done } : {}) };
+}
+
+export interface WriteOptions {
   prNumber: number;
   pr: Pick<PreviewChange, 'title' | 'base' | 'headSha'>;
   // Its description, as the agent reads it.
   body: string;
-  session: AppSession;
+  // Where it runs: the app may still be coming up.
+  session: Pick<AppSession, 'dir' | 'app' | 'appName'>;
   db: PreviewDatabase;
+  // Who's trying the preview sees it go in here.
+  load: DataLoad;
   instruction?: string;
   // What failed of the SQL kept for this PR, to put it right.
-  failed?: FailedPiece[];
+  failed?: FailedRow[];
   // Asked of the data it already has.
   adjust?: WriteTask['adjust'];
   knowledge?: WriteTask['knowledge'];
-}): Promise<Written | null> {
-  const { prNumber, pr, session, db } = opts;
+}
+
+// Null when the database can't be told in a sheet, or something has to be
+// looked at in the app first: the long way, then.
+export async function writeData(opts: WriteOptions): Promise<Written | null> {
+  const { prNumber, load, session, db } = opts;
+  const ask = await asker(opts);
+  if (!ask) return null;
+
+  const run = (sql: string, n?: number) => runPiece(session.dir, db, sql, n);
+  const first = new Pieces(load, run, waitingFor(load, opts.failed));
+  const wrote = await answered(ask, first, load, opts.failed?.length ? { written: '', failed: withoutRows(opts.failed) } : undefined);
+  if (wrote.error && !first.done.length && !load.cut) throw wrote.error;
+
+  const { answer } = wrote;
+  if (answer.look !== undefined) {
+    load.dropPending(opts.failed?.map((f) => f.id));
+
+    return null;
+  }
+
+  const lost = first.failed.length && !load.cut && !wrote.error ? await corrected(ask, first, load, run, wrote.raw, prNumber) : first.failed;
+  load.base.push(...answer.base);
+  const unwritten = wrote.error ? load.pending().map((r) => r.what) : [];
+  if (!load.cut) {
+    for (const { id, ...failed } of lost) load.fail(id, failed);
+    if (wrote.error) for (const row of load.pending()) load.impossible(row, shortError(wrote.error.message), row.id);
+    else load.dropPending();
+    for (const line of answer.missing) load.impossible(...lineOf(line));
+  }
+
+  const why = wrote.error && shortError(wrote.error.message);
+  const noPreparado = load.cut
+    ? []
+    : [...answer.missing, ...lost.map(({ piece, error }) => `${piece.what}: ${shortError(error)}`), ...unwritten.map((what) => `${what}: ${why}`)];
+  const pieces = first.done.map((piece) => {
+    const half = lost.find((f) => f.done && f.piece.what === piece.what);
+
+    return half ? { ...piece, what: partOf(half.piece, half.done!).what } : piece;
+  });
+
+  return { data: { preparado: linesOf(pieces), noPreparado, ...(answer.base.length ? { base: answer.base } : {}) }, pieces, gone: answer.gone };
+}
+
+// What they leave, once each: one that went on after being corrected is the same datum.
+const linesOf = (pieces: DataPiece[]) =>
+  pieces.filter((p, i) => !p.change && !pieces.slice(i + 1).some((next) => next.from && next.what === p.what)).map(pieceLine);
+
+const lineOf = (line: string): [{ what: string }, string] => {
+  const [what = line, ...why] = line.split(': ');
+
+  return [{ what }, why.join(': ')];
+};
+
+function waitingFor(load: DataLoad, failed: FailedRow[] = []): Array<Row & { what: string }> {
+  return failed.map(({ id, ...f }) => {
+    load.again(id);
+
+    return { id, what: f.piece.what, failed: f };
+  });
+}
+
+const withoutRows = (failed: FailedRow[]): FailedPiece[] => failed.map(({ id: _, ...f }) => f);
+
+interface Wrote {
+  raw: string;
+  answer: DataAnswer;
+  error?: Error;
+}
+
+type Retry = { written: string; failed: FailedPiece[] };
+type Ask = (onText: (text: string) => void, retry?: Retry) => Promise<string>;
+
+// An answer, run as it's written. Cut, or gone wrong halfway, it's what it
+// had written whole: that's in the database already.
+async function answered(ask: Ask, pieces: Pieces, load: DataLoad, retry?: Retry): Promise<Wrote> {
+  let soFar = '';
+  try {
+    const raw = await ask((text) => {
+      soFar = text;
+      pieces.read(text);
+    }, retry);
+    const answer = parseDataAnswer(raw);
+    await pieces.end(answer);
+
+    return { raw, answer };
+  } catch (error) {
+    await pieces.settled();
+    const { answer } = readAnswer(soFar);
+
+    return { raw: soFar, answer, ...(load.cut ? {} : { error: error as Error }) };
+  }
+}
+
+// What failed goes back once, with its error. The ones that still fail.
+async function corrected(ask: Ask, first: Pieces, load: DataLoad, run: ConstructorParameters<typeof Pieces>[1], raw: string, prNumber: number) {
+  log.info(`preview pull request #${prNumber}: fallaron ${first.failed.length} datos, se corrigen`);
+  const again = new Pieces(
+    load,
+    run,
+    waitingFor(load, first.failed),
+    new Set(first.done.filter((p) => !first.failed.some((f) => f.piece.what === p.what)).map((p) => p.what)),
+  );
+  const { error } = await answered(ask, again, load, { written: raw, failed: withoutRows(first.failed) });
+  if (error) log.error(`preview pull request #${prNumber}: no se pudieron corregir los datos que fallaron`, error);
+  first.done.push(...again.done);
+
+  // One it didn't write again stays as it failed.
+  const settled = new Set([...load.rows.filter((r) => r.state === 'done').map((r) => r.id), ...again.failed.map((f) => f.id)]);
+
+  return [...first.failed.filter((f) => !settled.has(f.id)), ...again.failed];
+}
+
+async function asker(opts: WriteOptions): Promise<Ask | null> {
+  const { prNumber, pr, session, load } = opts;
   const { app, dir } = session;
   const settings = appSettings(app);
-  const sheet = await databaseSheet(dir, db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? '', ...settings].join('\n'));
+  const sheet = await databaseSheet(dir, opts.db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? '', ...settings].join('\n'));
   if (!sheet) return null;
 
   const code = await codeValues(pr.headSha, app.path, await prFiles(pr));
-  const ask = async (retry?: { written: string; failed: FailedPiece[] }) =>
+
+  return (onText, retry) =>
     withOutputDir(prNumber, 'data', async (outputDir) =>
-      runAgentTask(
-        previewTask({
+      runAgentTask({
+        ...previewTask({
           type: 'write-preview-data',
           prNumber,
           checkoutDir: dir,
@@ -156,29 +284,8 @@ export async function writeData(opts: {
           code,
           ...(retry ? { retry } : {}),
         }),
-      ),
+        onText,
+        signal: load.signal,
+      }),
     );
-
-  const raw = await ask(opts.failed?.length ? { written: '', failed: opts.failed } : undefined);
-  const answer = parseDataAnswer(raw);
-  if (answer.look !== undefined) return null;
-
-  const { done, failed } = await runPieces(dir, db, answer.pieces);
-  let lost = failed;
-  if (failed.length) {
-    log.info(`preview pull request #${prNumber}: fallaron ${failed.length} de ${answer.pieces.length} datos, se corrigen`);
-    try {
-      const again = await runPieces(dir, db, parseDataAnswer(await ask({ written: raw, failed })).pieces);
-      done.push(...again.done);
-      lost = again.failed;
-    } catch (error) {
-      log.error(`preview pull request #${prNumber}: no se pudieron corregir los datos que fallaron`, error);
-    }
-  }
-
-  const noPreparado = [...answer.missing, ...lost.map(({ piece, error }) => `${piece.what}: ${error.split('\n')[0]!.slice(0, 200)}`)];
-
-  const preparado = done.filter((piece) => !piece.change).map(pieceLine);
-
-  return { data: { preparado, noPreparado, ...(answer.base.length ? { base: answer.base } : {}) }, pieces: done, gone: answer.gone };
 }

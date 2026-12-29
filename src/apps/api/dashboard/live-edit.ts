@@ -14,7 +14,7 @@ import { applyKept, discardKept, KeptRefused } from '@domains/previews/live-edit
 // under /api/live:
 //   GET  /api/live/<id>         the chat
 //   GET  /api/live/<id>/files   what an old live session left pending (Archivos)
-//   GET  /api/live/<id>/enter   waits for it to be open and goes to the
+//   GET  /api/live/<id>/enter?page=  waits for it to be open and goes to the
 //                               preview with a link of one use: to ask for
 //                               changes, for who can write to the
 //                               repository; to watch, for anyone else.
@@ -95,7 +95,11 @@ export function liveRoutes() {
       // Who can write to the repository asks for changes; the rest watch.
       const token = await issueToken(db, id, login, can(c.env.access, session.repo, 'acciones') ? 'owner' : 'viewer');
 
-      return c.redirect(`${new URL(session.previewUrl).origin}/__ronin/enter?t=${encodeURIComponent(token)}`, 302);
+      // The screen a datum is seen on (#1586); the proxy takes only a path of its own.
+      const screen = c.req.query('page');
+      const next = screen ? `&next=${encodeURIComponent(screen)}` : '';
+
+      return c.redirect(`${new URL(session.previewUrl).origin}/__ronin/enter?t=${encodeURIComponent(token)}${next}`, 302);
     });
 }
 

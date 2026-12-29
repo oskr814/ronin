@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { declarationsOf } from '../preview/code-values.js';
 import { changedNothing, databaseIn } from '../preview/database.js';
 import { renderSheet, schemaGroups, type Structure } from '../preview/sheet.js';
-import { appSettings, parseDataAnswer } from '../preview/write.js';
+import { appSettings } from '../preview/write.js';
+import { parseDataAnswer, readAnswer } from '../preview/answer.js';
 
 describe('parseDataAnswer', () => {
   it('splits the pieces with their screen, and what SQL cannot do', () => {
@@ -25,6 +26,7 @@ describe('parseDataAnswer', () => {
 
     // Assert
     expect(answer).toEqual({
+      plan: [],
       pieces: [
         { what: 'Un pedido vencido', where: 'Pedidos', sql: '-- busca al cliente\nINSERT 1;' },
         { what: '20 pedidos', sql: 'INSERT 2;' },
@@ -50,8 +52,45 @@ describe('parseDataAnswer', () => {
   });
 
   it('takes «nada» as nothing to write, and anything else as an error', () => {
-    expect(parseDataAnswer('-- nada')).toEqual({ pieces: [], missing: [], base: [], gone: [] });
+    expect(parseDataAnswer('-- nada')).toEqual({ plan: [], pieces: [], missing: [], base: [], gone: [], nothing: true });
     expect(() => parseDataAnswer('No puedo ayudar con eso')).toThrow(/no trae datos/);
+  });
+});
+
+describe('readAnswer, as it is written (#1586)', () => {
+  it('has a piece whole only once the next one begins', () => {
+    // Arrange
+    const soFar = [
+      '-- van: Un pedido vencido',
+      '-- van: 8 pedidos',
+      '-- dato: Un pedido vencido | Pedidos | /pedidos',
+      'INSERT 1;',
+      '-- dato: 8 pedidos',
+      'INSERT',
+    ].join('\n');
+
+    // Act
+    const { answer, open } = readAnswer(soFar);
+
+    // Assert
+    expect(answer.plan).toEqual(['Un pedido vencido', '8 pedidos']);
+    expect(answer.pieces).toEqual([{ what: 'Un pedido vencido', where: 'Pedidos', path: '/pedidos', sql: 'INSERT 1;' }]);
+    expect(open).toEqual({ what: '8 pedidos', sql: 'INSERT' });
+  });
+
+  it('reads how many times one runs, up to a limit', () => {
+    // Act
+    const { answer } = readAnswer('-- dato: 8 pedidos\n-- veces: 8\nINSERT :n;\n-- dato: muchos\n-- veces: 9000\nINSERT :n;\n-- no: nada');
+
+    // Assert
+    expect(answer.pieces).toEqual([
+      { what: '8 pedidos', times: 8, sql: 'INSERT :n;' },
+      { what: 'muchos', times: 50, sql: 'INSERT :n;' },
+    ]);
+  });
+
+  it.each(['//otro.example.com', 'https://otro.example.com', '/\\otro.example.com', 'pedidos'])('takes no screen outside the app: %s', (path) => {
+    expect(readAnswer(`-- dato: a | Pedidos | ${path}\nINSERT 1;\n-- no: b`).answer.pieces[0]).toEqual({ what: 'a', where: 'Pedidos', sql: 'INSERT 1;' });
   });
 });
 

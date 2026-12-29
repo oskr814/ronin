@@ -53,6 +53,8 @@ export const DESTINATION: Record<string, string> = {
   ordering: 'ordering',
   portal: 'portal',
   previews: 'previews',
+  // A process of its own, which ties the preview to its conversation (#1586).
+  'previews/worker': APPS,
   report: 'report',
   review: 'review',
   runners: 'runners',

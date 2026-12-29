@@ -50,18 +50,19 @@ export function LiveThread({ talk, blocked = null, me, cards = [], dashboard = n
     // A change's commit opens in the dashboard, in Archivos.
     text: (m) => (m.text ? <Text text={dashboard ? linkCommit(m.text, (sha) => `${dashboard}?tab=files&commit=${sha}`) : m.text} /> : null),
     // In the same tab: the app is right behind the chat.
-    place: (where) => (
-      <a
-        href={where.path}
-        onClick={(e) => {
-          e.preventDefault();
-          toParent({ type: 'go', page: where.path });
-        }}
-      >
-        {where.label}
-      </a>
-    ),
-    onRetryData: (_, id) => void post(`data/${encodeURIComponent(id)}/retry`).then(onChanged),
+    place: ({ label, path }) =>
+      path && (
+        <a
+          href={path}
+          onClick={(e) => {
+            e.preventDefault();
+            toParent({ type: 'go', page: path });
+          }}
+        >
+          {label}
+        </a>
+      ),
+    onRetryData: (_, id) => void post(`chat/data/${encodeURIComponent(id)}/retry`).then(onChanged),
     above: (m) => <Refs refs={refs.get(m.id) ?? []} />,
   };
 

@@ -67,8 +67,8 @@ export function useChat(item: string | null, enabled = true) {
     queryFn: () => readChat(item),
     enabled,
     // The bus says when it changes (shell/state/routes.ts); this, in case a
-    // notice was lost while ronin answers or a message waits for it (#1184).
-    refetchInterval: (q) => (waiting(q.state.data) ? 15_000 : false),
+    // notice was lost while ronin answers, a message waits for it (#1184) or data loads (#1586).
+    refetchInterval: (q) => (waiting(q.state.data) || q.state.data?.session.loading !== undefined ? 15_000 : false),
   });
 }
 

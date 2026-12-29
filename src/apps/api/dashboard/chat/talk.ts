@@ -1,6 +1,7 @@
 import type { ChatMessage } from '@domains/chat/types.js';
 import type { AnswerMark } from '@domains/review/findings/answers.js';
 import { findingsLeftOfMessage } from './analysis-note.js';
+import { dataRowsOf } from './preview-data.js';
 import { previewFailureOf } from './preview-failed.js';
 import type { ChatMessageView, ChatView } from './types.js';
 
@@ -13,6 +14,7 @@ export type Talk = Pick<ChatView, 'messages' | 'actions' | 'more'>;
 export function shown(conversation: string, m: ChatMessage): ChatMessageView {
   const preview = previewFailureOf(m);
   const findings = findingsLeftOfMessage(m);
+  const data = dataRowsOf(m);
 
   return {
     id: String(m.n),
@@ -37,6 +39,7 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
     ...(m.card ? { card: m.card } : {}),
     ...(preview ? { preview } : {}),
     ...(findings ? { findings } : {}),
+    ...(data ? { data } : {}),
   };
 }
 

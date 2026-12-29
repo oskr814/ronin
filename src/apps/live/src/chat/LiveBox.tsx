@@ -121,7 +121,9 @@ export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, 
         label="Mensaje"
         disabled={sending}
         canSend={draft.trim().length > 0}
-        {...(working && conversation ? { onStop: () => void act(() => post(`chat/${encodeURIComponent(conversation)}/stop`)) } : {})}
+        {...((working || view.session.loading !== undefined) && conversation
+          ? { onStop: () => void act(() => post(`chat/${encodeURIComponent(conversation)}/stop`)) }
+          : {})}
         error={error}
         files={picked && <Picked pick={picked} onUnpick={onUnpick} />}
         pills={

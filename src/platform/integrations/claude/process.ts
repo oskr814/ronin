@@ -16,6 +16,7 @@ import type { AgentUser } from '@platform/agents/agent-user.js';
 import { sealedAgentEnv } from '@platform/agents/sealed-env.js';
 import type { RunResult, RunSink, RunStep } from '@platform/agents/run-record.js';
 import { claudeModelTitle } from './model-title.js';
+import { TurnText } from './turn-text.js';
 
 // One `claude -p` run, start to end (#501, S3), for the Claude agent (agent.ts).
 // Everything comes in explicit — the command, the account, the environment,
@@ -206,6 +207,7 @@ export interface ClaudeArgsOptions {
   agentsFile?: string;
   mcpConfigFile?: string;
   noTools?: boolean;
+  partialText?: boolean;
   // Only READ_TOOLS, its subagents too: what isn't one of them is refused.
   readOnly?: boolean;
   pluginDir?: string;
@@ -230,6 +232,7 @@ export function claudeArgs(opts: ClaudeArgsOptions = {}): string[] {
     '--output-format',
     'stream-json',
     '--verbose',
+    ...(opts.partialText ? ['--include-partial-messages'] : []),
     ...(opts.model ? ['--model', opts.model] : []),
     ...(opts.effort ? ['--effort', opts.effort] : []),
     ...(opts.agentsFile ? ['--agents', opts.agentsFile] : []),
@@ -307,6 +310,7 @@ export type ClaudeOutcome =
 // start at all.
 export function spawnClaude(run: ClaudeProcess): Promise<ClaudeOutcome> {
   const { command, label, sink, usage = usageInDb(run.claudeConfigDir) } = run;
+  const words = new TurnText();
 
   return new Promise((resolve, reject) => {
     const child = spawn(command, run.args, {
@@ -358,6 +362,7 @@ export function spawnClaude(run: ClaudeProcess): Promise<ClaudeOutcome> {
         log.info(`[${label}] ${line}`); // non-JSON stray output — surface it as-is rather than drop it
         return;
       }
+      if (event.type === 'stream_event' && words.stream(event)) sink?.text?.(words.text);
       const said = eventLimit(event);
       if (said) noteLimit(said);
       if (event.type === 'assistant' && claudeSaid(event)) {

@@ -5,6 +5,7 @@ import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 // A preview asked from the tablero (#446): kept as a command and its worker
 // launched with it, without a word on GitHub.
 const launchPreviewWorker = vi.fn();
+vi.mock('@apps/api/dashboard/chat/preview-data.js', () => ({ conversationOfPreview: async () => ({ conversation: 'c1' }) }));
 vi.mock('@domains/previews/preview.js', () => ({ launchPreviewWorker: (...args: unknown[]) => launchPreviewWorker(...args) }));
 vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'ronin-agent', previewsEnabled: true } }));
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
@@ -110,6 +111,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
       action: 'up',
       args: 'webapp\n\nun cliente con 10 pedidos',
       command: first.command!.id,
+      conversation: 'c1',
       by: 'ana-dev',
     });
     const again = await runAction(ENTRY, REF, gh(), DETAIL, { login: 'beto-dev', token: 't' }, 'preview', '', post, ['webapp', 'backoffice'], 'backoffice');
@@ -137,8 +139,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
       expect(first.command).toMatchObject({ kind: 'preview-data', args: { text: 'un pedido vencido' } });
       expect(second.existing).toBe(false);
       expect(launchPreviewWorker.mock.calls.map(([request]) => request)).toEqual([
-        { repo: 'acme/product', prNumber: 849, action: 'data', text: 'un pedido vencido', command: first.command!.id },
-        { repo: 'acme/product', prNumber: 849, action: 'data', text: 'borra al cliente demo', command: second.command!.id },
+        { repo: 'acme/product', prNumber: 849, action: 'data', text: 'un pedido vencido', command: first.command!.id, conversation: 'c1' },
+        { repo: 'acme/product', prNumber: 849, action: 'data', text: 'borra al cliente demo', command: second.command!.id, conversation: 'c1' },
       ]);
     });
 

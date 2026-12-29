@@ -33,6 +33,7 @@ import {
   stopPreview,
   updatePreview,
   waitPreviewLock,
+  type PreviewData,
   type PreviewResult,
   type PreviewWorkerRequest,
 } from './preview.js';
@@ -43,14 +44,20 @@ import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
 import { renderReseedFailed } from './preview/replies.js';
+import { DataLoad } from './preview/load.js';
+import { retryDatum } from './preview/retry.js';
 import { patchPreview } from './preview/state.js';
+import { DataTalk, heedChat } from '@domains/chat/preview-talk.js';
+import { stopEventHub } from '@platform/events/bus.js';
+import { closeLeftLoads, tellData } from '@domains/chat/preview-data.js';
+import type { AdjustedData } from './types.js';
 
 const request = workerRequest<PreviewWorkerRequest>();
 
 // The command it answers in: the one asked from the tablero, or, for an
 // update of a preview asked from there, one of ronin's own made on its
 // first answer.
-let command: string | null = request.action !== 'update' ? (request.command ?? null) : null;
+let command: string | null = 'command' in request ? (request.command ?? null) : null;
 // What went wrong, if something did: how its command ends.
 let failure: string | null = null;
 
@@ -164,7 +171,9 @@ async function reseed(): Promise<void> {
 
 // What someone asks of its data (#1073), on the app as it is.
 async function adjustData(text: string): Promise<void> {
-  const adjusted = await adjustPreviewData(request.prNumber, await readChange(), text);
+  const load = new DataLoad();
+  const pr = await readChange();
+  const adjusted = await told('adjust', load, () => adjustPreviewData(request.prNumber, pr, text, load));
   if (!adjusted) {
     await reply('La preview ya no está arriba: sus datos se ajustan cuando vuelva a estarlo.', true);
     return;
@@ -173,7 +182,53 @@ async function adjustData(text: string): Promise<void> {
   await reply(renderDataAdjusted(adjusted), 'error' in adjusted);
 }
 
+// Loads data while its conversation tells it, and may stop it.
+async function told<T extends PreviewData | AdjustedData | null | undefined>(kind: 'start' | 'adjust', load: DataLoad, run: () => Promise<T>): Promise<T> {
+  const db = getDb();
+  const place = {
+    db,
+    repo: request.repo,
+    pr: request.prNumber,
+    ...('conversation' in request && request.conversation ? { conversation: request.conversation } : {}),
+  };
+  const talk = db ? await DataTalk.open(place, kind, load) : null;
+  const deaf = db ? heedChat(place, load) : () => {};
+  let ended: PreviewData | AdjustedData = { error: 'la preview ya no está arriba' };
+  try {
+    const data = await run();
+    if (data) ended = data;
+
+    return data;
+  } catch (error) {
+    ended = { error: (error as Error).message };
+    throw error;
+  } finally {
+    deaf();
+    await talk?.end(ended);
+  }
+}
+
+// A datum that failed, again: its row says how it ends.
+async function retryData(conversation: string, row: string): Promise<void> {
+  const place = { db: getDb(), repo: request.repo, pr: request.prNumber, conversation };
+  const found = await DataTalk.reopen(place, row);
+  if (!found) return;
+
+  const { talk } = found;
+  const deaf = heedChat(place, talk.load);
+  try {
+    await retryDatum(request.prNumber, await readChange(), talk.load, found.row);
+  } finally {
+    deaf();
+    await talk.end();
+  }
+}
+
 async function run(): Promise<void> {
+  if (request.action === 'retry-data') {
+    await retryData(request.conversation, request.row);
+    return;
+  }
   if (request.action === 'data') {
     await adjustData(request.text);
     return;
@@ -227,12 +282,12 @@ async function run(): Promise<void> {
     }
   }
   await reply(renderPreviewStarting(pr.headSha));
-  await handOver(await startPreview(request.prNumber, pr, request.args, { stages, ...(command ? { origin: 'tablero' as const } : {}) }));
+  await handOver(await startPreview(request.prNumber, pr, request.args, { stages, ...(command ? { origin: 'tablero' as const } : {}) }), true);
 }
 
 // The URL first, as soon as the app is up (#898, part 5), and the data
 // after, in a second answer: what was prepared.
-async function handOver(result: PreviewResult): Promise<void> {
+async function handOver(result: PreviewResult, isNew = false): Promise<void> {
   await reply(renderPreviewReady(result, config.githubLogin, config.previewTtlMinutes));
   // Theirs from now on, whoever's it was (#1084).
   const by = request.action === 'up' ? request.by : undefined;
@@ -244,9 +299,14 @@ async function handOver(result: PreviewResult): Promise<void> {
     await ensurePreviewChat(db, request.repo, request.prNumber, by).catch((error) =>
       log.error(`preview pull request #${request.prNumber}: no arrancó su chat`, error),
     );
-  if (!result.pendingData) return;
+  const { load, pendingData, data: seeded } = result;
+  // Nothing to load beyond the base data: said once, on a new preview.
+  if (!load || !pendingData) {
+    if (isNew && seeded && !('error' in seeded) && seeded.seedOnly) await told('start', new DataLoad(), async () => seeded);
+    return;
+  }
 
-  const data = await result.pendingData();
+  const data = await told('start', load, pendingData);
   if (data) await reply(renderPreviewData(data));
 }
 
@@ -261,18 +321,27 @@ async function main(): Promise<void> {
       withProductRepo(request.repo, async () => {
         // New variables wait for whoever has it: it may have read the ones
         // before. So does what's asked of the data, which isn't lost.
+        if (request.action === 'data' && db) tellData(db, request.repo, request.prNumber, 'move');
         const locked =
-          request.action === 'vars' || request.action === 'data' || request.action === 'reseed' || request.action === 'restart'
+          request.action === 'retry-data' ||
+          request.action === 'vars' ||
+          request.action === 'data' ||
+          request.action === 'reseed' ||
+          request.action === 'restart'
             ? await waitPreviewLock(request.prNumber)
             : await acquirePreviewLock(request.prNumber);
         if (!locked) {
           // The update that holds the lock reads the PR's head again before it
           // lets go (see update), so this commit isn't lost.
-          if (request.action !== 'update')
+          if (request.action !== 'update' && request.action !== 'retry-data')
             await reply('Ya estoy trabajando en la preview de este pull request. Espera a que termine y vuelve a pedirla.', true);
           return;
         }
         try {
+          if (db && request.action !== 'retry-data')
+            await closeLeftLoads(db, request.repo, { busy: async (pr) => pr !== request.prNumber, quietMs: 0 }).catch((error) =>
+              log.error(`preview pull request #${request.prNumber}: no se pudo cerrar una carga cortada`, error),
+            );
           await run();
         } catch (error) {
           log.error(`preview pull request #${request.prNumber} falló`, error);
@@ -286,6 +355,8 @@ async function main(): Promise<void> {
     failure ??= (error as Error).message;
     throw error;
   } finally {
+    // Its connection would keep the process up.
+    await stopEventHub();
     if (command && db)
       await finishCommand(db, command, failure ? { error: failure } : {}).catch((error) =>
         log.error(`preview pull request #${request.prNumber}: no se pudo cerrar el comando ${command}`, error),
