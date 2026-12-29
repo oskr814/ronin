@@ -83,6 +83,25 @@ describe.skipIf(!TEST_DATABASE_URL)('a load told in its conversation', () => {
     expect(await loadingIn(db, conversation.id)).toBeNull();
   });
 
+  it('stays as it ended, whatever was still being written', async () => {
+    // Arrange
+    const said: string[] = [];
+
+    // Act
+    for (let i = 0; i < 25; i++) {
+      const load = new DataLoad();
+      const talk = (await DataTalk.open(place(), 'start', load))!;
+      load.tell(['Un pedido vencido', 'Un cupón']);
+      await talk.end(ready);
+      // Any write left behind is in by now: the same connections serve these.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      said.push((await last()).text);
+    }
+
+    // Assert
+    expect(new Set(said)).toEqual(new Set(['La preview está lista, con estos datos:']));
+  });
+
   it('says nothing where nobody has written', async () => {
     expect(await DataTalk.open({ db, repo: REPO, pr: 9999 }, 'start', new DataLoad())).toBeNull();
   });

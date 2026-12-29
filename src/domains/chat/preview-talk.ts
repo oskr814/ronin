@@ -104,6 +104,8 @@ export class DataTalk {
 
   async end(data?: Ended): Promise<void> {
     this.load.onChange(null);
+    // The last one says it all: another going at the same time could land after it.
+    this.again = false;
     await this.writing;
     await this.put({ data });
   }
