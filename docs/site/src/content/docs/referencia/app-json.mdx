@@ -66,10 +66,13 @@ Los comandos corren en el servidor de ronin, con la misma confianza que el `CLAU
 
 ## Los datos base
 
-Los comandos con `data` cargan los datos con los que empieza cada preview. La primera preview que la necesita los corre una vez sobre la rama principal y guarda una copia de lo que queda en los servicios: las previews arrancan desde ella, sin sembrar de nuevo.
+Los comandos con `data` cargan los datos con los que empieza cada preview. ronin los corre una vez sobre la rama principal y guarda una copia de lo que queda en los servicios: las previews arrancan desde ella, sin sembrar de nuevo.
+
+**La copia se prepara al guardar el manifiesto,** sin esperar a la primera preview. Arriba del formulario se ve cómo va: preparándose, lista (con el commit y la fecha) o qué falló, con el comando y el final de su salida. **Actualizar** la hace otra vez, y **Volver a intentar** aparece si falló. Con el manifiesto en el repositorio, o si algo la borró, la prepara la primera preview.
 
 - **No caduca** porque cambien los seeds o las migraciones.
 - **Si un pull request trae seeds o migraciones que la copia no tiene,** esos comandos corren sobre la copia, solo en su preview. Por eso conviene que se puedan correr más de una vez.
+- **Para volver a los datos base** en una preview: **Acciones** → **Recargar los datos base** ([cómo](/ronin/guias/probar-con-preview/#cambiar-los-datos-de-la-preview)).
 
 ## Con un commit nuevo
 
