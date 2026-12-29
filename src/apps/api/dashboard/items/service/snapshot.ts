@@ -29,7 +29,8 @@ import type { RepoGithub } from '../types.js';
 import { githubVocabularies, repoVocabularies } from '@platform/integrations/registry/repo-vocabulary.js';
 import { codeCapabilities } from '@platform/integrations/registry/code-of.js';
 import { teamRows } from '@apps/api/dashboard/requests/rows.js';
-import { buildItems } from '../list.js';
+import { buildItems, type Item } from '../list.js';
+import { newsOf } from '../news.js';
 import { askingTeams, reviewsOf } from '../reviews.js';
 import { reviewTeams } from '../review-team.js';
 import { askedOf } from '../team-asks.js';
@@ -157,9 +158,11 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
   const linear = await Promise.all(entries.map((entry, i) => (github[i]?.reading ? undefined : repoLinear(entry, github[i]))));
   // Each work, with where its tracker plans it: state, project, cycle.
   const [finished, agents, quotas] = await Promise.all([finishedItems(repos), agentsOfRepos(repos), listQuotas()]);
-  const items = buildItems(repos, runs, github).map((built) => {
+  const built = buildItems(repos, runs, github);
+  const news = await unseen(login, built, github, runs);
+  const items = built.map((one) => {
     // Finished with its project (#1352): found by searching, not on a row of its own.
-    const item = built.kind === 'issue' && built.status !== 'running' && finished.has(built.id) ? { ...built, listed: false } : built;
+    const item = one.kind === 'issue' && one.status !== 'running' && finished.has(one.id) ? { ...one, listed: false } : one;
     const issue = item.kind === 'issue' && item.key !== undefined ? linear[repos.indexOf(item.repo)]?.issues[item.key] : undefined;
     const gh = item.kind === 'issue' ? github[repos.indexOf(item.repo)] : undefined;
     const work = workAgentOf(
@@ -167,7 +170,9 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
       agents.get(item.repo) ?? [],
     );
 
-    return { ...item, ...(work ? { work } : {}), ...(issue ? { linear: issue } : {}) };
+    const fresh = news.get(item.id);
+
+    return { ...item, ...(work ? { work } : {}), ...(issue ? { linear: issue } : {}), ...(fresh ? { news: fresh } : {}) };
   });
   return {
     me: login,
@@ -311,6 +316,19 @@ async function finishedItems(repos: string[]): Promise<Set<string>> {
   } catch (error) {
     log.error('tablero: no se pudieron leer los issues de los proyectos terminados', error);
     return new Set();
+  }
+}
+
+// What the person hasn't seen of each item. Unreadable, the sidebar goes on without it.
+async function unseen(login: string, items: Item[], github: Array<RepoGithub | undefined>, runs: RunSummary[]) {
+  try {
+    const db = getDb();
+
+    return await timed('db', () => newsOf(db, { login, onePerson: install().people === 'one', items, github, runs }));
+  } catch (error) {
+    log.error('tablero: no se pudo leer lo que la persona no vio', error);
+
+    return new Map<string, never>();
   }
 }
 

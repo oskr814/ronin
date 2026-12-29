@@ -9,7 +9,7 @@ import { Context } from './context/Context.js';
 import { chatClass, hideChat, setWideShown, toggleChat } from './state/chat.js';
 import { chatItem } from './state/chat-item.js';
 import { tickClocks } from './Live.js';
-import { KeysHelp, NewIssueLayer, Relogin, Toast } from './Overlays.js';
+import { KeysHelpLayer, NewIssueLayer, Relogin, Toast } from './Overlays.js';
 import { Login } from './Login.js';
 import { ShellContext, useShellVersion } from './hooks.js';
 import { Sidebar } from './sidebar/Sidebar.js';
@@ -32,6 +32,7 @@ import {
 } from './state.js';
 import { watchFresh } from '@apps/dashboard/src/lib/fresh.js';
 import { keepOpen } from './state/kept.js';
+import { seeOpen } from './state/news.js';
 
 // The dashboard (#65): the login, or the shell (the sidebar, the page, the
 // right column and the status bar) with what opens on top of it. All of
@@ -170,6 +171,13 @@ export function Shell() {
       stop();
     };
   }, []);
+  // What ended on the item open is seen, now or once the tab is back in sight.
+  useEffect(seeOpen);
+  useEffect(() => {
+    document.addEventListener('visibilitychange', seeOpen);
+
+    return () => document.removeEventListener('visibilitychange', seeOpen);
+  }, []);
   const at = S.booted && S.snap ? route() : null;
   setWideShown(at?.wide ?? false);
 
@@ -202,7 +210,7 @@ export function Shell() {
       {at ? (
         <>
           <NewIssueLayer />
-          <KeysHelp />
+          <KeysHelpLayer />
         </>
       ) : null}
       <Toast />

@@ -1,21 +1,24 @@
-import { ProjectIcon, projectItems } from '@apps/dashboard/src/lib/projects.js';
+import { progressText, ProjectIcon, projectItems, type Project } from '@apps/dashboard/src/lib/projects.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { AJ_SECTIONS, goHome, openProject, openSettings, repoShort, S, select, toggleRail } from '../state.js';
 import { VersionBadge } from '../version/VersionBadge.js';
 import { currentWorkspace, initials, workspaceColor } from '../workspace.js';
 import { ajSections } from './AjNav.js';
-import { ItemMark } from './ItemRow.js';
 import { isListed, listedProjects } from './listed.js';
+import { projectNews } from './ProjectRow.js';
 import { quickEntries } from './Quick.js';
 import { QuickRail } from './QuickList.js';
 import { RailButton } from './RailButton.js';
 import { isSlicePage } from './SliceMark.js';
+import { itemDetail, NewsDot, StateMark } from './StateMark.js';
 
 // The sidebar folded (#1077): the workspace, the pages and the work of each
-// repo, as icons with their name in the tooltip. What filters the list
+// repo, as icons that tell their name and how they stand when pointed at. What filters the list
 // (Corriendo ahora, En cola, the search) is in the unfolded one.
 
 export const UNFOLD = 'Desplegar la barra lateral';
+
+const projectDetail = (p: Project) => `${p.title}\n${capital(p.term.one)}: ${progressText(p)}`;
 
 function Work({ repo }: { repo: string }) {
   const projects = listedProjects();
@@ -30,20 +33,24 @@ function Work({ repo }: { repo: string }) {
         <RailButton
           key={p.id}
           name={p.title}
+          detail={projectDetail(p)}
           on={(S.page === 'proyecto' && S.proj === p.id) || projectItems(p).includes(S.sel ?? '')}
           go={() => openProject(p.id)}
         >
           <ProjectIcon label={capital(p.term.one)} />
+          <NewsDot news={projectNews(p)} />
         </RailButton>
       ))}
       {items.map((item) => (
         <RailButton
           key={item.id}
           name={item.title}
+          detail={itemDetail(item)}
           on={S.sel === item.id || (item.slices ?? []).some((slice) => isSlicePage(item, slice, S.sel))}
           go={() => void select(item.id)}
         >
-          <ItemMark item={item} />
+          <StateMark item={item} still={S.sel === item.id} />
+          <NewsDot news={item.news} />
         </RailButton>
       ))}
     </div>
