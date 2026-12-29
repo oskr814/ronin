@@ -34,7 +34,15 @@ export function describeChangeMerge({ h, open }: CodeContext): void {
 
     await expectIntegrationError(code().merge(ref, null), 'conflict');
 
-    expect((await code().getChange(ref)).state).toBe('open');
+    expect(await code().getChange(ref)).toMatchObject({ state: 'open', held: 'rules' });
+  });
+
+  it('cumplidas las reglas de la base, nada lo retiene', async () => {
+    const { ref } = await open();
+    await h().world.requireApprovals(h().base, 1);
+    await h().world.approve(ref, h().person);
+
+    expect((await code().getChange(ref)).held).toBeUndefined();
   });
 
   it('con overrideRules mergea aunque las reglas de la base no se cumplan', async () => {

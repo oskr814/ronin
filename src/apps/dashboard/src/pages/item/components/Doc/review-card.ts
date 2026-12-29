@@ -10,6 +10,8 @@ interface Check {
 }
 type Checks = Check[];
 
+type Held = NonNullable<NonNullable<ItemPage['item']['pr']>['held']>;
+
 // `since`: how long it waits, for one that waits for someone.
 interface Standing extends Said {
   since?: string;
@@ -95,9 +97,21 @@ export function missingReview(doc: Doc, standing: Pick<Standing, 'text'>, me: st
   return standing.text === NOBODY_ASKED || sameLogin(doc.author, me);
 }
 
-// Where it stands, by what holds it back first. `me`: whoever looks at it;
+// What holds the merge of an approved one. The integration doesn't say which
+// rule: the conversations left to resolve are told, as what's known of it.
+function heldText(doc: Doc, held: Held): string {
+  const base = doc.baseRefName ?? 'la base';
+  if (held === 'behind') return `Aprobado, falta poner la rama al día con ${base}`;
+
+  const open = (doc.threads ?? []).filter((t) => !t.isResolved).length;
+  if (open) return `Aprobado, con ${open} ${open === 1 ? 'conversación' : 'conversaciones'} sin resolver`;
+
+  return `Aprobado, pero las reglas de ${base} todavía no dejan mergearlo`;
+}
+
+// Where it stands, by what holds it back first. `held`: what the base's rules still ask for. `me`: whoever looks at it;
 // `approves`: they may approve it; `team`: it waits for a team they're in.
-export function standingOf(doc: Doc, checks: Checks, { me, approves, team = false }: { me: string; approves: boolean; team?: boolean }): Standing {
+export function standingOf(doc: Doc, checks: Checks, { me, approves, team = false }: { me: string; approves: boolean; team?: boolean }, held?: Held): Standing {
   const reviewers = doc.reviewers ?? [];
   const of = (state: Reviewer['state']) => reviewers.filter((r) => r.state === state);
   const waiting = of('waiting');
@@ -109,10 +123,11 @@ export function standingOf(doc: Doc, checks: Checks, { me, approves, team = fals
   if (failed) return { tone: 'crit', icon: 'failed', text: failed === 1 ? 'Un check falla' : `${failed} checks fallan` };
 
   const approved = doc.reviewDecision ? doc.reviewDecision === 'APPROVED' : of('approved').length > 0 && !waiting.length;
-  if (approved)
-    return checks.some((c) => c.outcome === 'pending')
-      ? { tone: 'warn', icon: 'waiting', text: 'Aprobado, faltan los checks' }
-      : { tone: 'ok', icon: 'done', text: 'Aprobado' };
+  if (approved) {
+    if (checks.some((c) => c.outcome === 'pending')) return { tone: 'warn', icon: 'waiting', text: 'Aprobado, faltan los checks' };
+
+    return held ? { tone: 'warn', icon: 'waiting', text: heldText(doc, held) } : { tone: 'ok', icon: 'done', text: 'Aprobado' };
+  }
 
   if (doc.isDraft) return { tone: 'idle', icon: 'waiting', text: 'En borrador' };
   if (doc.staleApproval) return { tone: 'warn', icon: 'waiting', text: 'Falta aprobar los commits nuevos' };

@@ -53,6 +53,7 @@ export interface PrView {
   isDraft: boolean;
   reviewDecision: OpenPr['reviewDecision'];
   checks: CheckView[];
+  held?: OpenPr['held'];
 }
 
 export interface Item {
@@ -100,7 +101,16 @@ function checksOf(pr: OpenPr): SliceView['checks'] {
 }
 
 function prView(pr: OpenPr): PrView {
-  return { number: pr.number, title: pr.title, url: pr.url, author: pr.author, isDraft: pr.isDraft, reviewDecision: pr.reviewDecision, checks: pr.checks };
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    author: pr.author,
+    isDraft: pr.isDraft,
+    reviewDecision: pr.reviewDecision,
+    checks: pr.checks,
+    ...(pr.held ? { held: pr.held } : {}),
+  };
 }
 
 // What an open PR waits for, in the words of someone looking at it.

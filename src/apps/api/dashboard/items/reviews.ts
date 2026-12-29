@@ -1,4 +1,4 @@
-import type { ExternalChange } from '@platform/integrations/contract/code.js';
+import type { ExternalChange, MergeHold } from '@platform/integrations/contract/code.js';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
 import { sameLogin } from '@platform/integrations/contract/login.js';
 import { splitTeams, type ReviewersChange } from './reviewers.js';
@@ -93,9 +93,14 @@ export interface AskedReview extends Row {
   team?: true;
 }
 
+// What keeps an approved one from merging, by what comes first.
+export type Hold = 'conflicts' | 'failed' | 'pending' | MergeHold;
+
 export interface OwnReview extends Row {
+  // `held`: approved, and something else keeps it from merging (`hold`).
   // `stale`: approved, and got other code since.
-  state: 'changes' | 'waiting' | 'approved' | 'stale' | 'unasked';
+  state: 'changes' | 'waiting' | 'approved' | 'held' | 'stale' | 'unasked';
+  hold?: Hold;
   // Who asked for changes, whom it waits for or who approved it.
   who: string[];
   // Whether it got other commits since they asked for changes.
@@ -156,6 +161,13 @@ function askedOf(login: string, repo: string, pr: Reviewed, waiting: Set<string>
   return [{ ...rowOf(repo, pr, askedAt(pr, ask)), author: pr.author, files: pr.review.files, ...again, ...(byName ? {} : { team: true as const }) }];
 }
 
+function holdOf(pr: OpenPr): Hold | undefined {
+  if (pr.mergeable === 'CONFLICTING') return 'conflicts';
+  for (const outcome of ['failed', 'pending'] as const) if (pr.checks.some((c) => c.outcome === outcome)) return outcome;
+
+  return pr.held;
+}
+
 function ownOf(repo: string, pr: Reviewed): OwnReview {
   const { asked, createdAt } = pr.review;
   const waitsFor = (name: string) => asked.some((a) => a.name !== null && sameLogin(a.name, name));
@@ -174,9 +186,14 @@ function ownOf(repo: string, pr: Reviewed): OwnReview {
   if (changes.length) return { ...by('changes', changes, earliest), moved: changes.every((s) => movedSince(pr, s)) };
 
   const approved = stands('approved');
+  const ready = (): OwnReview => {
+    const hold = holdOf(pr);
+
+    return hold ? { ...by('held', approved, latest), hold } : by('approved', approved, latest);
+  };
   // As the rest of the dashboard says it: one approval may not be enough,
   // and one of other code doesn't count.
-  if (pr.reviewDecision === 'APPROVED') return by('approved', approved, latest);
+  if (pr.reviewDecision === 'APPROVED') return ready();
 
   if (asked.length) {
     const people = asked.flatMap((a) => a.name ?? []);
@@ -186,7 +203,7 @@ function ownOf(repo: string, pr: Reviewed): OwnReview {
   }
   if (pr.staleApproval) return by('stale', approved, latest);
   // A base without a rule: what those who can write say.
-  if (!pr.reviewDecision && pr.standing === 'APPROVED') return by('approved', approved, latest);
+  if (!pr.reviewDecision && pr.standing === 'APPROVED') return ready();
 
   return row('unasked', [], createdAt);
 }

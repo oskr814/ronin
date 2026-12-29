@@ -20,6 +20,7 @@ const REVIEWS: ReviewsData = {
     { ...row(10, 'Aplicar cupones', 3), state: 'changes', who: ['luis', 'sofia'] },
     { ...row(9, 'Validar totales', 1), state: 'waiting', who: ['carla'], team: true },
     { ...row(8, 'Guardar el carrito', 1), state: 'approved', who: ['luis'] },
+    { ...row(5, 'Quitar un producto', 1), state: 'held', who: ['luis'], hold: 'rules' },
     { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
@@ -91,6 +92,7 @@ describe('Reviews', () => {
       'luis y sofia solicitaron cambios',
       'espera a carla y un equipo',
       'con la aprobación de luis, falta el merge',
+      'aprobado, las reglas de la rama no dejan mergearlo',
       'sin review pedida',
       'falta aprobar los commits nuevos',
     ])

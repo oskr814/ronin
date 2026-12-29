@@ -61,6 +61,15 @@ describe("the card of a pull request's review", () => {
     expect(rows).toEqual([expect.stringContaining('luisCambios solicitados'), expect.stringContaining('carlaAprobó'), 'testPasó', 'lintPasó']);
   });
 
+  it('says the rules of the base still hold it, from the list', () => {
+    const pr = doc({ number: 42, baseRefName: 'main', reviewDecision: 'APPROVED' });
+    const read = itemRead({ doc: 'pr', item: { pr: { ...item().pr!, number: 42, checks, held: 'behind' } }, detail: detail({ pr, actions: [] }) });
+
+    showPage(<Item id={read.id} />, { shell: testShell(), snap: read.snap, data: read.data });
+
+    expect(screen.getByRole('region', { name: 'Estado de la review' }).textContent).toContain('Aprobado, falta poner la rama al día con main');
+  });
+
   it('with many checks lists what is left to look at, and folds the ones that passed', () => {
     // Arrange
     const many = Array.from({ length: 12 }, (_, i) => ({
@@ -129,7 +138,8 @@ describe('standingOf', () => {
     over: Partial<Doc>,
     given: Parameters<typeof standingOf>[1] = checks,
     who: Parameters<typeof standingOf>[2] = { me: 'ana-dev', approves: false },
-  ) => standingOf(doc(over), given, who).text;
+    held?: Parameters<typeof standingOf>[3],
+  ) => standingOf(doc(over), given, who, held).text;
 
   it('is their turn when it waits for a team they are in', () => {
     const reviewers: Reviewer[] = [{ name: 'pagos', state: 'waiting', team: true }];
@@ -144,6 +154,17 @@ describe('standingOf', () => {
     expect(of({ reviewDecision: 'APPROVED' }, [{ outcome: 'failed' }])).toBe('Un check falla');
     expect(of({ reviewDecision: 'APPROVED' }, [{ outcome: 'pending' }])).toBe('Aprobado, faltan los checks');
     expect(of({ reviewDecision: 'APPROVED' })).toBe('Aprobado');
+  });
+
+  it('says what still holds an approved one, and the conversations when there are', () => {
+    const thread = (isResolved: boolean) => ({ path: 'a.ts', line: 1, isResolved, isOutdated: false, url: '', comments: [] });
+    const approved = { reviewDecision: 'APPROVED', baseRefName: 'main' } as const;
+    const held = (over: Partial<Doc>, hold: 'rules' | 'behind') => of({ ...approved, ...over }, checks, undefined, hold);
+
+    expect(held({}, 'rules')).toBe('Aprobado, pero las reglas de main todavía no dejan mergearlo');
+    expect(held({ threads: [thread(false), thread(true)] }, 'rules')).toBe('Aprobado, con 1 conversación sin resolver');
+    expect(held({}, 'behind')).toBe('Aprobado, falta poner la rama al día con main');
+    expect(of(approved, [{ outcome: 'pending' }], undefined, 'rules')).toBe('Aprobado, faltan los checks');
   });
 
   it('says whose review it waits for: theirs, whoever was asked, or anyone else', () => {
