@@ -97,7 +97,9 @@ function describeStack(task: { baseUrl: string; services: string; users: Array<{
 }
 
 const describeUsers = (users: Array<{ role: string; username: string; password: string }>) =>
-  `Los usuarios del seed (rol: usuario / contraseña):\n${users.map((u) => `- ${u.role}: ${u.username} / ${u.password}`).join('\n')}`;
+  users.length === 0
+    ? 'Los usuarios del seed no vienen dados: si hace falta uno, está en la base.'
+    : `Los usuarios del seed (rol: usuario / contraseña):\n${users.map((u) => `- ${u.role}: ${u.username} / ${u.password}`).join('\n')}`;
 
 // A preview task that reaches the stack: sealed, with app.exec as its only
 // action, and app.up for the one that writes the manifest.

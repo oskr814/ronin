@@ -45,6 +45,13 @@ export function serverName(role: string, viewport: 'desktop' | 'mobile'): string
 }
 
 export function prototypeBrowsers(app: Pick<AppDefinition, 'users'>): PrototypeBrowser[] {
+  // The manifest names no user (#1586): the agent finds one in the seeds.
+  if (app.users.length === 0)
+    return [
+      { server: 'desktop', viewport: 'desktop' },
+      { server: 'mobile', viewport: 'mobile' },
+    ];
+
   const seen = new Set<string>();
   const browsers: PrototypeBrowser[] = [];
   for (const user of app.users) {
@@ -61,10 +68,16 @@ export function prototypeBrowsers(app: Pick<AppDefinition, 'users'>): PrototypeB
 // The running app and its browsers, for a prototype or a reproduction
 // (skills prototype and reproduce-error).
 export function runningApp(task: RunningApp): string {
+  // tone: keep — a prompt for the agent.
+  const where = `La app "${task.appName}" corre desde este checkout (su código en ${task.appPath}) en ${task.baseUrl}.`;
+  if (task.browsers.every((b) => !b.role))
+    // tone: keep — a prompt for the agent.
+    return `${where} Sus navegadores, ${task.browsers.map((b) => `"${b.server}"`).join(' y ')}, empiezan sin sesión en ${task.baseUrl}${task.homePath}. Si la app pide entrar, las cuentas las crean sus seeds: busca ahí un usuario del rol que necesitas y su contraseña, y entra tú. En un guion de capturas, los pasos para entrar van al principio de cada captura.`;
+
   const browsers = task.browsers.map((b) => `- "${b.server}": rol "${b.role}", ${b.viewport}${b.notes ? ` — sobre este rol: ${b.notes}` : ''}`).join('\n');
 
   // tone: keep — a prompt for the agent.
-  return `La app "${task.appName}" corre desde este checkout (su código en ${task.appPath}) en ${task.baseUrl}. Sus navegadores, cada uno ya con su usuario, empiezan en ${task.baseUrl}${task.homePath}:\n${browsers}`;
+  return `${where} Sus navegadores, cada uno ya con su usuario, empiezan en ${task.baseUrl}${task.homePath}:\n${browsers}`;
 }
 
 // bin/ronin-shots.mjs, next to ronin's own code: in the image, /app/bin. It
@@ -187,7 +200,7 @@ export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun
   try {
     const app = await loadAppDefinition(dir, appName);
     const session = await appUp(dir, appName, { instance: key, ...(user ? { as: user } : {}) });
-    const authStates = await loginAllUsers(session);
+    const authStates = app.users.length ? await loginAllUsers(session) : {};
     const generated = await changedFiles(dir, user).catch(() => []);
     const origins = originsOf(session.baseUrl, session.ctx.ports, session.ctx.port);
     const browsers = prototypeBrowsers(app);
@@ -199,8 +212,9 @@ export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun
     const shotBrowsers: Record<string, unknown> = {};
     for (const b of browsers) {
       await host().fs.mkdir(join(outDir, b.server), { recursive: true });
-      const login = join(outDir, 'auth', basename(authStates[b.role]));
-      await host().fs.writeFile(login, await host().fs.readFile(authStates[b.role]));
+      const state = b.role ? authStates[b.role]! : null;
+      const login = join(outDir, 'auth', state ? basename(state) : `${b.server}.json`);
+      await host().fs.writeFile(login, state ? await host().fs.readFile(state) : JSON.stringify({ cookies: [], origins: [] }));
       servers[b.server] = mcpServer(app, b.viewport, login, join(outDir, b.server), origins);
       const vp = app.viewports[b.viewport];
       shotBrowsers[b.server] = {
