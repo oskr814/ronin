@@ -1,4 +1,4 @@
-import type { ChatAction, ChatActionStatus } from '@domains/chat/actions/store.js';
+import type { ChatAction, ChatActionCard, ChatActionStatus } from '@domains/chat/actions/store.js';
 import type { WorkspaceActionId } from '@platform/actions/catalog/chat.js';
 import type { ActionId } from '@apps/api/dashboard/items/types.js';
 
@@ -17,6 +17,8 @@ export interface ChatActionView {
   other?: string;
   // What it publishes on the person's behalf, whole.
   text?: { label: string; value: string };
+  // The findings it published: each one links to its line in Archivos.
+  findings?: ChatActionCard['findings'];
   notes: string[];
   // What whoever asked should know also once it's done (#1198).
   warnings?: string[];
@@ -104,6 +106,7 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
     button: card.button,
     ...(card.other ? { other: card.other.label } : {}),
     ...(card.text ? { text: card.text } : {}),
+    ...(card.findings ? { findings: card.findings } : {}),
     notes: card.notes,
     ...(card.warnings?.length ? { warnings: card.warnings } : {}),
     ...(card.item ? { item: card.item } : {}),

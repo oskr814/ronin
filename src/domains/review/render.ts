@@ -11,7 +11,7 @@ import { githubWeb } from '@platform/integrations/github/web.js';
 // of it says nothing new.
 const TYPE_EMOJI: Record<FindingType, string> = { bug: '🐞', decision: '', improvement: '💡' };
 const TYPE_LABEL: Record<FindingType, string> = { bug: 'Defecto', decision: 'Decisión', improvement: 'Mejora' };
-const SEVERITY_EMOJI: Record<FindingSeverity, string> = { critical: '🔴', important: '🟠', minor: '🟡' };
+export const SEVERITY_EMOJI: Record<FindingSeverity, string> = { critical: '🔴', important: '🟠', minor: '🟡' };
 const SEVERITY_LABEL: Record<FindingSeverity, string> = { critical: 'Crítico', important: 'Importante', minor: 'Menor' };
 
 const ORIGIN_LABEL: Record<FindingOrigin, string> = {
@@ -25,7 +25,7 @@ const PROMPT_TYPE_LINE: Record<FindingType, string> = {
   decision: 'Tipo: decisión a confirmar — pregunta antes de cambiar si el comportamiento es intencional.',
   improvement: 'Tipo: mejora opcional.',
 };
-const PROMPT_VERIFY_FIRST = 'Antes de cambiar: confirma que el escenario es posible leyendo el código. Si no lo es, no cambies nada y explica por qué.';
+export const PROMPT_VERIFY_FIRST = 'Antes de cambiar: confirma que el escenario es posible leyendo el código. Si no lo es, no cambies nada y explica por qué.';
 
 // GitHub's own review body limit is 65 536 characters; this leaves headroom.
 export const SUMMARY_MAX = 60_000;
@@ -61,19 +61,19 @@ function fenceFor(content: string, minimum = 3): string {
   return '`'.repeat(Math.max(minimum, longest + 1));
 }
 
-function fenced(content: string, info = '', minimum = 3): string {
+export function fenced(content: string, info = '', minimum = 3): string {
   const fence = fenceFor(content, minimum);
   return `${fence}${info}\n${content}\n${fence}`;
 }
 
-function languageOf(path: string): string {
+export function languageOf(path: string): string {
   const extension = path.split('.').pop()?.toLowerCase() ?? '';
   return LANGUAGE_BY_EXTENSION[extension] ?? '';
 }
 
 // Collapsed to one line: these values go into table cells and single-line
 // markdown fields.
-function inline(text: string): string {
+export function inline(text: string): string {
   return neutralizeMentions(text.replace(/\s*\n\s*/g, ' ').trim());
 }
 
@@ -115,7 +115,7 @@ export function findingMarker(finding: ReviewFinding, ctx: RenderContext): strin
   );
 }
 
-function sentence(text: string): string {
+export function sentence(text: string): string {
   const t = inline(text);
   return /[.!?…]$/.test(t) ? t : `${t}.`;
 }
@@ -175,7 +175,7 @@ function fixBlock(finding: ReviewFinding): string | undefined {
   return parts.length > 0 ? parts.join('\n') : undefined;
 }
 
-function details(summary: string, body: string): string {
+export function details(summary: string, body: string): string {
   return `<details>\n<summary>${summary}</summary>\n\n${body}\n\n</details>`;
 }
 

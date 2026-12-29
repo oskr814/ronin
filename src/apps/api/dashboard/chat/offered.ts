@@ -29,6 +29,7 @@ const NEW_ISSUE = 'new-issue';
 const ASK_REVIEW = 'ask-review';
 const ANALYZE = 'analyze';
 const MARK = 'mark';
+const PUBLISH = 'publish-findings';
 const UNDO = 'undo-change';
 const PREVIEW_VARS = 'preview-vars';
 
@@ -73,6 +74,8 @@ export async function itemOffered(who: Viewer, items: string[]): Promise<ChatOff
     offered.set(ANALYZE, idOf(open));
     // What holds up an answer, marked on its code (part 5).
     offered.set(MARK, idOf(open));
+    // The findings kept here, as comments on its lines.
+    offered.set(PUBLISH, idOf(open));
     // Its last change not sent yet, undone (#1146): whether there's one is read when it's asked for.
     offered.set(UNDO, idOf(open));
     // The variables its preview lacks (#1162).

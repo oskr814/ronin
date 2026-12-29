@@ -768,6 +768,10 @@ export interface PrFindingsTable {
   updated_at: Stamp;
   // Added to the chat or talked about (#1149, part 5): a «covered» mark stays shown.
   talked: ColumnType<boolean, boolean | undefined, boolean>;
+  // Sent to its change as a comment on its line: the review it went in.
+  published_at: MaybeStamp;
+  published_by: string | null;
+  published_url: string | null;
 }
 
 // The answers of the chat that marked a PR's code (#1149, part 5, domains/review/findings/answers.ts).

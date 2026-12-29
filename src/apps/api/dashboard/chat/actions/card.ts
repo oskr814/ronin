@@ -105,7 +105,7 @@ function verbOf(action: string, label: string, input: Record<string, unknown>): 
 }
 
 // «el pull request #27», «la incidencia ENG-12»: a tracker's key goes as it is.
-const named = (term: Term, n: number | string | undefined) =>
+export const named = (term: Term, n: number | string | undefined) =>
   `${term.article} ${term.one}${n === undefined ? '' : typeof n === 'string' ? ` ${n}` : ` ${term.prefix}${n}`}`;
 
 const sentence = (words: string) =>

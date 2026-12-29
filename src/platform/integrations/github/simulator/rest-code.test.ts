@@ -62,6 +62,23 @@ describe('simulador de GitHub: el código de un pull request, desde git', () => 
     return { ...world, base, first, head, pr };
   }
 
+  it('sends a review with no text and a comment on a line, as the findings of the chat go out', async () => {
+    // Arrange
+    const { code, client, ana, pr, head } = await withPull();
+
+    // Act
+    const sent = await code.review(
+      refOf(pr.number),
+      { verdict: 'comment', body: '', commitSha: head, comments: [{ path: 'src/a.ts', lines: { side: 'head', line: 1 }, body: 'Un hallazgo' }] },
+      { id: String(ana.id), login: 'ana' },
+    );
+    const { data } = await client.rest<Array<{ path: string; line: number; body: string }>>('GET', `/repos/${REPO}/pulls/${pr.number}/comments`);
+
+    // Assert
+    expect(sent.url).toEqual(expect.any(String));
+    expect(data).toEqual([expect.objectContaining({ path: 'src/a.ts', line: 1, body: 'Un hallazgo' })]);
+  });
+
   it('lists the files of a pull request with their patch', async () => {
     const { code, pr, base, head } = await withPull();
 

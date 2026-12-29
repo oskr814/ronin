@@ -144,6 +144,8 @@ const CONFIRM: Record<ActionId, boolean> = {
   // Never listed: only the chat asks for it (#1149). It writes nothing anyone else sees.
   analyze: false,
   mark: false,
+  // What others see, but nobody confirms it: it's done when it's asked for (#1334).
+  'publish-findings': true,
   'undo-change': false,
   'preview-vars': true,
   'part-change': true,

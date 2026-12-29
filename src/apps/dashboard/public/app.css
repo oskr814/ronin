@@ -6437,6 +6437,10 @@ table.fdiff td.asked {
   border-radius: 6px;
   font-size: 12.5px;
 }
+.fcard > header .fpub {
+  flex: none;
+  text-decoration: none;
+}
 .fxpop .fxp-note.stale {
   background: var(--warn-bg);
   color: var(--warn);
@@ -14322,6 +14326,49 @@ html.ws-change .bar-s {
   color: var(--muted);
   font-size: 12px;
   font-weight: 500;
+}
+/* The findings it published: a row each, to its line in Archivos. */
+.cv-finds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-finds button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--s-1);
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cv-finds button:hover {
+  background: var(--hover);
+}
+.cv-finds i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--k);
+}
+.cv-finds .t {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cv-finds .mono {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
 }
 .cv-card .cv-notes {
   margin: 0;

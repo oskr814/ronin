@@ -16,7 +16,7 @@ import { ChangeThread } from './ChangeThread.js';
 import { MidName } from './MidName.js';
 import { askedLines } from '../ronin.js';
 import { filesCaps } from '../model.js';
-import { unresolved } from '../findings/model.js';
+import { publishedOf, unresolved } from '../findings/model.js';
 import { oneOr } from '@apps/dashboard/src/pages/item/model.js';
 
 const TALK = (
@@ -187,6 +187,8 @@ function FileCardView({ ctx, file, folded, seen, explicit, eager, pending, calls
           },
         }
       : ctx;
+  const published = publishedOf(ctx.findings?.get(file.path));
+  const publishedText = published && `${published.n} ${published.n === 1 ? 'publicado' : 'publicados'}`;
   const header = (
     <header>
       <button className="fold" aria-expanded={!folded} aria-label={folded ? 'Abrir' : 'Plegar'} onClick={toggle}>
@@ -207,6 +209,14 @@ function FileCardView({ ctx, file, folded, seen, explicit, eager, pending, calls
       </span>
       {markdown && !folded && <MdToggle mode={mode} set={setMode} />}
       {removed && <span className="fgone">Eliminado</span>}
+      {published &&
+        (published.url ? (
+          <a className="chip ok fpub" href={published.url} target="_blank" rel="noreferrer" title="Ver la revisión con sus hallazgos">
+            {publishedText}
+          </a>
+        ) : (
+          <span className="chip ok fpub">{publishedText}</span>
+        ))}
       {removed ? (
         file.deletions > 0 && (
           <span className="addel">

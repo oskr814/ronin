@@ -64,6 +64,20 @@ ronin marca en el diff lo que merece atención, como los avisos de un editor: el
 - **La conversación sobre un hallazgo** se ve como el resto del chat. El chip sobre tu mensaje dice el archivo, la línea, el tipo y cómo está ahora (*Sin resolver*, *Resuelto* o *Desactualizado*), y al pulsarlo lleva al hallazgo en el diff.
 - **Hablar de un hallazgo no lo resuelve:** lo resuelves tú con ✓.
 
+### Publicar los hallazgos en GitHub
+
+Los hallazgos quedan en ronin hasta que pides publicarlos en el chat: «publica los hallazgos sin resolver». Salen en el momento, a tu nombre, en **una sola revisión** que no aprueba ni pide cambios.
+
+- **Cada hallazgo es un comentario en su línea,** con su propia conversación, que se responde y se resuelve en GitHub. La revisión no lleva un comentario general.
+- **Qué dice cada uno:** la severidad y el título, el tipo, la explicación, la sugerencia con su código, si la hay, y un prompt plegado para otro agente de IA. El texto sale de lo que ya dice la tarjeta del hallazgo.
+- **Solo algunos:** «publica solo los errores y los riesgos».
+- **Pedirlo otra vez** publica solo los que faltan. Uno *desactualizado* no se publica, porque su línea ya cambió: **Analizar lo nuevo** lo vuelve a ubicar, si sigue.
+- **La tarjeta del chat** lista los que salieron, con **Ver**, que abre la revisión en GitHub; un clic en uno lleva a su línea en Archivos. En Archivos, el encabezado de cada archivo dice cuántos tiene publicados, y la tarjeta del hallazgo, quién lo publicó.
+- **Publicar no resuelve:** el hallazgo sigue sin resolver en ronin hasta que un commit lo arregle o lo resuelvas con ✓. Resolver la conversación en GitHub no lo resuelve en ronin, ni al revés.
+- **Con una revisión tuya sin enviar** no se publica nada, porque solo puede haber una por persona: termínala o descártala, y vuelve a pedirlo.
+
+Publicar necesita el permiso de *acciones* y tu cuenta de GitHub conectada.
+
 ### Preguntas que dejan marcas
 
 Una pregunta en el chat sobre el código («¿quién puede aplicar un cupón?», o un caso hipotético: «¿qué pasa si dos personas aplican el mismo cupón a la vez?») recibe una respuesta corta, y las líneas que la sostienen quedan marcadas en el diff, con un chip por línea debajo de la respuesta.

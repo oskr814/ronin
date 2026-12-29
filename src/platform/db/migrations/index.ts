@@ -138,6 +138,7 @@ import * as m0136 from './0136_preview_data.js';
 import * as m0137 from './0137_base_data.js';
 import * as m0138 from './0138_item_seen.js';
 import * as m0139 from './0139_reviewer_lists.js';
+import * as m0140 from './0140_finding_published.js';
 
 // Every migration, in order, by name. Listed here rather than read from the
 // folder: they're compiled into dist like the rest, and a missing one is a
@@ -283,4 +284,5 @@ export const migrations: Record<string, Migration> = {
   '0137_base_data': m0137,
   '0138_item_seen': m0138,
   '0139_reviewer_lists': m0139,
+  '0140_finding_published': m0140,
 };

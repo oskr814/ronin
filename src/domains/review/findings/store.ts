@@ -42,6 +42,9 @@ const COLUMNS = [
   'created_at',
   'updated_at',
   'talked',
+  'published_at',
+  'published_by',
+  'published_url',
 ] as const;
 
 function toFinding(row: Row): StoredFinding {
@@ -72,6 +75,9 @@ function toFinding(row: Row): StoredFinding {
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
     talked: row.talked,
+    publishedAt: row.published_at?.toISOString() ?? null,
+    publishedBy: row.published_by,
+    publishedUrl: row.published_url,
   };
 }
 
@@ -206,8 +212,8 @@ export async function saveFindings(
 }
 
 // Shown before the review ended, and not in what it said at the end (#1470).
-// One a person already resolved or talked about, or that an answer of the
-// chat points to, stays. Says how many went.
+// One a person already resolved, talked about or published, or that an answer
+// of the chat points to, stays. Says how many went.
 export async function withdrawFindings(db: Db, a: { repo: string; pr: number; ids: string[] }): Promise<number> {
   const gone = await db
     .deleteFrom('pr_findings')
@@ -216,6 +222,7 @@ export async function withdrawFindings(db: Db, a: { repo: string; pr: number; id
     .where('id', 'in', a.ids)
     .where('status', 'in', OPEN)
     .where('talked', '=', false)
+    .where('published_at', 'is', null)
     .where('id', 'not in', db.selectFrom('pr_finding_answers').select('finding_id'))
     .returning('id')
     .execute();
@@ -279,6 +286,20 @@ export async function resolveFinding(db: Db, k: Key & { by: string }): Promise<S
   if (row) told(db, k.repo, k.pr);
 
   return row ? toFinding(row) : null;
+}
+
+// Sent to the change, in one review: their status stays, since publishing one doesn't resolve it.
+export async function markPublished(db: Db, a: { repo: string; pr: number; ids: string[]; by: string; url: string | null }): Promise<void> {
+  if (!a.ids.length) return;
+
+  await db
+    .updateTable('pr_findings')
+    .set({ published_at: sql<string>`now()`, published_by: a.by, published_url: a.url, updated_at: sql<string>`now()` })
+    .where('repo', '=', a.repo)
+    .where('pr', '=', a.pr)
+    .where('id', 'in', a.ids)
+    .execute();
+  told(db, a.repo, a.pr);
 }
 
 // Open again: the next read places it on the head's diff, or leaves it stale.
