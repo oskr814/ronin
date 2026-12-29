@@ -31,7 +31,7 @@ export interface Asked {
   item: string;
   action: Action;
   // Asked again after it failed: what was written, and why it didn't go.
-  retry?: { text: string; app: string; repo?: string; error: string };
+  retry?: { text: string; app: string; chosen?: string[]; repo?: string; error: string };
 }
 
 // `…` stands for the text: filled as it's typed, left out when the text is optional and empty.

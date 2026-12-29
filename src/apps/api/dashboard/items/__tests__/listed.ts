@@ -8,6 +8,9 @@ import type { ItemDetail, ItemRef, RepoGithub, Wake } from '../types.js';
 // actionsOf and the route do, for someone with the permission and no account
 // connected. `paths`: each app's folder; without it, the apps have none.
 
+// As a preview brings them up: pages, each saying it needs the last one, for the change to pick.
+const upAppsOf = (apps: string[], paths: Record<string, string>) =>
+  apps.map((name) => ({ name, path: paths[name] ?? '', needs: name === apps.at(-1) ? [] : [apps.at(-1)!], page: true, uses: [] }));
 const appsOf = (apps: string[], paths: Record<string, string>) => Object.fromEntries(apps.map((a) => [a, paths[a] ?? '']));
 
 export function listActions(
@@ -18,7 +21,7 @@ export function listActions(
   apps: string[] = [],
   paths: Record<string, string> = {},
 ) {
-  return listOf({ ref, gh, detail, apps: appsOf(apps, paths), person: { can: true, identity: null, ronin: null } });
+  return listOf({ ref, gh, detail, apps: appsOf(apps, paths), upApps: upAppsOf(apps, paths), person: { can: true, identity: null, ronin: null } });
 }
 
 export function runAction(
@@ -37,6 +40,7 @@ export function runAction(
   rerun?: RunActionDeps['rerun'],
   base?: string,
   fresh?: boolean,
+  names?: string[],
 ) {
   const actions = listActions(ref, gh, detail, session.login, apps);
 
@@ -45,7 +49,7 @@ export function runAction(
     ref,
     actions,
     session,
-    { id, text, app, ...(base !== undefined ? { base } : {}), ...(fresh ? { fresh } : {}) },
+    { id, text, app, ...(names ? { apps: names } : {}), ...(base !== undefined ? { base } : {}), ...(fresh ? { fresh } : {}) },
     { wake, post, close, rerun },
   );
 }

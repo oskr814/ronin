@@ -46,6 +46,8 @@ export interface AskedAction {
   id: string;
   text?: unknown;
   app?: unknown;
+  // The apps a preview comes up with (#1586); one alone may come as `app`.
+  apps?: unknown;
   // The branch Delegar a ronin starts from (#1040).
   base?: string;
   // The agent and level, or model, it runs with (#1137).
@@ -57,12 +59,26 @@ export interface AskedAction {
 // Said to whoever asks for a preview that's up on the last commit (#1073).
 const PREVIEW_UP = 'La preview ya está arriba en el último commit. Ajustar sus datos, o levantarla de cero, se pide en el chat.';
 
+// The apps asked for, of the ones it offers: none, for the change to say.
+function appsAsked({ choices }: ActionView, apps: unknown, app: string): string[] {
+  const names = Array.isArray(apps) ? apps.map(String) : app ? [app] : [];
+  if (!choices || !names.length) return [];
+
+  const offered = choices.map((choice) => choice.name);
+  const wrong = names.find((name) => !offered.includes(name));
+  if (wrong !== undefined) throw new ActionError(`No hay una aplicación «${wrong}»: las que hay son ${offered.join(', ')}.`);
+
+  return offered.filter((name) => names.includes(name));
+}
+
+const sameAsMarked = ({ choices = [] }: ActionView, names: string[]) => choices.every((choice) => Boolean(choice.on) === names.includes(choice.name));
+
 // Asked for a preview that's up without saying from scratch, its data
 // stays (#1073): what's written goes to it, and with nothing written
 // there's nothing to bring up. Another app, or one that couldn't follow the
 // last commit, is brought up.
-function askedPreview(actions: ActionView[], asked: ActionView, text: string, app: string): ActionView {
-  if (!asked.rebuilds || (asked.apps && app !== asked.app)) return asked;
+function askedPreview(actions: ActionView[], asked: ActionView, text: string, names: string[]): ActionView {
+  if (!asked.rebuilds || (names.length && !sameAsMarked(asked, names))) return asked;
 
   const data = actions.find((a) => a.id === 'preview-data');
   if (text && data) return data;
@@ -84,7 +100,7 @@ export async function runAction(
   ref: ItemRef,
   actions: ActionView[],
   session: Session,
-  { id, text: rawText, app: rawApp, base: rawBase, run: rawRun, fresh }: AskedAction,
+  { id, text: rawText, app: rawApp, apps: rawApps, base: rawBase, run: rawRun, fresh }: AskedAction,
   { wake, post = postAsPerson, close = closeIssueAs, rerun = rerunAsPerson }: RunActionDeps = {},
 ): Promise<{ url?: string; command?: Command; existing?: boolean; runs?: number }> {
   const action = actions.find((a) => a.id === id);
@@ -95,7 +111,8 @@ export async function runAction(
   if (!action.text && text) throw new ActionError('Esta acción no lleva texto.');
   const app = typeof rawApp === 'string' ? rawApp : '';
   if (action.apps && !action.apps.includes(app)) throw new ActionError(`Falta la aplicación: una de ${action.apps.join(', ')}.`);
-  if (action.apps && action.id !== 'preview') text = text.replace(/\s+/g, ' ');
+  const names = action.id === 'preview' ? appsAsked(action, rawApps, app) : [];
+  if (action.apps) text = text.replace(/\s+/g, ' ');
 
   // A work of another tracker without a PR (#501, §7): its writes, decided right here.
   if ((action.id === 'retry-writes' || action.id === 'discard-writes') && action.target === undefined) {
@@ -135,9 +152,21 @@ export async function runAction(
     return {};
   }
   if (action.direct && action.target !== undefined) {
-    const asked = action.id === 'preview' && !fresh ? askedPreview(actions, action, text, app) : action;
+    const asked = action.id === 'preview' && !fresh ? askedPreview(actions, action, text, names) : action;
+    // A paused one with the same apps is the same: it comes back with its data.
+    const paused = action.id === 'preview' && !action.rebuilds && action.choices?.some((choice) => choice.why === 'pausada');
+    const chosen = paused && sameAsMarked(action, names) ? [] : names;
 
-    return askRonin(entry, { ...asked, target: action.target }, session.login, text, app, wake, ref, fresh);
+    return askRonin(
+      entry,
+      { ...asked, target: action.target },
+      session.login,
+      text,
+      action.id === 'preview' ? chosen : [app].filter(Boolean),
+      wake,
+      ref,
+      fresh,
+    );
   }
   // What's done to a work of another tracker (B5c): no number, no comment.
   if (action.target === undefined) {
@@ -194,7 +223,7 @@ export async function runAction(
     log.info(`tablero: ${session.login} destrabó ${entry.productRepo}#${target}, sin respuesta`);
     return {};
   }
-  const posted = await post(session.login, entry.productRepo, target, actionComment(action, text || undefined, app || undefined), on);
+  const posted = await post(session.login, entry.productRepo, target, actionComment(action, text || undefined, names.join(', ') || app || undefined), on);
   log.info(`tablero: ${session.login} pidió ${action.id} en ${entry.productRepo}#${target} (${posted.url})`);
   // The answer is all the person writes; putting the issue back in the
   // pipeline is ronin's, as when someone moves the label by hand.

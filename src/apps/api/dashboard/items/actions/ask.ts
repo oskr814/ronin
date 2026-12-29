@@ -23,12 +23,14 @@ export async function askRonin(
   action: ActionView & { target: number },
   login: string,
   text: string,
-  app: string,
+  // One, but for a preview, which may come up with several (#1586).
+  apps: string[],
   wake?: Wake,
   ref?: ItemRef,
   fresh?: boolean,
 ): Promise<{ command: Command; existing: boolean }> {
   const db = getDb()!;
+  const app = apps.join(', ');
   const woken = (flows: string[], resources = [issueResource(action.target)]) =>
     (wake ?? (async () => {}))(entry.productRepo, resources, flows).catch((error) =>
       log.error(`tablero: no se pudo despertar #${action.target}; lo toma el próximo tick`, error),
@@ -139,7 +141,7 @@ export async function askRonin(
     number: action.target,
     kind: action.id,
     requestedBy: login,
-    args: { ...(app ? { app } : {}), ...(text ? { text } : {}) },
+    args: { ...(app ? { app } : {}), ...(apps.length > 1 ? { apps } : {}), ...(text ? { text } : {}) },
     dedupeKey: `preview:${entry.productRepo}#${action.target}`,
   });
   if (existing) return { command, existing };

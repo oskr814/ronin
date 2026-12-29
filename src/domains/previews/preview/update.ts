@@ -5,6 +5,7 @@ import { log } from '@platform/logger.js';
 import { APP_MANIFEST_FILE, parseAppManifest, stepsToRerun } from '@domains/runtime/manifest.js';
 import { appRerun, stepLabel, stepsToResume, stepTimingsOf } from '@domains/runtime/app.js';
 import type { AppDefinition, AppSession, AppStep } from '@domains/runtime/types.js';
+import { manifestWith } from '@domains/runtime/apps-up.js';
 import { composeNames } from '@domains/runtime/box/definition.js';
 import { previewCheckout } from './checkout.js';
 import { changedFiles, previewManifest } from './manifest.js';
@@ -25,7 +26,7 @@ type Plan = { app: AppDefinition; steps: AppStep[]; sha: string } | { reason: st
 // preview's own.
 export async function planInPlaceUpdate(
   prNumber: number,
-  state: Pick<PreviewState, 'sha' | 'appName' | 'dir'>,
+  state: Pick<PreviewState, 'sha' | 'appName' | 'dir' | 'chosen'>,
   pr: Pick<PreviewChange, 'base' | 'headSha' | 'branch'>,
 ): Promise<Plan> {
   const checkout = await previewCheckout(prNumber, pr);
@@ -46,7 +47,7 @@ export async function planInPlaceUpdate(
   // Still where it came up (a run works in the workshop, or the companion
   // holds changes not pushed yet): the manifest is the one it used. Its
   // commit may live only in the workshop, so the shared repo can't read it.
-  const manifest = sha === state.sha ? used : await previewManifest({ ...pr, headSha: sha });
+  const manifest = sha === state.sha ? used : manifestWith(await previewManifest({ ...pr, headSha: sha }), state.chosen);
   if (manifest !== used) return { reason: `cambió el ${APP_MANIFEST_FILE}` };
 
   const app = parseAppManifest(manifest).apps[state.appName];
@@ -176,7 +177,7 @@ export async function resumePreview(prNumber: number, pr: PreviewChange): Promis
 
   await recordTimings(prNumber, {}, true);
 
-  return { appName: state.appName, sha: plan.sha, url: state.url, ...(state.data ? { data: state.data } : {}) };
+  return { appName: state.appName, sha: plan.sha, url: state.url, ...(state.pages ? { pages: state.pages } : {}), ...(state.data ? { data: state.data } : {}) };
 }
 
 // The variables of a preview up changed (#1162): its compose stack and its

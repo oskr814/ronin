@@ -10,6 +10,13 @@ vi.mock('@domains/runtime/manifest.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@domains/runtime/manifest.js')>()),
   repoAppPaths: async () => APPS,
 }));
+vi.mock('@domains/runtime/apps-up.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@domains/runtime/apps-up.js')>()),
+  repoUpApps: async () => [
+    { name: 'webapp', path: 'apps/webapp', needs: ['api'], page: true, uses: [] },
+    { name: 'backoffice', path: 'apps/backoffice', needs: [], page: true, uses: [] },
+  ],
+}));
 vi.mock('@domains/portal/close-note.js', () => ({ requestBehind: async () => request.behind }));
 vi.mock('@platform/db/db.js', () => ({ getDb: () => null }));
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
@@ -77,7 +84,12 @@ describe('actionsOf', () => {
   it("offers a preview of the repo's apps, with the one the PR changes picked", async () => {
     const actions = await actionsOf(ON_PR, VIEWER);
 
-    expect(actions.find((a) => a.id === 'preview')).toMatchObject({ apps: ['webapp', 'backoffice'], app: 'backoffice' });
+    expect(actions.find((a) => a.id === 'preview')).toMatchObject({
+      choices: [
+        { name: 'webapp', needs: ['api'] },
+        { name: 'backoffice', on: true, why: 'la cambia el pull request' },
+      ],
+    });
   });
 
   it("offers what's decided on the PR by who looks at it: not approving their own", async () => {

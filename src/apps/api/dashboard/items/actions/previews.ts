@@ -1,4 +1,4 @@
-import { appsTouched } from '@domains/runtime/manifest.js';
+import { appsFor, type AppChoice, type UpApp } from '@domains/runtime/apps-up.js';
 import { config } from '@platform/config/config.js';
 import type { ActionDraft, PreviewView } from '../types.js';
 
@@ -7,23 +7,31 @@ interface PreviewContext {
   // « en #12», when the item isn't the pull request itself.
   on: string;
   preview: PreviewView | undefined;
-  apps: string[];
-  paths: Record<string, string>;
+  apps: UpApp[];
   // What the pull request changes, once read.
   files: string[] | undefined;
 }
 
+const shown = ({ appName, pages }: PreviewView) => (pages ? new Intl.ListFormat('es').format(pages.map((page) => page.name)) : appName);
+
+// The apps to pick from: the ones it has, when there's a preview; if not, the
+// ones the pull request is about.
+function choicesOf(apps: UpApp[], preview: PreviewView | undefined, files: string[] = []): AppChoice[] {
+  if (!preview) return appsFor(apps, files);
+
+  const why = preview.paused ? 'pausada' : 'arriba ahora';
+
+  return apps.map(({ name, needs }) => ({
+    name,
+    ...(needs?.length ? { needs } : {}),
+    ...(!preview.chosen || preview.chosen.includes(name) ? { on: true as const, why } : {}),
+  }));
+}
+
 // What a pull request offers about its preview (#1073, #1586).
-export function previewActions({ prNumber, on, preview, apps, paths, files }: PreviewContext): ActionDraft[] {
+export function previewActions({ prNumber, on, preview, apps, files }: PreviewContext): ActionDraft[] {
   const actions: ActionDraft[] = [];
-  // With several apps, which one: the one up now, or the only one the PR changes.
-  const touched = apps.length > 1 && files ? appsTouched(Object.fromEntries(apps.map((a) => [a, { path: paths[a] ?? '' }])), files) : [];
-  const up = preview && apps.includes(preview.appName) ? preview.appName : undefined;
-  const pick = up
-    ? { app: up, appNote: preview?.paused ? 'pausada' : 'arriba ahora' }
-    : touched.length === 1
-      ? { app: touched[0], appNote: 'la que cambia el pull request' }
-      : {};
+  const choices = choicesOf(apps, preview, files);
   // Off (Ajustes → General → Experimental), one left can only be taken down.
   if (config.previewsEnabled && preview && !preview.paused) {
     actions.push({
@@ -48,7 +56,7 @@ export function previewActions({ prNumber, on, preview, apps, paths, files }: Pr
       label: `${preview?.paused ? 'Reanudar la preview' : preview ? 'Levantar de cero la preview' : 'Levantar una preview'}${on}`,
       command: '/preview',
       target: prNumber,
-      ...(apps.length > 1 ? { apps, ...pick } : {}),
+      ...(choices.length > 1 ? { choices } : {}),
       ...(preview && !preview.paused ? { rebuilds: { current: !preview.held } } : {}),
       help: preview?.paused
         ? 'Vuelve con sus datos, en el último commit. Con otro texto, se levanta de cero.'
@@ -67,7 +75,7 @@ export function previewActions({ prNumber, on, preview, apps, paths, files }: Pr
       label: `Bajar la preview${on}`,
       command: '/preview stop',
       target: prNumber,
-      help: preview.paused ? `${preview.appName}, pausada: se borran también sus datos.` : `${preview.appName}, arriba ahora.`,
+      help: preview.paused ? `${shown(preview)}, pausada: se borran también sus datos.` : `${shown(preview)}, arriba ahora.`,
     });
 
   return actions;

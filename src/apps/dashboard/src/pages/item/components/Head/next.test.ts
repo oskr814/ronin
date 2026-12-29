@@ -41,7 +41,7 @@ describe("the head's next step", () => {
     expect(shown).toEqual({ next: 'Siguiente review', rest: ['approve', 'merge', 'refresh'] });
   });
 
-  it("leaves what is asked in the chat or on the preview's chip out of Acciones", () => {
+  it('leaves what is asked in the chat out of Acciones, not starting the preview over nor taking it down', () => {
     // Arrange
     const upToDate = action('resolve-conflicts', { primary: false });
     const conflicts = action('resolve-conflicts', { primary: true });
@@ -53,7 +53,7 @@ describe("the head's next step", () => {
     const running = of(page([conflicts, 'refresh'], { status: 'running' }));
 
     // Assert
-    expect(up.rest).toEqual(['auto-merge-off', 'pause-work', 'refresh']);
+    expect(up.rest).toEqual(['preview', 'preview-stop', 'auto-merge-off', 'pause-work', 'refresh']);
     expect(down.rest).toEqual(['preview', 'refresh']);
     expect(running).toEqual({ next: null, rest: ['resolve-conflicts', 'refresh'] });
   });

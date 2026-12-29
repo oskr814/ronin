@@ -18,7 +18,7 @@ const file: AppFile = {
     { run: 'pnpm seed:b', group: 'seeds', data: true },
   ],
   apps: [
-    { run: 'cd services/api && uv run main', url: 'http://localhost:4000/health' },
+    { run: 'cd services/api && uv run main', url: 'http://localhost:4000/health', path: 'services/api' },
     { run: 'pnpm -F dashboard dev', url: 'http://localhost:3000', alias: 'Tablero' },
   ],
 };

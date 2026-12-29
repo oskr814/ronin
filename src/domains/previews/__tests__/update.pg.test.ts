@@ -152,6 +152,26 @@ describe('planInPlaceUpdate', () => {
     expect(await planInPlaceUpdate(7, { sha: first, appName: 'web', dir: previewDir() }, head(sha))).toEqual({ reason: 'cambió el ronin.app.json' });
   });
 
+  // #1586: it came up with some of the apps, and keeps the manifest with only those.
+  it('follows one brought up with some apps, unless their part of the manifest changes', async () => {
+    const withPanel = (run: string) => {
+      const own = JSON.parse(MANIFEST) as { apps: Array<Record<string, unknown>> };
+      const panel = { alias: 'panel', run, url: 'http://localhost:9009', needs: [own.apps[0]!.alias] };
+
+      return JSON.stringify({ ...own, apps: [...own.apps, panel] });
+    };
+    const { manifestWith } = await import('@domains/runtime/apps-up.js');
+    const chosen = [(JSON.parse(MANIFEST) as { apps: Array<{ alias: string }> }).apps[0]!.alias];
+    const state = { sha: first, appName: chosen[0]!, dir: previewDir(), chosen };
+    await writeFile(join(previewDir(), '.ronin-app', 'preview-manifest.json'), manifestWith(withPanel('npm run panel'), chosen));
+
+    const other = await planInPlaceUpdate(7, state, head(await pushPr({ 'ronin.app.json': withPanel('npm run otro') })));
+    const own = await planInPlaceUpdate(7, state, head(await pushPr({ 'ronin.app.json': manifest([]) })));
+
+    expect(other).not.toHaveProperty('reason');
+    expect(own).toEqual({ reason: 'cambió el ronin.app.json' });
+  });
+
   it('still compares after a force-push that rewrote the history', async () => {
     const repo = join(root, 'repo');
     git(repo, 'checkout', '-q', '-b', 'pr', first);

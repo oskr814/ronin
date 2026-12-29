@@ -32,8 +32,11 @@ import {
 import { PrPick } from './components/Actions/PrPick.js';
 import { LinkedPick } from './components/Actions/LinkedPick.js';
 import { RepoPick } from './components/Actions/RepoPick.js';
-import { DelegatePick, type PickedBase, type PickedRun } from './components/Actions/DelegatePick.js';
+import type { PickedBase, PickedRun } from './components/Actions/DelegatePick.js';
+import { DelegateFields } from './components/Actions/DelegateFields.js';
 import { DelegateCheck, useDelegateCheck } from './components/Actions/DelegateCheck.js';
+import { AppSelect } from './components/Actions/AppSelect.js';
+import { AppsField } from './components/Actions/AppsField.js';
 import { PreviewVarsField, useVarsDraft } from './components/Actions/PreviewVarsField.js';
 export { ActionsMenu, menuKey } from './components/Actions/ActionsMenu.js';
 export type { Asked } from './components/Actions/model.js';
@@ -70,6 +73,8 @@ export function ActionDialog({
   // Where, among its workspace's repos: an issue of another tracker (#699).
   // Its project's to start with; none known, it's picked: never the first one.
   const [repo, setRepo] = useState(asked.retry?.repo ?? action.repo ?? '');
+  // The apps a preview comes up with (#1586): the ones the change touches, to start with.
+  const [chosen, setChosen] = useState(() => asked.retry?.chosen ?? (action.choices ?? []).filter((c) => c.on).map((c) => c.name));
   const [error, setError] = useState<string | null>(asked.retry?.error ?? null);
   const vars = useVarsDraft(asked.item);
   const first = useRef<HTMLTextAreaElement & HTMLButtonElement>(null);
@@ -97,6 +102,7 @@ export function ActionDialog({
     Boolean(action.text?.required && !text.trim()) ||
     (LINKS.has(action.id) && !linkReady(action, linked, old)) ||
     (Boolean(action.repos) && !repo) ||
+    (Boolean(action.choices) && !chosen.length) ||
     (based && !base?.valid) ||
     !ready;
 
@@ -111,6 +117,8 @@ export function ActionDialog({
       action: action.id,
       ...(text.trim() ? { text: text.trim() } : {}),
       ...(action.apps ? { app } : {}),
+      ...(action.rebuilds ? { fresh: true } : {}),
+      ...(action.choices ? { apps: chosen } : {}),
       ...(action.repos ? { repo } : {}),
       ...(LINKS.has(action.id) && linked !== null ? { pr: linked } : {}),
       ...(LINKS.has(action.id) && old !== null ? { old } : {}),
@@ -182,7 +190,7 @@ export function ActionDialog({
       shell.toast(
         `No se pudo ${action.id === 'assign' ? verbs(action).to : CLOSES.has(action.id) ? 'cerrar' : action.id === 'rerun-checks' ? 'relanzar los checks' : 'comentar'} #${action.target}: ${lost ? 'no llegó la respuesta del servidor' : err.message}`,
       );
-      reopen({ ...asked, retry: { text, app, repo, error } });
+      reopen({ ...asked, retry: { text, app, chosen, repo, error } });
     }
   };
   // A spec's conversation (#772): asked for, it shows in the issue's chat at
@@ -207,7 +215,7 @@ export function ActionDialog({
       if (e instanceof ApiError && e.status === 401) return shell.unauthorized(e.message);
       const err = e as Error;
       shell.toast(`No se pudo: ${err.message}`);
-      reopen({ ...asked, retry: { text, app, repo, error: `No se pudo: ${err.message}` } });
+      reopen({ ...asked, retry: { text, app, chosen, repo, error: `No se pudo: ${err.message}` } });
     }
   };
   // On a work of another tracker (B5c): straight to the model, with nothing
@@ -231,7 +239,13 @@ export function ActionDialog({
       shell.toast(`No se pudo: ${lost ? 'no llegó la respuesta del servidor' : err.message}`);
       reopen({
         ...asked,
-        retry: { text, app, repo, error: lost ? 'No llegó la respuesta del servidor: mira el ítem antes de volver a intentar.' : `No se pudo: ${err.message}` },
+        retry: {
+          text,
+          app,
+          chosen,
+          repo,
+          error: lost ? 'No llegó la respuesta del servidor: mira el ítem antes de volver a intentar.' : `No se pudo: ${err.message}`,
+        },
       });
     }
   };
@@ -283,7 +297,7 @@ export function ActionDialog({
         ? 'No llegó la respuesta del servidor. Puede haberse pedido igual: mira los pedidos del ítem antes de volver a intentar.'
         : `No se pudo: ${err.message}`;
       shell.toast(`No se pudo pedir: ${lost ? 'no llegó la respuesta del servidor' : err.message}`);
-      reopen({ ...asked, retry: { text, app, repo, error } });
+      reopen({ ...asked, retry: { text, app, chosen, repo, error } });
     }
   };
   const cancel = () => {
@@ -314,19 +328,8 @@ export function ActionDialog({
           <h2 id="dlg-t">{action.label}</h2>
           <p className="help">{action.help}</p>
           {assigning && <DelegateCheck check={check} tracker={tracker} />}
-          {action.apps && (
-            <label className="field">
-              <span>App</span>
-              <select id="dlg-app" value={app} onChange={(e) => setApp(e.target.value)}>
-                {action.apps.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                    {a === action.app && action.appNote ? ` · ${action.appNote}` : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {action.apps && <AppSelect action={action} value={app} onPick={setApp} />}
+          {action.choices && <AppsField apps={action.choices} chosen={chosen} onChange={setChosen} />}
           {action.repos && <RepoPick repos={action.repos} value={repo} onPick={setRepo} />}
           {action.linked && (
             <LinkedPick
@@ -338,7 +341,7 @@ export function ActionDialog({
             />
           )}
           {assigning && (!action.repos || repo) && (
-            <DelegatePick item={asked.item} repo={action.repos ? repo : v.item.repo} based={based} onBase={setBase} onRun={setRun} />
+            <DelegateFields item={asked.item} repo={action.repos ? repo : v.item.repo} based={based} onBase={setBase} onRun={setRun} />
           )}
           {action.prs && <PrPick prs={action.prs} repo={v.item.repo} words={change} value={linked} onPick={setLinked} inputRef={pick} />}
           {action.text && (

@@ -111,21 +111,44 @@ describe('listActions', () => {
     expect(actions[0]).toMatchObject({ primary: true, target: 849 });
   });
 
-  it('offers the apps for a preview when there are several, picking the one up or the only one the PR changes', () => {
-    const PATHS = { webapp: 'apps/webapp', backoffice: 'apps/backoffice' };
+  describe('the apps for a preview, when there are several (#1586)', () => {
+    const PATHS = { webapp: 'apps/webapp', backoffice: 'apps/backoffice', api: 'apps/api' };
+    const MORE = [...APPS, 'api'];
     const changes = (files: string[]) => ({ fetchedAt: '', pr: discussion(849, { files }) });
-    const of = (actions: Array<{ id: string }>) => actions.find((a) => a.id === 'preview');
-    expect(of(listActions(PR_REF, gh(), changes(['apps/backoffice/src/a.tsx', 'packages/ui/b.tsx']), 'Oskr814', APPS, PATHS))).toMatchObject({
-      apps: APPS,
-      app: 'backoffice',
-      appNote: 'la que cambia el pull request',
-      preview: '@ronin-agent /preview {app}\n\n…',
+    const choicesFor = (files: string[], apps = MORE, previews: object[] = []) =>
+      listActions(PR_REF, gh({ previews } as never), changes(files), 'Oskr814', apps, PATHS).find((a) => a.id === 'preview')?.choices;
+    const marked = (choices: ReturnType<typeof choicesFor>) => choices?.filter((c) => c.on).map(({ name, why }) => [name, why]);
+
+    it('marks the ones the pull request changes, and says what each needs', () => {
+      const choices = choicesFor(['apps/backoffice/src/a.tsx']);
+
+      expect(choices).toEqual([
+        { name: 'webapp', needs: ['api'] },
+        { name: 'backoffice', needs: ['api'], on: true, why: 'la cambia el pull request' },
+        { name: 'api' },
+      ]);
     });
-    expect(of(listActions(PR_REF, gh(), changes(['apps/backoffice/a.ts', 'apps/webapp/b.ts']), 'Oskr814', APPS, PATHS))).not.toHaveProperty('app');
-    expect(
-      of(listActions(PR_REF, gh({ previews: [{ prNumber: 849, appName: 'webapp', url: '' }] }), changes(['apps/backoffice/a.ts']), 'Oskr814', APPS, PATHS)),
-    ).toMatchObject({ app: 'webapp', appNote: 'arriba ahora' });
-    expect(of(listActions(PR_REF, gh(), changes(['apps/backoffice/a.ts']), 'Oskr814', ['backoffice'], PATHS))).not.toHaveProperty('apps');
+
+    it('marks the ones it was brought up for, up or paused', () => {
+      const up = { prNumber: 849, appName: 'webapp', url: '', chosen: ['webapp'] };
+
+      expect(marked(choicesFor(['apps/backoffice/a.ts'], MORE, [up]))).toEqual([['webapp', 'arriba ahora']]);
+      expect(marked(choicesFor([], MORE, [{ ...up, paused: { at: '', by: 'ttl' } }]))).toEqual([['webapp', 'pausada']]);
+      expect(marked(choicesFor([], MORE, [{ ...up, chosen: undefined }]))).toHaveLength(3);
+    });
+
+    it('names every page that taking it down ends', () => {
+      const pages = APPS.map((name) => ({ name, url: '' }));
+      const up = { prNumber: 849, appName: 'webapp', url: '', chosen: APPS, pages };
+
+      const actions = listActions(PR_REF, gh({ previews: [up] } as never), changes([]), 'Oskr814', MORE, PATHS);
+
+      expect(actions.find((a) => a.id === 'preview-stop')?.help).toBe('webapp y backoffice, arriba ahora.');
+    });
+
+    it('has nothing to pick with a single one', () => {
+      expect(choicesFor(['apps/backoffice/a.ts'], ['backoffice'])).toBeUndefined();
+    });
   });
 
   it('offers to resume a paused preview with its data, never to edit it live', () => {
@@ -588,7 +611,7 @@ describe('runAction', () => {
     expect(post).toHaveBeenLastCalledWith('oskr814', 'acme/product', 849, '@ronin-agent /preview\n\nun cliente con 12 pedidos', 'pr');
     await runAction(ENTRY, PR_REF, gh(), detail, SESSION, 'preview', 'un cliente\ncon 12 pedidos', post, APPS, 'backoffice');
     expect(post).toHaveBeenLastCalledWith('oskr814', 'acme/product', 849, '@ronin-agent /preview backoffice\n\nun cliente\ncon 12 pedidos', 'pr');
-    await expect(runAction(ENTRY, PR_REF, gh(), detail, SESSION, 'preview', '', post, APPS, 'otra')).rejects.toThrow('Falta la aplicación');
+    await expect(runAction(ENTRY, PR_REF, gh(), detail, SESSION, 'preview', '', post, APPS, 'otra')).rejects.toThrow('No hay una aplicación «otra»');
     await runAction(ENTRY, PR_REF, gh(), detail, SESSION, 'auto-merge-on', undefined, post);
     expect(post).toHaveBeenLastCalledWith('oskr814', 'acme/product', 849, '@ronin-agent /auto-merge', 'pr');
   });

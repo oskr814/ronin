@@ -39,6 +39,7 @@ export { readEvidence } from './evidence.js';
 export { revertTo, withVersion } from './manifest-store.js';
 export { composeFilesOf } from './compose-files.js';
 export { SHARED_DATA, composeNames, mainApp } from './box/definition.js';
+export { appsFor, manifestWith, repoUpApps, upAppsOf, type AppChoice, type UpApp } from './apps-up.js';
 export { hasBaseData } from './seed-steps.js';
 export {
   APP_MANIFEST_FILE,

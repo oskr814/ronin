@@ -71,9 +71,12 @@ export function renderPreviewReady(result: PreviewResult, login: string, ttlMinu
   const lifetime = ttlMinutes > 0 ? `se pausa sola en ${describeTtl(ttlMinutes)}, con sus datos` : 'se baja sola al mergear o cerrar el pull request';
   const where = personal() ? 'se abre en este equipo' : 'solo desde la tailnet';
   const stop = personal() ? '' : ' Desde el tablero se baja antes.';
+  const others = (result.pages ?? []).slice(1);
+
   return [
     `🚀 Preview de \`${result.appName}\` lista: **${result.url}** (commit \`${result.sha.slice(0, 7)}\`, ${where}; ${lifetime}).${stop}`,
     '',
+    ...(others.length ? [`También: ${others.map((page) => `\`${page.name}\` en ${page.url}`).join(', ')}.`, ''] : []),
     ...(result.check ? [...renderCheck(result.check), ''] : []),
     ...renderData(result.data),
     ...(!result.data && result.pendingData

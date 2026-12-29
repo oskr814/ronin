@@ -121,7 +121,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
 
   // #1073: a preview up keeps its data unless someone asks for it from scratch.
   describe('with the preview up', () => {
-    const UP = { prNumber: 849, appName: 'webapp', url: '', sha: 'abc' };
+    const UP = { prNumber: 849, appName: 'webapp', chosen: ['webapp'], url: '', sha: 'abc' };
     const ana = { login: 'ana-dev', token: 't' };
     const ask = (id: string, text: string, opts: { app?: string; fresh?: boolean; held?: boolean } = {}) => {
       const up = { ...UP, ...(opts.held ? { held: { sha: 'def', reason: 'cambió el compose' } } : {}) };
@@ -178,6 +178,46 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
 
       expect(command).toMatchObject({ kind: 'preview' });
       expect(launchPreviewWorker).toHaveBeenCalledWith(expect.objectContaining({ action: 'up', fresh: true }));
+    });
+  });
+
+  // #1586: the ones picked in the dialog.
+  describe('with several apps', () => {
+    const none = undefined;
+    const ask = (names: string[], previews: object[] = []) =>
+      runAction(
+        ENTRY,
+        REF,
+        gh(previews as never),
+        DETAIL,
+        { login: 'ana-dev', token: 't' },
+        'preview',
+        '',
+        vi.fn(),
+        ['webapp', 'panel', 'api'],
+        none,
+        none,
+        none,
+        none,
+        none,
+        none,
+        names,
+      );
+
+    it('sends the names together, and keeps them to ask again', async () => {
+      const { command } = await ask(['panel', 'webapp']);
+
+      expect(command).toMatchObject({ kind: 'preview', args: { app: 'webapp, panel', apps: ['webapp', 'panel'] } });
+      expect(launchPreviewWorker).toHaveBeenCalledWith(expect.objectContaining({ args: 'webapp, panel' }));
+    });
+
+    it('resumes a paused one asked with the apps it has, and says no to one that is not there', async () => {
+      const paused = { prNumber: 849, appName: 'webapp', chosen: ['webapp'], url: '', sha: 'abc', paused: { at: '2026-12-07T10:00:00Z', by: 'ttl' } };
+
+      const { command } = await ask(['webapp'], [paused]);
+
+      expect(command!.args).not.toHaveProperty('app');
+      await expect(ask(['otra'])).rejects.toThrow('No hay una aplicación «otra»');
     });
   });
 

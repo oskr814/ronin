@@ -43,6 +43,11 @@ export type PreviewWorkerRequest =
 // down has no state.
 export type PreviewStatus = 'up' | 'paused';
 
+export interface PreviewPage {
+  name: string;
+  url: string;
+}
+
 export interface PreviewState {
   prNumber: number;
   status: PreviewStatus;
@@ -51,7 +56,13 @@ export interface PreviewState {
   // When it was paused (ISO), and why: its time ran out, or another took its place.
   pausedAt?: string;
   pausedBy?: 'ttl' | 'limit' | 'restart' | 'off';
+  // The page that opens.
   appName: string;
+  // The apps it was brought up for (#1586): what they need is up too. One
+  // from before doesn't say: it has them all.
+  chosen?: string[];
+  // Its pages with their URLs, when there's more than one; the one that opens first.
+  pages?: PreviewPage[];
   sha: string;
   url: string;
   published?: Array<{ public: number; local: number }>;
@@ -154,6 +165,7 @@ export interface PreviewResult {
   appName: string;
   sha: string;
   url: string;
+  pages?: PreviewPage[];
   // What doesn't work in it (PreviewState.check).
   check?: PreviewCheck;
   data?: PreviewData;

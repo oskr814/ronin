@@ -22,8 +22,9 @@ El manifiesto dice cómo se levantan las aplicaciones de un repositorio. Lo nece
     { "run": "pnpm seed:usuarios", "group": "seeds", "data": true }
   ],
   "apps": [
-    { "run": "pnpm -F dashboard dev", "url": "http://localhost:3000", "alias": "Dashboard" },
-    { "run": "pnpm -F api dev", "url": "http://localhost:4000/health" }
+    { "run": "pnpm -F tienda dev", "url": "http://localhost:3000", "alias": "tienda", "path": "apps/tienda", "needs": ["api"] },
+    { "run": "pnpm -F panel dev", "url": "http://localhost:3001", "alias": "panel", "path": "apps/panel", "needs": ["api"] },
+    { "run": "pnpm -F api dev", "url": "http://localhost:4000/health", "alias": "api", "path": "apps/api" }
   ]
 }
 ```
@@ -42,13 +43,28 @@ Son los mismos comandos que alguien corre en su máquina, siempre desde la raíz
 | `commands` | Opcional. Lo que corre una vez antes de las aplicaciones, con los servicios listos: migraciones, seeds, un build. |
 | `commands[].data` | `true` en los que cargan los datos base ([abajo](#los-datos-base)). |
 | `group` | Opcional, en `install` y en `commands`. Los que van seguidos y tienen el mismo grupo corren a la vez; los demás, en orden. |
-| `apps` | Las aplicaciones. Arrancan todas a la vez, al final. |
+| `apps` | Las aplicaciones. Arrancan a la vez, al final: todas o, si alguna tiene `needs`, [las que toca el cambio](#qué-aplicaciones-arrancan). |
 | `apps[].run` | El comando que la deja corriendo. |
 | `apps[].url` | Dónde responde, en `http://localhost`. Sin puerto, es el 80. ronin espera a que esa URL conteste, así que puede ser una de comprobación, como `/health`. |
 | `apps[].alias` | Opcional. El nombre con que se ve. Sin él, se ve el comando. |
+| `apps[].path` | Opcional. La carpeta de sus archivos, como `apps/tienda`. Dice qué cambios son suyos, no desde dónde corre su comando. Sin ella, cualquier cambio la toca. |
+| `apps[].needs` | Opcional. Los nombres de las aplicaciones que necesita, como su API. El nombre es el `alias` o, sin él, el comando. Una lista vacía (`[]`) dice que no necesita ninguna. |
 | `agent` | Opcional. [El entorno del agente](#preparar-el-entorno-del-agente). |
 
 El manifiesto no lleva usuarios ni contraseñas: vienen de los seeds. Quien no sepa cómo entrar lo pregunta en el chat de la ficha.
+
+## Qué aplicaciones arrancan
+
+Sin `needs` en ninguna, una preview levanta todas. Con `needs` en alguna, aunque sea vacío, levanta solo las que el pull request necesita:
+
+1. Las que tienen un archivo cambiado en su `path`.
+2. Las que usan un paquete compartido del repositorio que cambió, como `packages/ui`: sale de las dependencias de su `package.json`.
+3. Si cambia una API y ninguna de las páginas que ya van la usa, las páginas que la necesitan.
+4. Lo que todas esas tienen en `needs`, y lo que esas necesitan a su vez.
+
+Con el manifiesto de arriba, un cambio en `apps/tienda` levanta `tienda` y `api`; uno en `packages/ui`, si las dos lo usan, `tienda`, `panel` y `api`. Si el cambio no es de ninguna, como uno en la documentación, se levanta la primera página de la lista. Una página es una aplicación cuya `url` no tiene una ruta.
+
+Al pedir la preview se pueden elegir otras: lo elegido manda, y siempre va con lo que necesita. Un prototipo levanta la aplicación en la que se hace, con lo que necesita.
 
 ## Cada preview, en su propia red
 

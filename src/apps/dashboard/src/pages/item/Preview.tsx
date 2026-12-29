@@ -12,6 +12,7 @@ import { PREVIEW_COMMANDS } from '@apps/dashboard/src/lib/item.js';
 import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
 import { short, since } from '@ui/time.js';
 import { Vars } from './components/Preview/Vars.js';
+import { Pages } from './components/Preview/Pages.js';
 import { Problems } from './components/Preview/Problems.js';
 import { Restart } from './components/Preview/Restart.js';
 import { Timings } from './components/Preview/Timings.js';
@@ -93,7 +94,8 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
       </span>
       {up ? (
         <span className="what">
-          {up.appName} con {w.change.ref(up.prNumber)} en <span className="mono">{up.sha.slice(0, 7)}</span>
+          {up.pages ? new Intl.ListFormat('es').format(up.pages.map((page) => page.name)) : up.appName} con {w.change.ref(up.prNumber)} en{' '}
+          <span className="mono">{up.sha.slice(0, 7)}</span>
         </span>
       ) : prNumber !== undefined ? (
         <span className="what">Preview de {w.change.ref(prNumber)}</span>
@@ -126,7 +128,7 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
         ) : (
           <div className="pvt-top">
             {head}
-            {up && safe && (
+            {up && safe && !up.pages && (
               <div className="pvt-url">
                 <a className="url" href={href} target="_blank" rel="noopener">
                   {host}
@@ -134,6 +136,7 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
                 <CopyButton text={up.url} label="Copiar la URL" />
               </div>
             )}
+            {up?.pages && <Pages pages={up.pages} main={href} />}
             {live && up && (
               <p className="pvt-note">
                 Desde aquí, la URL abre la aplicación con el chat: {can ? 'pides un cambio y lo ves en segundos.' : 'ves lo que se pide.'} Con cambios sin

@@ -7776,6 +7776,92 @@ button.brow:hover {
   font-size: 13px;
   margin: var(--s-1);
 }
+/* Several of a list (ui/components/MultiSelect.tsx): the button is the whole
+   field, under the chips of what's chosen. */
+.multi {
+  min-height: 36px;
+}
+.multi > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.multi > .chev-d {
+  position: absolute;
+  top: 13px;
+  right: var(--s-3);
+  pointer-events: none;
+}
+.multi > .picked {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: var(--s-1) var(--s-6) var(--s-1) var(--s-1);
+  pointer-events: none;
+}
+.multi .picked .m {
+  padding-left: var(--s-1);
+  color: var(--muted);
+}
+.multi .pick {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 26px;
+  box-sizing: border-box;
+  padding-left: var(--s-2);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--raise);
+  color: var(--ink);
+}
+.multi .pick > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.multi .pick button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.multi .pick button:hover {
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .multi .pick {
+    min-height: 36px;
+  }
+  .multi .pick button {
+    width: 36px;
+  }
+  .multi > .chev-d {
+    top: 17px;
+  }
+}
+.multi .opt {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0 var(--s-2);
+  font-size: 13px;
+  color: var(--ink);
+}
 /* Under the Rama base field: one line, so the dialog doesn't move as it changes. */
 .dlg .base-line {
   color: var(--muted);
@@ -11281,6 +11367,10 @@ select.aj-in {
 .mf-set fieldset + .aj-row {
   border-top: 1px solid var(--rule);
 }
+.mf-set .multi {
+  width: 240px;
+  font-size: 13px;
+}
 .mf-later {
   margin: 0;
   padding: var(--s-2) var(--s-3);
@@ -11413,7 +11503,8 @@ select.aj-in {
   .mf-app > .mf-line .mf-f + .mf-f {
     grid-column: 1 / -1;
   }
-  .mf-set .aj-in {
+  .mf-set .aj-in,
+  .mf-set .multi {
     width: 100%;
   }
 }

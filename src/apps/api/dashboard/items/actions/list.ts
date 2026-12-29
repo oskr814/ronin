@@ -1,3 +1,4 @@
+import type { UpApp } from '@domains/runtime/apps-up.js';
 import { branchIdOf } from '@domains/model/stack.js';
 import type { MergeReadiness } from '@domains/develop/merge.js';
 import type { StalledSpec } from '@domains/spec/types.js';
@@ -64,6 +65,8 @@ export interface ListContext {
   detail?: ItemDetail;
   // The repo's apps, each with its folder, to tell which one a PR changes.
   apps?: Record<string, string>;
+  // The same, as a preview brings them up (#1586).
+  upApps?: UpApp[];
   // Who asks: the same item offers each person their own.
   person: ActionPerson;
   // Its work's own runs going now (#1192).
@@ -272,7 +275,7 @@ export function specInsteadOfFix(work: Pick<IssueView, 'status' | 'prs' | 'slice
   return work.status === 'blocked' && pr === undefined && !work.prs?.length && work.slices.every((s) => s.prNumber === null || s.prNumber === undefined);
 }
 
-function baseActions({ ref, gh, detail, apps: paths = {}, running = [] }: ListContext): ListedAction[] {
+function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], running = [] }: ListContext): ListedAction[] {
   const apps = Object.keys(paths);
   const actions: Array<ActionDraft> = [];
   const prNumber = ref.kind === 'pr' ? ref.number : ref.pr;
@@ -312,7 +315,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, running = [] }: ListCo
         help: 'No corrió en el último commit: falló. Vuelve a correr en cuanto se retoma el issue, y arregla lo que encuentre antes del merge.',
       });
     }
-    actions.push(...previewActions({ prNumber, on, preview: gh?.previews.find((p) => p.prNumber === prNumber), apps, paths, files: prDoc?.files }));
+    actions.push(...previewActions({ prNumber, on, preview: gh?.previews.find((p) => p.prNumber === prNumber), apps: upApps, files: prDoc?.files }));
     actions.push(
       prDoc?.autoMerge
         ? {

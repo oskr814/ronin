@@ -427,6 +427,26 @@ describe('an item’s page', () => {
     expect(document.getElementById('layer')).toBeNull();
   });
 
+  it('starts a preview over from the menu, from scratch even with the same apps (#1586)', async () => {
+    const up = {
+      ...actions[0]!,
+      label: 'Levantar de cero la preview',
+      apps: undefined,
+      app: undefined,
+      direct: true,
+      rebuilds: { current: true },
+      choices: [{ name: 'tienda', needs: ['api'], on: true as const, why: 'arriba ahora' }, { name: 'api' }],
+    };
+    show({ detail: { ...person, actions: [up] }, doc: 'pr' });
+    fireEvent.keyDown(document, { key: 'm' });
+    fireEvent.keyDown(document, { key: '1' });
+
+    fireEvent.click(document.getElementById('dlg-yes')!);
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toEqual(['/api/items/acme%2Ftienda%2341/actions', { action: 'preview', apps: ['tienda'], fresh: true }]);
+  });
+
   it('gives the preview the variables written in its dialog, before asking for it (#1162)', async () => {
     // Arrange
     const direct = actions.map((one) => ({ ...one, direct: true }));

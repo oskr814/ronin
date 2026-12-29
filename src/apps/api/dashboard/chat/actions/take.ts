@@ -55,10 +55,11 @@ async function pageActions(person: Person, row: ChatAction): Promise<{ result: R
 
     if (!listed) return [];
 
+    const names = listed.apps ?? listed.choices?.map((choice) => choice.name);
     // What Vincular offers to pick (#1146, 1): the repo's open pull requests that aren't any issue's.
     const prs = listed.prs?.map((p) => ({ pr: p.number, title: p.title, branch: p.branch }));
 
-    return [{ name, label: listed.label, help: listed.help, card: of.card, ...(listed.apps ? { apps: listed.apps } : {}), ...(prs ? { prs } : {}) }];
+    return [{ name, label: listed.label, help: listed.help, card: of.card, ...(names ? { apps: names } : {}), ...(prs ? { prs } : {}) }];
   });
   const files = actions.some((a) => a.id === 'resolve-thread') ? await filesContext(person.access, row.item) : null;
   const threads = (files?.files.threads ?? [])

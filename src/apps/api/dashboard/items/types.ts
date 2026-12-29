@@ -4,9 +4,10 @@ import type { LinearRef } from '@platform/linear/linear.js';
 import type { PrQuestion } from '@platform/integrations/contract/change-body.js';
 import type { ClosedWorkView } from '@domains/model/resume.js';
 import type { StuckWrites, WorkPause } from '@domains/model/types.js';
-import type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from '@domains/previews/types.js';
+import type { AppChoice } from '@domains/runtime/apps-up.js';
 import type { SpecView, StalledSpec } from '@domains/spec/types.js';
 import type { BlockRecord } from '@platform/state/local-state.js';
+import type { PreviewDetail, PreviewView } from './preview-view.js';
 import type { Slice } from '@platform/integrations/github/checklist.js';
 
 // The types of the domain that more than one of its files uses, or that
@@ -110,10 +111,10 @@ export interface ActionView {
   // start with; without it, the person picks.
   repos?: string[];
   repo?: string;
-  // The one picked to start with, and why, next to it in the list: for a
-  // preview, the one up now or the only app the PR changes.
+  // The one picked to start with.
   app?: string;
-  appNote?: string;
+  // The apps a preview may come up with (#1586).
+  choices?: AppChoice[];
   // For Vincular un pull request (#945): the repo's open pull requests that
   // aren't any issue's yet, to pick one.
   prs?: Array<{ number: number; title: string; branch: string; author: string; draft: boolean }>;
@@ -346,45 +347,9 @@ export interface ItemDetail {
   error?: string;
 }
 
-export interface PreviewDetail {
-  prNumber: number;
-  // Its app stopped, with its data kept; without it, it's up.
-  paused?: boolean;
-  data?: PreviewData;
-  // What followed /preview: what was asked to be prepared.
-  args?: string;
-  // How long its last bring-up, resume or update took, phase by phase.
-  timings?: PreviewTimings;
-  // What didn't work when it came up, and the services that went down since.
-  check?: PreviewCheck;
-  crashed?: PreviewCrash[];
-}
-
 // A PR's files as Archivos reads them: files-view.ts.
 export type { PrFiles } from './files-view.js';
-
-export interface PreviewView {
-  prNumber: number;
-  appName: string;
-  url: string;
-  startedAt?: string;
-  expiresAt?: string;
-  // Still making the PR's test data (preview.ts).
-  preparing?: boolean;
-  // The commit it's on, and a newer one of the PR it couldn't follow in
-  // place, with why (#919): it's never brought up from scratch on its own.
-  sha: string;
-  held?: { sha: string; reason: string };
-  // Paused (#898, part 4): its app stopped with its data kept, since `at`,
-  // for its time (`ttl`), to make room for another (`limit`) or because
-  // ronin restarted. /preview brings it back at the PR's head.
-  paused?: { at: string; by: 'ttl' | 'limit' | 'restart' | 'off' };
-  // A live edit session on it (#752): its time doesn't run while it's open.
-  live?: { id: string; owner: string; status: 'starting' | 'open' | 'finishing'; files: number };
-  // What the last session that closed without finishing kept on a branch
-  // apart, until its owner decides: why it closed, and when.
-  kept?: { id: string; owner: string; branch: string; files: number; endedAt: string | null; reason: 'idle' | 'closed' | 'lost' | null; by: string | null };
-}
+export type { PreviewDetail, PreviewView } from './preview-view.js';
 
 export interface RepoGithub {
   repo: string;
