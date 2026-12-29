@@ -17,11 +17,8 @@ export {
   appReseed,
   appStateDir,
   appUp,
-  dataName,
   checkoutAgent,
-  crashLogs,
   crashedServices,
-  filledByRonin,
   maskVars,
   pruneKeptImages,
   pruneSnapshots,
@@ -39,23 +36,21 @@ export {
 export { checkInBrowser, type BrowserFindings } from './browser-check.js';
 export { EVIDENCE_BRANCH, evidenceUrl, publishEvidence } from './evidence-store.js';
 export { readEvidence } from './evidence.js';
-export { confineSteps } from './confine.js';
-export { RONIN_AUTHOR, adoptRepoManifest, revertTo, saveManifestVersion, withVersion } from './manifest-store.js';
+export { revertTo, withVersion } from './manifest-store.js';
 export { composeFilesOf } from './compose-files.js';
-export { composeNames, mainApp } from './box/definition.js';
+export { SHARED_DATA, composeNames, mainApp } from './box/definition.js';
 export { hasBaseData } from './seed-steps.js';
-export type { AppManifest } from './manifest.js';
 export {
   APP_MANIFEST_FILE,
+  NO_MANIFEST,
+  OLD_MANIFEST,
   appPathsIn,
   appsTouched,
+  bringsApps,
   manifestAt,
   manifestIn,
   parseAppManifest,
-  composeEnvTemplates,
-  publicPortsIn,
   publicUrl,
-  publicizeTemplate,
   repoAppPaths,
   repoApps,
   repoOwnManifest,
@@ -81,7 +76,6 @@ export type {
   AppRun,
   AppSession,
   AppStep,
-  AppUser,
   PrototypeBrowser,
   PrototypeDraft,
   PrototypeTaskBase,

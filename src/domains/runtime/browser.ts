@@ -1,16 +1,13 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser } from 'playwright';
 import { config } from '@platform/config/config.js';
 import type { AppSession } from './app.js';
-import type { AppUser, LoginStep, Viewport } from './types.js';
+import type { Viewport } from './types.js';
 
-// The browser side of running an app: log each manifest user in once and
-// keep the session (cookies + localStorage) as a Playwright storage state,
-// so whoever uses the app next — the smoke check below, or an
-// agent's browser — starts already logged in as that role. See
-// docs/DESIGN.md §11.2.
+// The browser side of running an app: how ronin opens Chromium, for what it
+// looks at itself and for the smoke check. See docs/DESIGN.md §11.2.
 
 export type ViewportName = 'desktop' | 'mobile';
 
@@ -21,18 +18,6 @@ export function launch(args: string[] = []): Promise<Browser> {
   return chromium.launch({ channel: 'chromium', executablePath: config.chromiumPath, args });
 }
 
-export function authStatePath(session: AppSession, role: string): string {
-  return join(session.stateDir, 'auth', `${role.replace(/[^\w-]+/g, '_')}.json`);
-}
-
-export function absoluteUrl(baseUrl: string, target: string): string {
-  return /^https?:\/\//.test(target) ? target : `${baseUrl}${target.startsWith('/') ? '' : '/'}${target}`;
-}
-
-export function fillCredentials(value: string, user: AppUser): string {
-  return value.replaceAll('{{username}}', user.username).replaceAll('{{password}}', user.password);
-}
-
 export function contextOptions(viewport: Viewport) {
   return {
     viewport: { width: viewport.width, height: viewport.height },
@@ -40,81 +25,36 @@ export function contextOptions(viewport: Viewport) {
   };
 }
 
-export async function runLoginSteps(context: BrowserContext, baseUrl: string, steps: LoginStep[], user: AppUser): Promise<void> {
-  const page = await context.newPage();
-  for (const step of steps) await runLoginStep(page, baseUrl, step, user);
-  await page.close();
-}
-
-export async function runLoginStep(page: Page, baseUrl: string, step: LoginStep, user: AppUser): Promise<void> {
-  if ('goto' in step) await page.goto(absoluteUrl(baseUrl, step.goto));
-  else if ('click' in step) await page.click(step.click);
-  else if ('fill' in step) await page.fill(step.fill, fillCredentials(step.value, user));
-  else if ('waitForUrl' in step) await page.waitForURL(step.waitForUrl, { timeout: 30_000 });
-  else await page.waitForSelector(step.waitFor, { timeout: 30_000 });
-}
-
-// Logs every manifest user in and writes one storage state per role.
-// Returns role → storage state path. Throws naming the role whose login
-// failed: a manifest with wrong credentials or selectors must say so, not
-// leave an agent wandering around a login page.
-export async function loginAllUsers(session: AppSession): Promise<Record<string, string>> {
-  const browser = await launch();
-  try {
-    const states: Record<string, string> = {};
-    await mkdir(join(session.stateDir, 'auth'), { recursive: true });
-    for (const user of session.app.users) {
-      const context = await browser.newContext(contextOptions(session.app.viewports.desktop));
-      try {
-        await runLoginSteps(context, session.baseUrl, session.app.login, user);
-        const path = authStatePath(session, user.role);
-        await context.storageState({ path });
-        states[user.role] = path;
-      } catch (error) {
-        throw new Error(`login de ${user.role} (${user.username}) falló: ${(error as Error).message}`);
-      } finally {
-        await context.close();
-      }
-    }
-    return states;
-  } finally {
-    await browser.close();
-  }
-}
-
 export interface SmokeShot {
-  role: string;
   viewport: ViewportName;
   path: string;
   url: string;
   consoleErrors: string[];
 }
 
-// The proof that the app is usable the way an agent will use it: every
-// role, logged in, on its home path, at each viewport — a screenshot and
-// whatever the console complained about.
-export async function smokeScreenshots(session: AppSession, authStates: Record<string, string>, outDir: string): Promise<SmokeShot[]> {
+// The proof that the app opens: its page at each viewport — a screenshot
+// and whatever the console complained about.
+export async function smokeScreenshots(session: AppSession, outDir: string): Promise<SmokeShot[]> {
   await mkdir(outDir, { recursive: true });
-  const browser: Browser = await launch();
+  const browser = await launch();
   const shots: SmokeShot[] = [];
   try {
-    for (const role of Object.keys(authStates)) {
-      for (const viewport of ['desktop', 'mobile'] as const) {
-        const context = await browser.newContext({ ...contextOptions(session.app.viewports[viewport]), storageState: authStates[role] });
-        const page = await context.newPage();
-        const consoleErrors: string[] = [];
-        page.on('console', (msg) => {
-          if (msg.type() === 'error') consoleErrors.push(msg.text());
-        });
-        page.on('pageerror', (error) => consoleErrors.push(error.message));
-        await page.goto(absoluteUrl(session.baseUrl, session.app.homePath ?? '/'));
-        await page.waitForLoadState('networkidle').catch(() => {});
-        const path = join(outDir, `${role}-${viewport}.png`);
-        await page.screenshot({ path, fullPage: true });
-        shots.push({ role, viewport, path, url: page.url(), consoleErrors });
-        await context.close();
-      }
+    for (const viewport of ['desktop', 'mobile'] as const) {
+      const context = await browser.newContext(contextOptions(session.app.viewports[viewport]));
+      const page = await context.newPage();
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      page.on('pageerror', (error) => consoleErrors.push(error.message));
+      await page.goto(session.baseUrl);
+      await page.waitForLoadState('networkidle').catch(() => {});
+      const path = join(outDir, `${viewport}.png`);
+      await page.screenshot({ path, fullPage: true });
+      shots.push({ viewport, path, url: page.url(), consoleErrors });
+      await context.close();
     }
+
     return shots;
   } finally {
     await browser.close();

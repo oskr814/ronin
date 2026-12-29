@@ -54,7 +54,6 @@ export const RONIN_TASK_LEVELS: Record<string, Level> = {
   'prepare-preview-data': 'balanced',
   // Reading a repo's compose files, scripts and a failed step's log into a
   // manifest that brings its app up (#925): checked by trying it.
-  'preview-app-manifest': 'balanced',
   'write-update': 'balanced',
   'meeting-read': 'balanced',
   // Measured with made-up epics (#1146): right, and in under half a minute.

@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import type { ItemCommand } from '@apps/dashboard/src/api.js';
 import { enterUrl } from '@apps/dashboard/src/lib/live.js';
 import { KeptChanges } from './KeptChanges.js';
@@ -197,7 +196,6 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
       {up?.kept && <KeptChanges v={v} kept={up.kept} />}
       {(up || paused) && <ChangesPanel item={item.id} repo={item.repo} can={can} />}
       {(up || paused) && can && <Vars v={v} last={(commands ?? []).find((c) => c.kind === 'preview-vars')} />}
-      {up && <Users users={d?.preview?.users} />}
       {up && <Data repo={item.repo} preview={d?.preview} preparing={Boolean(up.preparing)} />}
       {(up || paused) && <Timings timings={d?.preview?.timings} />}
     </div>
@@ -205,42 +203,6 @@ export function Preview({ v, pick }: { v: ItemView; pick: (action: Action) => vo
 }
 
 type PreviewDetail = NonNullable<NonNullable<ItemView['detail']['data']>['preview']>;
-
-// Who to log in as: the password hidden until it's asked for. A list, not
-// a table: in the chip's panel each role takes its line, with its user and
-// password side by side under it.
-function Users({ users }: { users: PreviewDetail['users'] | undefined }) {
-  const [shown, setShown] = useState(false);
-  if (!users?.length) return null;
-
-  return (
-    <section>
-      <h2 className="pvt-h">
-        Usuarios de prueba
-        <button className="link" onClick={() => setShown(!shown)}>
-          {shown ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}
-        </button>
-      </h2>
-      <div className="pvt-card">
-        <ul className="pvt-users">
-          {users.map((u) => (
-            <li key={u.username}>
-              <span className="role">{u.role}</span>
-              <span className="cell">
-                <span className="mono">{u.username}</span>
-                <CopyButton text={u.username} label={`Copiar el usuario de ${u.role}`} />
-              </span>
-              <span className="cell">
-                <span className={`mono${shown ? '' : ' masked'}`}>{shown ? u.password : '••••••••'}</span>
-                <CopyButton text={u.password} label={`Copiar la contraseña de ${u.role}`} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
 
 // What was prepared to try the PR with, and what couldn't be.
 function Data({ repo, preview, preparing }: { repo: string; preview: PreviewDetail | undefined; preparing: boolean }) {

@@ -68,7 +68,8 @@ const TYPE: Record<string, string> = {
   'commit-subject': 'Mensaje de commit',
   'prepare-preview-data': 'Datos de preview',
   'write-preview-data': 'Datos de preview',
-  // Old runs: the steps around the data, gone since it's written in one go.
+  // Old runs: the steps around the data, gone since it's written in one go,
+  // and the one that wrote the manifest, which a person writes now.
   'preview-seed-catalog': 'Catálogo de seeds',
   'preview-data-triage': 'Revisión de los seeds',
   'preview-data-delta': 'Datos de preview al actualizarse',

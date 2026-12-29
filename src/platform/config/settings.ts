@@ -82,7 +82,6 @@ export const TASK_TYPES = [
   'write-update',
   'prepare-preview-data',
   'write-preview-data',
-  'preview-app-manifest',
   'portal-request',
   'portal-interview',
   'portal-prototype',

@@ -13,4 +13,4 @@ export { launchPreviewUpdates, launchPreviewWorker, listPreviewStates, missingVa
 export { execInPreview } from './preview/exec.js';
 export { logsOfPreview } from './preview/logs.js';
 export { restartForChat, type RestartAnswer } from './preview/restart.js';
-export type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash, PreviewUser } from './types.js';
+export type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from './types.js';

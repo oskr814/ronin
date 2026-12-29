@@ -20,10 +20,9 @@ type Plan = { app: AppDefinition; steps: AppStep[]; sha: string } | { reason: st
 // Brings the PR's workshop to its head and works out which steps have to
 // run again on the app, or why it can't be done in place: the manifest the
 // preview would use now isn't the one it came up with (the PR's or its
-// base's, §12), a compose file of the app changed (appUp rendered it once,
-// at boot), or no step of the app declares `rerunOn` (see
-// domains/runtime/manifest.ts's stepsToRerun). While a run works in the
-// workshop it stays where it is: `sha` is the preview's own.
+// base's, §12), or a compose file of the app changed (appUp rendered it once, at
+// boot). While a run works in the workshop it stays where it is: `sha` is the
+// preview's own.
 export async function planInPlaceUpdate(
   prNumber: number,
   state: Pick<PreviewState, 'sha' | 'appName' | 'dir'>,
@@ -54,8 +53,7 @@ export async function planInPlaceUpdate(
   if (!app) return { reason: `el ${APP_MANIFEST_FILE} ya no define la aplicación "${state.appName}"` };
   if (composeNames(app).some((file) => changed.includes(normalize(file)))) return { reason: 'cambió el compose de la aplicación' };
 
-  const steps = changed.length === 0 ? [] : stepsToRerun(app, changed);
-  if (!steps) return { reason: `ningún paso del ${APP_MANIFEST_FILE} dice cuándo volver a correr (\`rerunOn\`)` };
+  const steps = stepsToRerun(app, changed);
 
   return { app, steps, sha };
 }
@@ -178,7 +176,7 @@ export async function resumePreview(prNumber: number, pr: PreviewChange): Promis
 
   await recordTimings(prNumber, {}, true);
 
-  return { appName: state.appName, sha: plan.sha, url: state.url, users: state.users ?? [], ...(state.data ? { data: state.data } : {}) };
+  return { appName: state.appName, sha: plan.sha, url: state.url, ...(state.data ? { data: state.data } : {}) };
 }
 
 // The variables of a preview up changed (#1162): its compose stack and its

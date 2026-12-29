@@ -171,8 +171,7 @@ async function stuckWritesOn(ctx: { entry: RepoEntry; ref: ItemRef }): Promise<S
   }
 }
 
-// The preview of the item's PR (#518), with who to log in as and what was
-// prepared.
+// The preview of the item's PR (#518), with what was prepared.
 async function previewOn(ctx: { entry: RepoEntry; ref: ItemRef; gh?: RepoGithub }): Promise<PreviewDetail | null> {
   const prNumber = previewPrOf(ctx.ref, ctx.gh);
   if (prNumber === undefined) return null;
@@ -182,7 +181,6 @@ async function previewOn(ctx: { entry: RepoEntry; ref: ItemRef; gh?: RepoGithub 
     return {
       prNumber,
       ...(state.status === 'paused' ? { paused: true } : {}),
-      users: state.users ?? [],
       ...(state.data ? { data: state.data } : {}),
       ...(state.args ? { args: state.args } : {}),
       ...(state.timings ? { timings: state.timings } : {}),

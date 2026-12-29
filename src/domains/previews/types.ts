@@ -1,5 +1,5 @@
 import type { CrashedService } from '@domains/runtime/app.js';
-import type { AppUser, StepTiming } from '@domains/runtime/types.js';
+import type { StepTiming } from '@domains/runtime/types.js';
 
 // The types of the domain that more than one of its files uses, or that
 // other domains use (#824). The ones a single file uses stay in it.
@@ -78,7 +78,6 @@ export interface PreviewState {
   // Who to log in as and what was prepared to try the PR with (#518): the
   // tablero shows them in the item's Preview tab. `data` is what the latest
   // preparation left: an update's added to the first's.
-  users?: PreviewUser[];
   data?: PreviewData;
   // While a live session is open (#752): the port of its proxy, which the
   // preview's first public port points at instead of the app.
@@ -88,8 +87,8 @@ export interface PreviewState {
   // How long its last bring-up, resume or update took, phase by phase:
   // where its time goes.
   timings?: PreviewTimings;
-  // What the check found when it came up and ronin couldn't fix
-  // (preview/check.ts): it was handed over all the same.
+  // What the check found when it came up (preview/check.ts): it was handed
+  // over all the same.
   check?: PreviewCheck;
   // The services that went down while it was up (preview/watch.ts).
   crashed?: PreviewCrash[];
@@ -99,10 +98,6 @@ export interface PreviewCheck {
   problems: string[];
   // The commit it was checked on: the ones the preview follows after aren't.
   sha?: string;
-  // What ronin changed of the manifest to fix it, and how each ended.
-  tried?: string[];
-  // Why its agent says it isn't the manifest's.
-  diagnosis?: string;
 }
 
 export interface PreviewCrash extends CrashedService {
@@ -134,8 +129,6 @@ export interface PreviewTimings {
 // The data phases of PreviewTimings, as prepareData measures them.
 export type DataTimings = Pick<PreviewTimings, 'dataScriptMs' | 'dataAgentMs'>;
 
-export type PreviewUser = Pick<AppUser, 'role' | 'username' | 'password'>;
-
 // What prepare-preview-data left ready, or why it couldn't run — the preview
 // is delivered either way. `base`: the seeded records to try the PR with,
 // when the agent found the base seed enough and prepared nothing.
@@ -151,13 +144,7 @@ export interface PreviewResult {
   appName: string;
   sha: string;
   url: string;
-  users: AppUser[];
-  // Why this app, when the PR doesn't change it — see untouchedAppNote.
-  note?: string;
-  // What ronin's agent changed in the manifest for the app to come up
-  // (preview/repair.ts), when it did: its one-line reason.
-  learned?: string;
-  // What doesn't work in it, when ronin couldn't fix it (PreviewState.check).
+  // What doesn't work in it (PreviewState.check).
   check?: PreviewCheck;
   data?: PreviewData;
   // The data still to prepare, when the URL goes first (#898, part 5):

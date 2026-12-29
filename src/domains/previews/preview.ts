@@ -31,8 +31,8 @@ export {
   waitForLocalPublish,
 } from './preview/publish.js';
 export { keepPreviewUp, listPreviewStates, pausePreviewTtl, pointPreviewAt, previewOrigin, publishedPreviewPorts, readPreviewOf } from './preview/state.js';
-export type { PreviewData, PreviewPublication, PreviewResult, PreviewState, PreviewUser } from './types.js';
-export { chooseManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './preview/manifest.js';
+export type { PreviewData, PreviewPublication, PreviewResult, PreviewState } from './types.js';
+export { chooseManifest, previewPorts, resolvePreviewArgs } from './preview/manifest.js';
 export { parsePreviewData } from './preview/data.js';
 export { pausePreview, startPreview, stopPreview } from './preview/start.js';
 export { planInPlaceUpdate, reloadPreviewVars, resumePreview, updatePreview } from './preview/update.js';
@@ -55,5 +55,4 @@ export {
   renderPreviewUpdateFailed,
   renderReseeded,
   renderPreviewVarsFailed,
-  untouchedAppNote,
 } from './preview/replies.js';

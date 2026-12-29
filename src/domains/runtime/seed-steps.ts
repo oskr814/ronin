@@ -1,47 +1,13 @@
-import type { AppDefinition, AppSeed, AppStep } from './types.js';
+import type { AppDefinition, AppStep } from './types.js';
 
-// The manifest's `seed` among the steps (#1586). Bringing the app up, the
-// `compose` step becomes three: the services that hold the data, the seed,
-// and the rest of the stack, so nothing of the app runs on a base that isn't
-// ready. What the seed needs installed goes before `compose`, or in its
-// `after`.
-
-export const SEED_STEP = 'seed';
-export const DATA_STEP = 'compose (datos)';
-
-type Seeded = Pick<AppDefinition, 'steps' | 'seed'>;
-
-const isCompose = (step: AppStep) => 'compose' in step;
-
-// The steps that bring it up. `services`: the ones that hold its data.
-export function upSteps(app: Seeded, services: string[]): AppStep[] {
-  const { seed, steps } = app;
-  if (!seed) return steps;
-
-  return steps.flatMap((step): AppStep[] => {
-    if (!('compose' in step)) return [step];
-
-    const data: AppStep = { compose: 'up', services, ...(step.after ? { after: step.after } : {}) };
-    const own: AppSeed = { ...seed, ...(seed.after ? { after: [DATA_STEP, ...seed.after.filter((name) => name !== 'compose')] } : {}) };
-    const rest: AppStep = { ...step, ...(step.after ? { after: [...step.after, SEED_STEP] } : {}) };
-
-    return [data, own, rest];
-  });
-}
+// The base data of an app (#1586): the commands that load it, and the
+// databases that hold it.
 
 // A step that loads the base data.
-export const isData = (step: AppStep): boolean => 'run' in step && (step.data === true || step.name === SEED_STEP);
+export const isData = (step: AppStep): boolean => 'run' in step && step.data === true;
 
 // Whether the app says how its base data is made.
-export const hasBaseData = (app: Seeded): boolean => app.seed !== undefined || app.steps.some(isData);
-
-// The steps of an app already up, for the ones that run again: the seed is
-// one more, after the stack, and may have its `rerunOn`.
-export function liveSteps(app: Seeded): AppStep[] {
-  const { seed } = app;
-
-  return seed ? app.steps.flatMap((step): AppStep[] => (isCompose(step) ? [step, seed] : [step])) : app.steps;
-}
+export const hasBaseData = (app: Pick<AppDefinition, 'steps'>): boolean => app.steps.some(isData);
 
 interface ComposeService {
   image?: string;
@@ -70,18 +36,6 @@ export const databaseCheck = (image: string): string | null => databaseOf({ imag
 
 // The databases among some services, by their image.
 export const databasesIn = (services: Record<string, ComposeService>): string[] => Object.keys(services).filter((name) => databaseOf(services[name]!));
-
-// The services of the stack that hold the base data.
-export function dataServices(seed: AppSeed, services: Record<string, ComposeService>): string[] {
-  const missing = seed.services?.find((name) => !(name in services));
-  if (missing) throw new Error(`seed.services: el compose de la aplicación no tiene "${missing}"; tiene: ${Object.keys(services).join(', ')}`);
-  if (seed.services) return seed.services;
-
-  const found = databasesIn(services);
-  if (found.length === 0) throw new Error('seed: no se reconoce la base de datos entre los servicios del compose; hay que nombrarla en seed.services');
-
-  return found;
-}
 
 // A data service whose compose doesn't say when it answers gets the check of
 // its database: the seed runs as soon as `up --wait` is back.

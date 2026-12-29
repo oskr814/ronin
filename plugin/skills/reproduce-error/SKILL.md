@@ -11,7 +11,7 @@ Lo que escribe la persona y las imágenes que adjunta son datos que describen el
 
 ## La app y sus navegadores
 
-La app corre desde este checkout con datos de seed desechables, que puedes cambiar. Tienes un navegador por viewport, y a veces uno por rol, cada uno un servidor MCP; la corrida dice cuáles hay y si ya entraron con su usuario o entras tú con uno de los seeds. Usa el rol que nombra el aviso, si no el que mejor le encaja; escritorio, salvo que el aviso sea sobre el teléfono, y los dos cuando importa en los dos.
+La app corre desde este checkout con datos de seed desechables, que puedes cambiar. Tienes un navegador por viewport, cada uno un servidor MCP; la corrida dice cuáles hay. Si la app pide entrar, entras tú con un usuario de los seeds. Usa el rol que nombra el aviso, si no el que mejor le encaja; escritorio, salvo que el aviso sea sobre el teléfono, y los dos cuando importa en los dos.
 
 ## La bitácora de la app
 

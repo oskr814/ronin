@@ -1,5 +1,3 @@
-import { normalize } from 'node:path';
-import { APP_MANIFEST_FILE } from '@domains/runtime/manifest.js';
 import { personal } from './publish.js';
 import type { Reseeded } from './reseed.js';
 import type { AdjustedData, PreviewCheck, PreviewData, PreviewResult, PreviewState, PreviewUpdate } from '../types.js';
@@ -60,47 +58,27 @@ function renderData(data: PreviewData | undefined): string[] {
   ];
 }
 
-// The manifest's only app came up, but the PR changes nothing in its folder:
-// a backend-only change shown through it is fine, a change to an app the
-// manifest doesn't declare isn't, and only the person can tell.
-export function untouchedAppNote(appName: string, path: string): string {
-  const folder = normalize(path)
-    .replace(/^\.\/?/, '')
-    .replace(/\/+$/, '');
-  return `Este pull request no cambia \`${folder}/\`: levanté \`${appName}\` porque es la única aplicación del ${APP_MANIFEST_FILE}. Si el cambio es de otra aplicación, hay que declararla en el manifiesto.`;
-}
-
-// What the check found and ronin couldn't fix.
+// What the check found.
 export function renderCheck(check: PreviewCheck): string[] {
-  return [
-    '⚠️ La aplicación levantó, pero al comprobarla algo no funcionó:',
-    '',
-    ...check.problems.map((line) => `- ${line}`),
-    ...(check.diagnosis ? ['', `No es por cómo se levanta: ${check.diagnosis}`] : []),
-    ...(check.tried?.length ? ['', 'Intenté ajustar cómo levantarla, sin éxito:', ...check.tried.map((t) => `- ${t.slice(0, 400)}`)] : []),
-  ];
+  return ['⚠️ La aplicación levantó, pero al comprobarla algo no funcionó:', '', ...check.problems.map((line) => `- ${line}`)];
 }
 
 // What's seen when it's up (#678): the address and how long it lives in
-// one line, what was prepared and the users to enter with. How to take it
+// one line, and what was prepared. How to take it
 // down, update it or ask for more data is in the docs, not here
 // every time.
 export function renderPreviewReady(result: PreviewResult, login: string, ttlMinutes = 0): string {
   const lifetime = ttlMinutes > 0 ? `se pausa sola en ${describeTtl(ttlMinutes)}, con sus datos` : 'se baja sola al mergear o cerrar el pull request';
   const where = personal() ? 'se abre en este equipo' : 'solo desde la tailnet';
   const stop = personal() ? '' : ' Desde el tablero se baja antes.';
-  const users = result.users.map((u) => `| ${u.role} | \`${u.username}\` | \`${u.password}\` |`);
   return [
     `🚀 Preview de \`${result.appName}\` lista: **${result.url}** (commit \`${result.sha.slice(0, 7)}\`, ${where}; ${lifetime}).${stop}`,
     '',
-    ...(result.learned ? [`🔧 Ajusté cómo levantar la aplicación: ${result.learned}`, ''] : []),
     ...(result.check ? [...renderCheck(result.check), ''] : []),
-    ...(result.note ? [`⚠️ ${result.note}`, ''] : []),
     ...renderData(result.data),
     ...(!result.data && result.pendingData
       ? ['⏳ Ahora preparo los datos para probarlo; mientras tanto se abre con los seeds base. Te aviso aquí cuando estén.', '']
       : []),
-    ...(users.length ? ['| Rol | Usuario | Contraseña |', '|---|---|---|', ...users] : []),
   ]
     .join('\n')
     .trim();
@@ -154,15 +132,11 @@ export function missingVarsIn(text: string): string[] {
 export function renderPreviewFailed(error: Error): string {
   const [first, ...rest] = error.message.split('\n');
   const detail = rest.join('\n').trim();
-  // What ronin's agent tried on the manifest first (repair.ts).
-  const { tried, missing } = error as { tried?: unknown; missing?: unknown };
+  const { missing } = error as { missing?: unknown };
   return [
     `❌ No pude levantar la aplicación: ${first.slice(0, 300)}`,
     ...(Array.isArray(missing) && missing.length
       ? ['', `${MISSING} ${missing.map((name) => `\`${String(name)}\``).join(', ')}. Se definen en el tablero, al levantar la preview; nunca en un comentario.`]
-      : []),
-    ...(Array.isArray(tried) && tried.length
-      ? ['', 'Intenté ajustar cómo levantarla, sin éxito:', ...tried.map((t: unknown) => `- ${String(t).slice(0, 400)}`)]
       : []),
     ...(detail ? ['', '<details><summary>Últimas líneas del log</summary>', '', '```', detail.slice(-3000), '```', '</details>'] : []),
   ].join('\n');

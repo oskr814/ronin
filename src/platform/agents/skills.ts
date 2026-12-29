@@ -23,7 +23,6 @@ export const TASK_SKILL: Record<string, string> = {
   'spec-prototype': 'spec-prototype',
   'resolve-conflicts': 'resolve-conflicts',
   'prepare-preview-data': 'prepare-data',
-  'preview-app-manifest': 'app-manifest',
   'portal-request': 'read-request',
   'portal-interview': 'read-request',
   'portal-prototype': 'prototype',
@@ -50,7 +49,7 @@ export const SKILL_FLOWS: Array<[string, string[]]> = [
   ['Pedidos del portal', ['read-request', 'prototype', 'reproduce-error']],
   ['Issues', ['order-issues', 'plan-slices', 'implement', 'write-spec', 'spec-prototype', 'spike', 'fix-ci', 'resolve-conflicts', 'open-issue']],
   ['Reviews', ['review-pr', 'fix-findings', 'present-pr']],
-  ['Previews', ['prepare-data', 'app-manifest', 'live-edit']],
+  ['Previews', ['prepare-data', 'live-edit']],
   ['Lo demás', ['write-update', 'read-meeting', 'code-knowledge', 'improve']],
 ];
 

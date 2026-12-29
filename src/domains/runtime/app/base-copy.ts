@@ -1,19 +1,18 @@
 import { createHash } from 'node:crypto';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { dataServices, databasesIn, isData } from '@domains/runtime/seed-steps.js';
-import { SHARED_DATA } from '@domains/runtime/box/definition.js';
+import { databasesIn, isData } from '@domains/runtime/seed-steps.js';
 import { boxDataServices } from '@domains/runtime/box/stack.js';
-import type { AppDefinition, AppState, AppStep } from '@domains/runtime/types.js';
+import type { AppState, AppStep } from '@domains/runtime/types.js';
 import { appEnv } from './env.js';
 import { copyOut, createServices, pruneSnapshots, restore, seedFiles, serviceContainers, snapshotOf, snapshotVolumes, type StackRun } from './snapshot.js';
 import { composeArgs } from './state.js';
 
-// The base data every preview of an app starts from (#1586, the manifest's
-// `seed`), in volumes of ronin's like a snapshot's (snapshot.ts). Two things
-// are different. It's made only from the main branch (base-build.ts), so a
-// pull request's migrations never reach another preview; and only the image
-// of the services that hold it takes it out of use, so a new seed or
+// The base data every preview of a repo starts from (#1586, the manifest's
+// commands with `data`), in volumes of ronin's (snapshot.ts). It's made only
+// from the main branch (base-build.ts), so a pull request's migrations never
+// reach another preview; and only the image of the services that hold it
+// takes it out of use, so a new seed or
 // migration doesn't make every preview load it all again: the ones the copy
 // doesn't have run on top of it, in the preview that brings them.
 
@@ -29,11 +28,11 @@ export function baseKey(images: Record<string, string>): string {
 // Whether a commit has seeds or migrations the copy wasn't made with. One the
 // copy has and the commit doesn't (an older branch) isn't a reason: its
 // person can load the base data again. When they can't be compared, it runs.
-export async function seedsChanged(from: string | undefined, to: string, seedPaths?: string[]): Promise<boolean> {
+export async function seedsChanged(from: string | undefined, to: string): Promise<boolean> {
   if (!from) return true;
 
   try {
-    const [had, has] = await Promise.all([seedFiles(from, seedPaths), seedFiles(to, seedPaths)]);
+    const [had, has] = await Promise.all([seedFiles(from), seedFiles(to)]);
     const known = new Set(had.map((e) => `${e.blob} ${e.path}`));
 
     return has.some((e) => !known.has(`${e.blob} ${e.path}`));
@@ -56,16 +55,8 @@ export async function emptyData(run: StackRun, services: string[]): Promise<void
   if (left.length) await docker(['volume', 'rm', ...left]);
 }
 
-// Whose copy it is: with an app file, the repo's, for all its apps.
-export const dataName = (app: Pick<AppDefinition, 'box'>, appName: string) => (app.box ? SHARED_DATA : appName);
-
-export async function servicesOf(app: AppDefinition, state: AppState): Promise<string[]> {
-  if (app.box) return boxDataServices(state, databasesIn);
-
-  const { services } = JSON.parse(await host().fs.readFile(state.composeFile!, 'utf8')) as { services?: Record<string, { image?: string }> };
-
-  return dataServices(app.seed!, services ?? {});
-}
+// The services of the stack that hold the base data.
+export const servicesOf = (state: AppState): Promise<string[]> => boxDataServices(state, databasesIn);
 
 export interface BaseCopyHooks {
   // Whether to skip the step.
@@ -77,7 +68,7 @@ export interface BaseCopyHooks {
 }
 
 // What appUp calls around each step of a preview.
-export function baseCopy(app: AppDefinition, run: StackRun & { sha: string }, services: string[]): BaseCopyHooks {
+export function baseCopy(run: StackRun & { sha: string }, services: string[]): BaseCopyHooks {
   let copy: { sha?: string } | null = null;
   let missing = false;
   // Asked once, for all the commands that load data.
@@ -86,15 +77,13 @@ export function baseCopy(app: AppDefinition, run: StackRun & { sha: string }, se
   return {
     async before(step) {
       if ('compose' in step) {
-        if (step.services || step.ready) {
-          ({ copy } = await restore(run, services, baseKey));
-          missing = copy === null;
-        }
+        ({ copy } = await restore(run, services, baseKey));
+        missing = copy === null;
 
         return false;
       }
       if (!isData(step) || !copy) return false;
-      if (await (changed ??= seedsChanged(copy.sha, run.sha, app.seedPaths))) {
+      if (await (changed ??= seedsChanged(copy.sha, run.sha))) {
         log.info(`aplicación ${run.appName}: el código trae seeds o migraciones que la copia no tiene, corren sobre ella`);
         return false;
       }
@@ -128,6 +117,6 @@ export async function saveBaseCopy(run: StackRun, services: string[], key: strin
   if (containers.every((c) => c.mounts.length === 0)) throw new Error(`${services.join(', ')} no guarda sus datos en un volumen: no hay nada que copiar`);
 
   await docker([...composeArgs(run.state), 'stop', ...services], run.dir);
-  await copyOut(run.appName, containers, key, { sha });
+  await copyOut(run.appName, containers, key, sha);
   await pruneSnapshots(snapshotOf(run.appName)).catch((error) => log.error(`aplicación ${run.appName}: no se pudieron borrar las copias viejas`, error));
 }

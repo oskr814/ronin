@@ -14,7 +14,7 @@ vi.mock('@platform/config/repos.js', () => ({ loadRepos: async () => [] }));
 vi.mock('@domains/access/team.js', () => ({ teamAccess: async () => ({}), can: () => h.acciones }));
 vi.mock('@domains/runtime/app.js', () => ({ serviceLogs: h.services }));
 vi.mock('@domains/runtime/preview-vars.js', () => ({ previewVarsOf: async () => ({ CLAVE: 'x' }) }));
-vi.mock('../preview/repair.js', () => ({ failureLogs: h.processes }));
+vi.mock('../preview/attempt.js', () => ({ failureLogs: h.processes }));
 vi.mock('../preview/state.js', () => ({
   readPreviewOf: async (pr: number) => (pr === 51 ? { status: 'up', dir: '/w/51' } : { status: 'paused', dir: '/w/53' }),
 }));
