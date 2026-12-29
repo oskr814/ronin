@@ -239,3 +239,8 @@ export async function sayInChat(item: string, me: string, mode: 'ask' | 'change'
     void queryClient.invalidateQueries({ queryKey: k });
   }
 }
+
+// A piece of the preview's data that failed, loaded again (#1586).
+export async function retryData(conversation: string, id: string): Promise<void> {
+  await post(`/api/chat/${encodeURIComponent(conversation)}/data/${encodeURIComponent(id)}/retry`, '{}');
+}

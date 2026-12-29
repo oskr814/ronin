@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
+import { DataLoad } from './DataLoad.js';
 import { Answer } from './How.js';
-import { fileSize, type Message } from './types.js';
+import { fileSize, type DataRow, type Message } from './types.js';
 
 // A conversation with ronin (#841), in the style of a web agent (#964):
 // ronin's answers without bubble or avatar, as text, with how it got there
@@ -26,6 +27,9 @@ export interface ThreadParts {
   action?: (m: Message) => ReactNode;
   // Under the message: what it changed, the suggested answers, a card.
   below?: (m: Message) => ReactNode;
+  // A screen of the preview, where a piece of its data is seen, and loading again one that failed.
+  place?: (where: NonNullable<DataRow['where']>) => ReactNode;
+  onRetryData?: (m: Message, id: string) => void;
   // Above a person's bubble: what the message points at (the chat's comments and lines).
   above?: (m: Message) => ReactNode;
 }
@@ -60,6 +64,13 @@ export function MessageView({ m, parts }: { m: Message; parts: ThreadParts }) {
         {m.team && who}
         {!ronin && parts.above?.(m)}
         {ronin ? <Ronin m={m} parts={parts} /> : <div className="bubble">{parts.text(m) ?? <Empty m={m} />}</div>}
+        {m.data && m.data.length > 0 && (
+          <DataLoad
+            rows={m.data}
+            place={(where) => parts.place?.(where) ?? <span className="m">{where.label}</span>}
+            {...(parts.onRetryData ? { onRetry: (id: string) => parts.onRetryData!(m, id) } : {})}
+          />
+        )}
         {ronin && note && <div className="who">{note}</div>}
         {m.files && m.files.length > 0 && <Files files={m.files} />}
         {mine && who}
@@ -78,7 +89,14 @@ function Ronin({ m, parts }: { m: Message; parts: ThreadParts }) {
   const useLive = parts.useLive ?? kept;
   const live = useLive(m);
 
-  return <Answer m={m} live={live} phrases={parts.phrases} text={(text) => parts.text({ ...m, text }) ?? <Empty m={m} />} />;
+  return (
+    <Answer
+      m={m}
+      live={live}
+      phrases={m.data ? [m.data.length ? 'Cargando los datos' : 'Preparando los datos'] : parts.phrases}
+      text={(text) => parts.text({ ...m, text }) ?? <Empty m={m} />}
+    />
+  );
 }
 
 const kept = (m: Message) => m.text;

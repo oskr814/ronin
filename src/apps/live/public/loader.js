@@ -13,6 +13,8 @@
   const PANEL = { w: 380, h: 620 };
   // Minimized: ronin's seal alone, round.
   const PILL = { w: 44, h: 44 };
+  // With what it says beside it: the data on its way.
+  const WIDE = { w: 196, h: 44 };
   const frame = document.createElement('iframe');
   frame.id = '__ronin-live';
   frame.src = api ? `/__ronin/chat?api=${encodeURIComponent(api)}&v=${encodeURIComponent(version || '')}` : '/__ronin/chat';
@@ -31,7 +33,7 @@
 
   function place() {
     const small = window.innerWidth <= 760;
-    const size = state.open ? PANEL : PILL;
+    const size = state.open ? PANEL : state.wide ? WIDE : PILL;
     const w = state.open && small ? window.innerWidth - 16 : size.w;
     const h = state.open ? Math.min(size.h, window.innerHeight - (small ? 16 : 32)) : size.h;
     const gap = small ? 8 : 16;
@@ -247,6 +249,13 @@
       state.left = Boolean(data.left);
       place();
       tellPage();
+    } else if (data.type === 'wide') {
+      state.wide = Boolean(data.wide);
+      place();
+    } else if (data.type === 'go') {
+      // Only within the app.
+      const to = new URL(String(data.page), location.origin);
+      if (to.origin === ORIGIN) location.assign(to);
     } else if (data.type === 'pick-start') startPick();
     else if (data.type === 'pick-stop') stopPick(false);
     else if (data.type === 'toggle-hidden') toggleHidden();

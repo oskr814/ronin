@@ -3,6 +3,9 @@ import type { ChatBlockView, ChatMessageView, ChatView } from '@apps/dashboard/s
 import type { ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
 import { chatLiveKey } from '@apps/dashboard/src/lib/chat/events.js';
 import { editSent, isHeld } from '@apps/dashboard/src/lib/chat/held.js';
+import { enterUrl } from '@apps/dashboard/src/lib/live.js';
+import { retryData } from '@apps/dashboard/src/lib/chat/api.js';
+import { Glyph } from '@ui/components/Glyph.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
 import { useLiveText } from '@apps/dashboard/src/lib/spec-live.js';
 import { asMessage, waitNote, type ThreadEntry } from '@ui/components/conversation/entries.js';
@@ -73,6 +76,13 @@ export function drawing({
       return said?.preview && conversation ? <PreviewFailed preview={said.preview} item={item} conversation={conversation} n={said.n} /> : null;
     },
     useLive: (m) => useLiveText(chatLiveKey(conversationOf(m) ?? ''), by.get(m.id)?.n ?? 0, m.text),
+    place: (where) =>
+      item && (
+        <a href={`${enterUrl(item)}?page=${encodeURIComponent(where.path)}`} target="_blank" rel="noopener">
+          {where.label} <Glyph name="out" />
+        </a>
+      ),
+    onRetryData: (m, id) => void retryData(conversationOf(m) ?? '', id),
     note: waitNote,
     action: (m) =>
       isHeld(item, { id: m.id, n: by.get(m.id)?.n ?? 0 }, conversationOf(m)) ? (

@@ -181,6 +181,22 @@ svg.i {
   margin: 0;
 }
 
+/* With what it says: the seal, the words and the spinner in a line. */
+.pill.wide {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-3) 0 10px;
+}
+.pill.wide .says {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+.pill.wide :is(.dot.live, .bd) {
+  position: static;
+}
+
 /* the panel */
 .pn {
   height: 100%;
@@ -566,6 +582,12 @@ textarea::placeholder {
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* As tall as in the dashboard (--btn-h). */
+.lc .cv-data .btn-s,
+.lc .cv-unsent.fresh .btn-s {
+  min-height: 32px;
+  color: var(--ink);
+}
 .lc .btn-s:hover:not(:disabled) {
   background: var(--hover);
 }
@@ -615,6 +637,9 @@ textarea::placeholder {
 .cv-unsent b {
   color: var(--warn);
   font-weight: 600;
+}
+.cv-unsent.fresh b {
+  color: var(--ink-2);
 }
 .cv-unsent a {
   color: var(--muted);

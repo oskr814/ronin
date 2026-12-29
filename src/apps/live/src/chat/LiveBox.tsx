@@ -2,7 +2,7 @@ import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
 import { Composer } from '@ui/components/conversation/Composer.js';
 import { Unsent } from '@ui/components/conversation/Unsent.js';
-import type { Pick } from '../frame.js';
+import { toParent, type Pick } from '../frame.js';
 import { post, Refused, sendMessage, type LiveChatView, type Mode } from './api.js';
 import { PickButton, Picked } from './Panel.js';
 
@@ -18,13 +18,15 @@ export interface BoxProps {
   picked: Pick | null;
   picking: boolean;
   onPick: () => void;
+  // Data came in after the page was opened: it isn't in it yet.
+  fresh: boolean;
   onUnpick: () => void;
   // Taken back when it couldn't go.
   onRepick: (pick: Pick | null) => void;
   onChanged: () => void;
 }
 
-export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepick, onChanged }: BoxProps) {
+export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, onRepick, onChanged }: BoxProps) {
   const [draft, setDraft] = useState('');
   const [chosen, setChosen] = useState<Mode>('change');
   const [sending, setSending] = useState(false);
@@ -75,6 +77,15 @@ export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepic
         <div className="lc-note">La preview es de {live.owner}: aquí solo se responden preguntas.</div>
       ) : (
         live.held && <div className="lc-note">{live.held}. Mientras tanto, se puede preguntar.</div>
+      )}
+      {fresh && (
+        <div className="cv-unsent fresh">
+          <b>Hay datos nuevos</b>
+          <span className="sp" />
+          <button type="button" className="btn-s" onClick={() => toParent({ type: 'reload' })}>
+            Actualizar
+          </button>
+        </div>
       )}
       {theirs && (
         <Unsent

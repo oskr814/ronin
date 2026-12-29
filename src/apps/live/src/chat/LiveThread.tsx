@@ -5,7 +5,8 @@ import { followEnd } from '@ui/components/conversation/follow.js';
 import { refLabel, refTitle, type RefShown } from '@ui/components/conversation/ref-label.js';
 import { MessageView, Thread, type ThreadParts } from '@ui/components/conversation/Thread.js';
 import type { Message } from '@ui/components/conversation/types.js';
-import type { ChatMessageView, LiveChatView } from './api.js';
+import { toParent } from '../frame.js';
+import { post, type ChatMessageView, type LiveChatView } from './api.js';
 import { LiveCard } from './LiveCard.js';
 import { Text } from './Text.js';
 
@@ -48,6 +49,19 @@ export function LiveThread({ talk, blocked = null, me, cards = [], dashboard = n
     note: waitNote,
     // A change's commit opens in the dashboard, in Archivos.
     text: (m) => (m.text ? <Text text={dashboard ? linkCommit(m.text, (sha) => `${dashboard}?tab=files&commit=${sha}`) : m.text} /> : null),
+    // In the same tab: the app is right behind the chat.
+    place: (where) => (
+      <a
+        href={where.path}
+        onClick={(e) => {
+          e.preventDefault();
+          toParent({ type: 'go', page: where.path });
+        }}
+      >
+        {where.label}
+      </a>
+    ),
+    onRetryData: (_, id) => void post(`data/${encodeURIComponent(id)}/retry`).then(onChanged),
     above: (m) => <Refs refs={refs.get(m.id) ?? []} />,
   };
 

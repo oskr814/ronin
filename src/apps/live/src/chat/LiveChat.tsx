@@ -48,12 +48,22 @@ export function LiveChat() {
   const open = () => setLayout((l) => ({ ...l, open: true }));
   useFrame({ writes, picking, togglePick, setPage, setPicking, setPicked, open });
 
+  // The page has what was in when it opened: the first reading says it.
+  const loaded = view?.messages.flatMap((m) => m.data ?? []).reduce((n, d) => n + (d.done ?? (d.state === 'done' ? 1 : 0)), 0) ?? 0;
+  const [atOpen, setAtOpen] = useState<number | null>(null);
+  if (view && atOpen === null) setAtOpen(loaded);
+  const fresh = atOpen !== null && loaded > atOpen;
+  const loading = view?.messages.find((m) => m.status === 'working' && m.data);
+  // What the pill says without opening it: the data on its way, and that it's in.
+  const says = loading ? 'Cargando los datos' : fresh ? 'Hay datos nuevos' : null;
+  useLayoutEffect(() => toParent({ type: 'wide', wide: says !== null }), [says]);
+
   if (!layout.open || !view) {
     const working = (view?.session.working ?? null) !== null;
     const unsent = view?.live.unsent.count ?? 0;
     const say = working ? 'Respondiendo…' : unsent ? `${unsent} sin enviar` : 'Chat';
 
-    return <Pill say={say} working={working} count={unsent} onOpen={open} />;
+    return <Pill say={say} working={working} count={unsent} says={says} onOpen={open} />;
   }
 
   const { live } = view;
@@ -92,6 +102,7 @@ export function LiveChat() {
         page={page}
         picked={picked}
         picking={picking}
+        fresh={fresh}
         onPick={togglePick}
         onUnpick={() => setPicked(null)}
         onRepick={setPicked}
