@@ -1,5 +1,8 @@
+import { getDb } from '@platform/db/db.js';
 import { visibleRepos } from '@domains/access/visible.js';
 import type { ChatAction } from '@domains/chat/actions/store.js';
+import { specIssueOf, specStateText } from '@domains/chat/spec.js';
+import { branchIdOf } from '@domains/model/stack.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { findIssues } from '@platform/integrations/registry/find-issues.js';
@@ -85,6 +88,25 @@ function discussionOf(d: Discussion) {
   };
 }
 
+// The repos of `repo`'s workspaces, among the ones the person sees: a tracker's issue may be worked in any.
+async function repoSiblings(repo: string, seen: string[]): Promise<string[]> {
+  const rows = await getDb()
+    .selectFrom('projects as own')
+    .innerJoin('projects as other', 'other.workspace_id', 'own.workspace_id')
+    .select('other.repo')
+    .where('own.repo', '=', repo)
+    .execute();
+
+  return [...new Set([repo, ...rows.map((r) => r.repo).filter((r) => seen.includes(r))])];
+}
+
+// How its spec is: approved, stopped or still talked over. Nothing without one.
+async function specOf(repos: string[], issue: string | null): Promise<{ spec?: string }> {
+  const text = issue === null ? null : await specStateText(getDb(), repos, issue);
+
+  return text ? { spec: text } : {};
+}
+
 async function readItem(person: Person, id: string) {
   const ctx = await itemContext(person.access, id);
   if (!ctx) return { why: NOT_SEEN };
@@ -109,6 +131,7 @@ async function readItem(person: Person, id: string) {
           }
         : {}),
       ...(pr ? { pr: discussionOf(pr) } : {}),
+      ...(issue || work ? await specOf([ctx.entry.productRepo], specIssueOf(id, ctx.entry.productRepo)) : {}),
     },
   };
 }
@@ -133,6 +156,7 @@ async function readWork(person: Person, key: string, repo: string) {
     return {
       result: {
         item: work.key,
+        ...(await specOf(await repoSiblings(name, repos), branchIdOf(work.key))),
         work: {
           tracker: tracker.integration,
           key: work.key,

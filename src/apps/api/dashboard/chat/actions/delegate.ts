@@ -13,21 +13,26 @@ import { workspaceActionsOf, workspaceIdOf } from '../workspace.js';
 // read.item finds it, with the access of who wrote the message. The row is
 // aimed at that issue, and from there it's the item's own: its list for that
 // person, its card, its confirmation and its button (check.ts, execute.ts).
-// An item's chat delegates its page's issue, and no other.
+// An item's chat delegates its page's issue, and no other. Asking for its
+// spec (`work.spec`) and starting an approved one again (`spec.retry`) name
+// the issue the same way.
 //
 // An issue of Jira or Linear that ronin doesn't have yet has no repo of its
 // own: with several in its workspace, `repo` says which, and without it it's
 // refused, for ronin to pick it from the conversation or ask. Never the first one.
 
-export const NO_ITEM = 'Falta el issue que se delega: su clave (PROJ-12) o dueño/nombre#27.';
+export const NO_ITEM = 'Falta el issue: su clave (PROJ-12) o dueño/nombre#27.';
 
 export const NOT_SEEN = 'Ese issue no existe, o no está entre lo que ves en el tablero.';
 
-export const ONLY_THIS = 'Desde aquí se delega el issue de esta página. Otro se delega desde el chat del workspace.';
+export const ONLY_THIS = 'Desde aquí se hace con el issue de esta página. Con otro, desde el chat del workspace.';
 
 export const whichRepo = (item: string, repos: string[]) => `Falta en qué repositorio se trabaja ${item}. Puede ser ${repos.join(', ')}.`;
 
-export const notItsRepo = (repo: string, repos: string[]) => `${repo} no es un repositorio donde se pueda delegar ese issue. Puede ser ${repos.join(', ')}.`;
+export const notItsRepo = (repo: string, repos: string[]) => `${repo} no es un repositorio donde se pueda trabajar ese issue. Puede ser ${repos.join(', ')}.`;
+
+// The ones that name an issue from the workspace's chat.
+const ON_NAMED = new Set(['assign', 'spec', 'retry-spec']);
 
 const NOT_OFFERED = 'Aquí no se ofrece eso.';
 
@@ -54,7 +59,7 @@ async function trackerSlugs(db: Db, workspace: string, person: Person): Promise<
 interface Target {
   item: string;
   repo: string;
-  // The repos it can be delegated in, when ronin doesn't have it yet.
+  // The repos it can be worked in, when ronin doesn't have it yet.
   pending?: string[];
 }
 
@@ -100,14 +105,16 @@ function repoOf(target: Target, named: unknown, person: Person): { repo: string 
 
 const givenOf = (row: ChatAction) => (typeof row.input.item === 'string' ? row.input.item.trim() : '');
 
-// The row aimed at the issue it delegates, or why not. Null when it isn't
-// there to take any more. What isn't `work.delegate` goes on as it is.
-export async function aimDelegate(db: Db, row: ChatAction, person: Person): Promise<{ row: ChatAction } | { why: string } | null> {
-  if (row.action !== 'assign') return { row };
+// The row aimed at the issue it names, or why not. Null when it isn't
+// there to take any more. What doesn't name one goes on as it is.
+export async function aimIssue(db: Db, row: ChatAction, person: Person): Promise<{ row: ChatAction } | { why: string } | null> {
+  if (!ON_NAMED.has(row.action)) return { row };
 
   const given = givenOf(row);
   if (!isWorkspaceItem(row.item)) {
     if (given && !isOwn(row, given)) return { why: ONLY_THIS };
+    // Its page asks for a spec in its own repo, without choosing one (aimPage).
+    if (row.action !== 'assign' && row.input.repo === undefined) return { row };
     // A GitHub issue is in its own repo: there's nothing to read.
     if (GITHUB_REF.test(row.item)) return aimAt(db, row, { item: row.item, repo: row.repo }, person);
     const ctx = await itemRef(person.access, row.item);
@@ -118,7 +125,7 @@ export async function aimDelegate(db: Db, row: ChatAction, person: Person): Prom
   if (!given) return { why: NO_ITEM };
 
   const workspace = workspaceIdOf(row.item);
-  if (!(await workspaceActionsOf(db, workspace, person.access)).some((a) => a.id === 'assign')) return { why: NOT_OFFERED };
+  if (!(await workspaceActionsOf(db, workspace, person.access)).some((a) => a.id === row.action)) return { why: NOT_OFFERED };
 
   const target = await found(db, workspace, given, person);
   if (!target) return { why: NOT_SEEN };
@@ -150,9 +157,9 @@ type ItemContext = NonNullable<Awaited<ReturnType<typeof itemContext>>>;
 // The row in its page's repo. An issue of another tracker that ronin doesn't
 // have yet has its page in one of its workspace's, which changes when its
 // project gets known, and its conversation keeps the one it was opened with.
-// Delegar says its own (aimDelegate). Null when it isn't there to take any more.
+// What names its repo says its own (aimIssue). Null when it isn't there to take any more.
 export async function aimPage(db: Db, row: ChatAction, person: Person): Promise<ChatAction | null> {
-  if (row.action === 'assign' || isWorkspaceItem(row.item) || GITHUB_REF.test(row.item)) return row;
+  if (row.action === 'assign' || row.input.repo !== undefined || isWorkspaceItem(row.item) || GITHUB_REF.test(row.item)) return row;
 
   const ctx = await itemRef(person.access, row.item);
   const own = ctx?.entry.productRepo;
@@ -161,11 +168,11 @@ export async function aimPage(db: Db, row: ChatAction, person: Person): Promise<
   return moveChatAction(db, row.id, ['asking'], 'asking', { repo: own });
 }
 
-// The issue in the repo it's delegated in, which may not be its page's
+// The issue in the repo it's worked in, which may not be its page's
 // while ronin doesn't have it. Null when it's not one of its.
 export async function inItsRepo(ctx: ItemContext, row: ChatAction, person: Person): Promise<ItemContext | null> {
   if (ctx.entry.productRepo === row.repo) return ctx;
-  if (row.action !== 'assign' || ctx.ref.kind !== 'work' || !ctx.ref.pending?.repos.includes(row.repo)) return null;
+  if (!ON_NAMED.has(row.action) || ctx.ref.kind !== 'work' || !ctx.ref.pending?.repos.includes(row.repo)) return null;
   const entry = (await visibleRepos(person.access)).find((r) => r.productRepo === row.repo);
 
   return entry ? { ...ctx, entry } : null;
@@ -174,8 +181,8 @@ export async function inItsRepo(ctx: ItemContext, row: ChatAction, person: Perso
 const FROM_WORKSPACE = 'workspace';
 
 // What the card names when the workspace's chat asked: the issue's title, linking to its page.
-export function delegatedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work'>): { id: string; title: string } | undefined {
-  if (row.action !== 'assign' || row.input.from !== FROM_WORKSPACE) return undefined;
+export function namedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work'>): { id: string; title: string } | undefined {
+  if (!ON_NAMED.has(row.action) || row.input.from !== FROM_WORKSPACE) return undefined;
 
   return { id: row.item, title: detail.issue?.title ?? detail.work?.title ?? row.item };
 }

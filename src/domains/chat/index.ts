@@ -32,7 +32,7 @@ export { saidIn, saidSince } from './said.js';
 export type { Said } from './said.js';
 export { skillPlace, skillsFor } from './skills.js';
 export type { SkillPlace } from './skills.js';
-export { saidInSpec, saidToPrototypes, specIssueOf } from './spec.js';
+export { saidInSpec, saidToPrototypes, specIssueOf, specStateText } from './spec.js';
 export { askedOfPart } from './parts-talk.js';
 export { sweepParts } from './summary.js';
 export { currentPart, isClosed, partName, partOf, partSays, threadOf, workOfItems } from './parts.js';

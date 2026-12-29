@@ -96,11 +96,24 @@ async function issueOf(db: Db, conversation: string, repo: string): Promise<stri
 export async function approvedSpecText(db: Db, conversation: Pick<Conversation, 'id' | 'repo'>): Promise<string | null> {
   if (!conversation.repo) return null;
   const issue = await issueOf(db, conversation.id, conversation.repo);
-  if (!issue) return null;
+
+  return issue ? approvedTextOf(db, [conversation.repo], issue) : null;
+}
+
+// What reading an issue from another conversation says of its spec: open, or approved.
+export async function specStateText(db: Db, repos: string[], issue: string): Promise<string | null> {
+  for (const repo of repos)
+    if (await openSpecOf(db, repo, issue))
+      return 'Este issue tiene un spec en conversación, que todavía no se aprueba: se sigue y se aprueba en el chat del issue.';
+
+  return approvedTextOf(db, repos, issue);
+}
+
+async function approvedTextOf(db: Db, repos: string[], issue: string): Promise<string | null> {
   const last = await db
     .selectFrom('spec_sessions')
     .select(['approved_by', 'plan_state', 'error'])
-    .where('repo', '=', conversation.repo)
+    .where('repo', 'in', repos)
     .where('issue', '=', issue)
     .orderBy('started_at', 'desc')
     .executeTakeFirst();

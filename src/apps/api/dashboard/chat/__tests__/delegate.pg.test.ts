@@ -54,10 +54,18 @@ const pages = vi.hoisted(() => {
   });
   const of: Record<string, ReturnType<typeof work> | { entry: { productRepo: string }; ref: object; detail: object; offered: string[] }> = {
     'tienda/SAN-39': work('northwind/shoppingcart', 'SAN-39', 'Checkout en un paso', ['assign', 'spec']),
+    // Its approved spec couldn't start.
+    'tienda/SAN-42': work('northwind/shoppingcart', 'SAN-42', 'Confirmar por correo', ['retry-spec', 'spec']),
     'tienda/SAN-40': work('northwind/shoppingcart', 'SAN-40', 'Guardar la dirección', ['pause-work']),
     'tienda/SAN-41': work('northwind/backoffice', 'SAN-41', 'Exportar pedidos', ['assign']),
     // Ronin doesn't have these: their page is in the first of their workspace's repos.
-    'tienda/SAN-50': work('northwind/backoffice', 'SAN-50', 'Reembolsos', ['assign'], ['northwind/backoffice', 'northwind/payments', 'northwind/shoppingcart']),
+    'tienda/SAN-50': work(
+      'northwind/backoffice',
+      'SAN-50',
+      'Reembolsos',
+      ['assign', 'spec'],
+      ['northwind/backoffice', 'northwind/payments', 'northwind/shoppingcart'],
+    ),
     'tienda/SAN-51': work('northwind/backoffice', 'SAN-51', 'Recibos', ['assign'], ['northwind/backoffice', 'northwind/payments']),
     // Its page moved to its project's repo, with its conversation opened in the shop.
     'tienda/SAN-52': work('northwind/payments', 'SAN-52', 'Cuotas', ['assign', 'prototype'], ['northwind/payments', 'northwind/shoppingcart']),
@@ -89,6 +97,8 @@ const acts = vi.hoisted(() => ({
   commentOn: vi.fn(),
 }));
 vi.mock('@apps/api/dashboard/items/service/acts.js', () => acts);
+const spec = vi.hoisted(() => ({ askSpec: vi.fn(async () => ({})) }));
+vi.mock('@apps/api/dashboard/spec/ask.js', () => spec);
 // The repository's branches (#1040): one besides the main one.
 vi.mock('@apps/api/dashboard/items/actions/branches.js', async () => {
   const { ActionError } = await import('@apps/api/dashboard/items/actions/view.js');
@@ -176,14 +186,14 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     message = (await addMessage(db!, opened, { kind: 'person', author: 'persona', text: 'Que ronin empiece SAN-39', status: 'taken' })).n;
   });
 
-  async function asked(input: Record<string, unknown>, item = workspaceItem(workspace)): Promise<ChatAction> {
+  async function asked(input: Record<string, unknown>, item = workspaceItem(workspace), name = 'work.delegate', action = 'assign'): Promise<ChatAction> {
     const row = await askChatAction(db!, {
       conversationId: conversation,
       messageN: message,
       repo: SHOP,
       item,
-      name: 'work.delegate',
-      action: 'assign',
+      name,
+      action,
       input,
       askedBy: 'persona',
     });
@@ -303,7 +313,7 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     const offered = await workspaceOffered(db!, workspace, accessOf());
 
     // Assert
-    expect(offered.map((o) => o.action)).toEqual(['new-issue', 'attention', 'assign', 'request-decide']);
+    expect(offered.map((o) => o.action)).toEqual(['new-issue', 'attention', 'assign', 'spec', 'retry-spec', 'request-decide']);
   });
 
   it("finds an issue of the tracker by its key and keeps the item's card, naming it with a link to its page", async () => {
@@ -391,6 +401,75 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: why, card: null });
     expect(acts.itemActionFor).not.toHaveBeenCalled();
+  });
+
+  describe('the spec of an issue that exists', () => {
+    const forSpec = (input: Record<string, unknown>, item?: string) => asked(input, item, 'work.spec', 'spec');
+
+    it('asks for it as who wrote, with what was agreed, on a card that links to the issue', async () => {
+      // Act
+      const row = await forSpec({ item: 'san-39', text: 'Conserva las decisiones y cambia el título' });
+
+      // Assert
+      expect(row).toMatchObject({ status: 'done', item: 'tienda/SAN-39', repo: SHOP, decidedBy: 'persona' });
+      expect(row.card).toMatchObject({
+        text: { label: 'Por dónde empezar', value: 'Conserva las decisiones y cambia el título' },
+        item: { id: 'tienda/SAN-39', title: 'Checkout en un paso' },
+      });
+      expect(row.card?.notes[0]).toBe(`Se trabaja en ${SHOP}.`);
+      expect(spec.askSpec).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ login: 'persona' }), {
+        item: 'tienda/SAN-39',
+        text: 'Conserva las decisiones y cambia el título',
+        app: null,
+      });
+    });
+
+    it('asks for it in the repository named, and refuses it without one when there are several', async () => {
+      // Act
+      const named = await forSpec({ item: 'SAN-50', repo: API });
+      const without = await forSpec({ item: 'SAN-50' });
+
+      // Assert
+      expect(named).toMatchObject({ status: 'done', repo: API });
+      expect(without).toMatchObject({ status: 'refused', error: whichRepo('SAN-50', [API, SHOP]) });
+      expect(spec.askSpec).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.anything(), { item: 'tienda/SAN-50', repo: API, app: null });
+    });
+
+    it.each([
+      ['without an issue', {}, NO_ITEM],
+      ['an issue the person does not see', { item: 'SAN-99' }, NOT_SEEN],
+      ['an issue whose page does not offer it', { item: 'SAN-40' }, 'Esa acción no está disponible para este ítem ahora.'],
+      ['an issue of a repository without acciones', { item: 'SAN-41' }, NO_PERMISSION],
+    ])('refuses it %s', async (_, input, why) => {
+      // Act
+      const row = await forSpec(input);
+
+      // Assert
+      expect(row).toMatchObject({ status: 'refused', error: why, card: null });
+      expect(spec.askSpec).not.toHaveBeenCalled();
+    });
+
+    it("asks from an item's chat only for its page's issue", async () => {
+      // Act
+      const own = await forSpec({}, 'tienda/SAN-39');
+      const other = await forSpec({ item: 'SAN-42' }, 'tienda/SAN-39');
+
+      // Assert
+      expect(own.status).toBe('done');
+      expect(own.card?.item).toBeUndefined();
+      expect(other).toMatchObject({ status: 'refused', error: ONLY_THIS });
+    });
+
+    it('starts an approved one again, as Volver a intentar on its page', async () => {
+      // Act
+      const stalled = await asked({ item: 'SAN-42' }, undefined, 'spec.retry', 'retry-spec');
+      const without = await asked({ item: 'SAN-39' }, undefined, 'spec.retry', 'retry-spec');
+
+      // Assert
+      expect(stalled).toMatchObject({ status: 'done', card: { item: { id: 'tienda/SAN-42', title: 'Confirmar por correo' } } });
+      expect(without.status).toBe('refused');
+      expect(acts.itemActionFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tienda/SAN-42', { action: 'retry-spec' }, undefined);
+    });
   });
 
   it("delegates from an item's chat only its page's issue", async () => {

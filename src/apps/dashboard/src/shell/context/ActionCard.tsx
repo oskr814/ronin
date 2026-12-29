@@ -108,7 +108,7 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
 
   return (
     <Card title={card.title} className={ENDED.has(card.status) ? 'done' : undefined} data-card={card.id} data-status={card.status} actions={foot()}>
-      {/* The issue it's done on, when it isn't the conversation's: delegated from the workspace's chat. */}
+      {/* The issue it's done on, when it isn't the conversation's: named in the workspace's chat. */}
       {card.item && (
         <a
           className="cv-item"
