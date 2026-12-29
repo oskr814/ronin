@@ -118,6 +118,14 @@ describe('movingPr', () => {
     // Assert
     expect([planning, between]).toEqual([20, undefined]);
   });
+
+  it("keeps the last slice's merged PR until the work is finished", () => {
+    // Act
+    const pr = movingPr({ slices: [slice(30), slice(31)] }, new Set());
+
+    // Assert
+    expect(pr).toBe(31);
+  });
 });
 
 describe('resolveItem', () => {

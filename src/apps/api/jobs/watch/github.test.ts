@@ -15,6 +15,7 @@ function world(over: Partial<GithubWatchDeps> = {}) {
   const asked: string[] = [];
   const told: LiveEvent[] = [];
   const ticked: string[] = [];
+  const closed: string[] = [];
   const state = {
     viewing: new Set<string>(),
     headSha: 'a1',
@@ -49,10 +50,11 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     learn: vi.fn(async () => undefined),
     tell: (event) => void told.push(event),
     tick: async (repo) => void ticked.push(repo),
+    closed: async (repo, number) => void closed.push(`${repo}#${number}`),
     ...over,
   };
 
-  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, queries, clear: () => asked.splice(0) };
+  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, closed, queries, clear: () => asked.splice(0) };
 }
 
 describe('what changes on GitHub outside ronin (#1293)', () => {
@@ -116,6 +118,37 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     await watch.pass(T0 + 60 * 60_000);
 
     expect(asked).toEqual([REPO, 'northwind/shoppingcart']);
+  });
+
+  it('gives one that merged its own run, once, also when it was over before the first look', async () => {
+    // Arrange
+    const seenOpen = world();
+    await seenOpen.watch.pass(T0);
+    seenOpen.state.probe = { changed: true, decides: true, open: false };
+    const alreadyOver = world();
+    alreadyOver.state.probe = { open: false };
+
+    // Act
+    for (const { watch } of [seenOpen, alreadyOver]) {
+      await watch.pass(T0 + 60_000);
+      await watch.pass(T0 + 60 * 60_000);
+    }
+
+    // Assert
+    expect([seenOpen.closed, alreadyOver.closed]).toEqual([[`${REPO}#7`], [`${REPO}#7`]]);
+  });
+
+  it("gives no run to someone else's that merged", async () => {
+    // Arrange
+    const { watch, state, closed } = world({ changes: async () => [], shown: async () => [{ repo: REPO, number: 9, headSha: 'a1', checking: true }] });
+    state.viewing = new Set([REPO, `${REPO}#9`]);
+    state.probe = { changed: true, decides: true, open: false };
+
+    // Act
+    await watch.pass(T0);
+
+    // Assert
+    expect(closed).toEqual([]);
   });
 
   it("learns how long the repository's checks take when it sees them end", async () => {

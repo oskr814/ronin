@@ -9,11 +9,13 @@ import { probeChanges, probeCheckTimes, probeList, probeReleases, probeRuns } fr
 import { identityOf } from '@platform/integrations/registry/identities.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
+import { prResource } from '@platform/locks/locks.js';
 import { log } from '@platform/logger.js';
 import { workingIssues } from '@domains/model/ingest.js';
 import { staleProjects } from '@domains/model/projects/store.js';
 import { openChanges, shownChanges } from '@domains/model/watched.js';
 import { followedDeploys, hasUnrecorded } from '@domains/deploys/watched.js';
+import { PR_CLOSED } from '@apps/api/webhooks/events.js';
 import type { EventHandlerRequest } from '@apps/api/webhooks/handler.js';
 import { enqueue, enqueueEvent, lastQueuedOrStarted } from '../store.js';
 import { DeployWatch } from './deploys.js';
@@ -38,6 +40,15 @@ function queueTick(db: Db) {
 // App is the only one that sees its repositories.
 const clientOf = (repo: string) => new GithubClient({ token: identityOf(repo)?.token || defaultGithubToken(), baseUrl: config.githubApiUrl });
 
+// The run a pull_request.closed delivery would start: a tick finishes its
+// work too, but only one runs at a time, and it waits for its agents.
+async function queueClosed(db: Db, repo: string, number: number): Promise<void> {
+  const resources = [prResource(number)];
+  const payload: EventHandlerRequest = { repo, scope: { flows: PR_CLOSED, resources }, receivedAt: Date.now(), probed: true };
+  const { id, joined } = await enqueueEvent(db, { repo, payload, dedupeKey: `event:${JSON.stringify([repo, resources])}` });
+  if (!joined) log.info(`consultas periódicas: ${repo}#${number} se mergeó o se cerró, su corrida en cola (${id})`);
+}
+
 function githubWatch(db: Db): GithubWatch {
   return new GithubWatch({
     repos: async () => (await loadRepos()).map((entry) => entry.productRepo),
@@ -55,6 +66,7 @@ function githubWatch(db: Db): GithubWatch {
     learn: (repo, ms) => learnChecks(db, repo, ms),
     tell: (event: LiveEvent) => publishQuietly(db, event),
     tick: queueTick(db),
+    closed: (repo, number) => queueClosed(db, repo, number),
     ...(install().webhooks ? { delivered: (repo: string) => lastQueuedOrStarted(db, 'event', { repo, delivered: true }) } : {}),
   });
 }

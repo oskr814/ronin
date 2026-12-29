@@ -16,6 +16,7 @@ import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } fr
 //   review, its merge, its conflicts and its checks. Someone else's, while
 //   it's looked at, or every 30 minutes if someone was working with it
 //   (store.ts, workingNow). The ones of a repository go in one query (#1580).
+//   One that's over gets its own run, which doesn't wait for a tick's turn.
 //
 // What moved is told to the dashboard (`github`, with its numbers), which
 // reads it whole; and what the planner waits for queues a tick of that
@@ -56,6 +57,8 @@ export interface GithubWatchDeps {
   learn: (repo: string, ms: number) => Promise<void>;
   tell: (event: LiveEvent) => void;
   tick: (repo: string) => Promise<void>;
+  // One of the model's merged or closed: its run, as a delivery would start it.
+  closed: (repo: string, number: number) => Promise<void>;
   // With webhooks: when the repository's last delivery came, or null.
   delivered?: (repo: string) => Promise<Date | null>;
 }
@@ -231,7 +234,9 @@ export class GithubWatch {
     // Someone else's (`checking` says it): the list had its checks running, and they had ended before the first look.
     const others = checking !== undefined;
     const ended = checking === true && !known.at && seen.checks !== 'pending';
-    if (changed || ended) await this.moved(repo, [number], decides && !others, known.at);
+    // Over since before the first look too (a restart in between): nothing else would say it.
+    const over = !open && !others;
+    if (changed || ended || over) await this.moved(repo, [number], decides && !others, known.at, over);
     if (wasRunning && (seen.checks === 'success' || seen.checks === 'failure')) await this.learn(repo, seen.sha);
   }
 
@@ -255,12 +260,13 @@ export class GithubWatch {
   }
 
   // `since`: when it was last asked for, 0 if never.
-  private async moved(repo: string, numbers: number[], decides: boolean, since: number): Promise<void> {
+  private async moved(repo: string, numbers: number[], decides: boolean, since: number, over = false): Promise<void> {
     const delivered = this.deps.delivered ? await this.deps.delivered(repo) : null;
     if (delivered && delivered.getTime() >= since) return;
 
     await this.deps.stale?.(repo);
     this.deps.tell({ type: 'github', repo, numbers });
+    if (over) for (const number of numbers) await this.deps.closed(repo, number);
     if (decides) await this.deps.tick(repo);
   }
 }

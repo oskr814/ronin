@@ -5,6 +5,7 @@ import { resolveIntegration } from '@platform/integrations/registry/registry.js'
 import type { ExternalWork } from '@platform/integrations/contract/issues.js';
 import { applyTracked } from '@domains/model/ingest.js';
 import { branchIdOf } from '@domains/model/stack.js';
+import { PR_CLOSED } from '@apps/api/webhooks/events.js';
 import { ActionError } from '../actions.js';
 import { expireWorkDetails, itemDetail, refIssue } from '../detail.js';
 import { expireItem } from '../freshness.js';
@@ -46,7 +47,9 @@ export async function refreshItem({ entry, ref }: Pick<Ctx, 'entry' | 'ref'>, wa
   // The pull request's state is the planner's to settle: its run, now.
   const work = ref.kind === 'work' ? [issueResource(branchIdOf(ref.key))] : issue !== undefined ? [issueResource(issue)] : [];
   const resources = [...work, ...(pr !== undefined ? [prResource(pr)] : [])];
-  await (wake ?? (async () => {}))(repo, resources, ['issues']).catch((error) =>
+  // One that's over finishes its work, as when its merge is heard of.
+  const over = read.pr !== undefined && read.pr.state !== 'OPEN';
+  await (wake ?? (async () => {}))(repo, resources, over ? PR_CLOSED : ['issues']).catch((error) =>
     log.error(`tablero: no se pudo poner al día ${repo} en el modelo; lo hace el próximo tick`, error),
   );
 
