@@ -1,4 +1,5 @@
 import { unfollowIt, useFollows, type Follow } from '@apps/dashboard/src/lib/follows.js';
+import { isDiscarded } from '@apps/dashboard/src/lib/projects.js';
 import { useWords } from '../hooks.js';
 import { itemById, openProject, openRequest, repoShort, S, select } from '../state.js';
 import { ProjectRow } from './ProjectRow.js';
@@ -47,8 +48,10 @@ function FollowRow({ f }: { f: Follow }) {
 }
 
 // What the person follows, atop the tree; searching, the ones that match.
+// A project discarded in its tracker isn't shown (#1617), though it's still followed.
 export function Following({ q }: { q: string }) {
-  const follows = useFollows();
+  const gone = new Set((S.snap?.projects ?? []).filter(isDiscarded).map((p) => p.id));
+  const follows = useFollows().filter((f) => !gone.has(f.item));
   const shown = q ? follows.filter((f) => `${f.title} ${f.item}`.toLowerCase().includes(q)) : follows;
   if (!shown.length) return null;
   return (

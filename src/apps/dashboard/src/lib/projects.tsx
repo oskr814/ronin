@@ -30,13 +30,22 @@ export const projectOfItem = (snap: Snapshot | null | undefined, item: string): 
 // The change of an issue to show: the last one still open, or the last one.
 export const openChanges = (i: ProjectIssue) => i.changes.filter((c) => c.state === 'open' || c.state === 'draft');
 
-// The same icon for every tracker: a box, what groups.
-export function ProjectIcon({ label }: { label: string }) {
+// Discarded in its tracker (#1617): the sidebar doesn't show it.
+export const isDiscarded = (p: Pick<Project, 'closedReason'>) => p.closedReason === 'not_planned';
+
+const HOW = { completed: 'completado', not_planned: 'descartado' } as const;
+const INSIDE = { open: 'M2.3 4.8 8 8l5.7-3.2M8 8v6.6', completed: 'm5.2 8.2 2 2 3.6-4.1', not_planned: 'm5.5 10.5 5-5' } as const;
+
+// The same icon for every tracker: a box, what groups. Closed, the box keeps
+// its outline and says how inside (#1617): a check, or a slash if it was discarded.
+export function ProjectIcon({ label, closed = null }: { label: string; closed?: Project['closedReason'] }) {
+  const name = closed ? `${label} ${HOW[closed]}` : label;
+
   return (
-    <svg className="proj-ic" viewBox="0 0 16 16" role="img" aria-label={label}>
-      <title>{label}</title>
+    <svg className={`proj-ic${closed ? ` ${closed}` : ''}`} viewBox="0 0 16 16" role="img" aria-label={name}>
+      <title>{name}</title>
       <path d="M8 1.2 14 4.6v6.8L8 14.8 2 11.4V4.6z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M2.3 4.8 8 8l5.7-3.2M8 8v6.6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d={INSIDE[closed ?? 'open']} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap={closed ? 'round' : undefined} />
     </svg>
   );
 }

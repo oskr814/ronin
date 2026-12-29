@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Following } from '@apps/dashboard/src/shell/sidebar/Following.js';
+import { listedProjects } from '@apps/dashboard/src/shell/sidebar/listed.js';
 import { resetShell, showPage, testShell, testSnapshot } from '@apps/dashboard/src/test-shell.js';
 import { ProjectRow } from '@apps/dashboard/src/shell/sidebar/ProjectRow.js';
 import { S } from '@apps/dashboard/src/shell/state.js';
@@ -43,6 +45,7 @@ const PROJECT = {
   url: 'https://northwind.atlassian.net/browse/SAN-20',
   state: 'En curso',
   open: true,
+  closedReason: null as string | null,
   followed: false,
   finished: false,
   readAt: new Date().toISOString(),
@@ -222,5 +225,69 @@ describe('Project', () => {
     // Assert
     expect(screen.getByText('Cobrar con tarjeta.')).toBeTruthy();
     expect(screen.getByText('SAN-20 en JIRA')).toBeTruthy();
+  });
+
+  const page = (fields: object) => ({ ...PROJECT, body: '', ...fields });
+  const show = (fields: object, shell = testShell()) =>
+    showPage(<Project id="project:4" />, { shell, snap: snap(), data: [[['project', 'project:4'], page(fields)]] });
+
+  it.each([
+    ['not_planned', 'Descartado', 'idle', 'Épico descartado'],
+    ['completed', 'Listo', 'ok', 'Épico completado'],
+  ])('says it was closed as %s, with its icon, and no change count when none is open (#1617)', async (closedReason, state, tone, name) => {
+    // Act
+    show({ open: false, closedReason, state, issues: [issue(23, { inRonin: true })] });
+
+    // Assert
+    const icon = await screen.findByRole('img', { name });
+    expect(icon.closest('.chip')?.className).toBe(`chip ${tone}`);
+    expect(icon.closest('.chip')?.textContent).toContain(state);
+    expect(document.querySelector('.head .state')?.textContent).not.toContain('abierto');
+    expect([...document.querySelectorAll('.head .hbtns button')].map((b) => b.textContent)).toEqual(['Actualizar']);
+  });
+
+  it('reads it again with Actualizar, disabled meanwhile, and says it when its tracker does not answer (#1617)', async () => {
+    // Arrange
+    const shell = testShell();
+    let answer = (_: Response) => {};
+    const fetched = vi.fn(async (url: unknown) =>
+      String(url).includes('/refresh')
+        ? new Promise<Response>((done) => (answer = done))
+        : new Response('{"follows":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+    vi.stubGlobal('fetch', fetched);
+    show({}, shell);
+
+    // Act
+    fireEvent.click(await screen.findByRole('button', { name: 'Actualizar' }));
+    const busy = screen.getByRole<HTMLButtonElement>('button', { name: 'Actualizando…' }).disabled;
+    const refreshes = () => fetched.mock.calls.filter(([url]) => String(url).includes('/api/projects/4/refresh')).length;
+    await waitFor(() => expect(refreshes()).toBe(1));
+    answer(new Response('{"error":"No se pudo leer de JIRA. Se muestra lo último leído."}', { status: 502, headers: { 'Content-Type': 'application/json' } }));
+
+    // Assert
+    expect(busy).toBe(true);
+    await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('No se pudo leer de JIRA. Se muestra lo último leído.'));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Actualizar' }).disabled).toBe(false);
+    expect(refreshes()).toBe(1);
+  });
+
+  it('is out of the sidebar and of Siguiendo once discarded; a completed one stays, with its icon (#1617)', () => {
+    // Arrange
+    const discarded = { ...PROJECT, followed: true, open: false, closedReason: 'not_planned' };
+    const completed = { ...PROJECT, id: 'project:6', title: 'Envíos', followed: true, open: false, closedReason: 'completed' };
+    const follows = [discarded, completed].map((p) => ({ item: p.id, kind: 'project', repo: REPO, title: p.title, at: '2026-12-01T00:00:00Z' }));
+
+    // Act
+    showPage(<Following q="" />, {
+      snap: testSnapshot({ projects: [discarded, completed] } as unknown as Partial<Snapshot>),
+      data: [[['follows'], follows]],
+    });
+
+    // Assert
+    expect([...document.querySelectorAll('.item.proj .t')].map((t) => t.textContent)).toEqual(['Envíos']);
+    expect(document.querySelector('.grp .n')?.textContent).toBe('1');
+    expect(screen.getByRole('img', { name: 'Épico completado' })).toBeTruthy();
+    expect(listedProjects().map((p) => p.id)).toEqual(['project:6']);
   });
 });

@@ -165,6 +165,7 @@ describe.skipIf(!TEST_DATABASE_URL)('writing to the chat', () => {
         body: '',
         stateName: 'En curso',
         open: true,
+        closedReason: null,
         url: 'https://tracker.example.com/p-1',
         children: [],
       },

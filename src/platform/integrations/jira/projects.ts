@@ -45,6 +45,8 @@ export interface JiraProjectsOptions {
   project: string;
   // The adapter's own view of an issue: its state and whether it's done.
   toWork: (node: JiraIssueNode) => ExternalWork;
+  // What toWork needs read before: the connection's mapping of the states.
+  settled: () => Promise<unknown>;
 }
 
 export class JiraProjects implements ProjectsRead {
@@ -86,7 +88,7 @@ export class JiraProjects implements ProjectsRead {
   }
 
   async works(ref: ExternalRef): Promise<ExternalWork[]> {
-    const { key } = await this.node(ref.id);
+    const [{ key }] = await Promise.all([this.node(ref.id), this.opts.settled()]);
     const found: ExternalWork[] = [];
     let token: string | undefined;
     do {
@@ -128,7 +130,11 @@ export class JiraProjects implements ProjectsRead {
   }
 
   private async project(node: JiraIssueNode): Promise<ExternalProject> {
-    const page = await searchIssues(this.opts.client, `parent = ${quoted(node.key)} ORDER BY created ASC`, { max: CHILDREN });
+    const [page] = await Promise.all([
+      searchIssues(this.opts.client, `parent = ${quoted(node.key)} ORDER BY created ASC`, { max: CHILDREN }),
+      this.opts.settled(),
+    ]);
+    const { status, closedReason } = this.opts.toWork(node);
     const url = `${this.opts.site}/browse/${node.key}`;
 
     return {
@@ -138,7 +144,8 @@ export class JiraProjects implements ProjectsRead {
       title: node.fields.summary,
       body: adfToMarkdown(node.fields.description),
       stateName: node.fields.status.name,
-      open: node.fields.status.statusCategory.key !== 'done',
+      open: status === 'open',
+      closedReason,
       url,
       children: page.issues.map((n) => childOf(this.opts.toWork(n), { started: n.fields.status.statusCategory.key === 'indeterminate' })),
       ...(page.isLast ? {} : { partial: true as const }),

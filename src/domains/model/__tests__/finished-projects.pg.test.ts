@@ -112,6 +112,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a finished project', () => {
       body: '',
       stateName: 'In Progress',
       open: true,
+      closedReason: null,
       url: 'https://tracker.example.com/project/100',
       children: [child('21', 'open'), child('22', 'open')],
     };
@@ -294,5 +295,46 @@ describe.skipIf(!TEST_DATABASE_URL)('a finished project', () => {
     expect(reopened.completed).toEqual(['100']);
     expect(completed).toEqual(['100', '100']);
     expect(await stored()).toMatchObject({ completed: true });
+  });
+
+  it('leaves the sidebar when it is discarded, with open issues too, and comes back when it is taken up again (#1617)', async () => {
+    // Arrange
+    await tick();
+    const before = await listed();
+
+    // Act
+    project = { ...project, open: false, closedReason: 'not_planned', stateName: 'Canceled' };
+    await db.updateTable('tracker_projects').set({ stale: true }).execute();
+    await tick();
+    const discarded = { listed: await listed(), project: await stored() };
+    await db
+      .insertInto('follows')
+      .values({ login: 'ana', item: `project:${discarded.project.id}`, kind: 'project', repo: REPO, title: '' })
+      .execute();
+    const followed = (await listedProjects(db, [REPO], 'ana')).map((p) => p.closedReason);
+    project = { ...project, open: true, closedReason: null };
+    await tick();
+
+    // Assert
+    expect(before).toEqual(['Checkout en un paso']);
+    expect(discarded.listed).toEqual([]);
+    expect(discarded.project).toMatchObject({ open: false, closedReason: 'not_planned' });
+    expect(followed).toEqual(['not_planned']);
+    expect((await listedProjects(db, [REPO], 'ana')).map((p) => p.closedReason)).toEqual([null]);
+  });
+
+  it('is not completed over a person who discarded it, though ronin made it (#1617)', async () => {
+    // Arrange
+    project = { ...project, madeByRonin: true };
+    await tick();
+
+    // Act
+    project = { ...project, open: false, closedReason: 'not_planned' };
+    await db.updateTable('tracker_projects').set({ stale: true, opened_at: new Date().toISOString() }).execute();
+    await tick([child('21', 'done'), child('22', 'canceled')]);
+
+    // Assert
+    expect(completed).toEqual([]);
+    expect(await stored()).toMatchObject({ completed: false, closedReason: 'not_planned' });
   });
 });

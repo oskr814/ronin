@@ -37,7 +37,7 @@ function Work({ repo }: { repo: string }) {
           on={(S.page === 'proyecto' && S.proj === p.id) || projectItems(p).includes(S.sel ?? '')}
           go={() => openProject(p.id)}
         >
-          <ProjectMark label={capital(p.term.one)} working={projectWorking(p)} />
+          <ProjectMark label={capital(p.term.one)} working={projectWorking(p)} closed={p.closedReason} />
           <NewsDot news={projectNews(p)} />
         </RailButton>
       ))}

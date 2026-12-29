@@ -75,6 +75,7 @@ describe('TrackerResults', () => {
       title: 'Pagos en línea',
       state: 'En curso',
       open: true,
+      closedReason: null,
       total: 5,
       done: 2,
     };
@@ -106,5 +107,18 @@ describe('TrackerResults', () => {
     expect(waitingLine).toBe('Buscando…');
     expect(screen.getByText(/No se pudo buscar en JIRA/)).toBeTruthy();
     expect(retry).toHaveBeenCalled();
+  });
+
+  it('marks a discarded project, dimmed and with its icon (#1617)', () => {
+    // Arrange
+    const term = { one: 'épico', many: 'épicos', article: 'el' as const, prefix: '' };
+    const dropped = { id: 'project:8', kind: 'epic', term, key: 'KAN-41', title: 'Pago en cuotas', state: 'Descartado', open: false, total: 4, done: 0 };
+
+    // Act
+    render(<TrackerResults {...props} groups={[group({ projects: [{ ...dropped, closedReason: 'not_planned' }] })]} />);
+
+    // Assert
+    expect(document.querySelector('.item.trk.proj')?.className).toContain('closed');
+    expect(screen.getByRole('img', { name: 'Épico descartado' })).toBeTruthy();
   });
 });

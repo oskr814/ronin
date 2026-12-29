@@ -122,6 +122,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the sidebar's search in the tracker", () =>
         title: 'Checkout en un paso',
         state: '',
         open: true,
+        closedReason: null,
         total: 2,
         done: 1,
         missing: 2,

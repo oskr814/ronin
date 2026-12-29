@@ -1276,6 +1276,8 @@ export interface TrackerProjectsTable {
   made_by_ronin: ColumnType<boolean, boolean | undefined, boolean>;
   completed: ColumnType<boolean, boolean | undefined, boolean>;
   completed_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  // How its tracker closed it: 'completed' or 'not_planned' (0141, #1617).
+  closed_reason: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 // Issues delegated together (0129, #1146), and what each one waits for.

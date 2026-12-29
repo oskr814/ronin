@@ -1,5 +1,6 @@
 import type { Db } from '@platform/db/db.js';
 import type { WorkState } from '@platform/db/schema.js';
+import type { ClosedReason } from '@platform/integrations/contract/issues.js';
 import type { ProjectChange, ProjectKind } from '@platform/integrations/contract/projects.js';
 import { INTEGRATION_NAMES, PROJECT_TERMS, type Term } from '@platform/integrations/registry/vocabulary.js';
 import { workItemId } from '@domains/model/keys.js';
@@ -46,6 +47,8 @@ export interface ProjectView {
   url: string;
   state: string;
   open: boolean;
+  // Completed or discarded there (#1617); null while open.
+  closedReason: ClosedReason | null;
   followed: boolean;
   // Nothing pending (#1352): only in Siguiendo, not in its repo.
   finished: boolean;
@@ -100,6 +103,7 @@ export async function projectViews(db: Db, projects: Array<StoredProject & { fol
         url: p.url,
         state: p.stateName,
         open: p.open,
+        closedReason: p.closedReason,
         followed: Boolean(p.followed),
         finished: Boolean(p.finished),
         issues: inOrder(

@@ -31,6 +31,7 @@ export interface ProjectHit {
   title: string;
   state: string;
   open: boolean;
+  closedReason: 'completed' | 'not_planned' | null;
   total: number;
   done: number;
   // How many of its issues ronin doesn't have (#1292).
@@ -146,12 +147,12 @@ export function TrackerResults({
                 {projects.map((p) => (
                   <button
                     key={p.id}
-                    className="item trk proj"
+                    className={`item trk proj${p.closedReason === 'not_planned' ? ' closed' : ''}`}
                     data-id={p.id}
                     aria-current={S.page === 'proyecto' && S.proj === p.id}
                     onClick={() => openProject(p.id)}
                   >
-                    <ProjectIcon label={capital(p.term.one)} />
+                    <ProjectIcon label={capital(p.term.one)} closed={p.closedReason} />
                     <span className="t">{p.title}</span>
                     <span className="sub">
                       {capital(p.term.one)} · {p.key ? <span className="red">{shortKey(p.key)}</span> : null}

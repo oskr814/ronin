@@ -28,7 +28,7 @@ export const PROJECTS_Q = {
   milestoneBlockers: `query RoninMilestoneBlockers($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
     group: milestone(number: $number) { issues(first: ${CHILDREN}, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { ${BLOCKED} } } } } }`,
   parent: `query RoninParentIssue($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
-    issue(number: $number) { number title body url state subIssues(first: ${CHILDREN}) { totalCount nodes { ${CHILD} } } } } }`,
+    issue(number: $number) { number title body url state stateReason subIssues(first: ${CHILDREN}) { totalCount nodes { ${CHILD} } } } } }`,
   milestone: `query RoninMilestone($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) {
     milestone(number: $number) { number title description url state issues(first: ${CHILDREN}, orderBy: { field: CREATED_AT, direction: ASC }) { totalCount nodes { ${CHILD} } } } } }`,
   milestones: `query RoninMilestones($owner: String!, $name: String!, $query: String!, $first: Int!) { repository(owner: $owner, name: $name) {
@@ -56,6 +56,7 @@ interface ParentNode {
   body: string | null;
   url: string;
   state: 'OPEN' | 'CLOSED';
+  stateReason?: string | null;
   subIssues: { totalCount: number; nodes: ChildNode[] };
 }
 
@@ -206,6 +207,7 @@ export class GithubProjects implements ProjectsRead {
       body: issue.body ?? '',
       stateName: issue.state.toLowerCase(),
       open: issue.state === 'OPEN',
+      closedReason: issue.state === 'OPEN' ? null : wasDone(issue) ? 'completed' : 'not_planned',
       url: issue.url,
       children: issue.subIssues.nodes.map(childOf(this.opts.connectionId)),
       ...(issue.subIssues.totalCount > issue.subIssues.nodes.length ? { partial: true as const } : {}),
@@ -229,6 +231,7 @@ export class GithubProjects implements ProjectsRead {
       body: m.description ?? '',
       stateName: m.state.toLowerCase(),
       open: m.state === 'OPEN',
+      closedReason: m.state === 'OPEN' ? null : 'completed',
       url: m.url,
       children: m.issues.nodes.map(childOf(this.opts.connectionId)),
       ...((m.issues.totalCount ?? 0) > m.issues.nodes.length ? { partial: true as const } : {}),
@@ -263,6 +266,8 @@ const missing = (error: unknown): null => {
 };
 
 // Closed as completed counts; «not planned» and a duplicate don't.
+const wasDone = (n: { state: string; stateReason?: string | null }) => n.state === 'CLOSED' && n.stateReason !== 'NOT_PLANNED' && n.stateReason !== 'DUPLICATE';
+
 const childOf =
   (connectionId: string) =>
   (n: ChildNode): ProjectChild => {
@@ -275,7 +280,7 @@ const childOf =
       url: n.url,
       stateName: n.state.toLowerCase(),
       open: n.state === 'OPEN',
-      done: n.state === 'CLOSED' && n.stateReason !== 'NOT_PLANNED' && n.stateReason !== 'DUPLICATE',
+      done: wasDone(n),
       changes: (n.closedByPullRequestsReferences?.nodes ?? []).map((pr): ProjectChange => ({
         url: pr.url,
         number: pr.number,

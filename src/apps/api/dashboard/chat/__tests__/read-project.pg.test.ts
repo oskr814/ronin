@@ -100,6 +100,7 @@ describe.skipIf(!TEST_DATABASE_URL)('read.project', () => {
           body: 'El spec aprobado',
           stateName: 'En curso',
           open: true,
+          closedReason: null,
           url: 'https://tracker.example.com/p-1',
           children: [child('PROJ-11', 'Descuentos', false), child('PROJ-12', 'La tabla', true), child('PROJ-13', 'La pantalla', false)],
         },

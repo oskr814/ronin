@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import type { ExternalProject } from '@platform/integrations/contract/projects.js';
+import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import type { Access } from '@domains/access/types.js';
 
 let db: Db | null = null;
@@ -10,7 +11,13 @@ vi.mock('@platform/db/db.js', async (importOriginal) => ({
   getDb: () => db,
 }));
 // The tracker answers with the epic as it is now.
-const tracker = vi.hoisted(() => ({ epic: null as ExternalProject | null, reads: 0, wait: Promise.resolve() as Promise<void>, told: [] as object[] }));
+const tracker = vi.hoisted(() => ({
+  epic: null as ExternalProject | null,
+  reads: 0,
+  gone: false,
+  wait: Promise.resolve() as Promise<void>,
+  told: [] as object[],
+}));
 vi.mock('@platform/events/bus.js', () => ({ publishQuietly: (_db: unknown, event: object) => void tracker.told.push(event) }));
 vi.mock('@platform/integrations/registry/registry.js', () => ({
   connectionRegistry: () => ({
@@ -19,6 +26,7 @@ vi.mock('@platform/integrations/registry/registry.js', () => ({
         get: async () => {
           tracker.reads += 1;
           await tracker.wait;
+          if (tracker.gone) throw new IntegrationError('not_found', 'no está');
           return tracker.epic;
         },
       },
@@ -65,6 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
         .executeTakeFirstOrThrow()
     ).id;
     tracker.reads = 0;
+    tracker.gone = false;
     tracker.told = [];
     tracker.wait = Promise.resolve();
     tracker.epic = {
@@ -75,6 +84,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
       body: 'Todo en una pantalla',
       stateName: 'En curso',
       open: true,
+      closedReason: null,
       url: 'https://tracker.example.com/SAN-20',
       children: [
         {
@@ -268,5 +278,58 @@ describe.skipIf(!TEST_DATABASE_URL)('the project routes', () => {
 
     // Assert
     expect(res.status).toBe(404);
+  });
+
+  const refresh = (id: string, access = SEES) =>
+    projectsRoutes().request(`/${id}/refresh`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, {
+      session: { login: 'ana', token: 't' },
+      access,
+    } as never);
+
+  it('Actualizar answers once it was read, with how it was closed, and tells the open pages (#1617)', async () => {
+    // Arrange
+    const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
+    tracker.epic = { ...tracker.epic!, open: false, closedReason: 'not_planned', stateName: 'Descartado' };
+
+    // Act
+    const res = await refresh(saved.id);
+
+    // Assert
+    expect(res.status).toBe(200);
+    expect(tracker.reads).toBe(1);
+    expect(tracker.told).toEqual([{ type: 'tracker', repo: REPO, items: [] }]);
+    const { project } = await (await call(`/${saved.id}`)).json();
+    expect(project).toMatchObject({ state: 'Descartado', open: false, closedReason: 'not_planned' });
+  });
+
+  it('Actualizar says it when the tracker does not answer, and keeps what was read (#1617)', async () => {
+    // Arrange
+    const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
+    tracker.wait = Promise.reject(new Error('sin red'));
+    tracker.wait.catch(() => {});
+
+    // Act
+    const res = await refresh(saved.id);
+
+    // Assert
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: 'No se pudo leer de JIRA. Se muestra lo último leído.' });
+    expect((await (await call(`/${saved.id}`)).json()).project.title).toBe('Checkout en un paso');
+  });
+
+  it('Actualizar says when it is gone from its tracker, and is not for who does not see its repo (#1617)', async () => {
+    // Arrange
+    const saved = await saveProject(db!, { workspaceId: workspace, repo: REPO }, tracker.epic!);
+    tracker.gone = true;
+
+    // Act
+    const hidden = await refresh(saved.id, { admin: false, repos: [] });
+    const readsThen = tracker.reads;
+    const res = await refresh(saved.id);
+
+    // Assert
+    expect([hidden.status, readsThen]).toEqual([404, 0]);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'Ya no está en JIRA.' });
   });
 });

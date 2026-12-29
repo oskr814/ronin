@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import type { Db } from '@platform/db/db.js';
+import type { ClosedReason } from '@platform/integrations/contract/issues.js';
 import type { ExternalProject, ProjectChild, ProjectKind } from '@platform/integrations/contract/projects.js';
 import { linkChildren } from './links.js';
 
@@ -20,6 +21,8 @@ export interface StoredProject {
   url: string;
   stateName: string;
   open: boolean;
+  // How it was closed; null while open, and in what was read before it was kept (#1617).
+  closedReason: ClosedReason | null;
   repo: string;
   children: ProjectChild[];
   readAt: Date;
@@ -46,6 +49,7 @@ type Row = {
   url: string;
   state_name: string;
   open: boolean;
+  closed_reason: string | null;
   repo: string;
   children: unknown[];
   read_at: Date;
@@ -66,6 +70,7 @@ const stored = (r: Row): StoredProject => ({
   url: r.url,
   stateName: r.state_name,
   open: r.open,
+  closedReason: r.closed_reason as ClosedReason | null,
   repo: r.repo,
   children: r.children as ProjectChild[],
   readAt: new Date(r.read_at),
@@ -85,6 +90,7 @@ export async function saveProject(db: Db, where: { workspaceId: string; repo: st
     url: project.url,
     state_name: project.stateName,
     open: project.open,
+    closed_reason: project.closedReason,
     children: JSON.stringify(project.children),
     partial: project.partial ?? false,
     made_by_ronin: project.madeByRonin ?? false,
@@ -148,6 +154,8 @@ const followedBy = (login: string) => sql<boolean>`exists (
 // Open in its tracker, or completed by ronin: with something pending again,
 // it goes on in ronin's model though its tracker says it's completed.
 const goingOn = sql<boolean>`(tracker_projects.open or tracker_projects.completed_at is not null)`;
+// Discarded in its tracker (#1617): out of the sidebar, whatever it has open.
+const discarded = sql<boolean>`(tracker_projects.closed_reason is not distinct from 'not_planned')`;
 // Something of it isn't finished (#1352): an open issue (or issues that
 // weren't read), an open pull request, or a run going. A run left without
 // its end, because its process died, doesn't hold it for more than a day.
@@ -169,7 +177,8 @@ const followedByAnyone = sql<boolean>`exists (select 1 from follows f where f.it
 
 // What the sidebar shows to `login` in `repos`: what they follow, and the
 // ones going on with an issue delegated to ronin. One finished (#1352) is
-// only among what they follow. The oldest known first.
+// only among what they follow. One discarded isn't shown (#1617): followed,
+// it's given for the page to know it. The oldest known first.
 export async function listedProjects(db: Db, repos: string[], login: string): Promise<Array<StoredProject & { followed: boolean; finished: boolean }>> {
   if (!repos.length) return [];
   const rows = await db
@@ -177,7 +186,7 @@ export async function listedProjects(db: Db, repos: string[], login: string): Pr
     .selectAll()
     .select([followedBy(login).as('followed'), sql<boolean>`not (${goingOn} and (${pending} or ${empty}))`.as('finished')])
     .where('repo', 'in', repos)
-    .where((eb) => eb.or([followedBy(login), eb.and([goingOn, hasRoninWork, pending])]))
+    .where((eb) => eb.or([followedBy(login), eb.and([goingOn, sql<boolean>`not ${discarded}`, hasRoninWork, pending])]))
     .orderBy('id')
     .execute();
 
@@ -204,7 +213,7 @@ export async function finishedIssues(db: Db, repos: string[]): Promise<Array<{ k
 
 // The ones ronin made whose state in the model isn't what their issues say
 // now: finished and not completed yet, or completed and with something
-// pending again.
+// pending again. One a person discarded isn't completed over it.
 export async function projectsToSettle(db: Db, repo: string): Promise<Array<StoredProject & { pending: boolean }>> {
   const rows = await db
     .selectFrom('tracker_projects')
@@ -213,6 +222,7 @@ export async function projectsToSettle(db: Db, repo: string): Promise<Array<Stor
     .where('repo', '=', repo)
     .where('made_by_ronin', '=', true)
     .where(sql<boolean>`completed = ${pending}`)
+    .where(sql<boolean>`not ${discarded}`)
     .orderBy('id')
     .execute();
 

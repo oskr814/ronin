@@ -197,6 +197,7 @@ describe.skipIf(!TEST_DATABASE_URL)("a Linear team's issues in the dashboard", (
           url: '',
           stateName: 'Started',
           open: true,
+          closedReason: null,
           children,
         },
       );

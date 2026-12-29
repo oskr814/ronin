@@ -1,6 +1,6 @@
 import type { ProjectRef } from './code.js';
 import type { ExternalRef } from './common.js';
-import type { ExternalWork } from './issues.js';
+import type { ClosedReason, ExternalWork } from './issues.js';
 
 // What groups issues in a tracker (#954): JIRA's epic, Linear's project,
 // GitHub's milestone or a parent issue with sub-issues. ronin has one type
@@ -58,6 +58,9 @@ export interface ExternalProject {
   body: string;
   stateName: string;
   open: boolean;
+  // Only when closed, as a work's: completed, or discarded (#1617). A tracker
+  // that only says it's closed (GitHub's milestones) gives it as completed.
+  closedReason: ClosedReason | null;
   url: string;
   children: ProjectChild[];
   // It has more children than those: they may be open.
