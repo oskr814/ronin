@@ -22,7 +22,6 @@ const CHILDREN = 100;
 
 interface EpicNode extends JiraIssueNode {
   fields: JiraIssueNode['fields'] & {
-    issuetype?: { id: string; hierarchyLevel?: number };
     parent?: { id: string; key: string; fields?: { issuetype?: { hierarchyLevel?: number } } };
   };
 }

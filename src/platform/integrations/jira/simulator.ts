@@ -58,6 +58,8 @@ const TYPES = [
   { id: '2', name: 'Historia', subtask: false, hierarchyLevel: 0 },
   { id: '3', name: 'Tarea', subtask: false, hierarchyLevel: 0 },
   { id: '4', name: 'Subtarea', subtask: true, hierarchyLevel: -1 },
+  // One of the site's own, above its epics.
+  { id: '5', name: 'Iniciativa', subtask: false, hierarchyLevel: 2 },
 ];
 
 export class JiraSimulator {
@@ -108,7 +110,7 @@ export class JiraSimulator {
   }
 
   // A person creates an issue in JIRA.
-  createIssue(project: string, input: { summary: string; description?: string; by?: string }): SimIssue {
+  createIssue(project: string, input: { summary: string; description?: string; by?: string; type?: string }): SimIssue {
     const n = [...this.issues.values()].filter((i) => i.project === project).length + 1;
     const at = this.tick();
     const issue: SimIssue = {
@@ -122,6 +124,7 @@ export class JiraSimulator {
       reporter: input.by ?? this.viewer,
       labels: [],
       property: null,
+      ...(input.type ? { type: input.type } : {}),
       created: at,
       updated: at,
     };

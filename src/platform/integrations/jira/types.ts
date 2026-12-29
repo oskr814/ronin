@@ -30,6 +30,9 @@ export interface JiraIssueNode {
     created?: string;
     updated: string;
     project: { key: string };
+    // Asked for where its level matters: 0 is an issue's (a subtask's, below
+    // it), 1 an epic's, and more, what a site puts above its epics.
+    issuetype?: { id: string; hierarchyLevel?: number };
   };
   // Asked with properties=ronin: the key ronin created it with.
   properties?: { ronin?: { key?: string } };

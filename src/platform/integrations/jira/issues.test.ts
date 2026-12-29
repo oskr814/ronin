@@ -117,6 +117,27 @@ describe('JiraIssues', () => {
     expect(sim.issues.get(asStory.ref.id)?.type).toBe('2');
   });
 
+  it("doesn't list as assigned what groups issues: an epic, or a type above it", async () => {
+    // Arrange
+    const { sim, issues } = await setup();
+    const add = (summary: string, type?: string) => {
+      const { id } = sim.createIssue(PROJECT, { summary, ...(type ? { type } : {}) });
+      sim.edit(id, { assignee: sim.viewer });
+    };
+    add('El total');
+    add('Que sume el IVA', '4');
+    add('Checkout', '1');
+    add('Ventas en línea', '5');
+
+    // Act
+    const all = await issues.assigned();
+    const one = await issues.assigned({ first: 1 });
+
+    // Assert
+    expect(all.map((w) => w.title)).toEqual(['Que sume el IVA', 'El total']);
+    expect(one.map((w) => w.title)).toEqual(['Que sume el IVA']);
+  });
+
   it("creates as the connection's default type, and refuses one the project doesn't have", async () => {
     const { sim, issues } = await setup({ defaultType: '2' });
 
