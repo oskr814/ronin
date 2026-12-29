@@ -6,6 +6,7 @@ import { config } from '@platform/config/config.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import type { Access, WorkspaceScope } from '@domains/access/types.js';
+import { saveProject } from '@domains/model/projects/store.js';
 import type { ChatView } from '../types.js';
 
 // What the dashboard writes to the chat, on a real database and real files:
@@ -143,6 +144,39 @@ describe.skipIf(!TEST_DATABASE_URL)('writing to the chat', () => {
     expect(launched[0]).toMatchObject({ repo: OTHER, branch: null });
     expect(await more.json()).toEqual({ conversation: started.conversation, n: 2 });
     expect(await errorOf(theirs)).toEqual([404, 'no existe esa conversación']);
+  });
+
+  it("starts one from a project's page on the project's repo, and on the first with one they don't see or that isn't there (#954)", async () => {
+    // Arrange
+    const workspace = (await db!.selectFrom('workspaces').select('id').executeTakeFirstOrThrow()).id;
+    const connection = await db!
+      .insertInto('connections')
+      .values({ integration: 'linear', name: 'Linear', roles: ['issues'], actor_profile: 'personal', config: '{}' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const { id } = await saveProject(
+      db!,
+      { workspaceId: workspace, repo: OTHER },
+      {
+        ref: { connectionId: connection.id, kind: 'project', id: 'p-1' },
+        kind: 'project',
+        key: null,
+        title: 'Descuentos',
+        body: '',
+        stateName: 'En curso',
+        open: true,
+        url: 'https://tracker.example.com/p-1',
+        children: [],
+      },
+    );
+
+    // Act
+    await send({ text: '¿Qué falta?', pageUrl: `/proyectos/${id}` });
+    await send({ text: '¿Qué falta?', pageUrl: `/proyectos/${id}` }, [], 'luis-qa', member(true, REPO));
+    await send({ text: '¿Qué falta?', pageUrl: '/proyectos/999999' });
+
+    // Assert
+    expect(launched.map((l) => l.repo)).toEqual([OTHER, REPO, REPO]);
   });
 
   it('refuses what can not go, and leaves nothing written', async () => {

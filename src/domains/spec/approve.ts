@@ -103,6 +103,25 @@ export async function approvedSpecOf(db: Db, repo: string, issue: string): Promi
   return row ? getSession(db, row.id) : null;
 }
 
+// The approved specs of the specs git asked for on these items of the
+// dashboard, the last one of each: a project's (#1141).
+export async function approvedSpecsOf(db: Db, items: string[]): Promise<SpecSession[]> {
+  if (!items.length) return [];
+  const rows = await db
+    .selectFrom('spec_sessions')
+    .select('id')
+    .distinctOn('item')
+    .where('item', 'in', items)
+    .where('spec_repo', 'is not', null)
+    .where('approved_at', 'is not', null)
+    .orderBy('item')
+    .orderBy('approved_at', 'desc')
+    .execute();
+  const sessions = await Promise.all(rows.map((r) => getSession(db, r.id)));
+
+  return sessions.filter((s): s is SpecSession => s !== null);
+}
+
 // What the agents read of an approved spec: its Markdown files, as `main` keeps them.
 export async function approvedFiles(session: SpecSession): Promise<ApprovedFile[]> {
   return (await filesOf(session, 'main')).filter((f) => READ.test(f.path));

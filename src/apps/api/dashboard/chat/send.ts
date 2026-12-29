@@ -22,6 +22,7 @@ import {
   startConversation,
   withdrawMessage,
 } from '@domains/chat/store.js';
+import { projectById } from '@domains/model/projects/store.js';
 import { skillPlace, skillsFor, type SkillPlace } from '@domains/chat/skills.js';
 import type { ChatRef, Conversation } from '@domains/chat/types.js';
 import type { Form } from '../form.js';
@@ -217,8 +218,10 @@ async function targetOf(who: Viewer, db: Db, slug: string | null, sent: Sent): P
 
   const workspace = slug ? await workspaceBySlug(db, slug) : null;
   const repos = (await visibleRepos(who.access)).map((e) => e.productRepo);
-  // The one of the page it starts in; from a page of none, the first.
-  const repo = repos.find((r) => sent.pageUrl?.includes(`/${r}/`)) ?? repos[0];
+  // The one of the page it starts in, a project's too (#954); from a page of none, the first.
+  const project = /^\/proyectos\/(\d+)(?:[/?]|$)/.exec(sent.pageUrl ?? '')?.[1];
+  const ofProject = project ? (await projectById(db, project))?.repo : undefined;
+  const repo = repos.find((r) => r === ofProject || sent.pageUrl?.includes(`/${r}/`)) ?? repos[0];
   if (!workspace || !repo) throw new DomainError('No hay un repositorio sobre el que conversar.', { status: 409 });
 
   return {
