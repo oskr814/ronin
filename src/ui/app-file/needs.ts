@@ -6,6 +6,10 @@ export interface Needing {
   needs?: string[];
 }
 
+// Whether the file says what its apps need, even that one needs none (`[]`):
+// only then can one come up without the rest.
+export const saysNeeds = (apps: Array<{ needs?: string[] }>): boolean => apps.some((app) => app.needs !== undefined);
+
 // The chosen ones with all they need, in the order of the file.
 export function withNeeds(apps: Needing[], chosen: string[]): string[] {
   const all = new Set<string>();

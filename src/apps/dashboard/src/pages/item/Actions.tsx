@@ -35,7 +35,7 @@ import { RepoPick } from './components/Actions/RepoPick.js';
 import { DelegatePick, type PickedBase, type PickedRun } from './components/Actions/DelegatePick.js';
 import { DelegateCheck, useDelegateCheck } from './components/Actions/DelegateCheck.js';
 import { AppSelect } from './components/Actions/AppSelect.js';
-import { AppsPick } from './components/Actions/AppsPick.js';
+import { AppsField } from './components/Actions/AppsField.js';
 import { PreviewVarsField, useVarsDraft } from './components/Actions/PreviewVarsField.js';
 export { ActionsMenu, menuKey } from './components/Actions/ActionsMenu.js';
 export type { Asked } from './components/Actions/model.js';
@@ -328,7 +328,7 @@ export function ActionDialog({
           <p className="help">{action.help}</p>
           {assigning && <DelegateCheck check={check} tracker={tracker} />}
           {action.apps && <AppSelect action={action} value={app} onPick={setApp} />}
-          {action.choices && <AppsPick apps={action.choices} chosen={chosen} onChange={setChosen} />}
+          {action.choices && <AppsField apps={action.choices} chosen={chosen} onChange={setChosen} />}
           {action.repos && <RepoPick repos={action.repos} value={repo} onPick={setRepo} />}
           {action.linked && (
             <LinkedPick

@@ -48,14 +48,14 @@ Son los mismos comandos que alguien corre en su máquina, siempre desde la raíz
 | `apps[].url` | Dónde responde, en `http://localhost`. Sin puerto, es el 80. ronin espera a que esa URL conteste, así que puede ser una de comprobación, como `/health`. |
 | `apps[].alias` | Opcional. El nombre con que se ve. Sin él, se ve el comando. |
 | `apps[].path` | Opcional. La carpeta de sus archivos, como `apps/tienda`. Dice qué cambios son suyos, no desde dónde corre su comando. Sin ella, cualquier cambio la toca. |
-| `apps[].needs` | Opcional. Los nombres de las aplicaciones que necesita, como su API. El nombre es el `alias` o, sin él, el comando. |
+| `apps[].needs` | Opcional. Los nombres de las aplicaciones que necesita, como su API. El nombre es el `alias` o, sin él, el comando. Una lista vacía (`[]`) dice que no necesita ninguna. |
 | `agent` | Opcional. [El entorno del agente](#preparar-el-entorno-del-agente). |
 
 El manifiesto no lleva usuarios ni contraseñas: vienen de los seeds. Quien no sepa cómo entrar lo pregunta en el chat de la ficha.
 
 ## Qué aplicaciones arrancan
 
-Sin `needs` en ninguna, una preview levanta todas. Con `needs`, levanta solo las que el pull request necesita:
+Sin `needs` en ninguna, una preview levanta todas. Con `needs` en alguna, aunque sea vacío, levanta solo las que el pull request necesita:
 
 1. Las que tienen un archivo cambiado en su `path`.
 2. Las que usan un paquete compartido del repositorio que cambió, como `packages/ui`: sale de las dependencias de su `package.json`.

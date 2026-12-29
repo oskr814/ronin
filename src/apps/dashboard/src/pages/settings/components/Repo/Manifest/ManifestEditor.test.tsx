@@ -128,6 +128,18 @@ describe('ManifestEditor', () => {
     ]);
   });
 
+  it('keeps that one needs none, once its last one is taken out', async () => {
+    const apps = [FILE.apps[0]!, { ...FILE.apps[1]!, needs: ['npm run api'] }];
+    showPage(<ManifestEditor r={repo({ stored: { ...STORED, text: JSON.stringify({ ...FILE, apps }) } })} />);
+    fireEvent.click(button('Más de Tienda'));
+
+    fireEvent.click(within(document.querySelector<HTMLElement>('.multi')!).getByRole('button', { name: 'Quitar npm run api' }));
+    fireEvent.click(button('Guardar'));
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(sent().apps).toEqual([FILE.apps[0], { ...FILE.apps[1], needs: [] }]);
+  });
+
   it('says where the JSON is broken, and does not save it nor go back to the form', () => {
     showPage(<ManifestEditor r={repo({ stored: STORED })} />);
 

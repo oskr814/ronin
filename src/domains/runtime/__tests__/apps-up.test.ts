@@ -7,7 +7,7 @@ import type { AppFile } from '@ui/app-file/types.js';
 import { appsFor, foldersUsed, manifestWith, upAppsOf, type UpApp } from '../apps-up.js';
 import { definitionsOf } from '../box/definition.js';
 
-const app = (name: string, given: Partial<UpApp> = {}): UpApp => ({ name, path: `apps/${name}`, needs: [], page: true, uses: [], ...given });
+const app = (name: string, given: Partial<UpApp> = {}): UpApp => ({ name, path: `apps/${name}`, page: true, uses: [], ...given });
 const APPS = [
   app('tienda', { needs: ['api'], uses: ['packages/ui'] }),
   app('panel', { needs: ['api-panel'], uses: ['packages/ui'] }),
@@ -51,8 +51,14 @@ describe('appsFor', () => {
     expect(Object.keys(marked([app('web', { path: '', needs: ['api'] }), APPS[3]!], ['docs/a.md']))).toEqual(['web']);
   });
 
+  it('brings only the one that changes when they say they need none', () => {
+    const apart = [app('tienda', { needs: [] }), app('panel')];
+
+    expect(Object.keys(marked(apart, ['apps/panel/a.ts']))).toEqual(['panel']);
+  });
+
   it('brings them all, with no reason, until the manifest says what they need', () => {
-    const loose = APPS.map((a) => ({ ...a, needs: [] }));
+    const loose = APPS.map(({ needs: _, ...a }) => a);
 
     const choices = appsFor(loose, ['apps/tienda/a.ts']);
 
@@ -100,8 +106,8 @@ describe('upAppsOf', () => {
 
     expect(apps).toEqual([
       { name: 'tienda', path: 'apps/tienda', needs: ['api'], page: true, uses: ['packages/ui'] },
-      { name: 'panel', path: 'apps/panel', needs: [], page: true, uses: [] },
-      { name: 'api', path: 'apps/api', needs: [], page: false, uses: [] },
+      { name: 'panel', path: 'apps/panel', page: true, uses: [] },
+      { name: 'api', path: 'apps/api', page: false, uses: [] },
     ]);
     expect((await upAppsOf(FILE, dir, 'no-existe'))[0]!.uses).toEqual([]);
   });
@@ -118,6 +124,13 @@ describe('manifestWith', () => {
     expect(names(one)).toEqual(['tienda', 'api']);
     expect(ports(one)).toEqual([3000, 4000]);
     expect(ports(two)).toEqual([3000, 3001, 4000]);
+  });
+
+  it('leaves out the ones not chosen when they say they need none', () => {
+    const raw = JSON.stringify({ apps: FILE.apps.slice(0, 2).map((a) => ({ ...a, needs: [] })) });
+
+    expect(names(manifestWith(raw, ['panel']))).toEqual(['panel']);
+    expect(ports(manifestWith(raw, ['tienda', 'panel']))).toEqual([3000, 3001]);
   });
 
   it('is the same text without a choice, or with all of them and no needs', () => {

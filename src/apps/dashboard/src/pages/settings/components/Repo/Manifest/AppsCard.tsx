@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { saysNeeds } from '@ui/app-file/needs.js';
 import { appNameOf, cdOf } from '@ui/app-file/problems.js';
 import type { AppEntry } from '@ui/app-file/types.js';
 import { Row } from '@apps/dashboard/src/pages/settings/parts.js';
@@ -39,7 +40,7 @@ function AppRow({
   const needs = app.needs ?? [];
   const need = (other: string, on: boolean) => {
     const next = on ? [...needs, other] : needs.filter((n) => n !== other);
-    edit({ needs: next.length ? next : undefined });
+    edit({ needs: next });
   };
   const name = appNameOf(app) || 'la aplicación';
 
@@ -141,7 +142,7 @@ export function AppsCard({ file, bad, readOnly, set, settings }: FormProps & { s
   const put = (apps: AppEntry[]) => set({ ...file, apps });
   const none = bad.apps;
   // Until one says what it needs, there's no telling which can go without the rest.
-  const selects = file.apps.some((app) => app.needs?.length);
+  const selects = saysNeeds(file.apps);
   // Another name goes along to the ones that need it; and `cd` says the folder, until somebody writes it.
   const change = (i: number, patch: Partial<AppEntry>) => {
     const before = file.apps[i]!;
@@ -164,7 +165,7 @@ export function AppsCard({ file, bad, readOnly, set, settings }: FormProps & { s
 
           const needs = other.needs.filter((n) => n !== gone);
 
-          return { ...other, needs: needs.length ? needs : undefined };
+          return { ...other, needs };
         }),
     );
   };

@@ -23,7 +23,7 @@ function choicesOf(apps: UpApp[], preview: PreviewView | undefined, files: strin
 
   return apps.map(({ name, needs }) => ({
     name,
-    ...(needs.length ? { needs } : {}),
+    ...(needs?.length ? { needs } : {}),
     ...(!preview.chosen || preview.chosen.includes(name) ? { on: true as const, why } : {}),
   }));
 }

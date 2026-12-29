@@ -1,5 +1,5 @@
 import { matchesGlob } from 'node:path';
-import { withNeeds } from '@ui/app-file/needs.js';
+import { saysNeeds, withNeeds } from '@ui/app-file/needs.js';
 import { stagesOf } from '@ui/app-file/commands.js';
 import { appNameOf, folderOf, isPage, portOf, problemsOf } from '@ui/app-file/problems.js';
 import { STANDARD_FILES } from '@ui/app-file/compose.js';
@@ -74,7 +74,7 @@ function namer(taken: string[]): (name: string) => string {
 export function definitionsOf(file: AppFile): Record<string, AppDefinition> {
   const [problem] = Object.values(problemsOf(file, null));
   if (problem) throw new Error(problem);
-  if (!file.apps.some((app) => app.needs?.length)) return together(file);
+  if (!saysNeeds(file.apps)) return together(file);
 
   const named = file.apps.map((app) => ({ name: appNameOf(app), needs: app.needs }));
 

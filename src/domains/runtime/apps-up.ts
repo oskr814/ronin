@@ -2,7 +2,7 @@ import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
 import { host } from '@platform/host/host.js';
 import { appNameOf, folderOf, isPage, problemsOf } from '@ui/app-file/problems.js';
-import { withNeeds } from '@ui/app-file/needs.js';
+import { saysNeeds, withNeeds } from '@ui/app-file/needs.js';
 import { readAppFile } from '@ui/app-file/read.js';
 import type { AppFile } from '@ui/app-file/types.js';
 import { repoManifest } from './manifest.js';
@@ -15,7 +15,8 @@ export interface UpApp {
   name: string;
   // Where its files are; empty, the whole repo.
   path: string;
-  needs: string[];
+  // Without it, it doesn't say; empty, none.
+  needs?: string[];
   // Its URL is a page, not a check (`/health`).
   page: boolean;
   // The folders of the repo's packages it depends on.
@@ -86,12 +87,12 @@ export function foldersUsed(dir: string, packages: Package[]): string[] {
 
 // The apps of a manifest, with the packages each uses as they are at `ref`.
 export async function upAppsOf(file: AppFile, repo: string, ref: string): Promise<UpApp[]> {
-  const packages = file.apps.some((app) => app.needs?.length) ? await packagesAt(repo, ref) : [];
+  const packages = saysNeeds(file.apps) ? await packagesAt(repo, ref) : [];
 
   return file.apps.map((app) => {
     const path = folderOf(app);
 
-    return { name: appNameOf(app), path, needs: app.needs ?? [], page: isPage(app), uses: path ? foldersUsed(path, packages) : [] };
+    return { name: appNameOf(app), path, ...(app.needs ? { needs: app.needs } : {}), page: isPage(app), uses: path ? foldersUsed(path, packages) : [] };
   });
 }
 
@@ -117,7 +118,7 @@ function whyTouched(app: UpApp, changed: string[]): string | undefined {
 // opens by itself brings the pages that use it; a change that is none's
 // (docs, CI), the first page.
 export function appsFor(apps: UpApp[], changed: string[]): AppChoice[] {
-  if (!apps.some((app) => app.needs.length)) return apps.map(({ name }) => ({ name, on: true }));
+  if (!saysNeeds(apps)) return apps.map(({ name }) => ({ name, on: true }));
 
   const why = new Map<string, string>();
   for (const app of apps) {
@@ -140,7 +141,7 @@ export function appsFor(apps: UpApp[], changed: string[]): AppChoice[] {
 
   return apps.map(({ name, needs }) => ({
     name,
-    ...(needs.length ? { needs } : {}),
+    ...(needs?.length ? { needs } : {}),
     ...(why.has(name) ? { on: true as const, why: why.get(name)! } : {}),
   }));
 }
@@ -153,7 +154,7 @@ export function manifestWith(raw: string, chosen: string[] | undefined): string 
 
   const named = file.apps.map((app) => ({ name: appNameOf(app), needs: app.needs }));
   const up = withNeeds(named, chosen);
-  if (up.length === file.apps.length && !file.apps.some((app) => app.needs?.length)) return raw;
+  if (up.length === file.apps.length && !saysNeeds(file.apps)) return raw;
 
   const apps = file.apps.filter((app) => up.includes(appNameOf(app))).map(({ needs: _, ...app }) => app);
 
