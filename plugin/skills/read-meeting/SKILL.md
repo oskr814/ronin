@@ -33,7 +33,7 @@ En español, simple y preciso, para el equipo de desarrollo, primero en imperson
 Exactamente un objeto JSON en el archivo que dice la corrida. Un issue tiene esta forma (`<R-n>` es el número de la reunión, que te da la corrida):
 
 ```
-{"titulo": "<en español, qué está mal o qué hace falta, como mucho 90 caracteres>",
+{"titulo": "<en español, qué está mal o qué hace falta, como mucho 80 caracteres>",
  "descripcion": "<el cuerpo del issue en markdown en español: ## Qué, ## Por qué, y lo que encontraste en el código que importa (áreas, archivos) cuando ayuda; termina con una línea que diga que viene de la reunión <R-n>>",
  "por_que": "<una oración para quien revisa: por qué es trabajo nuevo y no algo que ya existe>",
  "citas": [<números de las líneas de las notas que lo justifican>],

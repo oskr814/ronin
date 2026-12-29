@@ -68,6 +68,32 @@ describe('LinearIssues: a spec approved in ronin (#1141)', () => {
     expect([work, ...parts].map((i) => i.projectId)).toEqual([project!.id, project!.id, project!.id]);
   });
 
+  it('shortens a title longer than a Linear project takes', async () => {
+    // Arrange
+    const { sim, team, issues, ref } = setup();
+    const work = sim.createIssue(team, { title: 'Descuentos' });
+
+    // Act
+    await issues.placeSpec(ref(work.id), { ...spec, title: 'a'.repeat(83) }, 'spec:s1');
+
+    // Assert
+    const [project] = [...sim.projects.values()];
+    expect(project!.name).toBe(`${'a'.repeat(79)}…`);
+    expect(work.projectId).toBe(project!.id);
+  });
+
+  it('says what Linear refused, not only that it did', async () => {
+    // Arrange
+    const { sim, team } = setup();
+    const client = new LinearClient(sim.transport, sim.upload);
+
+    // Act
+    const made = client.request('RoninProjectCreate', '', { input: { name: 'a'.repeat(83), description: '', content: '', teamIds: [team] } });
+
+    // Assert
+    await expect(made).rejects.toThrow('Linear: Argument Validation Error (name must be shorter than or equal to 80 characters.)');
+  });
+
   it("leaves an issue already in a project of the team's where it is, and makes none", async () => {
     // Arrange
     const { sim, team, issues, ref } = setup();

@@ -41,7 +41,7 @@ Lo que cambia algo fuera de este checkout lo haces solo con las acciones de roni
 
 7. **Sube** la rama con `ronin-act git.push`. Rechaza una rama que no salga de su base o que deje cambios sin commitear. En una parte de un trabajo, el commit queda en ronin, que lo publica después de la corrida: no lo busques en el repositorio.
 
-8. **Pide el PR** con `ronin-act pr.create --title '<título>' --body-file <archivo>`, con la descripción que piden las reglas de la corrida. La base, si es borrador y a quién se asigna los decide ronin, y en una parte de un trabajo también cuándo se abre: al publicar la rama.
+8. **Pide el PR** con `ronin-act pr.create --title '<título>' --body-file <archivo>`, con un título de como mucho 80 caracteres y con la descripción que piden las reglas de la corrida. La base, si es borrador y a quién se asigna los decide ronin, y en una parte de un trabajo también cuándo se abre: al publicar la rama.
 
 9. **Reporta** con `result.report`, al final: un resumen de una línea y, si la corrida pide estado, `status: "done"`. Si pediste el PR pero falta algo que solo una persona puede hacer (por ejemplo, un cambio en `.github/workflows/` que GitHub no te deja subir), usa `status: "needs-info"` con `waitingFor: "task"`, y en `summary` qué hay que hacer y dónde: ronin se lo muestra a una persona, que lo marca como hecho.
 

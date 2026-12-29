@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from '../mention.js';
 import { EDIT_CHAT_ACTION_OF, EDIT_CHAT_ACTIONS } from './chat/edit.js';
 import { UNDO_CHAT_ACTION_OF, UNDO_CHAT_ACTIONS } from './chat/changes.js';
@@ -258,7 +259,7 @@ export const CHAT_ACTIONS = {
                   .string()
                   .trim()
                   .min(1)
-                  .max(256)
+                  .max(TITLE_MAX, TITLE_TOO_LONG)
                   .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre' })
                   .describe('El título del issue'),
                 body: text.describe('La descripción, en Markdown: sale a nombre de la persona'),

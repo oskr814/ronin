@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { LinearReply, LinearTransport, LinearUpload } from './client.js';
 import type { LinearStateType } from './queries.js';
 import { cycleOp } from './simulator-cycles.js';
-import { documentOp, linksOf, projectWorks, type SimDocument, type SimProject } from './simulator-documents.js';
+import { documentOp, linksOf, LONG_NAME, newProject, projectWorks, type SimDocument, type SimProject, type SimProjectInput } from './simulator-documents.js';
 
 // A Linear in memory, for the issues contract battery and the adapter's own
 // tests (#501, §10): one organization with its teams, states, labels,
@@ -406,18 +406,11 @@ export class LinearSimulator {
       case 'RoninProjectStatuses':
         return reply(200, { data: { projectStatuses: { nodes: this.projectStatuses } } });
       case 'RoninProjectCreate': {
-        const input = vars.input as { name: string; description: string; content: string; teamIds: string[]; statusId?: string; leadId?: string };
+        const input = vars.input as SimProjectInput;
         const teamId = input.teamIds[0]!;
         if (!this.teams.has(teamId)) return notFound('Team');
-        const project: SimProject = {
-          id: randomUUID(),
-          teamId,
-          name: input.name,
-          description: input.description,
-          content: input.content,
-          statusId: input.statusId ?? null,
-          leadId: input.leadId ?? null,
-        };
+        if (input.name.length > 80) return reply(200, LONG_NAME);
+        const project = newProject(teamId, input);
         this.projects.set(project.id, project);
         this.tick();
         return reply(200, {

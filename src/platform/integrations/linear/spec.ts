@@ -1,3 +1,4 @@
+import { shortTitle } from '@platform/titles.js';
 import type { ExternalRef, IdempotencyKey } from '../contract/common.js';
 import { IntegrationError } from '../contract/errors.js';
 import type { NewProject, PlacedSpec } from '../contract/issues.js';
@@ -34,7 +35,7 @@ export async function createLinearProject(deps: LinearProjectDeps, project: NewP
     Q.project,
     {
       input: {
-        name: project.name,
+        name: shortTitle(project.name),
         description: summary.length > PROJECT_SUMMARY_MAX ? `${summary.slice(0, PROJECT_SUMMARY_MAX - 1)}…` : summary,
         content: withMarker(project.content, markerOf(key)),
         teamIds: [deps.teamId],

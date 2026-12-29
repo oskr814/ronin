@@ -53,7 +53,8 @@ export const fetchUpload: LinearUpload = async (url, headers, data) => {
 
 interface GraphqlError {
   message?: string;
-  extensions?: { code?: string; type?: string };
+  // `userPresentableMessage`: what was wrong, when `message` is only «Argument Validation Error».
+  extensions?: { code?: string; type?: string; userPresentableMessage?: string };
 }
 
 export const PLAN_LIMIT = 'Linear llegó al límite de issues de su plan: archiva los issues cerrados o cambia de plan.';
@@ -103,7 +104,10 @@ export class LinearClient {
     // request to retry on every pass.
     if (/usage limit exceeded/i.test(message)) throw new IntegrationError('quota_exhausted', PLAN_LIMIT);
     if (reply.status >= 500) throw new IntegrationError('transient', `Linear respondió ${reply.status}: ${message}`);
-    if (first || !body.data) throw new IntegrationError('invalid', `Linear: ${message}`);
+    if (first || !body.data) {
+      const detail = first?.extensions?.userPresentableMessage;
+      throw new IntegrationError('invalid', `Linear: ${message}${detail && detail !== message ? ` (${detail})` : ''}`);
+    }
 
     return body.data;
   }

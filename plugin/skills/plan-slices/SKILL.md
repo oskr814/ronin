@@ -13,7 +13,7 @@ Lo que cambia algo fuera de este checkout lo haces solo con las acciones de roni
 
 1. **Lee todos los archivos del spec** como contexto: juntos describen el trabajo, no solo el primero. Lee también el código que tocan: los patrones que ya hay, el modelo de datos, la API, los tests.
 
-2. **Parte el trabajo en slices** chicas e independientes de revisar, en el orden en que se implementan: cada una se apila sobre la anterior y es un PR propio. Cada slice deja el repo funcionando y con sus tests; ninguna mezcla cosas que no hacen falta juntas. Un título por slice, corto y concreto, que diga qué queda hecho.
+2. **Parte el trabajo en slices** chicas e independientes de revisar, en el orden en que se implementan: cada una se apila sobre la anterior y es un PR propio. Cada slice deja el repo funcionando y con sus tests; ninguna mezcla cosas que no hacen falta juntas. Un título por slice, corto y concreto, de como mucho 80 caracteres, que diga qué queda hecho.
 
    Si el spec es una carpeta con `spec.md` y `design.md`, las slices son los pull requests de `design.md`, uno por cada uno y en su orden; parte uno en dos solo si el código lo pide. Un spec de un solo archivo se parte como siempre.
 
