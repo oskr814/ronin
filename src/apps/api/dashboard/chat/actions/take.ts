@@ -13,6 +13,7 @@ import { checkChatAction, failureOf, GONE, NO_PERMISSION, personOf, type Checked
 import { isAnalyze, runAnalyze } from './analyze.js';
 import { isAskReview, runAskReview } from './ask-review.js';
 import { isMark, runMark } from './mark.js';
+import { isPublish, publishCard, runPublish } from './publish-findings.js';
 import { isUndo, runUndo } from './undo.js';
 import { isPartChange, partChangeCard, runPartChange } from './part-change.js';
 import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js';
@@ -156,6 +157,14 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     return 'why' in marked
       ? moveChatAction(db, row.id, ['asking'], 'refused', { error: marked.why })
       : moveChatAction(db, row.id, ['asking'], 'done', { decidedBy: row.askedBy, result: marked.result });
+  }
+
+  // The findings kept here, on the pull request's lines.
+  if (isPublish(row)) {
+    const ready = await publishCard(db, row, person);
+    if ('why' in ready) return moveChatAction(db, row.id, ['asking'], 'refused', { error: ready.why });
+
+    return atOnce(db, row, (running) => runPublish(db, running, person), { card: ready.card });
   }
 
   // The last change not sent yet, undone (#1146).

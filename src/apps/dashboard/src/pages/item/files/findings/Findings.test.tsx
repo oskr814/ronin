@@ -163,6 +163,21 @@ describe('the findings in Archivos (#1149)', () => {
     expect(old.querySelector('.fxp-fix')).toBeNull();
   });
 
+  it('says on its file and its card which ones are on GitHub, with the review they went in', async () => {
+    // Arrange
+    const url = 'https://example.test/pr/7#review-1';
+    findings = [{ ...BUG, publishedAt: '2026-12-29T10:00:00Z', publishedBy: 'ana-dev', publishedUrl: url }, RISK];
+    show();
+
+    // Act
+    fireEvent.focusIn(await mark('f1'));
+    const card = await screen.findByRole('dialog', { name: 'Hallazgo, error' });
+
+    // Assert
+    expect(screen.getByRole('link', { name: '1 publicado' }).getAttribute('href')).toBe(url);
+    expect(card.querySelector('.fxp-note')?.textContent).toBe('Publicado por ana-dev. Ver');
+  });
+
   it('is a sheet on a phone, with where it is on top and a ✕ that closes it', async () => {
     // Arrange
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('760px'), addEventListener() {}, removeEventListener() {} }));

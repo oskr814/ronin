@@ -25,6 +25,7 @@ const WRITERS = [
   'src/domains/portal/tracker.ts',
   'src/domains/previews/preview/replies.ts',
   'src/domains/review/companion/actions.ts',
+  'src/domains/review/findings/publish.ts',
   'src/domains/spec/issue-prototype.ts',
   'src/domains/spec/migrate.ts',
   'src/domains/spec/milestones.ts',

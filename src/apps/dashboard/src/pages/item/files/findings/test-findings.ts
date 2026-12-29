@@ -28,5 +28,8 @@ export const finding = (over: Partial<Finding> = {}): Finding => ({
   createdAt: '2026-12-19T10:00:00Z',
   updatedAt: '2026-12-19T10:00:00Z',
   talked: false,
+  publishedAt: null,
+  publishedBy: null,
+  publishedUrl: null,
   ...over,
 });

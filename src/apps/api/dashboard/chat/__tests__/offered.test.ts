@@ -142,7 +142,7 @@ describe('what the page offers in the chat', () => {
     expect([has(acting), has(reading), has(without)]).toEqual([true, false, false]);
   });
 
-  it('offers analyzing an open PR, with no button of the page, only to who has acciones (#1149)', async () => {
+  it('offers analyzing an open PR and publishing its findings, with no button of the page, only to who has acciones (#1149)', async () => {
     // Arrange
     const names = async (viewer: Parameters<typeof offeredFor>[0]) => await offeredFor(viewer, conversation([`${REPO}#12`]));
     page.detail = { pr: { state: 'OPEN' } };
@@ -155,9 +155,11 @@ describe('what the page offers in the chat', () => {
     page.detail = {};
 
     // Assert
-    expect(open).toContainEqual({ action: 'analyze', item: `${REPO}#51` });
-    expect(reader?.map((o) => o.action)).not.toContain('analyze');
-    expect(merged?.map((o) => o.action)).not.toContain('analyze');
+    for (const action of ['analyze', 'publish-findings']) {
+      expect(open).toContainEqual({ action, item: `${REPO}#51` });
+      expect(reader?.map((o) => o.action)).not.toContain(action);
+      expect(merged?.map((o) => o.action)).not.toContain(action);
+    }
   });
 
   it('offers nothing in a conversation of the workspace', async () => {

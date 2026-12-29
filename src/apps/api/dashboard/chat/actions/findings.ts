@@ -43,6 +43,8 @@ export async function readFindings(person: Person, id: string): Promise<{ result
         ...(f.fixCode ? { fixCode: f.fixCode } : {}),
         // Its line changed since and it wasn't found again: where it was, not where it is.
         ...(f.status === 'stale' ? { stale: true } : {}),
+        // Already a comment on the pull request (findings.publish).
+        ...(f.publishedAt ? { published: true } : {}),
       })),
       closed,
     },

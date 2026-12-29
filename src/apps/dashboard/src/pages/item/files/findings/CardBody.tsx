@@ -41,6 +41,19 @@ export function CardBody({ finding, place }: { finding: Finding; place: boolean 
         <p>{inline(finding.text)}</p>
       </section>
       <CardState finding={finding} />
+      {finding.publishedAt && (
+        <div className="fxp-note">
+          {finding.publishedBy ? `Publicado por ${finding.publishedBy}.` : 'Publicado.'}
+          {finding.publishedUrl && (
+            <>
+              {' '}
+              <a href={finding.publishedUrl} target="_blank" rel="noreferrer">
+                Ver
+              </a>
+            </>
+          )}
+        </div>
+      )}
       {(finding.fix || finding.fixCode) && (
         <section className="fxp-fix">
           <h3>Sugerencia</h3>
