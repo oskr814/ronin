@@ -114,8 +114,10 @@ export interface RepoReviews {
   // Of those, the ones whose review nobody was asked for, and the drafts.
   unasked: number;
   drafts: number;
-  // Who has the most waiting for them.
+  // Who has the most waiting for them: of its team, if it has one.
   busiest?: { name: string; count: number };
+  // It has a team, and only its people's load counts.
+  team?: true;
   // Who takes part in the reviews of its open pull requests.
   people: string[];
 }
@@ -124,7 +126,7 @@ export interface Reviews {
   asked: AskedReview[];
   own: OwnReview[];
   repos: RepoReviews[];
-  // Who has too many waiting for them, in all the repos, and the one that has waited the longest.
+  // Who has too many waiting for them, in all the repos (in one with a team, only its people), and the one that has waited the longest.
   overloaded?: { name: string; count: number; oldest: string };
   // How many wait for each one, in all the repos.
   loads: Record<string, number>;
@@ -206,7 +208,7 @@ function busiestOf(loads: Load[]): { name: string; count: number; oldest: string
   return most && { name: most[0], count: most[1].length, oldest: [...most[1]].sort(longestFirst)[0]!.id };
 }
 
-function repoOf(repo: string, open: Reviewed[], loads: Load[], now: number): RepoReviews {
+function repoOf(repo: string, open: Reviewed[], loads: Load[], now: number, team: boolean): RepoReviews {
   const ready = open.filter((pr) => !pr.isDraft);
   const ages = open.map((pr) => now - Date.parse(earliest(pr.review.asked.map((a) => askedAt(pr, a))) ?? pr.review.createdAt));
   const old = ages.filter((age) => age > 3 * DAY).length;
@@ -226,6 +228,7 @@ function repoOf(repo: string, open: Reviewed[], loads: Load[], now: number): Rep
     unasked: ready.filter((pr) => ownOf(repo, pr).state === 'unasked').length,
     drafts: open.length - ready.length,
     ...(busiest ? { busiest: { name: busiest.name, count: busiest.count } } : {}),
+    ...(team ? { team: true as const } : {}),
     people: [...new Set(people)].sort((a, b) => a.localeCompare(b)),
   };
 }
@@ -235,11 +238,13 @@ export const askingTeams = (reads: Read[]): string[] =>
   reads.filter(({ prs }) => prs.some((pr) => !pr.isDraft && pr.review?.asked.some((a) => a.name === null))).map((r) => r.repo);
 
 // `waiting`: the ones that wait for them, a team's too (team-asks.ts).
-export function reviewsOf(login: string, reads: Read[], now = Date.now(), waiting = new Set<string>()): Reviews {
+// `teams`: who reviews each repo that has a team (review-team.ts).
+export function reviewsOf(login: string, reads: Read[], now = Date.now(), waiting = new Set<string>(), teams = new Map<string, string[]>()): Reviews {
   const asked: AskedReview[] = [];
   const own: OwnReview[] = [];
   const repos: RepoReviews[] = [];
   const all: Load[] = [];
+  const watched: Load[] = [];
 
   for (const { repo, prs } of reads) {
     const open = prs.filter((pr): pr is Reviewed => pr.review !== undefined);
@@ -247,13 +252,16 @@ export function reviewsOf(login: string, reads: Read[], now = Date.now(), waitin
     const loads = ready.flatMap((pr) =>
       pr.review.asked.flatMap((a) => (a.name === null ? [] : [{ id: `${repo}#${pr.number}`, name: a.name, since: askedAt(pr, a) }])),
     );
+    const team = teams.get(repo);
+    const counted = team ? loads.filter((load) => team.some((name) => sameLogin(name, load.name))) : loads;
 
     asked.push(...ready.flatMap((pr) => askedOf(login, repo, pr, waiting)));
     own.push(...ready.filter((pr) => sameLogin(pr.author, login)).map((pr) => ownOf(repo, pr)));
-    repos.push(repoOf(repo, open, loads, now));
+    repos.push(repoOf(repo, open, counted, now, team !== undefined));
     all.push(...loads);
+    watched.push(...counted);
   }
-  const most = busiestOf(all);
+  const most = busiestOf(watched);
 
   const loads: Record<string, number> = {};
   for (const { name } of all) loads[name] = (loads[name] ?? 0) + 1;
