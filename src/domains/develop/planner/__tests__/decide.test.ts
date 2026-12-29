@@ -43,6 +43,7 @@ describe('decide, with no change open', () => {
     ["runs a spec's plan that's due", { plan: 'due' }, { kind: 'plan' }],
     ['waits for the quota to run it', { plan: 'due', quota: false }, { kind: 'wait', reason: 'quota' }],
     ['blocks a work with no tasks and nothing to plan from', {}, { kind: 'block', reason: 'empty_checklist' }],
+    ['waits for the pull request a person linked, without quota too (#1601)', { plan: 'linked', quota: false }, { kind: 'wait', reason: 'linked' }],
     ['waits for the plan instead of starting a task from before it', { plan: 'running', tasks: [task(1)] }, { kind: 'wait', reason: 'plan' }],
     ['blocks when the plan ended without slices, whatever task was there', { plan: 'ended', tasks: [task(1)] }, { kind: 'block', reason: 'empty_checklist' }],
     [

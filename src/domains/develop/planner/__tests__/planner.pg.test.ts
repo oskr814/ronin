@@ -370,6 +370,44 @@ describe.skipIf(!TEST_DATABASE_URL)('the planner', () => {
     expect(specAsked).toBe(1);
   });
 
+  describe('a work without slices and a pull request a person linked (#1601)', () => {
+    const link = async (state: 'open' | 'merged' | 'closed') => {
+      const branch = 'fix/total-con-iva';
+      code.world.push({ repo: REPO }, branch);
+      const ref = await code.openChange({ project: { repo: REPO }, branch, base: 'main', title: 'El total con IVA', body: '' });
+      const { id } = await db
+        .insertInto('changes')
+        .values({ project_id: project, work_id: work, branch, state, linked_by: 'ana' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db.insertInto('external_refs').values({ entity_type: 'change', entity_id: id, connection_id: conn, kind: 'change', external_id: ref.id }).execute();
+    };
+
+    it.each<['open' | 'merged' | 'closed', Action]>([
+      ['open', { kind: 'wait', reason: 'linked' }],
+      ['merged', { kind: 'wait', reason: 'linked' }],
+      ['closed', { kind: 'block', reason: 'empty_checklist' }],
+    ])('with it %s', async (state, expected) => {
+      await link(state);
+
+      const planned = await planWork(deps(), 12);
+
+      expect(planned?.actions).toEqual([expected]);
+    });
+
+    it.each<[string, RunState | null, Action]>([
+      ['still blocks when its plan ended without slices', 'ok', { kind: 'block', reason: 'empty_checklist' }],
+      ['still runs the plan of its spec', null, { kind: 'plan' }],
+    ])('%s', async (_, state, expected) => {
+      await link('open');
+      const planRun = async () => (state ? { state, startedAt: '2026-12-17T10:00:00.000Z' } : null);
+
+      const planned = await planWork(deps({ hasSpec: async () => true, planRun }), 12);
+
+      expect(planned?.actions).toEqual([expected]);
+    });
+  });
+
   // A fix tried before the spec left its task, and the plan was cut: the
   // planner took that task for the whole work, and it ended done with it.
   describe('a work whose spec merged after a fix that stopped to ask', () => {

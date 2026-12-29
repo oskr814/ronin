@@ -31,6 +31,7 @@ Un pedido que contradice el spec no bloquea: si trae una razón concreta lo apli
 - Un repositorio sin CI (sin workflows de GitHub Actions): sus pull requests no esperan checks que no van a llegar. Sin checks, cuentan como en verde.
 - Comentarios de review accionables: los resuelve y sigue.
 - Un pull request aprobado y en verde esperando que alguien lo mergee.
+- Un issue sin partes ni spec con un pull request que alguien le vinculó: ronin no trabaja en él.
 - La cuota de Claude agotada: no arranca nada, no gasta intentos y se reanuda solo cuando vuelve. El tablero dice hasta cuándo, y los checks de ronin quedan pendientes, nunca en rojo.
 - La API de GitHub sin llamadas: espera a que se reinicie.
 

@@ -135,6 +135,23 @@ describe.skipIf(!TEST_DATABASE_URL)('the ingest of what changed outside', () => 
     expect(await workingIssues(db, REPO)).toEqual(new Set());
   });
 
+  it("the block's label doesn't block an issue nobody delegated, and delegating it takes the label off (#1601)", async () => {
+    // Arrange
+    const { id, ref } = await addWork('new', null);
+    tracker.world.setBlocked(ref, true);
+
+    // Act
+    const summary = await ingest();
+    const before = { blocks: await openBlocks(id), reflected: await pendingReflections(id) };
+    await db.updateTable('works').set({ state: 'ready' }).where('id', '=', id).execute();
+    await reflectWork(db, { id, connectionId: conn, externalId: ref.id });
+
+    // Assert
+    expect(summary.applied).toBe(0);
+    expect(before).toEqual({ blocks: [], reflected: [] });
+    expect(await pendingReflections(id)).toEqual([{ state: 'ready', blocked: false }]);
+  });
+
   it("with a tracker that doesn't show a block (GitHub Issues, #970), a block stays as the model has it", async () => {
     tracker = new FakeIssues({ connectionId: conn, capabilities: { tasks: 'checklist', customStates: false }, blocks: false });
     const { id, ref } = await addWork('in_progress', { state: 'in_progress', blocked: true });

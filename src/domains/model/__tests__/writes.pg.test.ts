@@ -740,6 +740,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the model's writes", () => {
   it('opens the block of ronin:blocked as the import does, and a person resolves it', async () => {
     const ana = (await db.insertInto('users').values({ name: 'Ana' }).returning('id').executeTakeFirstOrThrow()).id;
     await db.insertInto('identity_accounts').values({ user_id: ana, integration: 'github', external_id: '7', login: 'Ana' }).execute();
+    await db.updateTable('works').set({ state: 'ready' }).where('id', '=', work).execute();
     blocks.value = { '12': { reason: 'El checklist está vacío', url: `https://github.com/${REPO}/issues/12`, at: '2026-11-13T12:00:00.000Z' } };
 
     await model.blocked(12);
@@ -751,6 +752,23 @@ describe.skipIf(!TEST_DATABASE_URL)("the model's writes", () => {
     expect(resolved.resolved_by_user_id).toBe(ana);
     expect((await workRow()).state).toBe('in_progress');
     expect(await kinds()).toEqual(['tick:block.opened', 'dashboard:block.resolved', 'dashboard:work.state']);
+  });
+
+  it('only closes the block of a work nobody delegated, and leaves its issue where the team has it (#1601)', async () => {
+    // Arrange
+    await model.blocked(12);
+
+    // Act
+    await new ModelWrites({ db, repo: REPO, source: 'dashboard' }).unblock(12, null);
+
+    // Assert
+    expect((await workRow()).state).toBe('new');
+    expect(await db.selectFrom('blocks').select('id').where('resolved_at', 'is', null).execute()).toEqual([]);
+    const reflected = await db.selectFrom('outbox').select('payload').where('operation', '=', 'issues.reflectState').orderBy('id').execute();
+    expect(reflected.map((r) => (r.payload as { reflection: unknown }).reflection)).toEqual([
+      { state: 'new', blocked: true, keepStatus: true },
+      { state: 'new', blocked: false, keepStatus: true },
+    ]);
   });
 
   describe('what a person does from the dashboard (B5c)', () => {

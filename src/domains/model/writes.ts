@@ -299,7 +299,7 @@ export class ModelWrites {
     });
   }
 
-  // A person put it back in the pipeline, with what they answered (#1189): it's back in progress.
+  // A person resolved its block, with what they answered (#1189): it's back in progress, unless nobody delegated it (new, #1601).
   async unblock(target: WorkTarget, by: string | null, answer?: string): Promise<void> {
     await this.on(target, 'destrabe', async (trx, work) => {
       if (await closedBy(trx, work, 'destrabe')) return;
@@ -307,7 +307,7 @@ export class ModelWrites {
       await resolveBlock(trx, { ...this.ctx, onBehalfOf: user }, { type: 'work', id: work.id }, BLOCK_LABELED, { by: user, payload: { answer } });
 
       const { state } = await trx.selectFrom('works').select('state').where('id', '=', work.id).executeTakeFirstOrThrow();
-      if (!WORKING.includes(state)) await moveWork(trx, this.ctx, work.id, 'in_progress', { payload: { by } });
+      if (state !== 'new' && !WORKING.includes(state)) await moveWork(trx, this.ctx, work.id, 'in_progress', { payload: { by } });
       await settleProgress(trx, this.ctx, work.id);
     });
   }

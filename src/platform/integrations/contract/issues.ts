@@ -126,6 +126,8 @@ export interface WorkComment {
 export interface WorkReflection {
   state: WorkState;
   blocked: boolean;
+  // Its status stays wherever the team has it: only the block is shown.
+  keepStatus?: boolean;
 }
 
 // The states a work is closed in on the tracker: the only ones reflecting
