@@ -307,12 +307,12 @@ export class FakeIssues implements IssuesIntegration {
     return this.log.page(items, cursor, this.pageSize);
   }
 
-  async reflectState(ref: ExternalRef, { state, blocked }: WorkReflection): Promise<void> {
+  async reflectState(ref: ExternalRef, { state, blocked, keepStatus }: WorkReflection): Promise<void> {
     this.failures.check('reflectState');
 
     const work = this.find(ref);
     // A closed one stays closed: an open state doesn't reopen it.
-    const stays = this.view(work).status === 'closed' && !isClosingState(state);
+    const stays = keepStatus || (this.view(work).status === 'closed' && !isClosingState(state));
 
     this.move(work, stays ? work.stateName : this.stateMap[state], blocked);
   }

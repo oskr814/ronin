@@ -194,7 +194,7 @@ export class LinearIssues implements IssuesIntegration {
     const node = await this.node(ref);
     const team = await this.teamOf();
     // A closed one (completed, canceled) stays closed: an open state doesn't reopen it.
-    const stays = CLOSED.has(node.state.type) && !isClosingState(reflection.state);
+    const stays = reflection.keepStatus || (CLOSED.has(node.state.type) && !isClosingState(reflection.state));
     const target = stays ? null : ((await this.targetFor(reflection.state, node.state, team.states)) ?? null);
     const labels = node.labels.nodes.map((l) => l.id);
     const blocked = node.labels.nodes.find((l) => l.name === this.blockedLabel);

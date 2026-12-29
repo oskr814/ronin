@@ -109,7 +109,7 @@ async function planProgress(deps: SnapshotDeps, target: WorkTarget, workId: stri
   const last = await deps.planRun({ id: workId, issueNumber: typeof target === 'number' ? target : null });
   const run = last && askedAt !== null && Date.parse(last.startedAt) < Date.parse(askedAt) ? null : last;
   if (run?.state === 'running') return 'running';
-  if (!(await deps.hasSpec(target))) return 'ended';
+  if (!(await deps.hasSpec(target))) return !run && askedAt === null && (await hasLinkedChange(deps, workId)) ? 'linked' : 'ended';
   if (!run || run.state === 'usage_limit' || run.state === 'cancelled') return 'due';
 
   const retried = await deps.db
@@ -123,6 +123,22 @@ async function planProgress(deps: SnapshotDeps, target: WorkTarget, workId: stri
     .executeTakeFirst();
 
   return retried ? 'due' : 'ended';
+}
+
+// Whether a person linked it a pull request that's open or merged (#1601):
+// ronin doesn't work on it, and its issue goes on in the tracker
+// (linked-changes.ts). One closed without merging leaves nothing to wait for.
+async function hasLinkedChange(deps: SnapshotDeps, workId: string): Promise<boolean> {
+  const linked = await deps.db
+    .selectFrom('changes')
+    .select('id')
+    .where('work_id', '=', workId)
+    .where('linked_by', 'is not', null)
+    .where('state', 'in', ['open', 'merged'])
+    .limit(1)
+    .executeTakeFirst();
+
+  return linked !== undefined;
 }
 
 // The work's open changes, one read per connection and not one per change

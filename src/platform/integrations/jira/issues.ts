@@ -190,7 +190,7 @@ export class JiraIssues implements IssuesIntegration {
 
   async reflectState(ref: ExternalRef, reflection: WorkReflection): Promise<void> {
     const node = await this.node(ref.id);
-    const stays = node.fields.status.statusCategory.key === 'done' && !isClosingState(reflection.state);
+    const stays = reflection.keepStatus || (node.fields.status.statusCategory.key === 'done' && !isClosingState(reflection.state));
     const moved = stays ? null : await this.workflow.moveTo(node, reflection.state);
 
     const labels = new Set(node.fields.labels);

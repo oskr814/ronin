@@ -45,8 +45,9 @@ export interface TaskView {
 
 // `due`: to run, for the first time, after the quota cut it or because a
 // person took the work up again. `ended`: it ended, or was cut, without
-// leaving slices, or there's no spec to plan from.
-export type PlanProgress = 'due' | 'running' | 'ended';
+// leaving slices, or there's no spec to plan from. `linked`: nothing was ever
+// planned, and the work's pull request is one a person linked by hand (#1601).
+export type PlanProgress = 'due' | 'running' | 'ended' | 'linked';
 
 export interface WorkSnapshot {
   origin: WorkOrigin;
@@ -66,7 +67,7 @@ export interface WorkSnapshot {
 }
 
 export type WaitReason =
-  'draft' | 'base' | 'approved' | 'changes_requested' | 'quota' | 'turn' | 'checks_running' | 'checks_failing' | 'review' | 'paused' | 'plan';
+  'draft' | 'base' | 'approved' | 'changes_requested' | 'quota' | 'turn' | 'checks_running' | 'checks_failing' | 'review' | 'paused' | 'plan' | 'linked';
 
 // Why it blocks: the causes Métricas groups the blocks by, but the tick's own
 // and the ones only old blocks have, from when ronin fixed failing checks on its own.

@@ -80,8 +80,6 @@ export async function reflectWork(trx: Querier, given: ReflectedWork, shown?: Wo
     .where('reason', 'in', REFLECTED_BLOCK_REASONS)
     .where('resolved_at', 'is', null)
     .executeTakeFirst();
-  const reflection: WorkReflection = { state: shown ?? state, blocked: block !== undefined };
-
   const last = await trx
     .selectFrom('outbox')
     .select(['id', 'payload'])
@@ -91,6 +89,12 @@ export async function reflectWork(trx: Querier, given: ReflectedWork, shown?: Wo
     .orderBy('id', 'desc')
     .executeTakeFirst();
   const lastReflection = (last?.payload as { reflection?: WorkReflection } | undefined)?.reflection;
+
+  // A new work ronin never moved is where the team has it (#1601), in
+  // progress or in review too: only its block shows. After a spec's
+  // milestone it does go back.
+  const untouched = !shown && state === 'new' && (lastReflection?.state ?? 'new') === 'new';
+  const reflection: WorkReflection = { state: shown ?? state, blocked: block !== undefined, ...(untouched ? { keepStatus: true } : {}) };
   if (lastReflection && lastReflection.state === reflection.state && lastReflection.blocked === reflection.blocked) return false;
 
   // After the last one: two passes that reflect the same at once queue it once.
