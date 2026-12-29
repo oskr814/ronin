@@ -13,17 +13,19 @@ interface RowProps {
   tone: Tone;
   text: string;
   now: number;
+  // It stands out among the others.
+  ready?: boolean;
   open?: () => void;
 }
 
-function Row({ r, icon, tone, text, now, open }: RowProps) {
+function Row({ r, icon, tone, text, now, ready, open }: RowProps) {
   const shell = useShell();
   const words = useWords()(r.repo).change;
   // With several, two can have the same number.
   const several = useSnapshot().repos.length > 1;
 
   return (
-    <button className="arow" onClick={open ?? (() => shell.openItem(r.id))}>
+    <button className={`arow${ready ? ' ready' : ''}`} onClick={open ?? (() => shell.openItem(r.id))}>
       <Mark icon={icon} tone={tone} />
       <span className="t">{r.title}</span>
       <span className="w">{since(now - Date.parse(r.since))}</span>
@@ -49,5 +51,5 @@ export const OwnRows = ({ rows, now, reminded = [] }: { rows: OwnReview[]; now: 
     const { icon, tone, text } = OWN[r.state];
     const said = r.state === 'waiting' && reminded.includes(r.id) ? `recordatorio enviado a ${names(r.who)}` : text(r);
 
-    return <Row key={r.id} r={r} icon={icon} tone={tone} text={`· ${said}`} now={now} />;
+    return <Row key={r.id} r={r} icon={icon} tone={tone} text={`· ${said}`} now={now} ready={r.state === 'approved'} />;
   });

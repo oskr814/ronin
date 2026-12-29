@@ -99,6 +99,30 @@ describe('Reviews', () => {
       expect(rows.filter((row) => row?.includes(text))).toHaveLength(1);
   });
 
+  it('puts their approved ones first, apart from the rest', () => {
+    const { container } = show({ ...REVIEWS, asked: [] });
+
+    const shown = [...container.querySelectorAll('.att .ag, .att .arow .t')].map((e) => e.textContent);
+    expect(shown).toEqual([
+      'Listos para mergear',
+      'Guardar el carrito',
+      'Los demás',
+      'Aplicar cupones',
+      'Validar totales',
+      'Quitar un producto',
+      'Cambiar la moneda',
+      'Sumar el envío',
+    ]);
+    expect([...container.querySelectorAll('.arow.ready .t')].map((e) => e.textContent)).toEqual(['Guardar el carrito']);
+  });
+
+  it('does not split their own with none approved', () => {
+    const { container } = show({ ...REVIEWS, asked: [], own: REVIEWS.own.filter((r) => r.state !== 'approved') });
+
+    expect(container.querySelectorAll('.arow')).toHaveLength(5);
+    expect(container.querySelector('.ag')).toBeNull();
+  });
+
   it('shows what each repo has waiting, and who has too many', () => {
     const { container, shell } = show(REVIEWS);
 
