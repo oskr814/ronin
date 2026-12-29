@@ -1,3 +1,4 @@
+import type { ComposeFiles } from '@ui/app-file/types.js';
 import type { TrackerPlace, WhoTheyAre } from './components/Profile/model.js';
 import type { TrackerStates } from './states-model.js';
 import { settings } from './value-words.js';
@@ -341,9 +342,10 @@ export interface Repo {
   // The sites its agents go out to: the ones added, and the ones that aren't on the list.
   // `blocks`: these are turned down, not only written down.
   egress: { blocks: boolean; allowed: string[]; seen: Array<{ host: string; runs: number; lastLabel: string; lastAt: string }> };
-  // Where its apps come from (#925): the one ronin keeps for it, which
-  // wins, with its earlier versions, and the repo's own ronin.app.json.
-  manifest: { own: string | null; stored: (ManifestVersion & { history?: ManifestVersion[] }) | null };
+  // Where its apps come from: the repo's own ronin.app.json, which wins, at
+  // `ref`, or the one ronin keeps, with its earlier versions. And the compose
+  // files of the repo, with their services.
+  manifest: { own: string | null; stored: (ManifestVersion & { history?: ManifestVersion[] }) | null; ref: string; composeFiles: ComposeFiles };
 }
 // A version of the manifest: who made it (`ronin`, or a person), why and when.
 export type ManifestVersion = { text: string; by: string; at: string; why?: string };

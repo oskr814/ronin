@@ -41,6 +41,7 @@ export { EVIDENCE_BRANCH, evidenceUrl, publishEvidence } from './evidence-store.
 export { readEvidence } from './evidence.js';
 export { confineSteps } from './confine.js';
 export { RONIN_AUTHOR, adoptRepoManifest, revertTo, saveManifestVersion, withVersion } from './manifest-store.js';
+export { composeFilesOf } from './compose-files.js';
 export type { AppManifest } from './manifest.js';
 export {
   APP_MANIFEST_FILE,

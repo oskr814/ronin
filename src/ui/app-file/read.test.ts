@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { readAppFile, writeAppFile } from '../read.js';
-import type { AppFile } from '../types.js';
+import { readAppFile, writeAppFile } from './read.js';
+import type { AppFile } from './types.js';
 
 // The app file's text (#1586): what's accepted, and what a person reads when
 // it isn't.

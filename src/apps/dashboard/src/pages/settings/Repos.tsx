@@ -6,7 +6,7 @@ import { Crumbs } from './components/Repo/Crumbs.js';
 import { Deploys } from './components/Repo/Deploys.js';
 import { Reviewers } from './components/Repo/Reviewers.js';
 import { Egress } from './components/Repo/Egress.js';
-import { ManifestCard } from './components/Repo/Manifest.js';
+import { ManifestEditor } from './components/Repo/Manifest/ManifestEditor.js';
 import { onCommit, Row, Sec, Switch, useChange } from './parts.js';
 import { repoShort, type Repos } from './model.js';
 import type { Data } from './Settings.js';
@@ -185,12 +185,20 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
         </>
       </Sec>
       <section className="aj-sec">
-        <h2>Aplicaciones</h2>
-        <p className="aj-d">Las que declara el manifiesto, cada una con sus ajustes.</p>
-        <ManifestCard r={r} />
-        {r.apps.map((a) => (
-          <AppCard key={a.id} a={a} r={r} save={save} />
-        ))}
+        <h2>Cómo se levanta</h2>
+        <p className="aj-d">Lo que corre para tener una preview, siempre desde la raíz del repositorio.</p>
+        <ManifestEditor r={r} />
+        {r.apps
+          .filter((a) => !a.inManifest)
+          .map((a) => (
+            <div className="aj-card aj-appcard" key={a.id}>
+              <div className="aj-apphead">
+                <b className="mono">{a.id}</b>
+                <small className="warn-t">ya no está en el manifiesto</small>
+              </div>
+              <AppCard a={a} r={r} save={save} />
+            </div>
+          ))}
       </section>
       {r.portal?.notifyTo.length ? (
         <Sec

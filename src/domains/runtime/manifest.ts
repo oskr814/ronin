@@ -4,6 +4,8 @@ import { config } from '@platform/config/config.js';
 import { currentRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { parseAgentBlock } from '@platform/agents/agent-setup/manifest.js';
 import { liveSteps, SEED_STEP, upSteps } from './seed-steps.js';
+import { appNameOf, folderOf } from '@ui/app-file/problems.js';
+import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
 import { checkOrder } from './step-order.js';
 import type { AppDefinition, AppSeed, AppSnapshot, AppStep, LoginStep, Viewport, TemplateContext } from './types.js';
 
@@ -462,15 +464,14 @@ export async function repoOwnManifest(entry: RepoEntry): Promise<string | null> 
     .catch(() => null);
 }
 
-// The manifest the repo's apps come from: ronin's (#925), or, while it has
-// none, the repo's own.
+// The manifest the repo's apps come from: the repo's own file (#1586) or,
+// without one, ronin's. A file of the format before this one only counts
+// while ronin has none.
 export async function repoManifest(entry: RepoEntry): Promise<ManifestText | null> {
-  const stored = storedManifest(entry);
-  if (stored) return stored;
-
   const own = await repoOwnManifest(entry);
+  if (own !== null && !isOldFormat(own)) return { raw: own, from: 'repo' };
 
-  return own !== null ? { raw: own, from: 'repo' } : null;
+  return storedManifest(entry) ?? (own !== null ? { raw: own, from: 'repo' } : null);
 }
 
 // The apps of the repo's manifest, each with its folder. None if there's
@@ -478,6 +479,9 @@ export async function repoManifest(entry: RepoEntry): Promise<ManifestText | nul
 export async function repoAppPaths(entry: RepoEntry): Promise<Record<string, string>> {
   const manifest = await repoManifest(entry);
   if (!manifest) return {};
+
+  const { file } = readAppFile(manifest.raw);
+  if (file) return Object.fromEntries(file.apps.map((app) => [appNameOf(app), folderOf(app)]));
 
   try {
     return Object.fromEntries(Object.entries(parseAppManifest(manifest.raw).apps).map(([name, app]) => [name, app.path]));

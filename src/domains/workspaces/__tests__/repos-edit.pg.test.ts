@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
+import type { AppEntry } from '@ui/app-file/types.js';
 import { setDb, type Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 
@@ -26,6 +27,7 @@ let db: Db;
 let drop: () => Promise<void>;
 // Each repo's entry as the base has it (#662).
 const file = async () => (await db.selectFrom('projects').select('config').orderBy('id').execute()).map((r) => r.config as Record<string, any>);
+const manifest = (...apps: AppEntry[]) => JSON.stringify({ apps });
 const edit = async (body: Record<string, unknown>) => editRepo('jefa', SC, body, await loadRepos());
 
 beforeAll(async () => {
@@ -150,24 +152,13 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
   });
 
   it('keeps a manifest in ronin for the repo, checked like its own, and takes it out (#925)', async () => {
-    const text = JSON.stringify({
-      apps: {
-        tienda: {
-          path: 'web',
-          steps: [{ start: 'npm run dev', name: 'web' }],
-          baseUrl: 'http://127.0.0.1:3000',
-          users: [{ role: 'admin', username: 'admin@example.com', password: 'seed' }],
-          login: [{ goto: '/login' }],
-        },
-      },
-    });
+    const text = manifest({ run: 'npm run dev', url: 'http://localhost:3000', alias: 'tienda' });
 
     await edit({ appManifest: text });
     const saved = (await file())[0].appManifest;
-    await expect(edit({ appManifest: '{"apps": {}}' })).rejects.toThrow(/al menos una aplicación/);
-    await expect(edit({ appManifest: '{"apps": {"tienda": {"steps": [{"start": "x", "name": "x"}]}}}' })).rejects.toThrow(
-      /tienda.users debe ser una lista no vacía/,
-    );
+    await expect(edit({ appManifest: '{"apps": []}' })).rejects.toThrow(/al menos una aplicación/);
+    await expect(edit({ appManifest: '{"apps": {"tienda": {"steps": []}}}' })).rejects.toThrow(/formato anterior/);
+    await expect(edit({ appManifest: manifest({ run: 'npm run dev', url: '3000' }) })).rejects.toThrow('apps.0.url: Tiene que empezar con http://localhost.');
     const unchanged = await edit({ appManifest: text });
     await edit({ appManifest: null });
 
@@ -184,32 +175,51 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
   });
 
   it('keeps each version with who, why and when, and goes back to an earlier one (#925)', async () => {
-    const text = (path: string) =>
-      JSON.stringify({
-        apps: {
-          tienda: {
-            path,
-            steps: [{ start: 'npm run dev', name: 'web' }],
-            baseUrl: 'http://127.0.0.1:3000',
-            users: [{ role: 'admin', username: 'admin@example.com', password: 'seed' }],
-            login: [{ goto: '/login' }],
-          },
-        },
-      });
-    await edit({ appManifest: text('web') });
-    await edit({ appManifest: text('apps/web'), why: 'La app se movió a apps/web' });
+    const text = (run: string) => manifest({ run, url: 'http://localhost:3000', alias: 'tienda' });
+    await edit({ appManifest: text('npm run dev') });
+    await edit({ appManifest: text('npm start'), why: 'Ahora arranca con npm start' });
     const first = (await file())[0].appManifest.history[0];
 
     await edit({ appManifestRevert: first.at });
     const kept = (await file())[0].appManifest;
 
-    expect(first).toMatchObject({ text: text('web'), by: 'jefa', why: 'Editado a mano en Ajustes' });
-    expect(kept).toMatchObject({ text: text('web'), by: 'jefa', why: expect.stringContaining('Volver a la versión del') });
+    expect(first).toMatchObject({ text: text('npm run dev'), by: 'jefa', why: 'Editado en Ajustes' });
+    expect(kept).toMatchObject({ text: text('npm run dev'), by: 'jefa', why: expect.stringContaining('Volver a la versión del') });
     expect(kept.history.map((h: { text: string; why: string }) => [h.text, h.why])).toEqual([
-      [text('apps/web'), 'La app se movió a apps/web'],
-      [text('web'), 'Editado a mano en Ajustes'],
+      [text('npm start'), 'Ahora arranca con npm start'],
+      [text('npm run dev'), 'Editado en Ajustes'],
     ]);
     await expect(edit({ appManifestRevert: '2020-01-01T00:00:00.000Z' })).rejects.toThrow(/ya no está en el historial/);
+  });
+
+  it('keeps what is set for an app when its command or its alias changes, by its port (#1586)', async () => {
+    await edit({
+      appManifest: manifest({ run: 'npm run dev', url: 'http://localhost:3000', alias: 'backoffice' }, { run: 'npm start', url: 'http://localhost:4000' }),
+    });
+    await edit({ app: { id: 'backoffice', knowledgePreviews: true } });
+
+    await edit({
+      appManifest: manifest({ run: 'cd web && npm run dev', url: 'http://localhost:3000/login' }, { run: 'npm start', url: 'http://localhost:4000' }),
+    });
+
+    const saved = (await file())[0];
+    expect(saved.portal.apps).toEqual({ 'npm run dev': { name: 'Backoffice' } });
+    expect(saved.knowledge.previews).toEqual(['npm run dev']);
+  });
+
+  it('does not go back to a version of the format before this one (#1586)', async () => {
+    const old = { text: '{"apps": {"tienda": {"steps": []}}}', by: 'ronin', at: '2026-12-01T10:00:00.000Z' };
+    const entry = (await file())[0];
+    await db
+      .updateTable('projects')
+      .set({ config: JSON.stringify({ ...entry, appManifest: old }) })
+      .where('repo', '=', SC)
+      .execute();
+    await edit({ appManifest: manifest({ run: 'npm run dev', url: 'http://localhost:3000' }) });
+
+    const back = edit({ appManifestRevert: old.at });
+
+    await expect(back).rejects.toThrow(/formato anterior/);
   });
 
   it('only takes addresses off portal.notifyTo', async () => {
@@ -284,22 +294,12 @@ describe.runIf(TEST_DATABASE_URL)('reposView', () => {
   });
 
   it("says where the repo's apps come from: its own file and the one ronin keeps (#925)", async () => {
-    const text = JSON.stringify({
-      apps: {
-        tienda: {
-          path: 'web',
-          steps: [{ start: 'npm run dev', name: 'web' }],
-          baseUrl: 'http://127.0.0.1:3000',
-          users: [{ role: 'admin', username: 'admin@example.com', password: 'seed' }],
-          login: [{ goto: '/login' }],
-        },
-      },
-    });
+    const text = manifest({ run: 'npm run dev', url: 'http://localhost:3000', alias: 'tienda' });
     await editRepo('jefa', SC, { appManifest: text }, await loadRepos());
 
     const view = (await reposView(await loadRepos())) as { repos: Array<{ manifest: { own: string | null; stored: { text: string; by: string } | null } }> };
 
     expect(view.repos[0].manifest).toMatchObject({ own: null, stored: { text, by: 'jefa' } });
-    expect(view.repos[1].manifest).toEqual({ own: null, stored: null });
+    expect(view.repos[1].manifest).toEqual({ own: null, stored: null, ref: 'origin/main', composeFiles: {} });
   });
 });

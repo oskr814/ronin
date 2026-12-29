@@ -2,8 +2,8 @@
 // a person to write. Docker's services, what to install, what to run once,
 // and the apps. Everything runs from the root of the repo.
 //
-// Pure, with the rest of this folder but compose-files.ts: the dashboard's
-// form checks what it edits with the same code as the API.
+// Pure, with the rest of this folder: the dashboard's form checks what it
+// edits with the same code as the API.
 
 export interface Command {
   run: string;

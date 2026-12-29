@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { broughtBy, composeFileNames, composeFileOf, startCompose } from '../compose.js';
-import { appNameOf, portOf, problemsOf } from '../problems.js';
-import type { AppFile, ComposeFiles } from '../types.js';
+import { broughtBy, composeFileNames, composeFileOf, startCompose } from './compose.js';
+import { appNameOf, portOf, problemsOf } from './problems.js';
+import type { AppFile, ComposeFiles } from './types.js';
 
 const FOUND: ComposeFiles = {
   'docker-compose.dev.yml': [

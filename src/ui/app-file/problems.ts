@@ -10,6 +10,9 @@ export function appNameOf(app: AppEntry): string {
   return app.alias?.trim() || app.run?.trim().replace(/^cd\s+\S+\s*&&\s*/, '') || '';
 }
 
+// The folder its command goes into; empty for one that runs from the root.
+export const folderOf = (app: AppEntry): string => /^cd\s+(?:\.\/)?(\S+?)\/*\s*&&/.exec(app.run?.trim() ?? '')?.[1] ?? '';
+
 // The port its URL is on; null if it isn't one of localhost.
 export function portOf(app: AppEntry): number | null {
   const local = LOCAL_URL.exec(app.url ?? '');

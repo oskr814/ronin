@@ -10975,52 +10975,342 @@ select.aj-in {
 .aj-apphead small {
   font-size: 12px;
 }
-/* Ajustes → repositorio: where its apps come from (#925), and the box to
-   edit the manifest ronin keeps, a comment's box (.dcomp) at the card's foot. */
-.aj-manifest {
-  margin-bottom: var(--s-4);
-}
-.aj-manifest .ctl {
-  display: flex;
-  gap: var(--s-2);
-  align-items: center;
-}
-.aj-manifest .dcomp {
-  margin: 0;
-  max-width: none;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  border-radius: 0 0 8px 8px;
-}
-.aj-manifest .dcomp textarea {
-  min-height: 320px;
-  font:
-    12px/1.5 'JetBrains Mono',
-    monospace;
-  tab-size: 2;
-}
-.aj-manifest .dcomp textarea[readonly] {
-  color: var(--ink-2);
-}
-.aj-manifest > .aj-note {
-  margin: 0;
-  border-radius: 0;
-  border-top: 1px solid var(--rule);
-}
-.aj-manifest > .aj-note:last-child {
-  border-radius: 0 0 8px 8px;
-}
-.aj-manifest > .aj-skill-hist {
-  margin: 0;
-  padding: var(--s-3) var(--s-5);
-  border-top: 1px solid var(--rule);
-}
-.aj-manifest > .aj-skill-hist li {
+/* Ajustes → repositorio: its manifest, as a form or as JSON (#1586). */
+.mf-top {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-1) var(--s-2);
   align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.mf-top .seg {
+  width: 210px;
+  flex: none;
+}
+.mf-ed .m {
+  color: var(--muted);
   font-size: 12.5px;
+}
+.mf fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.mf-card {
+  margin-bottom: var(--s-3);
+}
+.mf-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  padding: var(--s-3) var(--s-4) var(--s-1);
+}
+.mf-h b {
+  font-weight: 500;
+}
+.mf-h small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.mf-body {
+  padding: var(--s-1) var(--s-4) var(--s-2);
+}
+.mf-f {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+  align-content: start;
+}
+.mf-f > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.mf .aj-in {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding-top: var(--s-1);
+  padding-bottom: var(--s-1);
+  font-size: 13px;
+}
+.mf .aj-in[aria-invalid='true'] {
+  border-color: var(--crit);
+}
+.mf .aj-in::placeholder {
+  color: var(--muted);
+}
+.mf small.bad {
+  font-size: 12px;
+}
+.mf .icon-b {
+  width: 28px;
+  height: 32px;
+}
+.mf .icon-b:disabled {
+  opacity: 0.35;
+}
+.mf .tools {
+  display: flex;
+  gap: 2px;
+}
+.mf-on[aria-pressed='true'] {
+  color: var(--run);
+  background: color-mix(in srgb, var(--run) 18%, transparent);
+}
+/* The compose's services. */
+.mf-svch,
+.mf-svc li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 var(--s-4);
+}
+.mf-svch {
+  margin-top: var(--s-2);
+  font-size: 12px;
+  color: var(--muted);
+}
+.mf-svc {
+  list-style: none;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+}
+.mf-svc li {
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 0;
+  border-top: 1px solid var(--rule);
+}
+.mf-svc .also {
+  display: block;
+  padding: 0 0 var(--s-1) var(--s-5);
+}
+.mf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 32px;
+  font-size: 13px;
+  cursor: pointer;
+}
+/* A command per line; the ones that run together, joined from the number. */
+.mf-cmds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mf-cmds li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-4);
+  border-top: 1px solid var(--rule);
+}
+.mf-cmds li:first-child,
+.mf-cmds li.along {
+  border-top: 0;
+}
+.mf-cmds .n {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 10px;
+  color: var(--muted);
+  font:
+    12px 'JetBrains Mono',
+    monospace;
+}
+.mf-cmds .n b {
+  flex: none;
+  font-weight: 400;
+  line-height: 32px;
+}
+.mf-cmds li.more .n::after,
+.mf-cmds li.along .n::after {
+  content: '';
+  flex: 1;
+  width: 2px;
+  background: var(--run);
+}
+.mf-cmds li.more .n {
+  margin-bottom: calc(var(--s-1) * -2);
+}
+.mf-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-2);
+}
+.mf-add {
+  padding: var(--s-1) var(--s-4) var(--s-3);
+}
+/* An application, and what's set for it in its fold. */
+.mf-app {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4) var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.mf-app > .mf-line > fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--s-2);
+}
+.mf-app > .mf-line > .tools {
+  margin-top: calc(var(--s-4) + var(--s-1));
+}
+.mf-app + .mf-add {
+  border-top: 1px solid var(--rule);
+  padding-top: var(--s-2);
+}
+.mf-set {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.mf-set .aj-row {
+  padding: var(--s-2) var(--s-3);
+}
+.mf-set .aj-row.sub {
+  margin: 0 var(--s-3) var(--s-2) var(--s-4);
+  padding: 0 0 0 var(--s-3);
+}
+.mf-set .aj-in {
+  width: 240px;
+}
+.mf-set fieldset + .aj-row {
+  border-top: 1px solid var(--rule);
+}
+.mf-later {
+  margin: 0;
+  padding: var(--s-2) var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.mf-none {
+  margin: 0;
+  padding: 0 var(--s-4) var(--s-2);
+}
+/* The repo's own file is only shown: of the tools, the marks that are on. */
+.mf.ro .mf-add,
+.mf.ro .mf-cmds .icon-b:not([aria-pressed='true']) {
+  display: none;
+}
+.mf.ro .mf-cmds {
+  padding-bottom: var(--s-2);
+}
+.mf.ro .mf-on:disabled {
+  opacity: 1;
+}
+.mf-json {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font:
+    12.5px/1.55 'JetBrains Mono',
+    monospace;
+  tab-size: 2;
+  resize: vertical;
+}
+.mf-errs {
+  margin: var(--s-2) 0;
+  padding-left: var(--s-5);
+  font-size: 12.5px;
+}
+.mf-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) 0;
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+}
+.mf-foot .bad {
+  font-size: 12.5px;
+}
+.mf-empty {
+  padding: var(--s-5);
+}
+.mf-empty p {
+  margin: 0 0 var(--s-3);
+  color: var(--ink-2);
+}
+.mf-hist {
+  margin-bottom: var(--s-4);
+}
+.mf-hist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+  font-size: 12.5px;
+}
+.mf-hist .acts {
+  display: flex;
+  gap: var(--s-2);
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .mf-h,
+  .mf-body,
+  .mf-cmds li,
+  .mf-add,
+  .mf-app {
+    padding-left: var(--s-3);
+    padding-right: var(--s-3);
+  }
+  .mf .aj-in,
+  .mf-check,
+  .mf-top .seg {
+    min-height: 36px;
+  }
+  .mf .icon-b {
+    width: 36px;
+    height: 36px;
+  }
+  .mf-svch,
+  .mf-svc li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mf-svch span + span {
+    display: none;
+  }
+  .mf-svc li > .aj-in {
+    margin-bottom: var(--s-2);
+  }
+  .mf-cmds li {
+    gap: var(--s-1);
+  }
+  .mf-cmds .mf-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .mf-cmds .tools {
+    justify-content: flex-end;
+  }
+  /* The URL on its own line, as wide as the card. */
+  .mf-app > .mf-line > fieldset {
+    display: contents;
+  }
+  .mf-app > .mf-line > .tools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .mf-app > .mf-line .mf-f + .mf-f {
+    grid-column: 1 / -1;
+  }
+  .mf-set .aj-in {
+    width: 100%;
+  }
 }
 .aj-manifest > .aj-skill-hist li .acts {
   display: flex;

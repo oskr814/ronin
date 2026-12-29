@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grouped, listed, stagesOf } from '../commands.js';
+import { grouped, listed, stagesOf } from './commands.js';
 
 describe('the commands of an app file', () => {
   it('go one after another, but the ones of a group at the same time', () => {

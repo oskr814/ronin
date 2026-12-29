@@ -56,3 +56,18 @@ export const SkillTag = ({ name }: { name: string }) => (
     {name}
   </span>
 );
+
+// Two things joined: a command that runs along with the one before.
+export const LINK_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" />
+  </svg>
+);
+
+// A database: a command that loads its data.
+export const DATABASE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <ellipse cx="12" cy="6" rx="7" ry="3" />
+    <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+  </svg>
+);

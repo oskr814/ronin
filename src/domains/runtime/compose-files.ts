@@ -3,8 +3,8 @@ import { parse } from 'yaml';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
 import { host } from '@platform/host/host.js';
-import { databaseCheck } from '../seed-steps.js';
-import { HEALTHCHECK, type ComposeFiles, type FoundService } from './types.js';
+import { databaseCheck } from './seed-steps.js';
+import { HEALTHCHECK, type ComposeFiles, type FoundService } from '@ui/app-file/types.js';
 
 // The compose files of a repo, read from its base branch without Docker:
 // what the form offers. Only what's committed, never a checkout an agent can

@@ -1,18 +1,15 @@
 import type { Repo, RepoApp } from '@apps/dashboard/src/pages/settings/model.js';
 import { onCommit, Row, Switch } from '@apps/dashboard/src/pages/settings/parts.js';
 
-// One application of the repo's ronin.app.json, on its card.
-export function AppCard({ a, r, save }: { a: RepoApp; r: Repo; save: (body: Record<string, unknown>) => Promise<void> }) {
+// What's set for one application, outside its manifest: the portal and its
+// bitácora. In its fold of the manifest's form.
+export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: Repo; save: (body: Record<string, unknown>) => Promise<void> }) {
   const lastInPortal = a.portal && r.apps.filter((x) => x.portal).length === 1;
   const toggle = (key: 'portal' | 'knowledgePortal' | 'knowledgePreviews', on: boolean) => save({ app: { id: a.id, [key]: !on } });
   const text = (key: 'name' | 'description') => onCommit<HTMLInputElement>((el) => void save({ app: { id: a.id, [key]: el.value } }));
 
   return (
-    <div className="aj-card aj-appcard">
-      <div className="aj-apphead">
-        <b className="mono">{a.id}</b>
-        {a.inManifest ? null : <small className="warn-t">ya no está en ronin.app.json</small>}
-      </div>
+    <>
       <Row
         label="En el portal"
         desc={lastInPortal ? 'Es la única aplicación del portal en este repositorio: el portal necesita al menos una.' : 'Quien pide ajustes puede elegirla.'}
@@ -39,6 +36,7 @@ export function AppCard({ a, r, save }: { a: RepoApp; r: Repo; save: (body: Reco
                 data-ajapp={a.id}
                 data-f="name"
                 defaultValue={a.name ?? ''}
+                placeholder={alias ?? a.id}
                 aria-label={`Nombre de ${a.id} en el portal`}
                 ref={text('name')}
               />
@@ -89,6 +87,6 @@ export function AppCard({ a, r, save }: { a: RepoApp; r: Repo; save: (body: Reco
           />
         }
       />
-    </div>
+    </>
   );
 }

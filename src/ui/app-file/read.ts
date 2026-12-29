@@ -57,6 +57,18 @@ function badCompose(value: unknown): string | null {
   return unknownField(value, ['file', 'services'], 'compose') ?? badList(value.services, SERVICE, 'compose.services');
 }
 
+// Whether it's one written before this format, when `apps` was an object
+// with each app's steps.
+export function isOldFormat(raw: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+
+    return isObject(parsed) && isObject(parsed.apps);
+  } catch {
+    return false;
+  }
+}
+
 export function readAppFile(raw: string): ReadResult {
   let parsed: unknown;
   try {
@@ -65,10 +77,11 @@ export function readAppFile(raw: string): ReadResult {
     return { error: `No es un JSON válido: hay un error en la línea ${brokenLine(raw)}.` };
   }
 
+  // tone: keep (a field of the manifest)
   if (!isObject(parsed)) return { error: 'Tiene que ser un objeto con apps.' };
-  // Before this format, `apps` was an object with each app's steps.
-  if (isObject(parsed.apps))
-    return { error: 'Tiene el formato anterior, que ya no se usa: hay que escribirlo otra vez con compose, install, commands y apps.' };
+  // tone: keep (a field of the manifest)
+  if (isOldFormat(raw)) return { error: 'Tiene el formato anterior, que ya no se usa: hay que escribirlo otra vez con compose, install, commands y apps.' };
+  // tone: keep (a field of the manifest)
   if (parsed.apps === undefined && parsed.agent === undefined) return { error: 'Falta apps, con al menos una aplicación.' };
 
   const error =
