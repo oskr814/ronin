@@ -278,6 +278,8 @@ async function readPreviews(entry: RepoEntry): Promise<PreviewView[]> {
       return {
         prNumber: p.prNumber,
         appName: p.appName,
+        ...(p.chosen ? { chosen: p.chosen } : {}),
+        ...(p.pages ? { pages: p.pages } : {}),
         url: p.url,
         sha: p.sha,
         ...(p.status === 'up' && p.held ? { held: p.held } : {}),

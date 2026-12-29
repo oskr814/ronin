@@ -225,6 +225,7 @@ export interface AskedAction {
   action: string;
   text?: unknown;
   app?: unknown;
+  apps?: string[];
   repo?: string;
   pr?: number;
   old?: number;
@@ -275,7 +276,7 @@ async function askPending(person: Person, ctx: Ctx, asked: AskedAction, wake: Wa
 
 // One of the item's actions, as the person; `wake` starts its run now.
 export async function itemActionFor(person: Person, id: string, asked: AskedAction, wake?: Wake) {
-  const { action, text, app, repo, pr, old, base, run, fresh } = asked;
+  const { action, text, app, apps, repo, pr, old, base, run, fresh } = asked;
   const ctx = await itemContext(person.access, id);
   if (!ctx) throw new DomainError(NO_ITEM.error, { status: 404 });
   const own = ctx.entry.productRepo;
@@ -312,7 +313,7 @@ export async function itemActionFor(person: Person, id: string, asked: AskedActi
     const closedAs = CLOSED_AS.get(action);
     const closed = closedAs && ctx.ref.kind === 'issue' && actions.some((a) => a.id === action) ? { number: ctx.ref.number, as: closedAs } : null;
     const done = await optimistically(own, closed && { by: person.session.login, issue: closed }, () =>
-      runAction(ctx.entry, ctx.ref, actions, person.session, { id: action, text, app, base, run, fresh }, { wake }),
+      runAction(ctx.entry, ctx.ref, actions, person.session, { id: action, text, app, apps, base, run, fresh }, { wake }),
     );
     // The next read shows the comment and whatever the action changed.
     expirePage(own, ctx.ref, [], { files: false });

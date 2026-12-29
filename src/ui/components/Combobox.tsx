@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useEscape } from './useEscape.js';
 
 // One of a long list, found by typing (#1040): a text field with a list of
 // its own under it, the same in every browser (a <datalist> is drawn by
@@ -50,6 +51,11 @@ export function Combobox({
     if (on.offsetTop < box.scrollTop) box.scrollTop = on.offsetTop;
     else if (on.offsetTop + on.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = on.offsetTop + on.offsetHeight - box.clientHeight;
   }, [moved, open]);
+
+  useEscape(
+    open,
+    useCallback(() => setOpen(false), []),
+  );
 
   const show = () => {
     setQuery('');
@@ -107,9 +113,6 @@ export function Combobox({
           } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && shown[at]) {
             e.preventDefault();
             pick(shown[at]);
-          } else if (e.key === 'Escape') {
-            e.stopPropagation();
-            setOpen(false);
           }
         }}
       />

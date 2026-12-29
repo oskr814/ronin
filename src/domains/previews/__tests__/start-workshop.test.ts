@@ -35,11 +35,9 @@ vi.mock('@domains/runtime/app.js', () => ({
   removeAppCheckout: vi.fn(),
 }));
 vi.mock('@domains/runtime/manifest.js', () => ({
-  appsTouched: () => [],
-  parseAppManifest: () => ({ apps: { dashboard: { path: 'apps/dashboard' } } }),
   publicUrl: () => 'http://preview.localhost:20000',
 }));
-vi.mock('@domains/runtime/box/definition.js', () => ({ mainApp: () => 'dashboard', SHARED_DATA: 'datos-base' }));
+vi.mock('@domains/runtime/box/definition.js', () => ({ SHARED_DATA: 'datos-base' }));
 vi.mock('../preview/check.js', () => ({ checkPreview: vi.fn() }));
 vi.mock('../preview/checkout.js', () => ({ previewCheckout: async () => ({ dir: '/w/workshop-fix-x', sha: 'aaaaaaa', moved: false }) }));
 const seedOnlyData = vi.fn();
@@ -56,7 +54,10 @@ vi.mock('../preview/manifest.js', () => ({
   previewManifest: async () => '{}',
   prFiles: async () => [],
   previewPorts: () => [3000],
-  resolvePreviewArgs: () => ({ appName: 'dashboard' }),
+}));
+vi.mock('../preview/apps.js', () => ({
+  chooseApps: async () => ({ appName: 'dashboard', chosen: ['dashboard'], manifest: '{}' }),
+  pagesOf: () => [],
 }));
 vi.mock('../preview/attempt.js', () => ({ AppUpFailure: class extends Error {}, failureLogs: async () => '' }));
 vi.mock('../preview/publish.js', () => ({

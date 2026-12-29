@@ -10,8 +10,18 @@ export function appNameOf(app: AppEntry): string {
   return app.alias?.trim() || app.run?.trim().replace(/^cd\s+\S+\s*&&\s*/, '') || '';
 }
 
-// The folder its command goes into; empty for one that runs from the root.
-export const folderOf = (app: AppEntry): string => /^cd\s+(?:\.\/)?(\S+?)\/*\s*&&/.exec(app.run?.trim() ?? '')?.[1] ?? '';
+// Where its files are, as it says; empty, the whole repo.
+export const folderOf = (app: AppEntry): string =>
+  app.path
+    ?.trim()
+    .replace(/^(\.?\/+|\.$)/, '')
+    .replace(/\/+$/, '') ?? '';
+
+// The folder its command goes into, to fill in where its files are.
+export const cdOf = (app: AppEntry): string => /^cd\s+(?:\.\/)?(\S+?)\/*\s*&&/.exec(app.run?.trim() ?? '')?.[1] ?? '';
+
+// Whether its URL is a page to open, and not a check (`/health`).
+export const isPage = (app: AppEntry): boolean => new URL(app.url).pathname === '/';
 
 // The port its URL is on; null if it isn't one of localhost.
 export function portOf(app: AppEntry): number | null {
@@ -79,6 +89,10 @@ export function problemsOf(file: AppFile, found: ComposeFiles | null): Problems 
     const name = appNameOf(app);
     if (name && earlier.some((other) => appNameOf(other) === name)) out[`apps.${i}.alias`] = 'Ya hay otra con ese nombre: hace falta un alias distinto.';
     if (!app.run?.trim()) out[`apps.${i}.run`] = 'Falta el comando.';
+    if (/^\/|(^|\/)\.\.(\/|$)/.test(app.path?.trim() ?? '')) out[`apps.${i}.path`] = 'Tiene que ser una carpeta del repositorio.';
+    const gone = app.needs?.find((needed) => !file.apps.some((other) => appNameOf(other) === needed));
+    if (gone !== undefined) out[`apps.${i}.needs`] = `No hay ninguna que se llame «${gone}».`;
+    else if (app.needs?.includes(name)) out[`apps.${i}.needs`] = 'No puede necesitarse a sí misma.';
 
     const url = urlProblem(app);
     if (url) out[`apps.${i}.url`] = url;

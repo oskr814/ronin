@@ -152,6 +152,8 @@ export interface ChatPreviewFailure {
   // Its PR, as the page names it: what Volver a intentar asks on.
   item: string;
   app?: string;
+  // When it was asked for with several (#1586).
+  apps?: string[];
   why: string;
   // The log's last lines, as the worker kept them.
   log: string[];

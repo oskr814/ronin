@@ -51,6 +51,17 @@ describe('renderPreviewReady', () => {
     expect(body).toContain('Desde el tablero se baja antes.');
   });
 
+  it('gives the URL of the other pages too', () => {
+    const pages = [
+      { name: 'tienda', url: 'https://h:20001' },
+      { name: 'panel', url: 'https://h:20002' },
+    ];
+
+    const body = renderPreviewReady({ appName: 'tienda', sha: 'abcdef1234567', url: 'https://h:20001', pages }, 'r');
+
+    expect(body).toContain('También: `panel` en https://h:20002.');
+  });
+
   it('says when it goes on its own', () => {
     const result = { appName: 'backoffice', sha: 'abcdef1234567', url: 'https://h:20001' };
     expect(renderPreviewReady(result, 'r', 60)).toContain('se pausa sola en 1 hora, con sus datos)');
@@ -198,18 +209,27 @@ describe('parsePreviewData', () => {
 describe('resolvePreviewArgs', () => {
   const apps = ['backoffice', 'web', 'web admin'];
 
-  it('opens the main app when none is named, with everything as the instruction', () => {
-    expect(resolvePreviewArgs(undefined, apps, 'web')).toEqual({ appName: 'web' });
-    expect(resolvePreviewArgs('un cliente\ncon 40 catálogos', apps, 'web')).toEqual({ appName: 'web', instruction: 'un cliente\ncon 40 catálogos' });
+  it('names none without one, with everything as the instruction', () => {
+    expect(resolvePreviewArgs(undefined, apps)).toEqual({ names: [] });
+    expect(resolvePreviewArgs('un cliente\ncon 40 catálogos', apps)).toEqual({ names: [], instruction: 'un cliente\ncon 40 catálogos' });
   });
 
-  it('opens the app named first, the longest name that fits', () => {
-    expect(resolvePreviewArgs('Backoffice', apps, 'web')).toEqual({ appName: 'backoffice' });
-    expect(resolvePreviewArgs('web admin un cliente', apps, 'backoffice')).toEqual({ appName: 'web admin', instruction: 'un cliente' });
+  it('takes the app named first, the longest name that fits', () => {
+    expect(resolvePreviewArgs('Backoffice', apps)).toEqual({ names: ['backoffice'] });
+    expect(resolvePreviewArgs('web admin un cliente', apps)).toEqual({ names: ['web admin'], instruction: 'un cliente' });
+  });
+
+  it('takes several with commas between them, and what follows is the instruction', () => {
+    expect(resolvePreviewArgs('web admin, web , backoffice con pedidos', apps)).toEqual({
+      names: ['web admin', 'web', 'backoffice'],
+      instruction: 'con pedidos',
+    });
+    expect(resolvePreviewArgs('web\n\nbackoffice con 3 usuarios', apps)).toEqual({ names: ['web'], instruction: 'backoffice con 3 usuarios' });
+    expect(resolvePreviewArgs('web, un cliente', apps)).toEqual({ names: ['web'], instruction: 'un cliente' });
   });
 
   it('a word that only starts like an app is not one', () => {
-    expect(resolvePreviewArgs('webapp', apps, 'backoffice')).toEqual({ appName: 'backoffice', instruction: 'webapp' });
+    expect(resolvePreviewArgs('webapp', apps)).toEqual({ names: [], instruction: 'webapp' });
   });
 });
 

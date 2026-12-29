@@ -26,6 +26,11 @@ export interface AppEntry {
   // Where it answers, on localhost: without a port, 80.
   url: string;
   alias?: string;
+  // The folder with its files, to tell which pull requests change it; it runs
+  // from the root all the same. Without it, the whole repo.
+  path?: string;
+  // The apps it doesn't work without, by name: they come up with it.
+  needs?: string[];
 }
 
 export interface AppFile {

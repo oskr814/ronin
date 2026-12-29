@@ -116,6 +116,8 @@ export async function checkChatAction(row: ChatAction, person: Person): Promise<
   // in a repo with no manifest yet has none to name.
   const named = row.action === 'spec' && !listed.apps ? undefined : row.input.app;
   const app = typeof named === 'string' ? named : (listed.app ?? (listed.apps?.length === 1 ? listed.apps[0] : undefined));
+  const several = listed.choices?.map((choice) => choice.name);
+  if (several && app && !several.includes(app)) return { ok: false, why: `Esa aplicación no está: las que hay son ${several.join(', ')}.` };
   if (listed.apps && (!app || !listed.apps.includes(app))) return { ok: false, why: `Falta la aplicación: una de ${listed.apps.join(', ')}.` };
 
   return {

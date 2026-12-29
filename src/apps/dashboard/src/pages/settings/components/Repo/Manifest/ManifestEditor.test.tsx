@@ -111,6 +111,23 @@ describe('ManifestEditor', () => {
     });
   });
 
+  it('says where an app is and what it needs, and follows the change of a name', async () => {
+    showPage(<ManifestEditor r={repo({ stored: STORED })} />);
+    for (const name of ['npm run api', 'Tienda']) fireEvent.click(button(`Más de ${name}`));
+
+    fireEvent.click(screen.getAllByRole('combobox', { name: /^Necesita/ })[1]!);
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'npm run api' }));
+    fill(screen.getAllByLabelText('Ruta')[1]!, 'apps/tienda');
+    fill(screen.getAllByLabelText('Alias')[0]!, 'api');
+    fireEvent.click(button('Guardar'));
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(sent().apps).toEqual([
+      { ...FILE.apps[0], alias: 'api' },
+      { ...FILE.apps[1], path: 'apps/tienda', needs: ['api'] },
+    ]);
+  });
+
   it('says where the JSON is broken, and does not save it nor go back to the form', () => {
     showPage(<ManifestEditor r={repo({ stored: STORED })} />);
 
@@ -153,7 +170,7 @@ describe('ManifestEditor', () => {
     const { shell } = showPage(<ManifestEditor r={repo({ stored: STORED })} />);
     fill(screen.getAllByLabelText('URL')[0]!, 'http://localhost:4100');
 
-    fireEvent.click(button('Alias, portal y bitácora de Tienda'));
+    fireEvent.click(button('Más de Tienda'));
     fireEvent.click(screen.getByRole('switch', { name: 'Tienda en el portal' }));
 
     await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Guardado.'));

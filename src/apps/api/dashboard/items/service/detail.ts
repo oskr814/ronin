@@ -16,6 +16,7 @@ import { refIssue, refNumbers } from '../detail.js';
 import { personOf } from '../files.js';
 import { withSince } from '../reviewers.js';
 import type { ActionView, ItemRef } from '../types.js';
+import { repoUpApps } from '@domains/runtime/apps-up.js';
 import { repoAppPaths } from '@domains/runtime/manifest.js';
 import { workOfChange } from '../works.js';
 import type { MergeReadiness } from '@domains/develop/merge.js';
@@ -80,8 +81,14 @@ async function runningIn({ entry, ref, gh }: ListedItem): Promise<string[]> {
 }
 
 async function listFor(ctx: ListedItem, person: ActionPerson, merge: MergeReadiness | null): Promise<ActionView[]> {
-  const [apps, request, running] = await Promise.all([repoAppPaths(ctx.entry), requestBehind(ctx.entry.productRepo, closingRef(ctx.ref)), runningIn(ctx)]);
-  const actions = listActions({ ref: ctx.ref, gh: ctx.gh, detail: ctx.detail, apps, person, merge, running });
+  const onPr = ctx.ref.kind === 'pr' || ctx.ref.pr !== undefined;
+  const [apps, upApps, request, running] = await Promise.all([
+    repoAppPaths(ctx.entry),
+    onPr ? repoUpApps(ctx.entry) : [],
+    requestBehind(ctx.entry.productRepo, closingRef(ctx.ref)),
+    runningIn(ctx),
+  ]);
+  const actions = listActions({ ref: ctx.ref, gh: ctx.gh, detail: ctx.detail, apps, upApps, person, merge, running });
 
   return request ? askReasonForRequest(actions) : actions;
 }

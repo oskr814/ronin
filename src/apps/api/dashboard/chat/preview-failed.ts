@@ -61,7 +61,16 @@ export async function notePreviewFailed(id: string): Promise<void> {
   const { why, log: lines } = failureFrom(command.error ?? '');
   const missing = missingVarsIn(command.error ?? '');
   const app = typeof command.args.app === 'string' ? command.args.app : undefined;
-  const data: PreviewFailure = { command: id, item: place.item, ...(app ? { app } : {}), why, log: lines, ...(missing.length ? { missing } : {}) };
+  const apps = Array.isArray(command.args.apps) ? command.args.apps.map(String) : undefined;
+  const data: PreviewFailure = {
+    command: id,
+    item: place.item,
+    ...(app ? { app } : {}),
+    ...(apps ? { apps } : {}),
+    why,
+    log: lines,
+    ...(missing.length ? { missing } : {}),
+  };
 
   await addMessage(db, conversation, {
     kind: 'ronin',
@@ -82,7 +91,7 @@ export async function retryPreview(person: Person, conversationId: string, n: nu
   if (!found || !failure) throw new DomainError(NOT_A_FAILURE, { status: 404 });
   if (failure.retriedBy) throw new DomainError(`Ya la volvió a intentar ${failure.retriedBy}.`, { status: 409 });
 
-  await itemActionFor(person, failure.item, { action: 'preview', ...(failure.app ? { app: failure.app } : {}) }, wake);
+  await itemActionFor(person, failure.item, { action: 'preview', ...(failure.apps ? { apps: failure.apps } : failure.app ? { app: failure.app } : {}) }, wake);
   const retried: PreviewFailure = { ...failure, retriedBy: login };
   await updateMessage(found.db, found.conversation, n, { event: { code: PREVIEW_FAILED, data: retried } });
   log.info(`tablero: ${login} volvió a pedir la preview de ${failure.item} desde el chat`);

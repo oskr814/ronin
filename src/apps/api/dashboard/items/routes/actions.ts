@@ -20,7 +20,7 @@ export function actionsRoutes({ wake }: { wake?: Wake } = {}) {
   return (
     new Hono<DashboardEnv>()
       .onError(onError)
-      // { action, text?, app?, repo?, pr?, base?, run?, fresh?, seen? }
+      // { action, text?, app?, apps?, repo?, pr?, base?, run?, fresh?, seen? }
       .post(
         '/:id/actions',
         onlyJson,
@@ -30,6 +30,8 @@ export function actionsRoutes({ wake }: { wake?: Wake } = {}) {
             action: z.string({ error: 'falta la acción' }),
             text: z.unknown().optional(),
             app: z.unknown().optional(),
+            // The apps a preview comes up with (#1586).
+            apps: z.array(z.string().max(200)).max(50).optional(),
             repo: z.string().max(200).optional(),
             // The pull request to link (#945), and the one it replaces or the one unlinked (#956).
             pr: z.number().int().positive().optional(),

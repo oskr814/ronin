@@ -15,4 +15,4 @@ export { DataLoad, shortError, type FailedPiece } from './preview/load.js';
 export { logsOfPreview } from './preview/logs.js';
 export { restartForChat, type RestartAnswer } from './preview/restart.js';
 export type { FailedRow } from './preview/write.js';
-export type { AdjustedData, PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from './types.js';
+export type { AdjustedData, PreviewData, PreviewTimings, PreviewCheck, PreviewCrash, PreviewPage } from './types.js';

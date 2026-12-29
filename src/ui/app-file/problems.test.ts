@@ -22,6 +22,17 @@ describe('problemsOf', () => {
     expect(found).toEqual([{}, {}]);
   });
 
+  it('says which app it needs is not there, and which folder is not of the repository', () => {
+    const app = (path: string, needs?: string[]) => ({ ...APP, alias: 'tienda', path, ...(needs ? { needs } : {}) });
+
+    const of = (given: object) => problemsOf(file({ apps: [given as never] }), null);
+
+    expect(of(app('apps/tienda', ['api']))).toEqual({ 'apps.0.needs': 'No hay ninguna que se llame «api».' });
+    expect(of(app('./apps/tienda/', ['tienda']))).toEqual({ 'apps.0.needs': 'No puede necesitarse a sí misma.' });
+    expect(of(app('/srv/tienda'))).toEqual({ 'apps.0.path': 'Tiene que ser una carpeta del repositorio.' });
+    expect(of(app('../tienda'))).toEqual({ 'apps.0.path': 'Tiene que ser una carpeta del repositorio.' });
+  });
+
   it('says what is missing in each field', () => {
     const empty = file({ install: [{ run: ' ' }], commands: [{ run: '' }], apps: [{ run: '', url: '' }] });
 

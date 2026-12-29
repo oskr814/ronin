@@ -6,12 +6,12 @@ import type { AppFile } from './types.js';
 // problems.ts's.
 export type ReadResult = { file: AppFile; error?: undefined } | { file?: undefined; error: string };
 
-type Fields = Record<string, 'text' | 'yes-no' | 'any'>;
+type Fields = Record<string, 'text' | 'texts' | 'yes-no' | 'any'>;
 
 const COMMAND: Fields = { run: 'text', group: 'text', data: 'yes-no' };
 const INSTALL: Fields = { run: 'text', group: 'text' };
 const SERVICE: Fields = { name: 'text', ready: 'text' };
-const APP: Fields = { run: 'text', url: 'text', alias: 'text' };
+const APP: Fields = { run: 'text', url: 'text', alias: 'text', path: 'text', needs: 'texts' };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -30,6 +30,8 @@ function badItem(value: unknown, fields: Fields, where: string): string | null {
   for (const [key, type] of Object.entries(fields)) {
     if (value[key] === undefined || type === 'any') continue;
     if (type === 'text' && typeof value[key] !== 'string') return `${where}.${key} tiene que ser un texto.`;
+    if (type === 'texts' && !(Array.isArray(value[key]) && value[key].every((v) => typeof v === 'string')))
+      return `${where}.${key} tiene que ser una lista de textos.`;
     if (type === 'yes-no' && typeof value[key] !== 'boolean') return `${where}.${key} tiene que ser true o false.`;
   }
 

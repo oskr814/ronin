@@ -1,14 +1,15 @@
 import { matchesGlob } from 'node:path';
+import { withNeeds } from '@ui/app-file/needs.js';
 import { stagesOf } from '@ui/app-file/commands.js';
-import { appNameOf, folderOf, portOf, problemsOf } from '@ui/app-file/problems.js';
+import { appNameOf, folderOf, isPage, portOf, problemsOf } from '@ui/app-file/problems.js';
 import { STANDARD_FILES } from '@ui/app-file/compose.js';
 import type { AppEntry, AppFile, Command } from '@ui/app-file/types.js';
 import type { AppDefinition, AppStep } from '../types.js';
 
 // The app file a person writes (#1586, part 5), as the steps ronin runs: the
 // services and what to install at once, then the commands in their order, and
-// the apps all together at the end. Every app of the file comes up, so
-// each one has the same definition but for the page it opens.
+// the apps all together at the end. Each app's definition is for it to come
+// up with the ones it needs; in a file that says what none needs, with all.
 
 // The shared copy of the base data: the repo's, not one app's.
 export const SHARED_DATA = 'datos-base';
@@ -51,7 +52,7 @@ const pathOf = (app: AppEntry) => new URL(app.url).pathname;
 // request touches, or the first whose URL is a page and not a check
 // (`/health`).
 export function mainApp(file: AppFile, touched: string[] = []): string {
-  const pages = file.apps.filter((app) => pathOf(app) === '/');
+  const pages = file.apps.filter(isPage);
   const changed = pages.filter((app) => touched.includes(appNameOf(app)));
 
   return appNameOf(changed.length === 1 ? changed[0]! : (pages[0] ?? file.apps[0]!));
@@ -73,9 +74,22 @@ function namer(taken: string[]): (name: string) => string {
 export function definitionsOf(file: AppFile): Record<string, AppDefinition> {
   const [problem] = Object.values(problemsOf(file, null));
   if (problem) throw new Error(problem);
+  if (!file.apps.some((app) => app.needs?.length)) return together(file);
 
-  const names = file.apps.map(appNameOf);
-  const named = namer(['compose', ...names]);
+  const named = file.apps.map((app) => ({ name: appNameOf(app), needs: app.needs }));
+
+  return Object.fromEntries(
+    named.map(({ name }) => {
+      const up = withNeeds(named, [name]);
+
+      return [name, together({ ...file, apps: file.apps.filter((app) => up.includes(appNameOf(app))) })[name]!];
+    }),
+  );
+}
+
+// The apps of the file, all of them up at once.
+function together(file: AppFile): Record<string, AppDefinition> {
+  const named = namer(['compose', ...file.apps.map(appNameOf)]);
   const steps: AppStep[] = [];
   const add = (commands: Command[] | undefined, first: string[], how: (command: Command) => { rerunOn: string[]; data?: true }) => {
     let waits = first;

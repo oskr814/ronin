@@ -9,7 +9,7 @@ import { loadAppDefinition, manifestAt, manifestIn, repoAppPaths, storedManifest
 // Where a repo's manifest comes from: its own ronin.app.json (#1586), or
 // the one ronin keeps for it (#925). One of the format before doesn't count.
 
-const app = (path: string) => JSON.stringify({ apps: [{ run: `cd ${path} && npm run dev`, url: 'http://localhost:3000', alias: 'web' }] });
+const app = (path: string) => JSON.stringify({ apps: [{ run: 'npm run dev', url: 'http://localhost:3000', alias: 'web', path }] });
 const OLD = JSON.stringify({ apps: { web: { path: 'repo/web', steps: [{ start: 'npm run dev', name: 'web' }] } } });
 const STORED = { text: app('ronin/web'), by: 'jefa', at: '2026-12-09T14:02:00.000Z' };
 
@@ -92,7 +92,7 @@ describe('the manifest of a repo', () => {
     git(dirOf, 'config', 'user.email', 'test@example.com');
     git(dirOf, 'config', 'user.name', 'test');
     const apps = [
-      { run: 'cd ./services/api/ && npm start', url: 'http://localhost:4000' },
+      { run: 'npm start', url: 'http://localhost:4000', path: './services/api/' },
       { run: 'npm run dev', url: 'http://localhost:3000', alias: 'web' },
     ];
     await writeFile(join(dirOf, 'ronin.app.json'), JSON.stringify({ apps }));

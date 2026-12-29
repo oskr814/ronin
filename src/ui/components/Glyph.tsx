@@ -11,6 +11,8 @@ const PATHS = {
   right: 'M9 6l6 6-6 6',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
+  // Goes along with another one.
+  link: 'M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6.3M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7l1.5-1.5',
   pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
   todo: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z',
 };

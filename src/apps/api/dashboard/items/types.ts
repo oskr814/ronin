@@ -3,7 +3,8 @@ import type { LinearRef } from '@platform/linear/linear.js';
 import type { PrQuestion } from '@platform/integrations/contract/change-body.js';
 import type { ClosedWorkView } from '@domains/model/resume.js';
 import type { StuckWrites, WorkPause } from '@domains/model/types.js';
-import type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from '@domains/previews/types.js';
+import type { AppChoice } from '@domains/runtime/apps-up.js';
+import type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash, PreviewPage } from '@domains/previews/types.js';
 import type { SpecView, StalledSpec } from '@domains/spec/types.js';
 import type { BlockRecord } from '@platform/state/local-state.js';
 import type { Slice } from '@platform/integrations/github/checklist.js';
@@ -109,10 +110,10 @@ export interface ActionView {
   // start with; without it, the person picks.
   repos?: string[];
   repo?: string;
-  // The one picked to start with, and why, next to it in the list: for a
-  // preview, the one up now or the only app the PR changes.
+  // The one picked to start with.
   app?: string;
-  appNote?: string;
+  // The apps a preview may come up with (#1586).
+  choices?: AppChoice[];
   // For Vincular un pull request (#945): the repo's open pull requests that
   // aren't any issue's yet, to pick one.
   prs?: Array<{ number: number; title: string; branch: string; author: string; draft: boolean }>;
@@ -366,6 +367,10 @@ export interface PreviewView {
   url: string;
   startedAt?: string;
   expiresAt?: string;
+  // Its pages, each with its URL, when there's more than one (#1586).
+  pages?: PreviewPage[];
+  // The apps it was brought up for; without it, all.
+  chosen?: string[];
   // Still making the PR's test data (preview.ts).
   preparing?: boolean;
   // The commit it's on, and a newer one of the PR it couldn't follow in

@@ -6,10 +6,10 @@ import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
 import { appDown, appPause, appStateDir, appUp, checkoutAgent, removeAppCheckout, type AppVars } from '@domains/runtime/app.js';
-import { appsTouched, parseAppManifest, publicUrl } from '@domains/runtime/manifest.js';
-import { mainApp, SHARED_DATA } from '@domains/runtime/box/definition.js';
-import { readAppFile } from '@ui/app-file/read.js';
+import { publicUrl } from '@domains/runtime/manifest.js';
+import { SHARED_DATA } from '@domains/runtime/box/definition.js';
 import { parsePortRange } from '../reservations.js';
+import { chooseApps, pagesOf } from './apps.js';
 import { AppUpFailure, failureLogs } from './attempt.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
@@ -17,7 +17,7 @@ import { seedOnlyData } from './data.js';
 import { EarlyData } from './early.js';
 import { legacyPreviewDirFor } from './dirs.js';
 import { makeRoom } from './room.js';
-import { prFiles, previewManifest, previewPorts, resolvePreviewArgs } from './manifest.js';
+import { prFiles, previewManifest, previewPorts } from './manifest.js';
 import { missingVars } from './missing-vars.js';
 import { previewHost, servePort, unservePort } from './publish.js';
 import {
@@ -118,18 +118,17 @@ export async function startPreview(
   const publicPort = () => reservations().allocatePort(range, owner);
   // Its data begins before the app is up, when its base data is known to be in.
   const early = new EarlyData({ prNumber, pr: at, group });
-  // The app with its manifest, and which of its pages opens.
+  // The apps the pull request is about, or the ones asked for, with what they need.
   const bringUp = async () => {
     await reservations().releasePorts(dir);
-    const { apps } = parseAppManifest(manifest);
-    const chosen = resolvePreviewArgs(args, Object.keys(apps), mainApp(readAppFile(manifest).file!, appsTouched(apps, files)));
+    const chosen = await chooseApps(manifest, args, files, sha);
     try {
       const session = await appUp(dir, chosen.appName, {
         instance: `pr-${prNumber}`,
         publicHost,
         publicScheme,
         publicPort,
-        manifest,
+        manifest: chosen.manifest,
         snapshotCommit: sha,
         vars,
         ...(as ? { as } : {}),
@@ -175,7 +174,7 @@ export async function startPreview(
     await markWorkshopApp(dir, false);
     throw error;
   }
-  const { session, appName, instruction } = up;
+  const { session, appName, instruction, chosen } = up;
   // For the next one: this one already loaded its own (#1586).
   if (session.noBaseCopy) await wantBaseData(SHARED_DATA);
 
@@ -184,6 +183,7 @@ export async function startPreview(
   let result: PreviewResult;
   try {
     const { published, url } = await publish(session);
+    const pages = pagesOf(up.manifest, appName, session.ctx);
     // Written before publishing, so a failure halfway still knows which
     // ports to unpublish.
     const state: PreviewState = {
@@ -191,6 +191,8 @@ export async function startPreview(
       status: 'up',
       dir,
       appName,
+      chosen,
+      ...(pages.length ? { pages } : {}),
       sha,
       url,
       published,
@@ -211,13 +213,14 @@ export async function startPreview(
       },
     };
     await writePreview(state);
-    await host().fs.writeFile(await previewManifestPath(dir), manifest);
+    await host().fs.writeFile(await previewManifestPath(dir), up.manifest);
     for (const p of published) await servePort(p.public, p.local);
-    log.info(`preview pull request #${prNumber}: ${appName} arriba en ${url}`);
+    log.info(`preview pull request #${prNumber}: ${chosen.join(', ')} arriba en ${url}`);
     result = {
       appName,
       sha,
       url,
+      ...(pages.length ? { pages } : {}),
       ...(seeded ? { data: seeded } : {}),
       pendingCheck: () => checkLater(prNumber, { session, url, vars, sha }),
     };

@@ -82,17 +82,26 @@ export async function prFiles(pr: Pick<PreviewChange, 'base' | 'headSha'>): Prom
   }
 }
 
-// `/preview backoffice un cliente con 40 catálogos`, `/preview un cliente
-// con 40 catálogos` and `/preview` all work: every app comes up, and the
-// first words name the page that opens only when the manifest has an app by
-// that name. Otherwise it's `main`, and everything is the instruction for
-// the data.
-export function resolvePreviewArgs(args: string | undefined, appNames: string[], main: string): { appName: string; instruction?: string } {
-  const text = (args ?? '').trim();
+// `/preview backoffice un cliente con 40 catálogos`, `/preview tienda, panel`,
+// `/preview un cliente con 40 catálogos` and `/preview` all work: the first
+// words name the apps to bring up, with commas between them, only when the
+// manifest has them. The rest, from the next line on too, is the instruction
+// for the data.
+export function resolvePreviewArgs(args: string | undefined, appNames: string[]): { names: string[]; instruction?: string } {
   // A name may have spaces: the longest that starts the text.
-  const starts = (name: string) => `${text} `.toLowerCase().startsWith(`${name.toLowerCase()} `);
-  const named = [...appNames].sort((a, b) => b.length - a.length).find(starts);
-  const instruction = named ? text.slice(named.length).trim() : text;
+  const longest = [...appNames].sort((a, b) => b.length - a.length);
+  const names: string[] = [];
+  let left = (args ?? '').trim();
+  for (let more = true; more;) {
+    const name = longest.find((n) => left.toLowerCase().startsWith(n.toLowerCase()) && /^(\s|,|$)/.test(left.slice(n.length)));
+    if (!name) break;
 
-  return { appName: named ?? main, ...(instruction ? { instruction } : {}) };
+    if (!names.includes(name)) names.push(name);
+    left = left.slice(name.length);
+    more = /^ *, */.test(left);
+    left = left.replace(/^ *, */, '');
+  }
+  const instruction = left.trim();
+
+  return { names, ...(instruction ? { instruction } : {}) };
 }
