@@ -11222,9 +11222,10 @@ select.aj-in {
   padding-left: var(--s-5);
   font-size: 12.5px;
 }
+/* Down to the edge: the page's own padding would leave it floating above. */
 .mf-foot {
   position: sticky;
-  bottom: 0;
+  bottom: calc(var(--s-7) * -1);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -11258,6 +11259,12 @@ select.aj-in {
   display: flex;
   gap: var(--s-2);
   margin-left: auto;
+}
+/* There the page scrolls whole, with the status bar (.bar-s) at its foot. */
+@media (max-width: 760px) {
+  .mf-foot {
+    bottom: 34px;
+  }
 }
 @media (max-width: 640px) {
   .mf-h,
