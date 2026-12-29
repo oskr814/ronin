@@ -263,14 +263,15 @@ export interface Reading {
 export async function workshopClone(branch: string, purpose: string): Promise<{ dir: string; user: AgentLease; fresh: boolean }> {
   const dir = workshopDirFor(branch);
   let user: AgentLease | null = null;
-  const fresh = await withResourceLock(lockOf(dir), 'skip', async () => {
+  // Used from now, before the lock goes: the sweep would take a clone just
+  // made, whose state says nothing or an old date, from who asked for it.
+  const make = async () => {
     user = await ready(dir, branch, { kind: 'pr-branch' }, purpose);
-  });
+    await writeState(dir, { ...(await readState(dir)), branch, at: new Date().toISOString() });
+  };
+  const fresh = await withResourceLock(lockOf(dir), 'skip', make);
   if (!fresh) user = (await host().fs.exists(join(dir, '.git'))) ? await checkoutLease(dir) : null;
-  if (!user)
-    await withResourceLock(lockOf(dir), 'wait', async () => {
-      user = await ready(dir, branch, { kind: 'pr-branch' }, purpose);
-    });
+  if (!user) await withResourceLock(lockOf(dir), 'wait', make);
 
   // With pending changes (part 6) it stayed where they are, as when a run works in it.
   const changes = Boolean((await readState(dir))?.changes);
@@ -374,12 +375,19 @@ async function workshopDirs(base: string): Promise<string[]> {
 }
 
 // The whole workshop, its session too, when nobody is working in it.
-async function removeWorkshop(dir: string, keepSession = false): Promise<boolean> {
-  return withResourceLock(lockOf(dir), 'skip', async () => {
+// `when`: only if its state, read with the lock, still says so.
+async function removeWorkshop(dir: string, opts: { keepSession?: boolean; when?: (state: WorkshopState | null) => boolean } = {}): Promise<boolean> {
+  let gone = false;
+  await withResourceLock(lockOf(dir), 'skip', async () => {
+    if (opts.when && !opts.when(await readState(dir))) return;
+
     await releaseCheckout(dir);
     await host().fs.rm(dir, { recursive: true, force: true });
-    if (!keepSession) await host().fs.rm(homeOf(dir), { recursive: true, force: true });
+    if (!opts.keepSession) await host().fs.rm(homeOf(dir), { recursive: true, force: true });
+    gone = true;
   });
+
+  return gone;
 }
 
 // A branch's workshop, if it has one and nobody is working in it: for a
@@ -416,14 +424,18 @@ export async function setAsideClosed(pr: number): Promise<string | null> {
 export async function sweepWorkshops(open: OpenHead[], now = Date.now()): Promise<string[]> {
   const branches = new Set(open.map((pr) => pr.headRefName));
   const swept: string[] = [];
-  for (const dir of await workshopDirs(activeRepo().worktreeBasePath)) {
-    const state = await readState(dir);
+  const leftover = (state: WorkshopState | null) => {
     const idle = !state || now - Date.parse(state.at) > graceOf(state);
     // Unsent changes (part 6) stay until they're sent or discarded, or their
     // PR closes (setAsideClosed); `open` has only ronin's PRs.
-    if ((state && branches.has(state.branch)) || !idle || state?.app || state?.changes) continue;
+    return idle && !(state && branches.has(state.branch)) && !state?.app && !state?.changes;
+  };
+  for (const dir of await workshopDirs(activeRepo().worktreeBasePath)) {
+    const state = await readState(dir);
+    if (!leftover(state)) continue;
 
-    if (await removeWorkshop(dir)) swept.push(state?.branch ?? dir);
+    // Looked at again with the lock: somebody may have taken it meanwhile.
+    if (await removeWorkshop(dir, { when: leftover })) swept.push(state?.branch || dir);
   }
 
   // A session whose clone already went, and whose branch has no PR either.
@@ -469,7 +481,7 @@ export async function pruneWorkshops(limitGb = config.workshopDiskGb): Promise<s
   for (const w of all.sort((a, b) => a.at - b.at)) {
     if (total <= limitKb) break;
 
-    const gone = await withActiveRepo(w.repo, () => removeWorkshop(w.dir, true)).catch((error) => {
+    const gone = await withActiveRepo(w.repo, () => removeWorkshop(w.dir, { keepSession: true })).catch((error) => {
       log.error(`taller: no se pudo borrar ${w.dir}`, error);
       return false;
     });
