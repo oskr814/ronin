@@ -122,7 +122,7 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
       const compose = order.find((step) => 'compose' in step)!;
       for (const step of [compose, ...loading.slice(0, last + 1)]) await runStep(step, how);
     };
-    const steps = await timeSteps(order, order, async (step, signal) => {
+    const bring = async (step: AppStep, signal: AbortSignal): Promise<void | 'skipped'> => {
       if (await base?.before(step)) return 'skipped';
 
       const how: StepRun = { appName, dir, state, ctx, logFile, signal, apart: runsTogether(order), ...(options.vars ? { vars: options.vars } : {}) };
@@ -136,6 +136,13 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
         again = loadAgain(step, how);
         await again;
       }
+    };
+    const loading = new Set(hasBaseData(app) ? order.filter(isData) : []);
+    const steps = await timeSteps(order, order, async (step, signal) => {
+      const outcome = await bring(step, signal);
+      if (loading.delete(step) && !loading.size) options.onData?.({ appName, app, dir });
+
+      return outcome;
     });
 
     const baseUrl = renderTemplate(app.baseUrl, ctx);

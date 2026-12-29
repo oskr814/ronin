@@ -18,7 +18,7 @@ export function Panel({
   // Before the panel's own buttons: where else the conversation is.
   link?: ReactNode;
   onLayout: (change: (layout: Layout) => Layout) => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <div className="pn lc">
@@ -53,10 +53,23 @@ export function Panel({
 }
 
 // Minimized: only ronin's seal, with a spinner on it while ronin works, and what waits for the person.
-export function Pill({ say, working, count = 0, onOpen }: { say: string; working: boolean; count?: number; onOpen: () => void }) {
+export function Pill({
+  say,
+  working,
+  count = 0,
+  says = null,
+  onOpen,
+}: {
+  say: string;
+  says?: string | null;
+  working: boolean;
+  count?: number;
+  onOpen: () => void;
+}) {
   return (
-    <button type="button" className="pill" title={`${say} · Alt+Shift+R lo oculta`} aria-label={say} onClick={onOpen}>
+    <button type="button" className={`pill${says ? ' wide' : ''}`} title={`${say} · Alt+Shift+R lo oculta`} aria-label={say} onClick={onOpen}>
       <span className="seal">浪人</span>
+      {says && <span className="says">{says}</span>}
       {working ? <span className="dot live" /> : count > 0 && <span className="bd">{count}</span>}
     </button>
   );

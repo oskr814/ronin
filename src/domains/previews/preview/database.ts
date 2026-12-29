@@ -51,8 +51,9 @@ export async function queryRows<T>(dir: string, db: PreviewDatabase, sql: string
 // One piece of data, whole or not at all.
 const TIMEOUT = "SET LOCAL statement_timeout = '60s';\n";
 
-export async function runPiece(dir: string, db: PreviewDatabase, sql: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -1`, `${TIMEOUT}${sql}\n`);
+// `n`: which one it is, of a piece that runs several times (`:n` in its SQL).
+export async function runPiece(dir: string, db: PreviewDatabase, sql: string, n?: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -1`, `${n === undefined ? '' : `\\set n ${n}\n`}${TIMEOUT}${sql}\n`);
 
   if (exitCode !== 0) return { ok: false, error: output.trim().slice(-800) };
 

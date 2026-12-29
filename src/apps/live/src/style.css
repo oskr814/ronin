@@ -181,6 +181,22 @@ svg.i {
   margin: 0;
 }
 
+/* With what it says: the seal, the words and the spinner in a line. */
+.pill.wide {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0 var(--s-3) 0 10px;
+}
+.pill.wide .says {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+.pill.wide :is(.dot.live, .bd) {
+  position: static;
+}
+
 /* the panel */
 .pn {
   height: 100%;
@@ -566,6 +582,12 @@ textarea::placeholder {
   font-size: 12.5px;
   white-space: nowrap;
 }
+/* As tall as in the dashboard (--btn-h). */
+.lc .cv-data .btn-s,
+.lc .cv-unsent.fresh .btn-s {
+  min-height: 32px;
+  color: var(--ink);
+}
 .lc .btn-s:hover:not(:disabled) {
   background: var(--hover);
 }
@@ -615,6 +637,9 @@ textarea::placeholder {
 .cv-unsent b {
   color: var(--warn);
   font-weight: 600;
+}
+.cv-unsent.fresh b {
+  color: var(--ink-2);
 }
 .cv-unsent a {
   color: var(--muted);
@@ -668,6 +693,38 @@ textarea::placeholder {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+/* The arrow drawn, with its room: the browser's own goes against the edge. */
+.lc .lc-mode {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.lc .lc-mode .cv-pill {
+  padding: 0 26px 0 var(--s-3);
+  appearance: none;
+}
+.lc .lc-mode .chev-d {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.lc .lc-model {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .lc .cv-pill option {
   background: var(--panel);

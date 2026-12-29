@@ -109,6 +109,7 @@ export class ClaudeAgent implements AgentIntegration {
       ...(task.mcpConfigFile ? { mcpConfigFile: task.mcpConfigFile } : {}),
       ...(task.pluginDir ? { pluginDir: task.pluginDir } : {}),
       noTools: task.tools === 'none',
+      ...(task.onText ? { partialText: true } : {}),
       ...(task.tools === 'read' ? { readOnly: true } : {}),
       ...(task.session?.resume ? { resume: task.session.resume, ...(task.session.fork ? { fork: true } : {}) } : {}),
     };
@@ -264,6 +265,7 @@ export class ClaudeAgent implements AgentIntegration {
     stats: AgentStats,
   ): Promise<ClaudeOutcome> {
     const sink = {
+      ...(task.onText ? { text: task.onText } : {}),
       step: (step: Parameters<NonNullable<AgentTask['onStep']>>[0]) => task.onStep?.(step),
       result: (result: AgentStats) => {
         Object.assign(stats, result);

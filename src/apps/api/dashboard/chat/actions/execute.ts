@@ -6,6 +6,8 @@ import { commentFor, decideFor, filesActionFor, itemActionFor, type Person } fro
 import type { AskedRun } from '@apps/api/dashboard/items/actions/run-choice.js';
 import { editFor } from '@apps/api/dashboard/items/service/edit.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
+import { getConversation } from '@domains/chat/store.js';
+import { stopData } from '../preview-data.js';
 import { runReplies } from './replies.js';
 
 // What a chat action runs (#1081, 2.1): the same as the page's button, with
@@ -67,6 +69,8 @@ async function run(person: Person, row: ChatAction, wake?: Wake, app?: string): 
         },
         wake,
       );
+    case 'preview-data':
+      return input.stop === true ? stopLoading(person, row) : itemActionFor(person, item, { action: row.action, text: input.text }, wake);
     case 'preview-stop':
       return itemActionFor(person, item, { action: row.action, ...(appOf ? { app: appOf } : {}) }, wake);
     case 'assign':
@@ -112,6 +116,15 @@ async function run(person: Person, row: ChatAction, wake?: Wake, app?: string): 
     default:
       throw new Error(`chat: no se sabe hacer "${row.action}"`);
   }
+}
+
+// Con esos basta (#1586). The data may have ended meanwhile: there's nothing left to stop, then.
+async function stopLoading(person: Person, row: ChatAction): Promise<unknown> {
+  const db = getDb();
+  const conversation = await getConversation(db, row.conversationId);
+  if (conversation) await stopData(db, conversation, { access: person.access, login: person.session.login });
+
+  return {};
 }
 
 async function specFor(person: Person, item: string, text: string | undefined, app: string | undefined): Promise<unknown> {

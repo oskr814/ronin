@@ -99,6 +99,53 @@ afterEach(() => {
 });
 
 describe('the chat of a live preview', () => {
+  it('stays as it was while the page loads again, before the conversation is read', async () => {
+    // Arrange
+    serve(chatView({ messages: [message({})] }));
+    render(<LiveChat />);
+    await screen.findByText('Agrega un pedido cancelado');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a medio escribir' } });
+    cleanup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+
+    // Act
+    render(<LiveChat />);
+
+    // Assert
+    expect(screen.getByText('Agrega un pedido cancelado')).toBeTruthy();
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('a medio escribir');
+  });
+
+  it('says which model answers, by its name', async () => {
+    // Arrange
+    const session = { ...chatView().session, model: 'opus-5-6', effort: 'high' };
+    serve(chatView({ session, options: { models: [{ id: 'opus-5-6', label: 'Opus 5.6', efforts: ['high'] }] } as unknown as LiveChatView['options'] }));
+
+    // Act
+    render(<LiveChat />);
+
+    // Assert
+    expect(await screen.findByText('Opus 5.6 high')).toBeTruthy();
+  });
+
+  it('left open, shows the panel and not the minimized button while it reads the first time', () => {
+    // Arrange
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+
+    // Act
+    const { container } = render(<LiveChat />);
+
+    // Assert
+    expect(container.querySelector('.pn')).not.toBeNull();
+    expect(container.querySelector('.pill')).toBeNull();
+  });
+
   it("draws the conversation's messages, what each points at in the preview, and ronin's answer with its steps", async () => {
     // Arrange
     const view = chatView({

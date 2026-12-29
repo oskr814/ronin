@@ -6,13 +6,13 @@ import { body, jsonBody, onError, onlyJson } from '@platform/http/middleware.js'
 import { workspaceBySlug } from '@platform/integrations/registry/credentials.js';
 import { visibleRepos } from '@domains/access/visible.js';
 import type { DashboardEnv } from '@domains/access/types.js';
-import { stopAnswer } from '@domains/chat/lifecycle.js';
 import { getMessage, listHistory, markRead } from '@domains/chat/store.js';
 import type { Wake } from '../items/types.js';
 import { limited, readForm } from '../form.js';
 import { personFrom } from './actions/check.js';
 import { cancelChatAction, confirmChatAction, retryChatAction, type Answered } from './actions/confirm.js';
 import { askSession } from './commands.js';
+import { retryDatumIn, stopIn } from './preview-data.js';
 import { NOT_A_FAILURE, retryPreview } from './preview-failed.js';
 import { MISSING, send, withdraw } from './send.js';
 import { chooseFor, sessionChoice } from './session.js';
@@ -32,7 +32,8 @@ import { itemViewed, seen, viewed, type Viewer } from './viewed.js';
 //                                       a message; with neither of the last two, in a new one of the workspace
 //   PATCH /api/chat/session            { item | conversation, mode?, model?, effort? } what the person
 //                                       chooses for their session; with neither, in a new one of the workspace
-//   POST /api/chat/<id>/stop            stops the answer to the person
+//   POST /api/chat/<id>/stop            stops the answer to the person, or the preview's data on its way
+//   POST /api/chat/<id>/data/<row>/retry  Volver a intentar one of that data that failed (#1586)
 //   POST /api/chat/<id>/compact         their session goes on with a summary (Compactar)
 //   POST /api/chat/<id>/fresh           their session starts a new context (Limpiar); not in a workspace's
 //   POST /api/chat/<id>/read            { n } the person read up to there
@@ -118,7 +119,7 @@ export function chatRoutes({ wake }: { wake?: Wake } = {}) {
     .post('/:id/stop', onlyJson, async (c) => {
       const got = await seen(viewer(c), c.req.param('id'));
       if (!got) return c.json(NOT_THERE, 404);
-      await stopAnswer(got.db, got.conversation, c.env.session.login);
+      await stopIn(got.db, got.conversation, viewer(c));
 
       return c.json({ ok: true }, 200);
     })
@@ -127,6 +128,13 @@ export function chatRoutes({ wake }: { wake?: Wake } = {}) {
       if (n === undefined) return c.json({ error: NOT_A_FAILURE }, 404);
 
       return c.json({ preview: await retryPreview(person(c), c.req.param('id'), n, wake) }, 200);
+    })
+    .post('/:id/data/:row/retry', onlyJson, async (c) => {
+      const got = await seen(viewer(c), c.req.param('id'));
+      if (!got) return c.json(NOT_THERE, 404);
+      await retryDatumIn(got.db, got.conversation, c.req.param('row'), viewer(c));
+
+      return c.json({ ok: true }, 202);
     })
     .post('/:id/messages/:n/withdraw', onlyJson, async (c) => {
       const n = positive(c.req.param('n'));

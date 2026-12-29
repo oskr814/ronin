@@ -18,6 +18,10 @@ export interface SavedEntry {
   // Not on what the chat ran, which says nothing of it.
   what?: string;
   where?: string;
+  path?: string;
+  // Of one that runs several times (answer.ts).
+  times?: number;
+  from?: number;
   sql: string;
   // As it was run, when it wasn't by ronin itself.
   via?: { service: string; command: string; oneOff: boolean };
@@ -127,24 +131,8 @@ export function writtenBy(input: { service: string; command: string; oneOff: boo
   return { sql: stdin, via: { service, command, oneOff } };
 }
 
-export async function replay(
-  dir: string,
-  db: PreviewDatabase | null,
-  entries: SavedEntry[],
-): Promise<{ done: SavedEntry[]; failed: Array<{ entry: SavedEntry; error: string }> }> {
-  const done: SavedEntry[] = [];
-  const failed: Array<{ entry: SavedEntry; error: string }> = [];
-  for (const entry of entries) {
-    const ran = await runEntry(dir, db, entry);
-    if (ran.ok) done.push(entry);
-    else failed.push({ entry, error: ran.error });
-  }
-
-  return { done, failed };
-}
-
-async function runEntry(dir: string, db: PreviewDatabase | null, entry: SavedEntry): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!entry.via) return db ? runPiece(dir, db, entry.sql) : { ok: false, error: 'la aplicación ya no tiene esa base de datos' };
+export async function runEntry(dir: string, db: PreviewDatabase | null, entry: SavedEntry, n?: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!entry.via) return db ? runPiece(dir, db, entry.sql, n) : { ok: false, error: 'la aplicación ya no tiene esa base de datos' };
 
   const { service, command, oneOff } = entry.via;
   const { exitCode, output } = await stackQuery(dir, service, command, entry.sql, oneOff);

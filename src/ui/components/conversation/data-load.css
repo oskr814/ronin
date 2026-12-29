@@ -1,0 +1,63 @@
+/* The data of a preview as it's loaded (DataLoad.tsx). */
+.cv-data {
+  display: grid;
+  width: 100%;
+  margin: var(--s-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-data li {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s-2);
+  min-height: 36px;
+  padding: var(--s-1) 0;
+  border-top: 1px solid var(--rule);
+}
+.cv-data li.waiting {
+  color: var(--muted);
+}
+.cv-data .dot {
+  justify-self: center;
+  margin: 0;
+}
+.cv-data li.waiting .dot {
+  width: 6px;
+  height: 6px;
+}
+.cv-data li.done > .glyph {
+  color: var(--ok);
+}
+.cv-data li.failed > .glyph {
+  color: var(--crit);
+}
+.cv-data .what {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.cv-data .n {
+  margin-left: var(--s-2);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cv-data .reason {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cv-data a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 36px;
+  margin: calc(-1 * var(--s-1)) 0;
+  color: var(--run);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cv-data a:hover {
+  text-decoration: underline;
+}

@@ -107,6 +107,8 @@ const DONE_STEPS: Record<string, string> = {
   // Up, resumed, or its data adjusted when it was up already (#1073).
   preview: 'Pidió la preview',
   'preview-stop': 'Bajó la preview',
+  // They go in later: a message says each (#1586).
+  'preview-data': 'Pidió los datos de la preview',
   'undo-change': 'Pidió deshacer el último cambio',
   // With the person's answer (#1085): a card, without one, ends on its click.
   unblock: 'Anotó tu respuesta y retomó el trabajo',

@@ -11,6 +11,18 @@ export const PREVIEW_READ_ACTIONS = {
       'Lee la preview del pull request: `status` (`starting` levantándose, `preparing` arriba y preparando los datos, `up` arriba, `paused` pausada, `failed` no levantó, con `error`, `stopping` bajándose, `down` abajo), `url` (el enlace que abre el chip de la preview, solo arriba), `app`, `sha` (el commit) y `since` (desde cuándo está así). Solo lee. Se hace en el momento.',
     input: z.object({}).strict(),
   },
+  // Told in the conversation as they go in (#1586).
+  'preview.data': {
+    summary:
+      'Carga datos en la preview del pull request, que está arriba, o corrige los que tiene o los que se están cargando. Con `text`, qué agregar, cambiar o quitar: cada dato aparece en la conversación en cuanto entra, y los que faltaban siguen con lo que se pidió. Con `stop`, deja de cargar los que faltan y quedan los que ya entraron. Se hace en el momento.',
+    input: z
+      .object({
+        text: z.string().trim().min(1).max(4000).optional().describe('Qué datos, completo, para quien los escribe sin haber leído la conversación'),
+        stop: z.literal(true).optional().describe('La persona dice que con los que hay basta'),
+      })
+      .strict()
+      .refine((i) => (i.text === undefined) !== (i.stop === undefined), { message: 'va `text` o `stop`, uno de los dos' }),
+  },
   // Run by the session, where the stack is (domains/chat/actions/preview.ts).
   'preview.logs': {
     summary:
@@ -37,6 +49,7 @@ export const PREVIEW_READ_ACTIONS = {
 
 export const PREVIEW_READ_ACTION_OF = {
   'read.preview': { action: 'preview', card: false },
+  'preview.data': { action: 'preview-data', card: false },
   'preview.logs': null,
   'preview.restart': null,
 } as const;

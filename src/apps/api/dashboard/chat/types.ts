@@ -13,6 +13,8 @@ export type { ChatActionView };
 // What the dashboard's chat reads (#1079, #1078): GET /api/chat.
 
 export interface ChatView {
+  // Where a preview's datum opens, with `?page=` its screen (#1586); only while that preview is up.
+  previewDoor?: string;
   // Null: nobody wrote in it yet.
   id: string | null;
   kind: ConversationKind;
@@ -173,6 +175,8 @@ export interface ChatSessionView {
   context: { used: number; window: number } | null;
   // The answer to them under way, by its number.
   working: number | null;
+  // The preview's data on its way, by its message's number (#1586): Detener stops it too.
+  loading?: number;
   // Why theirs waits, as the page says it.
   waiting: string | null;
 }

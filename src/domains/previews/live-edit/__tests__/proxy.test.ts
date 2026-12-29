@@ -59,6 +59,7 @@ describe('the proxy in front of the app', () => {
     mkdirSync(join(web, 'assets'));
     writeFileSync(join(web, 'index.html'), '<div id=root></div>');
     writeFileSync(join(web, 'loader.js'), '/* loader */');
+    writeFileSync(join(web, 'assets', 'index-abc.js'), '/* chat */');
     proxy = createLiveProxy({
       target,
       relay,
@@ -124,6 +125,20 @@ describe('the proxy in front of the app', () => {
     expect(js).toBe('1');
     expect(seen.map((s) => s.cookie)).toEqual(['theme=dark', undefined]);
     expect(await (await fetch(`${base}/__ronin/loader.js`, { headers: { cookie } })).text()).toBe('/* loader */');
+  });
+
+  it("keeps the chat's files in the browser, so it doesn't blink with each page of the app", async () => {
+    // Arrange
+    const { cookie } = await enter('own');
+    const cache = async (path: string) => (await fetch(`${base}/__ronin/${path}`, { headers: { cookie } })).headers.get('cache-control');
+
+    // Act
+    const [asset, chat, loader] = [await cache('assets/index-abc.js'), await cache('chat'), await cache('loader.js')];
+
+    // Assert
+    expect(asset).toBe('private, max-age=31536000, immutable');
+    expect(chat).toContain('stale-while-revalidate');
+    expect(loader).toContain('stale-while-revalidate');
   });
 
   it("hands the chat's API to the dashboard's as whoever entered, a change only with the chat header (#1084)", async () => {

@@ -232,6 +232,31 @@ describe.skipIf(!TEST_DATABASE_URL)("the preview's chat, through its process", (
     expect(((await answers[0]!.json()) as { error: string }).error).toBe('Esta tarjeta se confirma en el tablero.');
   });
 
+  it('loads again a datum that failed, only for who brought the preview up (#1586)', async () => {
+    // Arrange
+    await write({ mode: 'ask', text: 'Hola' });
+    const conversation = await openConversation(db!, REPO, { item: `${REPO}#12`, kind: 'issue', related: [] });
+    const rows = [{ id: 'fallo-1', what: 'Un cupón', state: 'failed', why: 'no existe la columna' }];
+    await addMessage(db!, conversation, {
+      kind: 'ronin',
+      text: 'Listo:',
+      status: 'done',
+      event: { code: 'preview-data', data: { repo: REPO, pr: 51, kind: 'adjust', rows, failed: { 'fallo-1': {} }, at: '2026-12-01T10:00:00Z' } },
+    });
+    const mine = { ...LIVE, owner: 'ana-dev' } as LiveSession;
+    const retry = (login: string) =>
+      liveRelayRoutes().request('/chat/data/fallo-1/retry', json({}), { session: { login, token: 't' }, access: member(), live: mine } as never);
+    launched.length = 0;
+
+    // Act
+    const other = await retry('luis-dev');
+    const owner = await retry('ana-dev');
+
+    // Assert
+    expect([other.status, owner.status]).toEqual([409, 202]);
+    expect(launched).toEqual([{ repo: REPO, prNumber: 51, action: 'retry-data', conversation: conversation.id, row: 'fallo-1' }]);
+  });
+
   it('stops and marks as read only its own conversation, and sends only changes there are', async () => {
     // Arrange
     await write({ mode: 'ask', text: 'Hola' });

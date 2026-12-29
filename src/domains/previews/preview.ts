@@ -14,7 +14,9 @@
 // (how many are up), manifest.ts (which manifest and which app),
 // checkout.ts (the workshop), data.ts (the data to try the PR with), written
 // in one go by write.ts from the database's shape (database.ts, sheet.ts)
-// and the values its code declares (code-values.ts),
+// and the values its code declares (code-values.ts), read as it's written
+// (answer.ts) and told datum by datum (load.ts), from before the app is up
+// (early.ts), with one that failed loaded again by retry.ts,
 // adjust.ts (what's asked of it while it's up), reseed.ts (its base data
 // again),
 // start.ts (up, paused and down), update.ts (moving to a new commit, and

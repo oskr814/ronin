@@ -23,6 +23,7 @@ vi.mock('@domains/knowledge/knowledge.js', () => ({ knowledgeForRun: async () =>
 vi.mock('@platform/agents/workshop.js', () => ({ refreshWorkshop: async () => true }));
 
 const { prepareData } = await import('../preview/data.js');
+const { DataLoad } = await import('../preview/load.js');
 
 const body = [
   '<details><summary>Cómo probar</summary>',
@@ -162,6 +163,7 @@ describe('prepareData when the base seed is enough', () => {
 });
 
 describe('prepareData written in one go (#1586)', () => {
+  type Told = { onText: (text: string) => void; signal: AbortSignal };
   const steps = '## Cómo probar\n\n**Datos:**\n- Un pedido vencido\n\n**Pasos:**\n1. Abrir /pedidos.';
   const structure = { columns: [['public', 'pedidos', 'id', 'integer', true, null]], rules: [], enums: [] };
   const ran = () => stackQuery.mock.calls.filter(([, , command]) => command.includes(' -1')).map(([, , , sql]) => sql as string);
@@ -214,6 +216,82 @@ describe('prepareData written in one go (#1586)', () => {
 
     // Assert
     expect(runAgentTask).toHaveBeenCalledTimes(2);
-    expect(data).toEqual({ preparado: [], noPreparado: ['b: ERROR:  no existe la columna'] });
+    expect(data).toEqual({ preparado: [], noPreparado: ['b: no existe la columna'] });
+  });
+
+  it('runs a piece as soon as it is whole, with the rest still being written', async () => {
+    // Arrange
+    const load = new DataLoad();
+    const first = '-- van: a\n-- van: b\n-- dato: a | Pedidos | /pedidos\nINSERT 1;\n-- dato: b\n';
+    runAgentTask.mockImplementation(async ({ onText }: Told) => {
+      onText(first);
+      await vi.waitFor(() => expect(load.rows.map((r) => r.state)).toEqual(['done', 'waiting']));
+      expect(ran()).toHaveLength(1);
+
+      return `${first}INSERT 2;`;
+    });
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session, load });
+
+    // Assert
+    expect(ran()).toHaveLength(2);
+    expect(load.rows).toMatchObject([
+      { what: 'a', state: 'done', where: { label: 'Pedidos', path: '/pedidos' } },
+      { what: 'b', state: 'done' },
+    ]);
+    expect(data).toEqual({ preparado: ['a (Pedidos)', 'b'], noPreparado: [] });
+  });
+
+  it('stays with what is in when it is stopped, and the agent goes', async () => {
+    // Arrange
+    const load = new DataLoad();
+    runAgentTask.mockImplementation(async ({ onText, signal }: Told) => {
+      onText('-- van: a\n-- van: b\n-- dato: a\nINSERT 1;\n-- dato: b\nINSERT');
+      await vi.waitFor(() => expect(load.rows[0]!.state).toBe('done'));
+      load.stop('stop');
+      expect(signal.aborted).toBe(true);
+      throw new Error('se detuvo');
+    });
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session, load });
+
+    // Assert
+    expect(data).toEqual({ preparado: ['a'], noPreparado: [] });
+    expect(load.rows.map((r) => r.what)).toEqual(['a']);
+    expect(load.left).toEqual(['b']);
+  });
+
+  it('keeps what is in when the agent fails halfway, and says what is missing', async () => {
+    // Arrange
+    const load = new DataLoad();
+    runAgentTask.mockImplementation(async ({ onText }: Told) => {
+      onText('-- van: a\n-- van: b\n-- dato: a\nINSERT 1;\n-- dato: b\nINSERT');
+      throw new Error('se acabó el tiempo');
+    });
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session, load });
+
+    // Assert
+    expect(data).toEqual({ preparado: ['a'], noPreparado: ['b: se acabó el tiempo'] });
+    expect(load.rows).toMatchObject([{ state: 'done' }, { what: 'b', state: 'failed', final: true, why: 'se acabó el tiempo' }]);
+  });
+
+  it('leaves in its row what failed twice, to try it again', async () => {
+    // Arrange
+    const load = new DataLoad();
+    runAgentTask.mockResolvedValue('-- dato: a\nINSERT 1;\n-- dato: b\nMALO;');
+
+    // Act
+    await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session, load });
+
+    // Assert
+    const [, row] = load.rows;
+    expect(row).toMatchObject({ what: 'b', state: 'failed', why: 'no existe la columna' });
+    expect(load.failed[row!.id]).toMatchObject({ piece: { what: 'b', sql: 'MALO;' } });
+    // Written again with the one put right, it doesn't go in twice.
+    expect(ran().filter((sql) => sql.includes('INSERT 1;'))).toHaveLength(1);
   });
 });

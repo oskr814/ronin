@@ -1,8 +1,9 @@
+import { Chevron } from '@ui/components/Chevron.js';
 import { Glyph } from '@ui/components/Glyph.js';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Composer } from '@ui/components/conversation/Composer.js';
 import { Unsent } from '@ui/components/conversation/Unsent.js';
-import type { Pick } from '../frame.js';
+import { keepView, keptView, toParent, type Pick } from '../frame.js';
 import { post, Refused, sendMessage, type LiveChatView, type Mode } from './api.js';
 import { PickButton, Picked } from './Panel.js';
 
@@ -12,20 +13,26 @@ import { PickButton, Picked } from './Panel.js';
 // Cambiar, and the app reloads with what ronin changes; anyone else who can
 // write asks in Preguntar, and the rest only read.
 
+// What's being written stays when the page loads again (Actualizar).
+const DRAFT = 'ronin-live-draft:/__ronin/api';
+
 export interface BoxProps {
   view: LiveChatView;
   page: string;
   picked: Pick | null;
   picking: boolean;
   onPick: () => void;
+  // Data came in after the page was opened: it isn't in it yet.
+  fresh: boolean;
   onUnpick: () => void;
   // Taken back when it couldn't go.
   onRepick: (pick: Pick | null) => void;
   onChanged: () => void;
 }
 
-export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepick, onChanged }: BoxProps) {
-  const [draft, setDraft] = useState('');
+export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, onRepick, onChanged }: BoxProps) {
+  const [draft, setDraft] = useState(() => keptView<string>(DRAFT) ?? '');
+  useEffect(() => keepView(DRAFT, draft || null), [draft]);
   const [chosen, setChosen] = useState<Mode>('change');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +83,15 @@ export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepic
       ) : (
         live.held && <div className="lc-note">{live.held}. Mientras tanto, se puede preguntar.</div>
       )}
+      {fresh && (
+        <div className="cv-unsent fresh">
+          <b>Hay datos nuevos</b>
+          <span className="sp" />
+          <button type="button" className="btn-s" onClick={() => toParent({ type: 'reload' })}>
+            Actualizar
+          </button>
+        </div>
+      )}
       {theirs && (
         <Unsent
           count={live.unsent.count}
@@ -105,19 +121,38 @@ export function LiveBox({ view, page, picked, picking, onPick, onUnpick, onRepic
         label="Mensaje"
         disabled={sending}
         canSend={draft.trim().length > 0}
-        {...(working && conversation ? { onStop: () => void act(() => post(`chat/${encodeURIComponent(conversation)}/stop`)) } : {})}
+        {...((working || view.session.loading !== undefined) && conversation
+          ? { onStop: () => void act(() => post(`chat/${encodeURIComponent(conversation)}/stop`)) }
+          : {})}
         error={error}
         files={picked && <Picked pick={picked} onUnpick={onUnpick} />}
         pills={
           live.edits && (
-            <select className="cv-pill" aria-label="Modo" value={chosen} onChange={(e) => setChosen(e.target.value as Mode)}>
-              <option value="change">Cambiar</option>
-              <option value="ask">Preguntar</option>
-            </select>
+            <span className="lc-mode">
+              <select className="cv-pill" aria-label="Modo" value={chosen} onChange={(e) => setChosen(e.target.value as Mode)}>
+                <option value="change">Cambiar</option>
+                <option value="ask">Preguntar</option>
+              </select>
+              <Chevron />
+            </span>
           )
         }
+        hint={<Model view={view} />}
         actions={<PickButton picking={picking} onPick={onPick} />}
       />
     </div>
+  );
+}
+
+// What answers, as the dashboard's box names it (shell/context/ChatMeta.tsx): it's chosen there.
+function Model({ view }: { view: LiveChatView }) {
+  const { model, effort } = view.session;
+  const name = view.options.models?.find((m) => m.id === model)?.label ?? (model || 'Predeterminado');
+
+  return (
+    <span className="lc-model" title="El modelo con el que responde">
+      {name}
+      {effort && ` ${effort}`}
+    </span>
   );
 }

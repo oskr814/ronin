@@ -1,5 +1,6 @@
 import type { CrashedService } from '@domains/runtime/app.js';
 import type { StepTiming } from '@domains/runtime/types.js';
+import type { DataLoad } from './preview/load.js';
 
 // The types of the domain that more than one of its files uses, or that
 // other domains use (#824). The ones a single file uses stay in it.
@@ -20,10 +21,15 @@ export type PreviewWorkerRequest =
       by?: string;
       // From scratch, even if it's up on the same commit (#1073).
       fresh?: boolean;
+      // Its pull request's, where its data is told as it goes in.
+      conversation?: string;
     }
   | { repo: string; prNumber: number; action: 'update' }
   // What someone asks of the data of a preview up (#1073), on its stack.
-  | { repo: string; prNumber: number; action: 'data'; text: string; command?: string }
+  // `conversation`: where it's told.
+  | { repo: string; prNumber: number; action: 'data'; text: string; command?: string; conversation?: string }
+  // One of its data that failed, again: its row in the conversation.
+  | { repo: string; prNumber: number; action: 'retry-data'; conversation: string; row: string }
   // Its base data, loaded again by its own code (#1586).
   | { repo: string; prNumber: number; action: 'reseed'; command?: string }
   // Its variables changed (#1162): the app starts again with them. Never
@@ -79,6 +85,8 @@ export interface PreviewState {
   // tablero shows them in the item's Preview tab. `data` is what the latest
   // preparation left: an update's added to the first's.
   data?: PreviewData;
+  // What was still to load when it was asked for something else (#1586): it goes with that.
+  dataLeft?: string[];
   // While a live session is open (#752): the port of its proxy, which the
   // preview's first public port points at instead of the app.
   liveProxy?: number;
@@ -107,8 +115,8 @@ export interface PreviewCrash extends CrashedService {
 }
 
 // The phases of bringing a preview up (`start`), back from a pause
-// (`resume`) or to a new commit (`update`), in ms. `urlMs` and `dataMs`
-// count from `at`, the rest are each its own phase's. A phase that didn't
+// (`resume`) or to a new commit (`update`), in ms. `urlMs`,
+// `firstDataMs` and `dataMs` count from `at`, the rest are each its own phase's. A phase that didn't
 // happen isn't there.
 export interface PreviewTimings {
   kind: 'start' | 'resume' | 'update' | 'reseed';
@@ -122,6 +130,8 @@ export interface PreviewTimings {
   // The agents and the PR's script that prepare its data (data.ts).
   dataScriptMs?: number;
   dataAgentMs?: number;
+  // Until the first of them was in.
+  firstDataMs?: number;
   // Until its data was ready (or couldn't be).
   dataMs?: number;
 }
@@ -147,6 +157,8 @@ export interface PreviewResult {
   // What doesn't work in it (PreviewState.check).
   check?: PreviewCheck;
   data?: PreviewData;
+  // Its data as it goes in, with `pendingData`.
+  load?: DataLoad;
   // The data still to prepare, when the URL goes first (#898, part 5):
   // the caller awaits it after handing the URL over.
   pendingData?: () => Promise<PreviewData | undefined>;

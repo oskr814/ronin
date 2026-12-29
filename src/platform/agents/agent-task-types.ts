@@ -142,6 +142,10 @@ export interface AgentTask {
   onRun?(runId: string): Promise<void>;
   // Each step of its agent, as it takes it.
   onStep?(step: RunStep): void;
+  // Its answer as it's written, all of it so far; an agent that can't tell it says nothing.
+  onText?(text: string): void;
+  // Stops it: whoever asked for it needs it no more. It ends as cancelled.
+  signal?: AbortSignal;
   // Told what the run reported with result.report, once it ended well: a
   // slice that stopped keeps it in its block (#1189).
   onReport?(report: ActionInput<'result.report'>): Promise<void> | void;

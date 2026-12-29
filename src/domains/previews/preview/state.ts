@@ -9,6 +9,7 @@ import { appStateDir } from '@domains/runtime/app.js';
 import { PreviewReservations } from '../reservations.js';
 import { previewWorkerBusy } from './dirs.js';
 import { personal, servePort, unservePort } from './publish.js';
+import type { DataLoad } from './load.js';
 import { timingsLine } from './timings.js';
 import type { PreviewState, PreviewData, PreviewPublication, PreviewTimings } from '../types.js';
 
@@ -75,6 +76,13 @@ export async function previewManifestPath(dir: string): Promise<string> {
 // what was prepared, for the tablero.
 export async function markPrepared(prNumber: number, data?: PreviewData): Promise<void> {
   await patchPreview(prNumber, data ? { data } : {}, ['preparing']).catch((error) => log.error('preview: no se pudo marcar los datos como listos', error));
+}
+
+// What didn't get to load because something else was asked: it goes with that (adjust.ts).
+export async function rememberLeft(prNumber: number, load: Pick<DataLoad, 'cut' | 'left'>): Promise<void> {
+  if (load.cut !== 'move' || !load.left.length) return;
+
+  await patchPreview(prNumber, { dataLeft: load.left }).catch((error) => log.error('preview: no se guardó qué datos faltaban', error));
 }
 
 // Adds `patch` to the timings of the preview's last bring-up, resume or

@@ -49,3 +49,22 @@ export function showLayout(key: string, layout: Layout): void {
   sessionStorage.setItem(key, JSON.stringify(layout));
   toParent({ type: 'layout', open: layout.open, left: layout.left });
 }
+
+// What the chat last showed, for the page loaded again: it's drawn at once,
+// and read again right after. Without storage, it waits for the reading.
+export function keptView<T>(key: string): T | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+}
+
+export function keepView(key: string, view: unknown): void {
+  try {
+    if (view === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(view));
+  } catch {
+    // Full, or without storage.
+  }
+}

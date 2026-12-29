@@ -52,6 +52,7 @@ export function timingRows(t: Timings): TimingRow[] {
     ['urlMs', 'URL lista', FROM_START],
     ['dataScriptMs', 'Datos guardados'],
     ['dataAgentMs', 'Preparación de los datos'],
+    ['firstDataMs', 'Primer dato', FROM_START],
     ['dataMs', 'Datos listos', FROM_START],
   ];
   const rest = phases.flatMap(([key, label, note]): TimingRow[] => {

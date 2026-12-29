@@ -144,6 +144,10 @@ export interface AppUpOptions {
   // containers only. With any, it doesn't start from the shared copy: what
   // it seeds may have them.
   vars?: Record<string, string>;
+  // The base data is in, and the rest of the app still comes up: what a
+  // preview's own data waits for (#1586). Never said by an app without a
+  // command for it: its database may not be ready until it's up.
+  onData?: (home: Pick<AppSession, 'dir' | 'app' | 'appName'>) => void;
 }
 
 // A shot ready to deliver: always an image file (an HTML after is rendered),

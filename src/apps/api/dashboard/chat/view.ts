@@ -19,7 +19,8 @@ import { handoverTokens } from '@domains/chat/switch.js';
 import { marksOfConversation } from '@domains/review/findings/answers.js';
 import { shown, withMarks, type Talk } from './talk.js';
 import { listedIn, readMessageId, threadTalk, threadView, type ThreadPlace } from './thread.js';
-import type { ChatOptions, ChatSessionView, ChatView } from './types.js';
+import { previewDoor } from './preview-data.js';
+import type { ChatMessageView, ChatOptions, ChatSessionView, ChatView } from './types.js';
 
 // A conversation as whoever asks sees it: its messages, their own session
 // of ronin and what they can choose. One nobody wrote in yet looks the
@@ -117,6 +118,10 @@ export async function talkOf(db: Db, conversation: Conversation | null, login: s
   };
 }
 
+// The data on its way in this conversation: a spec's chat has several.
+const loadingAmong = (messages: ChatMessageView[], conversation: string | undefined): number | undefined =>
+  [...messages].reverse().find((m) => m.data && m.status === 'working' && (m.conversation ?? conversation) === conversation)?.n;
+
 export async function viewOf(db: Db, asked: Viewed, login: string, access: Access, before?: string): Promise<ChatView> {
   // With the agent connection they chose for it (#1302).
   const viewed = { ...asked, entry: await sessionEntry(db, asked.entry, asked.conversation, login) };
@@ -133,6 +138,9 @@ export async function viewOf(db: Db, asked: Viewed, login: string, access: Acces
     agentsOf(db, entry).then((all) => withKeeps(db, entry, all, conversation, login)),
   ]);
 
+  const loading = loadingAmong(talk.messages, conversation?.id);
+  const door = conversation && talk.messages.some((m) => m.data) ? await previewDoor(db, conversation.id) : null;
+
   return {
     id: conversation?.id ?? null,
     kind: viewed.kind,
@@ -142,10 +150,11 @@ export async function viewOf(db: Db, asked: Viewed, login: string, access: Acces
     canWrite,
     ...(frame ? { thread: frame } : {}),
     ...talk,
+    ...(door ? { previewDoor: door } : {}),
     blocked,
     unread,
     // An entry not read from the database names no connection: the default.
-    session: { ...session, agent: session.agent ?? agents.find((a) => a.default)?.id ?? null },
+    session: { ...session, ...(loading !== undefined ? { loading } : {}), agent: session.agent ?? agents.find((a) => a.default)?.id ?? null },
     options: {
       models,
       agents,
