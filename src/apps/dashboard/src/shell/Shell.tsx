@@ -9,7 +9,7 @@ import { Context } from './context/Context.js';
 import { chatClass, hideChat, setWideShown, toggleChat } from './state/chat.js';
 import { chatItem } from './state/chat-item.js';
 import { tickClocks } from './Live.js';
-import { KeysHelp, NewIssueLayer, Relogin, Toast } from './Overlays.js';
+import { KeysHelpLayer, NewIssueLayer, Relogin, Toast } from './Overlays.js';
 import { Login } from './Login.js';
 import { ShellContext, useShellVersion } from './hooks.js';
 import { Sidebar } from './sidebar/Sidebar.js';
@@ -210,7 +210,7 @@ export function Shell() {
       {at ? (
         <>
           <NewIssueLayer />
-          <KeysHelp />
+          <KeysHelpLayer />
         </>
       ) : null}
       <Toast />
