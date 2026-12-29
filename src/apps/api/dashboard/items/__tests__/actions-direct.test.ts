@@ -68,7 +68,14 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
 
   it('is offered as asked to ronin, not as a comment', () => {
     const actions = listActions(REF, gh([{ prNumber: 849, appName: 'webapp', url: '', sha: 'abc' }]), DETAIL, 'ana-dev');
-    expect(actions.filter((a) => a.direct).map((a) => a.id)).toEqual(['resolve-conflicts', 'preview-data', 'preview', 'preview-stop', 'auto-merge-on']);
+    expect(actions.filter((a) => a.direct).map((a) => a.id)).toEqual([
+      'resolve-conflicts',
+      'preview-data',
+      'preview-reseed',
+      'preview',
+      'preview-stop',
+      'auto-merge-on',
+    ]);
   });
 
   it('keeps the command and launches its worker with it, writing nothing on GitHub; asked again, gives the first', async () => {
@@ -132,6 +139,19 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
       expect(launchPreviewWorker.mock.calls.map(([request]) => request)).toEqual([
         { repo: 'acme/product', prNumber: 849, action: 'data', text: 'un pedido vencido', command: first.command!.id },
         { repo: 'acme/product', prNumber: 849, action: 'data', text: 'borra al cliente demo', command: second.command!.id },
+      ]);
+    });
+
+    it('loads its base data again, once at a time (#1586)', async () => {
+      // Act
+      const first = await ask('preview-reseed', '');
+      const second = await ask('preview-reseed', '');
+
+      // Assert
+      expect(first.command).toMatchObject({ kind: 'preview-reseed', status: 'queued' });
+      expect(second).toMatchObject({ existing: true, command: { id: first.command!.id } });
+      expect(launchPreviewWorker.mock.calls.map(([request]) => request)).toEqual([
+        { repo: 'acme/product', prNumber: 849, action: 'reseed', command: first.command!.id },
       ]);
     });
 

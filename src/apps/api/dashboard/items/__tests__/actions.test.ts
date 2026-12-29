@@ -136,6 +136,7 @@ describe('listActions', () => {
     expect(actions.find((a) => a.id === 'preview')).toMatchObject({ label: 'Reanudar la preview', help: expect.stringContaining('con sus datos') });
     expect(ids(actions)).not.toContain('live-edit');
     expect(ids(actions)).not.toContain('preview-data');
+    expect(ids(actions)).not.toContain('preview-reseed');
     expect(actions.find((a) => a.id === 'preview-stop')?.help).toContain('pausada');
   });
 
@@ -167,6 +168,7 @@ describe('listActions', () => {
     expect(ids(actions)).toEqual([
       'resolve-conflicts',
       'preview-data',
+      'preview-reseed',
       'preview',
       'preview-stop',
       'auto-merge-off',

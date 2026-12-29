@@ -111,6 +111,19 @@ export async function askRonin(
     log.info(`tablero: ${login} pidió ajustar los datos de la preview de ${entry.productRepo}#${action.target} (comando ${command.id})`);
     return { command, existing: false };
   }
+  if (action.id === 'preview-reseed') {
+    const { command, existing } = await createCommand(db, {
+      repo: entry.productRepo,
+      number: action.target,
+      kind: action.id,
+      requestedBy: login,
+      dedupeKey: `preview-reseed:${entry.productRepo}#${action.target}`,
+    });
+    if (!existing) launchPreviewWorker({ repo: entry.productRepo, prNumber: action.target, action: 'reseed', command: command.id });
+    log.info(`tablero: ${login} pidió recargar los datos base de la preview de ${entry.productRepo}#${action.target} (comando ${command.id})`);
+
+    return { command, existing };
+  }
   const stop = action.id === 'preview-stop';
   const args = stop ? undefined : [app, text].filter(Boolean).join('\n\n') || undefined;
   const { command, existing } = await createCommand(db, {

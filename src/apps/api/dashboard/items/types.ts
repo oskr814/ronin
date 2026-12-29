@@ -16,6 +16,8 @@ export type ActionId =
   | 'preview'
   // What's asked of the data of a preview up (#1073).
   | 'preview-data'
+  // Its base data loaded again, by the pull request's own code (#1586).
+  | 'preview-reseed'
   | 'preview-stop'
   | 'auto-merge-on'
   | 'auto-merge-off'
