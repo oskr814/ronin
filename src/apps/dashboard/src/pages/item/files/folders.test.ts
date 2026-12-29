@@ -1,25 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { byFolder, inFolderOrder } from './folders.js';
+import { foldersOf, inFolderOrder, pathsIn } from './folders.js';
 
-// A subfolder's file between two of its parent's (as the PR lists them): the
-// tree groups by folder, and the diffs have to go in that same order.
-const files = [{ path: 'README.md' }, { path: 'src/a.ts' }, { path: 'src/sub/b.ts' }, { path: 'src/z.ts' }, { path: 'docs/c.md' }];
+describe('foldersOf (#1146)', () => {
+  it('puts the paths in their folders, by name', () => {
+    const root = foldersOf(['src/b.ts', 'README.md', 'src/a.ts', 'docs/uso.md']);
 
-describe('byFolder', () => {
-  it('groups by folder, each where its first file is', () => {
-    const groups = byFolder(files);
-
-    expect(groups.map(([dir, list]) => [dir, list.map((f) => f.path)])).toEqual([
-      ['', ['README.md']],
-      ['src', ['src/a.ts', 'src/z.ts']],
-      ['src/sub', ['src/sub/b.ts']],
-      ['docs', ['docs/c.md']],
+    expect(root.files).toEqual(['README.md']);
+    expect(root.folders.map((f) => [f.name, f.files])).toEqual([
+      ['docs', ['docs/uso.md']],
+      ['src', ['src/a.ts', 'src/b.ts']],
     ]);
   });
 
-  it('gives the diffs the order of the tree', () => {
+  it('joins a folder that only has another one inside', () => {
+    const root = foldersOf(['src/apps/api/a.ts', 'src/apps/web/b.ts']);
+
+    const [src] = root.folders;
+    expect(src).toMatchObject({ name: 'src/apps', path: 'src/apps', files: [] });
+    expect(src!.folders.map((f) => f.path)).toEqual(['src/apps/api', 'src/apps/web']);
+  });
+});
+
+describe('the order of the diffs', () => {
+  // A subfolder's file between two of its parent's, as the PR lists them.
+  const files = ['README.md', 'src/a.ts', 'src/sub/b.ts', 'src/z.ts', 'docs/c.md'].map((path) => ({ path }));
+
+  it('is the one of the tree, each folder with all it has inside', () => {
     const order = inFolderOrder(files).map((f) => f.path);
 
-    expect(order).toEqual(['README.md', 'src/a.ts', 'src/z.ts', 'src/sub/b.ts', 'docs/c.md']);
+    expect(order).toEqual(['docs/c.md', 'src/sub/b.ts', 'src/a.ts', 'src/z.ts', 'README.md']);
+  });
+
+  it("counts a subfolder's files as its parent's", () => {
+    const src = foldersOf(files.map((f) => f.path)).folders.find((f) => f.path === 'src')!;
+
+    expect(pathsIn(src)).toEqual(['src/sub/b.ts', 'src/a.ts', 'src/z.ts']);
   });
 });

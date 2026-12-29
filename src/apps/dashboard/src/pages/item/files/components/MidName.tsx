@@ -11,7 +11,7 @@ export function splitMid(name: string): [string, string] {
   return [name.slice(0, -KEEP), name.slice(-KEEP)];
 }
 
-export function MidName({ name, className = 'nm' }: { name: string; className?: string }) {
+export function MidName({ name, className }: { name: string; className: string }) {
   const [head, tail] = splitMid(name);
 
   return (

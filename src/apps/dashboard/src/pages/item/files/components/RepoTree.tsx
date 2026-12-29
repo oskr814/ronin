@@ -1,9 +1,9 @@
-import { Glyph } from '@ui/components/Glyph.js';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { FILE_STATUS, type PrFile } from '../diff.js';
-import { foldersOf, useRepoPaths, type Folder } from '../repo-files.js';
-import { MidName } from './MidName.js';
+import { foldersOf } from '../folders.js';
+import { useRepoPaths } from '../repo-files.js';
+import { FolderRows, indent } from './FolderRows.js';
 
 // How many a search shows: past this, it's better to keep typing.
 const MAX_FOUND = 200;
@@ -42,20 +42,12 @@ export function RepoTree({ item, repo, sha, changed, filter, open, pick }: Props
     const st = status.get(path);
 
     return (
-      <button
-        key={path}
-        type="button"
-        className="ffile rfile"
-        style={{ paddingLeft: 8 + depth * 14 }}
-        title={path}
-        aria-current={path === open}
-        onClick={() => pick(path)}
-      >
+      <button key={path} type="button" className="ffile rfile" style={indent(depth)} title={path} aria-current={path === open} onClick={() => pick(path)}>
         <span className={`fst ${st ?? ''}`} title={st && 'Cambia aquí'}>
           {st && FILE_STATUS[st]}
         </span>
         <span className="rname">
-          <MidName name={path.split('/').pop()!} />
+          <span className="nm">{path.split('/').pop()}</span>
           {dir && <small>{dir}</small>}
         </span>
       </button>
@@ -82,39 +74,15 @@ export function RepoTree({ item, repo, sha, changed, filter, open, pick }: Props
     );
   }
 
-  const draw = (f: Folder, depth: number): ReactNode => (
-    <>
-      {f.folders.map((d) => {
-        const has = Boolean(open?.startsWith(`${d.path}/`));
-        const on = unfolded[d.path] ?? has;
-
-        return (
-          <div key={d.path}>
-            <button
-              type="button"
-              className="rdir"
-              style={{ paddingLeft: 8 + depth * 14 }}
-              aria-expanded={on}
-              title={d.path}
-              onClick={() => setUnfolded({ ...unfolded, [d.path]: !on })}
-            >
-              <span className="chev" aria-hidden="true">
-                <Glyph name="right" />
-              </span>
-              <span className="nm">{d.name}</span>
-              {!on && changed.some((c) => c.path.startsWith(`${d.path}/`)) && <span className="rdot" title="Tiene archivos que cambian" />}
-            </button>
-            {on && draw(d, depth + 1)}
-          </div>
-        );
-      })}
-      {f.files.map((p) => file(p, depth))}
-    </>
-  );
-
   return (
     <>
-      {draw(root, 0)}
+      <FolderRows
+        root={root}
+        isOpen={(d) => unfolded[d.path] ?? Boolean(open?.startsWith(`${d.path}/`))}
+        toggle={(d, on) => setUnfolded({ ...unfolded, [d.path]: on })}
+        file={file}
+        folded={(d) => changed.some((c) => c.path.startsWith(`${d.path}/`)) && <span className="rdot" title="Tiene archivos que cambian" />}
+      />
       {q.data?.more && <p className="none">El repositorio tiene más archivos de los que se pueden listar.</p>}
     </>
   );

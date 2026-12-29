@@ -2,6 +2,7 @@ import { Glyph } from '@ui/components/Glyph.js';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import { useSession, useWords, type SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
 import { isMobile } from '@apps/dashboard/src/lib/format.js';
+import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { useLiveFiles } from '@apps/dashboard/src/lib/live.js';
 import { diffRows, DiffTable, type FilesCtx } from './DiffTable.js';
@@ -9,10 +10,12 @@ import { isMarkdown, MdToggle, MdView, type MdSelection } from './MdView.js';
 import { CommentCard, CommentMenu, CommentsBar, type MenuAt } from './DraftComments.js';
 import { startComment, useDraftComments, whereInView, type DraftComment } from '@apps/dashboard/src/lib/draft-comments.js';
 import { FILE_STATUS, fileAnchor, type PrFile } from './diff.js';
+import { foldersOf, inFolderOrder, pathsIn } from './folders.js';
 import type { PrFiles } from './model.js';
 import { scrollToStay } from './scrollToStay.js';
 import { measureToolbar } from './toolbarHeight.js';
 import { SourceSwitch } from './SourceSwitch.js';
+import { FoldedSum, FolderRows, indent } from './components/FolderRows.js';
 import { TreeButton, useTree } from './components/TreeButton.js';
 
 // Archivos while the PR's preview has a live edit session (#752): the same
@@ -122,9 +125,10 @@ export function DraftFiles({
   const [tree, setTree] = useTree();
   const [mode, setMode] = useState<'unified' | 'split'>('unified');
   const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const [foldedDirs, setFoldedDirs] = useViewState<Record<string, boolean>>(`files:${item.id}:folded`, {});
   const [modes, setModes] = useState<Map<string, 'view' | 'code'>>(new Map());
   const box = useRef<HTMLTextAreaElement | null>(null);
-  const files = useMemo(() => list.map((f) => ({ live: f, pr: asPrFile(f) })), [list]);
+  const files = useMemo(() => inFolderOrder(list).map((f) => ({ live: f, pr: asPrFile(f) })), [list]);
   const comments = useDraftComments(item.id);
   const [menu, setMenu] = useState<(MenuAt & { file: string }) | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -177,16 +181,33 @@ export function DraftFiles({
   const listed = files.filter((f) => !f.live.undone);
   const add = files.reduce((n, f) => n + f.live.additions, 0);
   const del = files.reduce((n, f) => n + f.live.deletions, 0);
-  const byDir = new Map<string, typeof files>();
-  for (const f of listed) {
-    const dir = f.live.path.includes('/') ? f.live.path.slice(0, f.live.path.lastIndexOf('/')) : '';
-    byDir.set(dir, [...(byDir.get(dir) ?? []), f]);
-  }
   const go = (path: string) => {
     const card = document.getElementById(fileAnchor(path));
     if (card) scrollToStay(card);
     // On a phone the tree covers the diffs: choosing a file closes it.
     if (isMobile()) setTree(false);
+  };
+  const row = (path: string, depth: number) => {
+    const f = listed.find((x) => x.live.path === path)!.live;
+
+    return (
+      <button
+        key={path}
+        className={`ffile${f.recent ? ' recent' : ''}${f.status === 'removed' ? ' gone' : ''}`}
+        style={indent(depth)}
+        data-path={path}
+        title={path}
+        onClick={() => go(path)}
+      >
+        <span className={`fst ${f.status}`} title={f.status}>
+          {FILE_STATUS[f.status] ?? '?'}
+        </span>
+        <span className="nm">{path.split('/').pop()}</span>
+        <span className="addel">
+          <span className="a">+{f.additions}</span> <span className="d">−{f.deletions}</span>
+        </span>
+      </button>
+    );
   };
 
   return (
@@ -198,31 +219,13 @@ export function DraftFiles({
           </button>
         </div>
         <div className="frows" id="ftrows">
-          {[...byDir].map(([dir, list]) => (
-            <div key={dir}>
-              {dir && (
-                <div className="fdir" title={dir}>
-                  <bdi>{dir}/</bdi>
-                </div>
-              )}
-              {list.map((f) => (
-                <button
-                  key={f.live.path}
-                  className={`ffile${f.live.recent ? ' recent' : ''}${f.live.status === 'removed' ? ' gone' : ''}`}
-                  data-path={f.live.path}
-                  onClick={() => go(f.live.path)}
-                >
-                  <span className={`fst ${f.live.status}`} title={f.live.status}>
-                    {FILE_STATUS[f.live.status] ?? '?'}
-                  </span>
-                  <span className="nm">{f.live.path.split('/').pop()}</span>
-                  <span className="addel">
-                    <span className="a">+{f.live.additions}</span> <span className="d">−{f.live.deletions}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
+          <FolderRows
+            root={foldersOf(listed.map((f) => f.live.path))}
+            isOpen={(d) => !foldedDirs[d.path]}
+            toggle={(d, on) => setFoldedDirs({ ...foldedDirs, [d.path]: !on })}
+            file={row}
+            folded={(d) => <FoldedSum n={pathsIn(d).length} />}
+          />
           {!listed.length && <p className="none">{loading ? 'Leyendo…' : empty}</p>}
         </div>
       </div>

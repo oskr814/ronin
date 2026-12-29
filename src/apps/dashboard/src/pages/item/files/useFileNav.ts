@@ -40,6 +40,9 @@ export function useFileNav({ key, data, files, cur, setCur, setTree, fold, setFo
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
   const markInView = (path: string | null) => {
     for (const row of document.querySelectorAll<HTMLElement>('#ftrows .ffile')) row.setAttribute('aria-current', String(row.dataset.path === path));
+    // Inside a folded folder, the folder is the one marked.
+    for (const row of document.querySelectorAll<HTMLElement>('#ftrows .rdir[data-dir]'))
+      row.setAttribute('aria-current', String(row.getAttribute('aria-expanded') === 'false' && Boolean(path?.startsWith(`${row.dataset.dir}/`))));
   };
   // `thread`: a thread of the file to land on (#960), or a line (#1344), opened even if the file was viewed.
   const go = (path: string, comment?: string, thread?: string) => {

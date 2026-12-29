@@ -66,6 +66,8 @@ export function Files({ v, q, review, keys }: { v: ItemPage; q: UseQueryResult<F
   const [cur, setCur] = useViewState<string | null>(`files:${key}:cur`, null);
   const [fold, setFold] = useViewState<Record<string, boolean>>(`files:${key}:fold`, {});
   const [exp, setExp] = useViewState<Record<string, Record<string, number>>>(`files:${key}:exp`, {});
+  // The folders folded in the tree: kept here, so that folding one marks the file in view again.
+  const [folded, setFolded] = useViewState<Record<string, boolean>>(`files:${key}:folded`, {});
   const [filter, setFilter] = useViewState(`files:${key}:q`, '');
   const [tree, setTree] = useTree();
   // The tree with all the repository's files (#1146).
@@ -258,6 +260,8 @@ export function Files({ v, q, review, keys }: { v: ItemPage; q: UseQueryResult<F
           tree={tree}
           setTree={setTree}
           go={go}
+          folded={folded}
+          setFolded={setFolded}
           findings={fx.pending}
           ronin={roninOn}
           onlyRonin={onlyRonin}
