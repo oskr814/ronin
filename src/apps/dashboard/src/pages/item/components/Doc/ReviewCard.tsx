@@ -11,7 +11,7 @@ import { Avatar, itemParam, type ItemPage } from '@apps/dashboard/src/pages/item
 import { commitsSince, useCommits } from '@apps/dashboard/src/pages/item/files/commits.js';
 import { ReviewerPicker } from './ReviewerPicker.js';
 import { useReviewers } from './useReviewers.js';
-import { CHECKED, checksOf, SAID, NOBODY_ASKED, standingOf, type Reviewer } from './review-card.js';
+import { CHECKED, checksOf, missingReview, NOT_ASKED, SAID, standingOf, type Reviewer } from './review-card.js';
 
 // A pull request's review on its tab: where it stands with the step that
 // comes next, and under it its checks and its reviewers, one mark each. Open,
@@ -140,7 +140,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   });
 
   // Theirs, without anybody asked: whom to ask, right here.
-  const missing = !reviewers.some((r) => r.state !== 'commented') && standing.text === NOBODY_ASKED;
+  const missing = missingReview(doc, standing, session.me ?? '');
   const picking = useReviewers(v, { missing });
   const checksPart = checks.length > 0 && (
     <span className="rv-part">
@@ -155,7 +155,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
   return (
     <section className="rv-card" aria-label="Estado de la review">
       <div className="rv-top">
-        <Mark icon={standing.icon} tone={standing.tone} />
+        <Mark {...(picking.on && missing ? NOT_ASKED : { icon: standing.icon, tone: standing.tone })} />
         <b>{picking.on ? picking.title : standing.text}</b>
         {!picking.on && standing.since && <Waited at={standing.since} now={now} />}
         {picking.on && (
@@ -181,7 +181,12 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
       </div>
       {picking.on ? (
         <div className="rv-sum rv-pick">
-          {checksPart}
+          {checksPart && (
+            <button type="button" className="rv-checks" aria-expanded={open} aria-label={`Ver los checks: ${told.label}`} onClick={() => setOpen(!open)}>
+              {checksPart}
+              <Chevron open={open} />
+            </button>
+          )}
           <ReviewerPicker item={v.item.id} names={picking.names} chosen={picking.chosen} busy={picking.sending} onToggle={picking.toggle} />
         </div>
       ) : (
@@ -193,7 +198,7 @@ export function ReviewCard({ v, headNext }: { v: ItemPage; headNext: boolean }) 
           </span>
         </button>
       )}
-      {open && !picking.on && (
+      {open && (
         <ul className="checks rv-list">
           {reviewers.map((r) => (
             <li key={`${r.team ? 'team:' : ''}${r.name}`}>

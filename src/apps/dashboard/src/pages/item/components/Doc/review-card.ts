@@ -1,3 +1,4 @@
+import { sameLogin } from '@apps/dashboard/src/lib/item.js';
 import type { Icon, Tone } from '@apps/dashboard/src/lib/ReviewMark.js';
 import type { Doc, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 
@@ -79,7 +80,20 @@ function sinceOf(waiting: Reviewer[]): { since?: string } {
   return since ? { since } : {};
 }
 
-export const NOBODY_ASKED = 'Falta la review de otra persona';
+const NOBODY_ASKED = 'Falta la review de otra persona';
+
+// Its mark, while whom to ask is chosen.
+export const NOT_ASKED = { tone: 'warn', icon: 'waiting' } as const;
+
+// Nobody's review is asked yet. On one's own it's the first step while it's
+// open, whatever else holds it back (its checks, a conflict) and also when
+// they may approve it themself (a personal install).
+export function missingReview(doc: Doc, standing: Pick<Standing, 'text'>, me: string): boolean {
+  if (doc.isDraft || doc.staleApproval || doc.reviewers?.some((r) => r.state !== 'commented')) return false;
+  if (doc.reviewDecision === 'APPROVED' || doc.reviewDecision === 'CHANGES_REQUESTED') return false;
+
+  return standing.text === NOBODY_ASKED || sameLogin(doc.author, me);
+}
 
 // Where it stands, by what holds it back first. `me`: whoever looks at it;
 // `approves`: they may approve it; `team`: it waits for a team they're in.

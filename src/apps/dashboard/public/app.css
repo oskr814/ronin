@@ -2314,6 +2314,20 @@ select,
 .rv-pick:hover {
   background: none;
 }
+/* The checks, which open while whom to ask is chosen. */
+.rv-checks {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 /* As wide as its chips, and never less than the search, which opens under
    them: the button may be anywhere once they wrap. */
 .rp {
