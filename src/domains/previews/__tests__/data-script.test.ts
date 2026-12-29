@@ -44,7 +44,7 @@ const body = [
 const pr = { title: 'feat: catálogos', body, base: 'main', headSha: 'head123', branch: 'ronin/1/slice-1' };
 const session = {
   appName: 'backoffice',
-  app: { path: 'apps/backoffice', users: [], steps: [] },
+  app: { path: 'apps/backoffice', steps: [] },
   dir: '/w/workshop-ronin-1-slice-1',
   baseUrl: 'http://127.0.0.1:4000',
   ctx: { ports: {}, port: {} },

@@ -6,21 +6,11 @@ import { join } from 'node:path';
 import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { loadAppDefinition, manifestAt, manifestIn, repoAppPaths, storedManifest } from '../manifest.js';
 
-// Where a repo's manifest comes from (#925): the one ronin keeps for it,
-// which wins whole, and while it has none the repo's own ronin.app.json.
+// Where a repo's manifest comes from: its own ronin.app.json (#1586), or
+// the one ronin keeps for it (#925). One of the format before doesn't count.
 
-const app = (path: string) =>
-  JSON.stringify({
-    apps: {
-      web: {
-        path,
-        steps: [{ start: 'npm run dev', name: 'web' }],
-        baseUrl: 'http://127.0.0.1:3000',
-        users: [{ role: 'admin', username: 'admin@example.com', password: 'seed' }],
-        login: [{ goto: '/login' }],
-      },
-    },
-  });
+const app = (path: string) => JSON.stringify({ apps: [{ run: `cd ${path} && npm run dev`, url: 'http://localhost:3000', alias: 'web' }] });
+const OLD = JSON.stringify({ apps: { web: { path: 'repo/web', steps: [{ start: 'npm run dev', name: 'web' }] } } });
 const STORED = { text: app('ronin/web'), by: 'jefa', at: '2026-12-09T14:02:00.000Z' };
 
 let dir: string;
@@ -38,7 +28,7 @@ beforeAll(async () => {
     git(repo, 'config', 'user.email', 'test@example.com');
     git(repo, 'config', 'user.name', 'test');
     await writeFile(join(repo, 'README.md'), 'hola');
-    if (repo === withFile) await writeFile(join(repo, 'ronin.app.json'), app('repo/web'));
+    if (repo === withFile) await writeFile(join(repo, 'ronin.app.json'), OLD);
     git(repo, 'add', '.');
     git(repo, 'commit', '-q', '-m', 'init');
   }
@@ -55,7 +45,7 @@ const entry = (productRepoPath: string, stored = true): RepoEntry => ({
 });
 
 describe('the manifest of a repo', () => {
-  it("is ronin's when it keeps one, even if the repo has its own", async () => {
+  it("is ronin's when the repo's is of the format before", async () => {
     const repo = entry(withFile);
 
     const [at, inDir, paths] = await Promise.all([manifestAt('main', repo), manifestIn(withFile, repo), repoAppPaths(repo)]);
@@ -65,14 +55,15 @@ describe('the manifest of a repo', () => {
     expect(paths).toEqual({ web: 'ronin/web' });
   });
 
-  it("is the repo's own while ronin keeps none", async () => {
+  it("of the format before is given when it's all there is, and says so when an app comes up", async () => {
     const repo = entry(withFile, false);
 
     const [at, inDir, paths] = await Promise.all([manifestAt('main', repo), manifestIn(withFile, repo), repoAppPaths(repo)]);
 
-    expect(at).toEqual({ raw: app('repo/web'), from: 'repo' });
+    expect(at).toEqual({ raw: OLD, from: 'repo' });
     expect(inDir?.from).toBe('repo');
     expect(paths).toEqual({ web: 'repo/web' });
+    await expect(withActiveRepo(repo, () => loadAppDefinition(withFile, 'web'))).rejects.toThrow('formato anterior');
   });
 
   it("is ronin's when the repo has none", async () => {
@@ -113,10 +104,19 @@ describe('the manifest of a repo', () => {
     expect(paths).toEqual({ 'npm start': 'services/api', web: '' });
   });
 
+  it("is ronin's when the repo's only has `agent` (#1044)", async () => {
+    const dirOf = await mkdtemp(join(dir, 'agent-'));
+    await writeFile(join(dirOf, 'ronin.app.json'), JSON.stringify({ agent: { setup: { steps: [{ run: 'mise install' }] } } }));
+
+    const found = await manifestIn(dirOf, entry(dirOf));
+
+    expect(found?.from).toBe('ronin');
+  });
+
   it("brings an app up from ronin's in a checkout without the file, the active repo's", async () => {
     const definition = await withActiveRepo(entry(withoutFile), () => loadAppDefinition(withoutFile, 'web'));
 
     expect(definition.path).toBe('ronin/web');
-    await expect(withActiveRepo(entry(withoutFile, false), () => loadAppDefinition(withoutFile, 'web'))).rejects.toThrow(/ronin no guarda un manifiesto/);
+    await expect(withActiveRepo(entry(withoutFile, false), () => loadAppDefinition(withoutFile, 'web'))).rejects.toThrow('No hay un manifiesto');
   });
 });

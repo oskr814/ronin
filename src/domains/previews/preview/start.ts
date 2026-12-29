@@ -1,35 +1,33 @@
 import { join } from 'node:path';
-import { previewRunGroup, withRunGroup } from '@platform/agents/run-group.js';
+import { previewRunGroup } from '@platform/agents/run-group.js';
 import { markWorkshopApp } from '@platform/agents/workshop.js';
 import { config } from '@platform/config/config.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { appDown, appPause, appStateDir, appUp, checkoutAgent, dataName, removeAppCheckout } from '@domains/runtime/app.js';
+import { appDown, appPause, appStateDir, appUp, checkoutAgent, removeAppCheckout } from '@domains/runtime/app.js';
 import { appsTouched, parseAppManifest, publicUrl } from '@domains/runtime/manifest.js';
-import { mainApp } from '@domains/runtime/box/definition.js';
-import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
+import { mainApp, SHARED_DATA } from '@domains/runtime/box/definition.js';
+import { readAppFile } from '@ui/app-file/read.js';
 import { parsePortRange } from '../reservations.js';
+import { AppUpFailure, failureLogs } from './attempt.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
-import { manifestDraft } from './draft.js';
 import { seedOnlyData } from './data.js';
 import { EarlyData } from './early.js';
 import { legacyPreviewDirFor } from './dirs.js';
 import { makeRoom } from './room.js';
-import { NoManifestError, prFiles, previewManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './manifest.js';
+import { prFiles, previewManifest, previewPorts, resolvePreviewArgs } from './manifest.js';
 import { missingVars } from './missing-vars.js';
-import { AppUpFailure, agentForManifest, failureLogs, upWithRepair } from './repair.js';
 import { previewHost, servePort, unservePort } from './publish.js';
-import { untouchedAppNote } from './replies.js';
 import {
   deletePreview,
   markPrepared,
   patchPreview,
-  rememberLeft,
   previewManifestPath,
   readPreviewOf,
   recordTimings,
+  rememberLeft,
   reservations,
   writePreview,
 } from './state.js';
@@ -38,7 +36,7 @@ import { lookAfterData } from './watch.js';
 import { wantBaseData } from '@domains/runtime/base-data.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
-import type { PreviewCheck, PreviewResult, PreviewState } from '../types.js';
+import type { PreviewResult, PreviewState } from '../types.js';
 
 // What the app printed, which may have the values of its variables (#1162):
 // it goes once nobody is to read it.
@@ -82,7 +80,7 @@ export async function takeDownLegacy(prNumber: number): Promise<boolean> {
   return true;
 }
 
-// Where each try at bringing the app up is told (platform/commands/store.ts's stages).
+// Where bringing the app up is told (platform/commands/store.ts's stages).
 export interface PreviewStages {
   start(text: string): Promise<void>;
   end(error?: string): Promise<void>;
@@ -110,14 +108,7 @@ export async function startPreview(
   // where the run has it.
   const { dir, sha, moved } = await previewCheckout(prNumber, pr);
   const at = moved ? { ...pr, headSha: sha } : pr;
-  // None at all: ronin's agent writes the first one (repair.ts).
-  let missing: NoManifestError | undefined;
-  const initial = await previewManifest(at).catch((error: unknown) => {
-    if (!(error instanceof NoManifestError)) throw error;
-    missing = error;
-
-    return null;
-  });
+  const manifest = await previewManifest(at);
   const files = await prFiles(at);
   const as = await checkoutAgent(dir);
   const { vars, version } = await readPreviewVars(prNumber);
@@ -127,23 +118,11 @@ export async function startPreview(
   const publicPort = () => reservations().allocatePort(range, owner);
   // Its data begins before the app is up, when its base data is known to be in.
   const early = new EarlyData({ prNumber, pr: at, group });
-  let tries = 0;
-  let asking = false;
-  // Which app, from a manifest, and up with it. A failure on a step is the
-  // manifest's to fix: its ports go back for the next try.
-  const bringUp = async (manifest: string) => {
-    await early.drop();
-    // The ones of a try before this one, whose app was up.
+  // The app with its manifest, and which of its pages opens.
+  const bringUp = async () => {
     await reservations().releasePorts(dir);
     const { apps } = parseAppManifest(manifest);
-    const touched = appsTouched(apps, files);
-    const { file } = readAppFile(manifest);
-    const chosen = file
-      ? resolvePreviewArgs(args, Object.keys(apps), touched, [], mainApp(file, touched))
-      : resolvePreviewArgs(args, Object.keys(apps), touched, await undeclaredAppFolders(dir, apps));
-    // Only when there's a diff to go by: a PR whose files can't be compared
-    // says nothing about which app it is.
-    const note = chosen.implicit && files.length > 0 ? untouchedAppNote(chosen.appName, apps[chosen.appName].path) : undefined;
+    const chosen = resolvePreviewArgs(args, Object.keys(apps), mainApp(readAppFile(manifest).file!, appsTouched(apps, files)));
     try {
       const session = await appUp(dir, chosen.appName, {
         instance: `pr-${prNumber}`,
@@ -154,31 +133,16 @@ export async function startPreview(
         snapshotCommit: sha,
         vars,
         ...(as ? { as } : {}),
-        ...(config.previewPrepareData && !asking ? { onData: (home) => early.begin(home, chosen.instruction) } : {}),
+        ...(config.previewPrepareData ? { onData: (home) => early.begin(home, chosen.instruction) } : {}),
       });
 
-      return { session, ...chosen, note };
+      return { session, ...chosen };
     } catch (error) {
       await early.drop();
       await reservations().releasePorts(dir);
       const logs = await failureLogs(dir, vars);
       await dropLogs(dir);
-      throw new AppUpFailure(error as Error, chosen.appName, logs, missingVars(`${(error as Error).message}\n${logs}`));
-    }
-  };
-
-  // Each try, told as it goes: it ends once the app is up and checked, or with why not.
-  const bringUpTold = async (manifest: string) => {
-    if (asking) return bringUp(manifest);
-
-    await opts.stages?.start(
-      tries++ ? 'Levantando la aplicación con el manifiesto ajustado.' : `Levantando la aplicación con el código de \`${sha.slice(0, 7)}\`.`,
-    );
-    try {
-      return await bringUp(manifest);
-    } catch (error) {
-      await opts.stages?.end((error as Error).message.split('\n')[0].slice(0, 300));
-      throw error;
+      throw new AppUpFailure((error as Error).message, missingVars(`${(error as Error).message}\n${logs}`));
     }
   };
 
@@ -191,7 +155,7 @@ export async function startPreview(
     return { published: locals.map((local) => ({ public: publicPorts[String(local)], local })), url: publicUrl(locals[0], session.ctx) };
   };
   let checkMs: number | undefined;
-  const check = ({ session }: { session: AppSession }) =>
+  const check = (session: AppSession) =>
     measure(
       async () => {
         const { url } = await publish(session);
@@ -199,64 +163,32 @@ export async function startPreview(
       },
       (ms) => (checkMs = ms),
     );
-  const checkTold = async (value: { session: AppSession }) => {
-    const found = await check(value);
-    if (!asking) await opts.stages?.end(found?.lines[0]);
-
-    return found;
-  };
-
   // The app runs from the workshop from here on: the tick's sweep leaves it
   // alone while it builds, which takes minutes, not only once it's up. A PR
   // whose branch isn't ronin's has no open head in the sweep to keep it.
   await markWorkshopApp(dir, true);
-  const askForManifest = agentForManifest({ prNumber, dir, branch: pr.branch, confined: Boolean(as) });
   let up: Awaited<ReturnType<typeof bringUp>>;
-  let manifest: string;
-  let learned: string | undefined;
-  let problem: PreviewCheck | undefined;
+  let problems: string[] | null;
   try {
     // Past the limits, the oldest up is paused: this one never waits for it.
     await makeRoom(prNumber);
+    await opts.stages?.start(`Levantando la aplicación con el código de \`${sha.slice(0, 7)}\`.`);
     // appUp tears down what it started if it fails.
-    ({
-      value: up,
-      manifest,
-      learned,
-      problem,
-    } = await upWithRepair({
-      prNumber,
-      manifest: initial,
-      ...(missing ? { missing } : {}),
-      // A person's: what it says is theirs to change.
-      ...(initial !== null && !isOldFormat(initial) ? { written: true } : {}),
-      up: bringUpTold,
-      check: checkTold,
-      // The agent's own tries are in its transcript, not told apart.
-      ask: async (request, tryUp) => {
-        asking = true;
-        try {
-          return await withRunGroup(group, () => askForManifest(request, tryUp));
-        } finally {
-          asking = false;
-        }
-      },
-      draft: manifestDraft(dir),
-      stopped: async () => !(await host().fs.exists(dir)),
-    }));
+    up = await bringUp();
+    problems = await check(up.session);
+    await opts.stages?.end(problems?.[0]);
   } catch (error) {
     await early.drop();
+    await opts.stages?.end((error as Error).message.split('\n')[0].slice(0, 300));
     await appDown(dir);
     await reservations().releasePorts(dir);
     await deletePreview(prNumber);
     await markWorkshopApp(dir, false);
     throw error;
   }
-  // Already over, unless its check couldn't run or it's the first manifest again (repair.ts).
-  await opts.stages?.end();
-  const { session, appName, instruction, note } = up;
+  const { session, appName, instruction } = up;
   // For the next one: this one already loaded its own (#1586).
-  if (session.noBaseCopy) await wantBaseData(dataName(session.app, appName));
+  if (session.noBaseCopy) await wantBaseData(SHARED_DATA);
 
   // When the base seed is enough, the data goes with the URL: no agent.
   const seeded = config.previewPrepareData ? await seedOnlyData(prNumber, appName, at.body, instruction) : null;
@@ -279,11 +211,10 @@ export async function startPreview(
       ...(version ? { varsVersion: version } : {}),
       ...(config.previewPrepareData && !seeded ? { preparing: true } : {}),
       ...(seeded ? { data: seeded } : {}),
-      ...(problem ? { check: { ...problem, sha } } : {}),
+      ...(problems ? { check: { problems, sha } } : {}),
       ...(opts.origin ? { origin: opts.origin } : {}),
       // Until the worker says who asked this time (worker.ts, handOver).
       ...(existing?.by ? { by: existing.by } : {}),
-      users: session.app.users.map(({ role, username, password }) => ({ role, username, password })),
       timings: {
         kind: 'start',
         at: began.toISOString(),
@@ -300,11 +231,8 @@ export async function startPreview(
       appName,
       sha,
       url,
-      users: session.app.users,
-      ...(note ? { note } : {}),
       ...(seeded ? { data: seeded } : {}),
-      ...(learned ? { learned } : {}),
-      ...(problem ? { check: problem } : {}),
+      ...(problems ? { check: { problems } } : {}),
     };
   } catch (error) {
     await early.drop();

@@ -32,7 +32,7 @@ const body = (datos: string) => `## Cómo probar\n\n**Datos:**\n${datos}\n\n**Pa
 const pr = (datos = '- Un pedido vencido') => ({ title: 't', body: body(datos), base: 'main', headSha: 'abc', branch: 'b' });
 const session = {
   appName: 'web',
-  app: { path: 'apps/web', users: [], steps: [] },
+  app: { path: 'apps/web', steps: [] },
   dir: '/w/x',
   baseUrl: 'http://127.0.0.1:4000',
   ctx: { ports: {}, port: {} },

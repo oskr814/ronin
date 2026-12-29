@@ -71,17 +71,6 @@ export function passVars(config: any, names: string[]): any {
   return passed;
 }
 
-// A step's environment: the preview's variables over the manifest's fixed
-// ones, and never over one ronin fills in ({{…}}: a port, a URL).
-export function stepEnv(templates: Record<string, string> | undefined, rendered: Record<string, string>, vars: AppVars = {}): Record<string, string> {
-  const env: Record<string, string> = { ...rendered };
-  for (const [name, value] of Object.entries(vars)) if (!reservedVar(name) && !filledByRonin(templates?.[name])) env[name] = value;
-
-  return env;
-}
-
-export const filledByRonin = (template: string | undefined) => template?.includes('{{') ?? false;
-
 // Shorter ones («true», «3000») are in any text: masking them would only garble it.
 export const MASK_MIN = 6;
 

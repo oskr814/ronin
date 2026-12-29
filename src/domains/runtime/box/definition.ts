@@ -91,7 +91,7 @@ export function definitionsOf(file: AppFile): Record<string, AppDefinition> {
   };
 
   const compose = file.compose ? ['compose'] : [];
-  if (file.compose) steps.push({ compose: 'up', ready: true, after: [] });
+  if (file.compose) steps.push({ compose: 'up', after: [] });
   const installed = add(file.install, [], () => ({ rerunOn: DEPENDENCIES }));
   const loaded = add(file.commands, [...compose, ...installed], ({ data }) => (data ? { data: true, rerunOn: DATA } : { rerunOn: ANYTHING }));
   for (const app of file.apps) steps.push({ start: app.run, name: appNameOf(app), after: loaded, rerunOn: DEPENDENCIES });
@@ -111,8 +111,6 @@ export function definitionsOf(file: AppFile): Record<string, AppDefinition> {
         }
       : {}),
     steps,
-    users: [],
-    login: [],
     viewports: { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844, isMobile: true } },
     box: { ports: file.apps.map((app) => portOf(app)!) },
   };
@@ -124,5 +122,4 @@ export function definitionsOf(file: AppFile): Record<string, AppDefinition> {
 
 // The compose files whose change needs the app up from scratch: with none
 // named, any Docker would find by itself.
-export const composeNames = (app: Pick<AppDefinition, 'compose' | 'box'>): string[] =>
-  app.box && app.compose?.files.length === 0 ? STANDARD_FILES : (app.compose?.files ?? []);
+export const composeNames = (app: Pick<AppDefinition, 'compose'>): string[] => (app.compose?.files.length === 0 ? STANDARD_FILES : (app.compose?.files ?? []));

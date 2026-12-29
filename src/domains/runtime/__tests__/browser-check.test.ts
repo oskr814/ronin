@@ -4,7 +4,7 @@ vi.mock('@platform/host/host.js', () => ({ host: vi.fn() }));
 vi.mock('@platform/config/config.js', () => ({ config: {} }));
 vi.mock('@platform/agents/repo-context.js', () => ({ activeRepo: vi.fn() }));
 
-const { logIn, onlyHere, resolverRules, Watcher } = await import('../browser-check.js');
+const { onlyHere, resolverRules, Watcher } = await import('../browser-check.js');
 
 const WEB = 'http://preview.localhost:20000';
 const API = 'http://preview.localhost:20001';
@@ -42,29 +42,12 @@ describe('onlyHere', () => {
 });
 
 describe('Watcher', () => {
-  it("finds a login that calls the port of a developer's machine, without its query", () => {
+  it("finds a call to the port of a developer's machine, without its query", () => {
     const w = watcher();
 
-    w.submitted();
     w.request(request('POST', 'http://localhost:5001/api/login?token=abc'));
 
     expect(w.findings.unreachable).toEqual(['POST http://localhost:5001/api/login']);
-    expect(w.answered).toBe(true);
-  });
-
-  it('takes the first call after the form that is not a GET as the login', () => {
-    const rejected = watcher();
-    const accepted = watcher();
-
-    rejected.submitted();
-    rejected.response(response('GET', `${API}/flags`, 401));
-    rejected.response(response('POST', `${API}/login`, 401));
-    accepted.submitted();
-    accepted.response(response('POST', `${API}/login`, 200));
-    accepted.response(response('POST', `${API}/events`, 422));
-
-    expect(rejected.findings.login).toBe(`POST ${API}/login: respondió 401`);
-    expect(accepted.findings.login).toBeUndefined();
   });
 
   it('tells a part of the page that fails from a call the app answers with an error', () => {
@@ -78,7 +61,7 @@ describe('Watcher', () => {
     expect(w.findings.serverErrors).toEqual([`GET ${API}/orders (500)`]);
   });
 
-  it('leaves out other sites, what the page cancels, and a 4xx outside the login', () => {
+  it('leaves out other sites, what the page cancels, and a 4xx', () => {
     const w = watcher();
 
     w.failure(request('GET', 'https://cdn.example.com/font.woff2', { error: 'net::ERR_FAILED' }));
@@ -86,43 +69,5 @@ describe('Watcher', () => {
     w.response(response('GET', `${API}/me`, 401));
 
     expect(w.findings).toEqual({ unreachable: [], failed: [], serverErrors: [], pageErrors: [] });
-  });
-});
-
-describe('logIn', () => {
-  const user = { role: 'admin', username: 'admin@example.com', password: 'seed-admin' };
-  const steps = [{ goto: '/' }, { fill: '#email', value: '{{username}}' }, { click: 'button' }];
-  // A page whose click makes a call that isn't the login's, and fails.
-  const pageOf = (w: InstanceType<typeof Watcher>, waitForSelector: () => Promise<void>) =>
-    ({
-      goto: async () => {},
-      fill: async () => {},
-      click: async () => w.response(response('POST', `${WEB}/telemetry`, 404)),
-      waitForSelector,
-      waitForLoadState: async () => {},
-    }) as never;
-
-  it('believes the wait the steps end in over a call that failed', async () => {
-    const w = watcher();
-
-    await logIn(
-      pageOf(w, async () => {}),
-      w,
-      WEB,
-      [...steps, { waitFor: 'nav' }],
-      user,
-    );
-
-    expect(w.findings.login).toBeUndefined();
-  });
-
-  it('goes by the call when the wait fails, or there is none', async () => {
-    const [waited, clicked] = [watcher(), watcher()];
-    const never = async () => Promise.reject(new Error('Timeout 30000ms exceeded.'));
-
-    await logIn(pageOf(waited, never), waited, WEB, [...steps, { waitFor: 'nav' }], user);
-    await logIn(pageOf(clicked, never), clicked, WEB, steps, user);
-
-    expect([waited.findings.login, clicked.findings.login]).toEqual(Array(2).fill(`POST ${WEB}/telemetry: respondió 404`));
   });
 });

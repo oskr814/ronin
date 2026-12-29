@@ -2,7 +2,8 @@ import { host } from '@platform/host/host.js';
 import { hasBaseData, isData } from '@domains/runtime/seed-steps.js';
 import { runsTogether, waitsFor } from '@domains/runtime/step-order.js';
 import type { AppStep, AppUpOptions, StepTiming } from '@domains/runtime/types.js';
-import { baseCopyFor, dataName, saveBaseCopy } from './base-copy.js';
+import { SHARED_DATA } from '@domains/runtime/box/definition.js';
+import { baseCopyFor, saveBaseCopy } from './base-copy.js';
 import { appDown, beginApp, readyStack } from './lifecycle.js';
 import { runStep } from './steps.js';
 import { timeSteps } from './timings.js';
@@ -34,17 +35,18 @@ export async function buildBaseCopy(
   const options: AppUpOptions = { instance: 'datos', ...(opts.manifest ? { manifest: opts.manifest } : {}), ...(opts.as ? { as: opts.as } : {}) };
   const begun = await beginApp(dir, appName, options);
   const { app, state, ctx, logFile } = begun;
+  const { steps } = app;
   try {
     if (!hasBaseData(app)) throw new Error('el manifiesto no tiene un comando que cargue los datos base');
 
-    const { steps, services } = await readyStack(dir, begun, options);
-    const run = { appName: dataName(app, appName), dir, state, logFile };
+    const services = await readyStack(dir, begun, options);
+    const run = { appName: SHARED_DATA, dir, state, logFile };
     const { key, exists } = await baseCopyFor(run, services);
     if (exists && !opts.refresh) return { made: false, steps: [] };
 
     const loading = steps.flatMap((step, i) => (isData(step) ? [i] : []));
     const timings = await timeSteps(steps, upTo(steps, loading), (step, signal) =>
-      runStep(step, { appName, dir, state, ctx, options, logFile, signal, apart: runsTogether(steps) }),
+      runStep(step, { appName, dir, state, ctx, logFile, signal, apart: runsTogether(steps) }),
     );
     await saveBaseCopy(run, services, key, opts.sha);
 

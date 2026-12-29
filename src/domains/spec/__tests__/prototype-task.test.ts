@@ -11,8 +11,7 @@ describe('issuePrototypeTask', () => {
     appPath: 'apps/backoffice',
     outDir: '/tmp/out',
     baseUrl: 'http://127.0.0.1:3000',
-    homePath: '/',
-    browsers: [{ server: 'admin-desktop', role: 'Admin', viewport: 'desktop' as const }],
+    browsers: [{ server: 'desktop', viewport: 'desktop' as const }],
     checkoutDir: '/tmp/w',
     outputPath: '/tmp/out/result.json',
     mcpConfigPath: '/tmp/out/mcp.json',
@@ -28,7 +27,7 @@ describe('issuePrototypeTask', () => {
     expect(task.checkout).toEqual({ kind: 'dir', dir: '/tmp/w' });
     expect(task.prompt).toMatch(/^Usa la skill ronin:prototype\./);
     expect(task.prompt).toContain('issue #41');
-    expect(task.prompt).toContain('"admin-desktop": rol "Admin", desktop');
+    expect(task.prompt).toContain('Sus navegadores, "desktop", empiezan sin sesión');
     expect(task.prompt).toContain('en el teléfono');
     // The issue can't close its own fence.
     expect(task.prompt.match(/<<<ISSUE_END>>>/g)).toHaveLength(1);

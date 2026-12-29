@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { declarationsOf } from '../preview/code-values.js';
 import { changedNothing, databaseIn } from '../preview/database.js';
 import { renderSheet, schemaGroups, type Structure } from '../preview/sheet.js';
-import { appSettings } from '../preview/write.js';
 import { parseDataAnswer, readAnswer } from '../preview/answer.js';
 
 describe('parseDataAnswer', () => {
@@ -189,22 +188,6 @@ describe('declarationsOf', () => {
 
     // Assert
     expect(found).toBe('class Status(models.TextChoices):\n    OPEN = "open"\n\n    LATE = "late"');
-  });
-});
-
-describe('appSettings', () => {
-  it('gives the environment of the app, without what its name says is a secret', () => {
-    // Arrange
-    const steps = [
-      { run: 'x', env: { VITE_TENANT: 'demo', JWT_SECRET: 'a', DATABASE_URL: 'b' } },
-      { start: 'y', env: { VITE_TENANT: 'demo' } },
-    ] as never;
-
-    // Act
-    const settings = appSettings({ steps });
-
-    // Assert
-    expect(settings).toEqual(['VITE_TENANT=demo']);
   });
 });
 

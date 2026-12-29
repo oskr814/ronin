@@ -5,12 +5,12 @@ import { join } from 'node:path';
 import { createServer, type Server } from 'node:tls';
 import type { BrowserContext, Page, Request, Response } from 'playwright';
 import { host } from '@platform/host/host.js';
-import { contextOptions, launch, runLoginStep } from './browser.js';
+import { contextOptions, launch } from './browser.js';
 import { publicUrl } from './manifest.js';
-import type { AppSession, AppUser, LoginStep } from './types.js';
+import type { AppSession } from './types.js';
 
-// Whether an app about to be handed over works for whoever opens it: one
-// user logs in, in a browser that sees the app as they will. The app's
+// Whether an app about to be handed over works for whoever opens it: its
+// page opens in a browser that sees the app as they will. The app's
 // public URLs lead to its local ports, so it runs before they're published
 // (and on the tailnet, where ronin can't reach its own), and nothing else
 // of this machine answers: a page that calls `localhost:5001` fails here as
@@ -26,14 +26,11 @@ export interface BrowserFindings {
   serverErrors: string[];
   // What the page threw: context for whoever reads the rest.
   pageErrors: string[];
-  // Why the user couldn't log in.
-  login?: string;
 }
 
 const BUDGET_MS = 90_000;
 // A dev server compiles the page on its first visit.
 const STEP_TIMEOUT_MS = 40_000;
-const ANSWER_MS = 8_000;
 const SETTLE_MS = 4_000;
 const MAX_EACH = 5;
 
@@ -64,38 +61,17 @@ const add = (list: string[], text: string) => {
 };
 const PAGE_PARTS = ['document', 'script', 'stylesheet'];
 
-// What goes on in the browser, sorted into findings. `submitted` says a
-// form went out: the first call that isn't a GET after it is the login's,
-// and how it ends is how the login does.
+// What goes on in the browser, sorted into findings.
 export class Watcher {
   readonly findings: BrowserFindings = { unreachable: [], failed: [], serverErrors: [], pageErrors: [] };
-  private waiting = false;
 
   constructor(private readonly origins: Set<string>) {}
-
-  submitted(): void {
-    this.waiting = true;
-  }
-
-  // The page showed what only a user logged in sees: whatever call failed
-  // after the form went out wasn't the login's.
-  loggedIn(): void {
-    this.waiting = false;
-    delete this.findings.login;
-  }
-
-  get answered(): boolean {
-    return !this.waiting;
-  }
 
   request(request: Request): void {
     if (!/^https?:/.test(request.url())) return;
 
     const url = new URL(request.url());
-    if (!this.origins.has(url.origin) && onlyHere(url.hostname)) {
-      add(this.findings.unreachable, call(request));
-      this.loginEnded(request);
-    }
+    if (!this.origins.has(url.origin) && onlyHere(url.hostname)) add(this.findings.unreachable, call(request));
   }
 
   failure(request: Request): void {
@@ -104,7 +80,6 @@ export class Watcher {
     if (!this.own(request) || why === 'net::ERR_ABORTED') return;
 
     add(this.findings.failed, `${call(request)} (${why})`);
-    this.loginEnded(request, why);
   }
 
   response(response: Response): void {
@@ -113,56 +88,16 @@ export class Watcher {
 
     const status = response.status();
     if (status >= 500) add(PAGE_PARTS.includes(request.resourceType()) ? this.findings.failed : this.findings.serverErrors, `${call(request)} (${status})`);
-    this.loginEnded(request, status >= 400 ? `respondió ${status}` : undefined);
   }
 
   private own(request: Request): boolean {
     return /^https?:/.test(request.url()) && this.origins.has(new URL(request.url()).origin);
   }
-
-  private loginEnded(request: Request, problem?: string): void {
-    if (!this.waiting || ['GET', 'HEAD', 'OPTIONS'].includes(request.method())) return;
-
-    this.waiting = false;
-    if (problem) this.findings.login ??= `${call(request)}: ${problem}`;
-  }
 }
 
-const describeStep = (step: LoginStep) => {
-  const [kind, target] = Object.entries(step)[0];
-  return `${kind} ${target}`;
-};
-
-const until = async (done: () => boolean, ms: number) => {
-  const deadline = Date.now() + ms;
-  while (!done() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
-};
-
-// Without a login in the manifest (#1586): whether the page opens.
-export async function openPage(page: Page, watcher: Watcher, url: string): Promise<void> {
+async function openPage(page: Page, watcher: Watcher, url: string): Promise<void> {
   // One that doesn't answer is already among what failed.
   await page.goto(url).catch((error) => add(watcher.findings.pageErrors, firstLine(error)));
-  await page.waitForLoadState('networkidle', { timeout: SETTLE_MS }).catch(() => {});
-}
-
-export async function logIn(page: Page, watcher: Watcher, url: string, steps: LoginStep[], user: AppUser): Promise<void> {
-  let filled = false;
-  for (const step of steps) {
-    if ('fill' in step) filled = true;
-    if ('click' in step && filled) watcher.submitted();
-    try {
-      await runLoginStep(page, url, step, user);
-    } catch (error) {
-      watcher.findings.login ??= `no se pudo hacer «${describeStep(step)}»: ${firstLine(error)}`;
-      return;
-    }
-  }
-
-  // Steps that end in a wait say it went well. One that ends in the click
-  // says nothing: the call it made does.
-  const last = steps.at(-1);
-  if (last && filled && ('waitFor' in last || 'waitForUrl' in last)) watcher.loggedIn();
-  await until(() => watcher.answered, ANSWER_MS);
   await page.waitForLoadState('networkidle', { timeout: SETTLE_MS }).catch(() => {});
 }
 
@@ -205,7 +140,7 @@ function watch(context: BrowserContext, watcher: Watcher): void {
 
 // `session.ctx.publicPorts` has every port the app will be published on;
 // `url`, where it opens.
-export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, url: string, user: AppUser | undefined): Promise<BrowserFindings> {
+export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, url: string): Promise<BrowserFindings> {
   const locals = Object.keys(session.ctx.publicPorts ?? {}).map(Number);
   const urls = locals.map((local) => ({ local, url: new URL(publicUrl(local, session.ctx)) }));
   const tls = urls.some((u) => u.url.protocol === 'https:') ? await tlsDoors(locals) : null;
@@ -222,11 +157,11 @@ export async function checkInBrowser(session: Pick<AppSession, 'app' | 'ctx'>, u
       const page = await context.newPage();
       const late = new Promise<void>((resolve) => {
         timer = setTimeout(() => {
-          watcher.findings.login ??= `no terminó en ${BUDGET_MS / 1000} segundos`;
+          add(watcher.findings.failed, `GET ${shown(url)} (no terminó en ${BUDGET_MS / 1000} segundos)`);
           resolve();
         }, BUDGET_MS);
       });
-      await Promise.race([user ? logIn(page, watcher, url, session.app.login, user) : openPage(page, watcher, url), late]);
+      await Promise.race([openPage(page, watcher, url), late]);
 
       return structuredClone(watcher.findings);
     } finally {

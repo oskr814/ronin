@@ -26,9 +26,8 @@ export function mcpServer(app: AppDefinition, viewport: 'desktop' | 'mobile', st
   ]);
 }
 
-export function originsOf(baseUrl: string, ports: Record<string, Record<string, number>>, named: Record<string, number>): string[] {
+export function originsOf(baseUrl: string, ports: Record<string, number>): string[] {
   const origins = new Set([new URL(baseUrl).origin]);
-  for (const byTarget of Object.values(ports)) for (const port of Object.values(byTarget)) origins.add(`http://127.0.0.1:${port}`);
-  for (const port of Object.values(named)) origins.add(`http://127.0.0.1:${port}`);
+  for (const port of Object.values(ports)) origins.add(`http://127.0.0.1:${port}`);
   return [...origins].flatMap((o) => [o, o.replace('127.0.0.1', 'localhost')]);
 }

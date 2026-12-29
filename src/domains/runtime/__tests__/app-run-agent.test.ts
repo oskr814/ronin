@@ -41,22 +41,16 @@ vi.mock('@platform/host/host.js', async () => {
 const appUp = vi.fn();
 const appDown = vi.fn();
 const removeAppCheckout = vi.fn();
-const loginAllUsers = vi.fn();
 vi.mock('@domains/runtime/app.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   appUp: (...args: unknown[]) => appUp(...args),
   appDown: (...args: unknown[]) => appDown(...args),
   removeAppCheckout: (...args: unknown[]) => removeAppCheckout(...args),
 }));
-vi.mock('@domains/runtime/browser.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  loginAllUsers: (...args: unknown[]) => loginAllUsers(...args),
-}));
 vi.mock('@domains/runtime/manifest.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadAppDefinition: async () => ({
     path: 'apps/tienda',
-    users: [{ role: 'Admin', username: 'admin@ejemplo.com', password: 'clave' }],
     viewports: { desktop: { width: 1280, height: 800 }, mobile: { width: 390, height: 844, isMobile: true } },
   }),
 }));
@@ -76,11 +70,7 @@ beforeEach(async () => {
     return agent;
   });
   exec.mockResolvedValue({ stdout: '', stderr: '' });
-  const state = join(base, '.ronin-app', 'prototype-portal-p-3', 'auth');
-  await mkdir(state, { recursive: true });
-  await writeFile(join(state, 'Admin.json'), '{"cookies":[]}');
-  loginAllUsers.mockResolvedValue({ Admin: join(state, 'Admin.json') });
-  appUp.mockResolvedValue({ baseUrl: 'http://127.0.0.1:41000', ctx: { ports: {}, port: {} } });
+  appUp.mockResolvedValue({ baseUrl: 'http://127.0.0.1:41000', ctx: { port: {} } });
   appStack.mockReturnValue({ exec: vi.fn() });
 });
 
@@ -133,7 +123,7 @@ describe("runOnApp on the agent's clone", () => {
     expect(removeAppCheckout).toHaveBeenCalledWith(join(base, 'prototype-portal-p-3'), 'prototype');
   });
 
-  it('points each browser at a copy of its login in the output dir', async () => {
+  it('gives each browser a session of its own, empty, in the output dir', async () => {
     let mcp: { mcpServers: Record<string, { args: string[] }> } | undefined;
     let outDir = '';
     await runOnApp(
@@ -149,8 +139,8 @@ describe("runOnApp on the agent's clone", () => {
       async () => null,
     );
 
-    const args = mcp!.mcpServers['admin-desktop'].args;
-    expect(args[args.indexOf('--storage-state') + 1]).toBe(join(outDir, 'auth', 'Admin.json'));
-    expect(args[args.indexOf('--output-dir') + 1]).toBe(join(outDir, 'admin-desktop'));
+    const args = mcp!.mcpServers.desktop!.args;
+    expect(args[args.indexOf('--storage-state') + 1]).toBe(join(outDir, 'auth', 'desktop.json'));
+    expect(args[args.indexOf('--output-dir') + 1]).toBe(join(outDir, 'desktop'));
   });
 });

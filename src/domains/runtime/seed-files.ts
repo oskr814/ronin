@@ -1,7 +1,7 @@
 // The files that define an app's base data (seeds, migrations): what the
-// copy of its data (app/snapshot.ts) is keyed by.
+// copy of its data (app/base-copy.ts) is compared by.
 
-// Without `seedPaths` in the manifest: every tracked file under a seeds,
+// Every tracked file under a seeds,
 // migrations, dumps or fixtures directory, or whose name says seed. Too
 // much only costs seeding again now and then; too little would keep a
 // stale copy.
@@ -14,14 +14,12 @@ export interface TreeEntry {
 
 // `git ls-tree -r` lines ("<mode> <type> <object>\t<path>") → the files
 // that define the base data.
-export function seedEntries(lsTree: string, seedPaths?: string[]): TreeEntry[] {
-  const prefixes = seedPaths?.map((p) => p.replace(/^\.?\/+|\/+$/g, ''));
-  const wanted = (path: string) => (prefixes ? prefixes.some((p) => path === p || path.startsWith(`${p}/`)) : CONVENTION_RE.test(path));
+export function seedEntries(lsTree: string): TreeEntry[] {
   return lsTree.split('\n').flatMap((line) => {
     const tab = line.indexOf('\t');
     if (tab < 0) return [];
     const path = line.slice(tab + 1);
     const [, type, blob] = line.slice(0, tab).split(' ');
-    return type === 'blob' && wanted(path) ? [{ path, blob }] : [];
+    return type === 'blob' && CONVENTION_RE.test(path) ? [{ path, blob }] : [];
   });
 }
