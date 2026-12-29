@@ -20,6 +20,7 @@ const REVIEWS: ReviewsData = {
     { ...row(10, 'Aplicar cupones', 3), state: 'changes', who: ['luis', 'sofia'] },
     { ...row(9, 'Validar totales', 1), state: 'waiting', who: ['carla'], team: true },
     { ...row(8, 'Guardar el carrito', 1), state: 'approved', who: ['luis'] },
+    { ...row(5, 'Quitar un producto', 1), state: 'held', who: ['luis'], hold: 'rules' },
     { ...row(6, 'Cambiar la moneda', 1), state: 'stale', who: ['luis'] },
     { ...row(7, 'Sumar el envío', 0.1), state: 'unasked', who: [] },
   ],
@@ -91,6 +92,7 @@ describe('Reviews', () => {
       'luis y sofia solicitaron cambios',
       'espera a carla y un equipo',
       'con la aprobación de luis, falta el merge',
+      'aprobado, las reglas de la rama no dejan mergearlo',
       'sin review pedida',
       'falta aprobar los commits nuevos',
     ])
@@ -101,14 +103,23 @@ describe('Reviews', () => {
     const { container } = show({ ...REVIEWS, asked: [] });
 
     const shown = [...container.querySelectorAll('.att .ag, .att .arow .t')].map((e) => e.textContent);
-    expect(shown).toEqual(['Aprobados', 'Guardar el carrito', 'Los demás', 'Aplicar cupones', 'Validar totales', 'Cambiar la moneda', 'Sumar el envío']);
+    expect(shown).toEqual([
+      'Listos para mergear',
+      'Guardar el carrito',
+      'Los demás',
+      'Aplicar cupones',
+      'Validar totales',
+      'Quitar un producto',
+      'Cambiar la moneda',
+      'Sumar el envío',
+    ]);
     expect([...container.querySelectorAll('.arow.ready .t')].map((e) => e.textContent)).toEqual(['Guardar el carrito']);
   });
 
   it('does not split their own with none approved', () => {
     const { container } = show({ ...REVIEWS, asked: [], own: REVIEWS.own.filter((r) => r.state !== 'approved') });
 
-    expect(container.querySelectorAll('.arow')).toHaveLength(4);
+    expect(container.querySelectorAll('.arow')).toHaveLength(5);
     expect(container.querySelector('.ag')).toBeNull();
   });
 

@@ -38,6 +38,7 @@ export async function readinessOf(ctx: { entry: RepoEntry; gh?: RepoGithub; deta
       staleApproval: listed.staleApproval,
       ...(await checksOf(entry.productRepo, listed)),
       mergeable: listed.mergeable === 'MERGEABLE',
+      ...(listed.held ? { held: listed.held } : {}),
       headRefName: listed.headRefName,
       headRefOid: listed.headRefOid,
       baseRefName: listed.baseRefName,

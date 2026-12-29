@@ -182,8 +182,9 @@ export async function filesActionFor(person: Person, id: string, given: Record<s
   expirePersonFiles(person.session.login, repo, ctx.prNumber);
   // A viewed mark and a pending review are only the person's; the rest changes what everyone reads.
   if (!(given.action === 'viewed' || given.review || String(given.action).startsWith('pending-'))) expireItem(repo, [ctx.prNumber]);
-  // An approval or a request for changes is on the PR's chips.
-  if (given.action === 'submit') expireGithub(repo);
+  // An approval or a request for changes is on the PR's chips, and a thread
+  // left to resolve may be what holds its merge.
+  if (given.action === 'submit' || given.action === 'resolve') expireGithub(repo);
   // Resolving a thread leaves no card (the chat does it at once): only a verdict settles one.
   if (verdict) await settled(repo, [...new Set([id, `${repo}#${ctx.prNumber}`])], verdict, person.session.login);
 

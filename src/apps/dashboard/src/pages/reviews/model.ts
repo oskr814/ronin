@@ -15,6 +15,15 @@ export function names(who: string[]): string {
 
 const people = (r: OwnReview) => names([...r.who, ...(r.team ? ['un equipo'] : [])]);
 
+// What an approved one still needs before its merge.
+const HOLDS: Record<NonNullable<OwnReview['hold']>, string> = {
+  conflicts: 'falta resolver los conflictos',
+  failed: 'hay checks fallando',
+  pending: 'faltan los checks',
+  rules: 'las reglas de la rama no dejan mergearlo',
+  behind: 'falta poner la rama al día',
+};
+
 // Where one's own pull request stands, and the mark it takes.
 export const OWN: Record<OwnReview['state'], { icon: Icon; tone: Tone; text: (r: OwnReview) => string }> = {
   changes: {
@@ -24,6 +33,7 @@ export const OWN: Record<OwnReview['state'], { icon: Icon; tone: Tone; text: (r:
   },
   waiting: { icon: 'waiting', tone: 'warn', text: (r) => `espera a ${people(r)}` },
   approved: { icon: 'done', tone: 'ok', text: (r) => (r.who.length ? `con la aprobación de ${people(r)}, falta el merge` : 'aprobado, falta el merge') },
+  held: { icon: 'waiting', tone: 'warn', text: (r) => `aprobado, ${HOLDS[r.hold ?? 'rules']}` },
   stale: { icon: 'waiting', tone: 'warn', text: () => 'falta aprobar los commits nuevos' },
   unasked: { icon: 'waiting', tone: 'idle', text: () => 'sin review pedida' },
 };

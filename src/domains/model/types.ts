@@ -1,5 +1,5 @@
 import type { Db } from '@platform/db/db.js';
-import type { CodeIntegration } from '@platform/integrations/contract/code.js';
+import type { CodeIntegration, MergeHold } from '@platform/integrations/contract/code.js';
 import type { IssuesIntegration } from '@platform/integrations/contract/issues.js';
 import type { ExternalRef } from '@platform/integrations/contract/common.js';
 import type { ScopeReading, TechnicalProposal } from '@platform/agents/scope.js';
@@ -188,6 +188,8 @@ export interface PullRequestStatus {
   // CI hasn't finished: not done running, as opposed to failed (checksPassing is false for both).
   checksPending: boolean;
   mergeable: boolean;
+  // What the base's rules still ask for (the contract's `held`).
+  held?: MergeHold;
   headRefName: string;
   // The head commit: the internal review (#194) and auto-merge go by it.
   headRefOid: string;

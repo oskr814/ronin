@@ -7,7 +7,7 @@ import { OwnRows } from './Rows.js';
 
 const FollowUpDialog = lazyNamed(() => import('./FollowUpDialog.js'), 'FollowUpDialog');
 
-// The person's own pull requests: first the approved ones, which only they
+// The person's own pull requests: first the ones ready to merge, which only they
 // have left to merge, then whom each of the rest waits for, and following up
 // on those.
 export function OwnCard({ rows, now }: { rows: OwnReview[]; now: number }) {
@@ -37,7 +37,7 @@ export function OwnCard({ rows, now }: { rows: OwnReview[]; now: number }) {
       <div className="att">
         {approved.length > 0 && (
           <>
-            <div className="ag ok">Aprobados</div>
+            <div className="ag ok">Listos para mergear</div>
             <OwnRows rows={approved} now={now} />
             {rest.length > 0 && <div className="ag">Los demás</div>}
           </>

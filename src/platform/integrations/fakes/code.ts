@@ -487,6 +487,7 @@ export class FakeCode implements CodeIntegration {
       verdicts: verdictsOf(change),
       reviewDecision: this.reviewDecision(change),
       mergeable: change.state === 'open' ? change.mergeable : null,
+      ...(change.state === 'open' && (this.reviewDecision(change) ?? 'approved') !== 'approved' ? { held: 'rules' as const } : {}),
       autoMerge: change.autoMergeBy !== null,
       author: change.author,
       fromFork: change.fromFork,

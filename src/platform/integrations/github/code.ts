@@ -36,6 +36,7 @@ import {
   type PullRequestNode,
   type RestComment,
   type RestPull,
+  heldOf,
 } from './code-nodes.js';
 import type { ActivityRead, ChangeActivity, Release } from '../contract/activity.js';
 import type { PendingReviews, Reactions, ViewedFiles } from '../contract/code-review.js';
@@ -462,6 +463,7 @@ export class GithubCode implements CodeIntegration, GithubCodeCore {
       checks: commit && commit.oid === node.headRefOid ? (commit.statusCheckRollup?.contexts.nodes ?? []).map(checkOf) : [],
       ...reviewsOf(node),
       mergeable: node.state !== 'OPEN' || node.mergeable === 'UNKNOWN' ? null : node.mergeable === 'MERGEABLE',
+      ...heldOf(node),
       autoMerge: node.autoMergeRequest !== null,
       author: identityOf(node.author),
       fromFork: node.isCrossRepository === true,

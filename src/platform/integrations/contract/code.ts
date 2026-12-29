@@ -52,6 +52,8 @@ export interface Review {
 // null when the base has no rule about reviews.
 export type ReviewDecision = 'approved' | 'changes_requested' | 'review_required';
 
+export type MergeHold = 'rules' | 'behind';
+
 export interface ExternalChange {
   ref: ExternalRef;
   project: ProjectRef;
@@ -76,6 +78,11 @@ export interface ExternalChange {
   reviewDecision: ReviewDecision | null;
   // null while the integration is still working it out.
   mergeable: boolean | null;
+  // What the base's rules still ask for before it can be merged: its branch
+  // brought up to date, or anything else (`rules`: an approval, a check, a
+  // conversation to resolve), without saying which. Not there when nothing
+  // does, or when the integration doesn't say.
+  held?: MergeHold;
   autoMerge: boolean;
   author: IdentityRef | null;
   // Its branch is in another repo (a fork): ronin doesn't run its code.

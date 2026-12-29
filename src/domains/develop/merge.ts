@@ -1,8 +1,9 @@
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { DomainError } from '@platform/errors.js';
+import type { MergeHold } from '@platform/integrations/contract/code.js';
 import type { IdentityRef } from '@platform/integrations/contract/common.js';
 import { log } from '@platform/logger.js';
-import { forgetOwnApproval, getInternalReviews, getOwnApprovals } from '@platform/state/local-state.js';
+import { approvedHere, forgetOwnApproval, getInternalReviews, getOwnApprovals } from '@platform/state/local-state.js';
 import { mergeApprovedPr, openPrs, readPrStatus } from '@domains/model/repo-code.js';
 import { autoMergeBlockers, headIndex, rootBranchName, type AutoMergeCandidate } from './auto-merge.js';
 
@@ -24,8 +25,9 @@ export class MergeError extends DomainError {
 }
 
 // `heads`: every open PR's head branch → its number (headIndex). The base's
-// other rules (conversations to resolve, a branch to bring up to date) only
-// the host knows: the merge itself is refused by them.
+// other rules (conversations to resolve, a branch to bring up to date) are
+// the host's to judge: it only says that one holds it (`held`). An approval
+// given in ronin merges over them where the repo says so (mergeAsAdmin).
 // An internal review that failed doesn't hold it: the person merging sees it
 // didn't run.
 export async function mergeReadiness(candidate: AutoMergeCandidate, heads: Map<string, number>): Promise<MergeReadiness> {
@@ -34,8 +36,16 @@ export async function mergeReadiness(candidate: AutoMergeCandidate, heads: Map<s
   if (disable) return { ready: false, why: plain(`El pull request ${disable}.`) };
   if (waits.length > 0) return { ready: false, why: plain(`Todavía no se puede mergear. Falta: ${waits.join(', ')}.`) };
 
+  const over = activeRepo().mergeAsAdmin === true && approvedHere(own, candidate.status);
+  if (candidate.status.held && !over) return { ready: false, why: HELD[candidate.status.held](candidate.status.baseRefName) };
+
   return { ready: true, why: null };
 }
+
+const HELD: Record<MergeHold, (base: string) => string> = {
+  rules: (base) => `Todavía no se puede mergear: las reglas de la rama ${base} no lo dejan.`,
+  behind: (base) => `Todavía no se puede mergear: la rama tiene que estar al día con ${base}.`,
+};
 
 // auto-merge's reasons go in a comment, with Markdown; these, on a button's error.
 const plain = (text: string) => text.replaceAll('`', '');

@@ -92,6 +92,8 @@ describe('merging, in the list', () => {
       merging({ mergeable: 'UNKNOWN' }),
       merging({ baseRefName: 'feat/abajo' }, {}, [{ ...LISTED, number: 26, headRefName: 'feat/abajo' }]),
       merging({ headRefName: 'ronin/5/slice-1' }),
+      merging({ held: 'rules' }),
+      merging({ held: 'behind' }),
     ]);
 
     expect(missing).toEqual(missing.map(() => undefined));

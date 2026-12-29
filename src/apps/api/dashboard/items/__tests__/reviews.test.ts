@@ -180,6 +180,21 @@ describe('an approval of their own', () => {
     expect(repos[0]).toMatchObject({ old: 1 });
   });
 
+  it('says what else keeps it from merging, by what comes first', () => {
+    const hold = (over: Partial<OpenPr>) => {
+      const [row] = own({ reviewDecision: 'APPROVED', ...over }).own;
+
+      return [row?.state, row?.hold];
+    };
+    const check = (outcome: 'passed' | 'pending' | 'failed') => ({ name: outcome, outcome });
+
+    expect(hold({ checks: [check('passed')], mergeable: 'UNKNOWN' })).toEqual(['approved', undefined]);
+    expect(hold({ held: 'rules' })).toEqual(['held', 'rules']);
+    expect(hold({ held: 'rules', checks: [check('pending')] })).toEqual(['held', 'pending']);
+    expect(hold({ checks: [check('pending'), check('failed')] })).toEqual(['held', 'failed']);
+    expect(hold({ held: 'rules', mergeable: 'CONFLICTING' })).toEqual(['held', 'conflicts']);
+  });
+
   it('counts without a rule only when it is of someone who can write', () => {
     const writer = own({ standing: 'APPROVED' }).own[0];
     const reader = own({}).own[0];
