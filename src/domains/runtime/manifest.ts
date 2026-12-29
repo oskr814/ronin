@@ -4,7 +4,7 @@ import { config } from '@platform/config/config.js';
 import { currentRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { parseAgentBlock } from '@platform/agents/agent-setup/manifest.js';
 import { appNameOf, folderOf } from '@ui/app-file/problems.js';
-import { isOldFormat, readAppFile } from '@ui/app-file/read.js';
+import { bringsApps, isOldFormat, readAppFile } from '@ui/app-file/read.js';
 import { definitionsOf, SHARED_DATA } from './box/definition.js';
 import type { AppDefinition, AppStep } from './types.js';
 
@@ -37,11 +37,6 @@ export function storedManifest(entry?: RepoEntry | null): ManifestText | null {
 
   return text ? { raw: text, from: 'ronin' } : null;
 }
-
-// Whether it says how the apps come up: one of the format before doesn't
-// count, nor one that only has `agent` (#1044). One that can't be read does,
-// for its error to be seen.
-export const bringsApps = (raw: string): boolean => !isOldFormat(raw) && readAppFile(raw).file?.apps.length !== 0;
 
 // The repo's own file (#1586) or, without one, ronin's. One that doesn't
 // count is given only when it's all there is, for whoever parses it to say so.

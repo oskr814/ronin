@@ -2,7 +2,8 @@ import { activeRepo } from '@platform/agents/repo-context.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { APP_MANIFEST_FILE, bringsApps, NO_MANIFEST, OLD_MANIFEST, storedManifest } from '@domains/runtime/manifest.js';
+import { bringsApps } from '@ui/app-file/read.js';
+import { APP_MANIFEST_FILE, NO_MANIFEST, OLD_MANIFEST, storedManifest } from '@domains/runtime/manifest.js';
 import { isOldFormat } from '@ui/app-file/read.js';
 import type { AppSession } from '@domains/runtime/types.js';
 

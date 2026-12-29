@@ -46,7 +46,6 @@ export {
   OLD_MANIFEST,
   appPathsIn,
   appsTouched,
-  bringsApps,
   manifestAt,
   manifestIn,
   parseAppManifest,

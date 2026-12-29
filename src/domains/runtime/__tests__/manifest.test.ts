@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { bringsApps, OLD_MANIFEST, parseAppManifest, publicUrl, renderTemplate, stepsToRerun } from '../manifest.js';
+import { bringsApps } from '@ui/app-file/read.js';
+import { OLD_MANIFEST, parseAppManifest, publicUrl, renderTemplate, stepsToRerun } from '../manifest.js';
 import type { AppStep } from '../types.js';
 
 const FILE = { compose: { file: 'compose.yml' }, install: [{ run: 'pnpm install' }], apps: [{ run: 'pnpm dev', url: 'http://localhost:3000', alias: 'web' }] };
