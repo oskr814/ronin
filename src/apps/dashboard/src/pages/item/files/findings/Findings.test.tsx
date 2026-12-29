@@ -278,6 +278,31 @@ describe('the findings in Archivos (#1149)', () => {
     expect(shell.toast).toHaveBeenCalledWith('De vuelta al primero sin resolver.');
   });
 
+  it('shows the card of every one it counts: on the same line as another, on a line that changed, and on a file that left the diff', async () => {
+    // Arrange
+    const whole = { ...BUG, snippet: null };
+    findings = [
+      whole,
+      { ...whole, id: 'f2', kind: 'risk', title: 'En la misma línea' },
+      { ...whole, id: 'f4', lineFrom: 90, lineTo: 90, status: 'stale', title: 'Su línea cambió' },
+      { ...whole, id: 'f5', path: 'src/cart/gone.ts', status: 'stale', title: 'Su archivo ya no está' },
+    ];
+    show();
+    await mark('f1');
+    const seen: string[] = [];
+
+    // Act
+    for (const pos of ['1/4', '2/4', '3/4', '4/4']) {
+      press('n');
+      await waitFor(() => expect(screen.getByRole('dialog').querySelector('.fxp-pos')!.textContent).toBe(pos));
+      const card = screen.getByRole('dialog');
+      seen.push(`${card.querySelector('h2')!.textContent}: ${card.style.visibility}`);
+    }
+
+    // Assert
+    expect(seen).toEqual(['Puede quedar negativo: visible', 'En la misma línea: visible', 'Su línea cambió: visible', 'Su archivo ya no está: visible']);
+  });
+
   it('counts those still to resolve on the tree button and on each file of the tree', async () => {
     // Arrange
     findings = [BUG, RISK, RATES, finding({ id: 'f4', path: 'src/cart/tax.ts', kind: 'covered', lineFrom: 1, snippet: 'rate1' })];

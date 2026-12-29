@@ -10,7 +10,7 @@ import type { FindingDetail, FindingKind, FindingOrigin, FindingSide, FindingSta
 
 // A PR's findings (#1149), table pr_findings. A new analysis adds to them,
 // it doesn't start over: one on the same line and piece, of the same kind,
-// is the same finding. A resolved one stays resolved while its line is the
+// is the same finding, unless the same analysis says two there. A resolved one stays resolved while its line is the
 // same; if its line changed, the finding on the new line is a new one.
 
 type Row = Selectable<PrFindingsTable>;
@@ -106,11 +106,39 @@ const detailOf = (f: FindingDetail) =>
 
 const OPEN: FindingStatus[] = ['open', 'stale'];
 
+// Which of the PR's findings each new one is: on the same line and piece, of
+// the same kind. More than one can be there: the one with its title is the
+// same; without it, one no other finding of the analysis took (`taken`), an open one first.
+function matcher(known: Row[], findings: Array<{ title: string; on: (row: Row) => boolean }>, taken: Iterable<string>) {
+  const titled = findings.map((f) => known.find((k) => f.on(k) && k.title === f.title)?.id);
+  const used = new Set([...taken, ...titled.filter((id) => id !== undefined)]);
+
+  return {
+    find(i: number): Row | undefined {
+      const { title, on } = findings[i]!;
+      const here = known.filter(on);
+      const free = here.filter((k) => !used.has(k.id));
+
+      return here.find((k) => k.title === title) ?? free.find((k) => OPEN.includes(k.status as FindingStatus)) ?? free[0];
+    },
+    use: (id: string) => void used.add(id),
+  };
+}
+
 // An analysis's findings, at the head it read, each anchored to its first
 // line's text (`lineText`, from that head's diff).
 export async function saveFindings(
   db: Db,
-  a: { repo: string; pr: number; headSha: string; origin: FindingOrigin; findings: NewFinding[]; lineText: LineText },
+  a: {
+    repo: string;
+    pr: number;
+    headSha: string;
+    origin: FindingOrigin;
+    findings: NewFinding[];
+    lineText: LineText;
+    // The ones this same analysis already saved, one by one (#1470): another on their line is another finding.
+    taken?: Iterable<string>;
+  },
 ): Promise<Saved> {
   const saved: Saved = { added: 0, updated: 0, kept: 0, skipped: 0, ids: [] };
 
@@ -119,17 +147,26 @@ export async function saveFindings(
     await sql`select pg_advisory_xact_lock(hashtext(${`pr_findings ${a.repo}#${a.pr}`}))`.execute(tx);
     const known = await tx.selectFrom('pr_findings').select(COLUMNS).where('repo', '=', a.repo).where('pr', '=', a.pr).execute();
 
-    for (const f of a.findings) {
+    const placed = a.findings.map((f) => {
       const side: FindingSide = f.old ? 'old' : 'new';
       const lineText = f.from === undefined ? null : a.lineText(f.path, side, f.from);
+      const snippet = f.snippet ?? null;
+      const on = (k: Row) => k.path === f.path && k.side === side && k.kind === f.kind && k.line_text === lineText && k.snippet === snippet;
+
+      return { side, lineText, snippet, title: f.title, on };
+    });
+    const match = matcher(known, placed, a.taken ?? []);
+
+    for (const [i, f] of a.findings.entries()) {
+      const { side, lineText, snippet } = placed[i]!;
       if (f.from === undefined || lineText === null) {
         saved.skipped++;
         saved.ids.push(null);
         continue;
       }
 
-      const snippet = f.snippet ?? null;
-      const same = known.find((k) => k.path === f.path && k.side === side && k.kind === f.kind && k.line_text === lineText && k.snippet === snippet);
+      const same = match.find(i);
+      if (same) match.use(same.id);
       if (same && !OPEN.includes(same.status as FindingStatus)) {
         saved.kept++;
         saved.ids.push(null);
@@ -157,6 +194,7 @@ export async function saveFindings(
         .returning(COLUMNS)
         .executeTakeFirstOrThrow();
       known.push(row);
+      match.use(row.id);
       saved.added++;
       saved.ids.push(row.id);
     }

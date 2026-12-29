@@ -76,6 +76,39 @@ describe.skipIf(!TEST_DATABASE_URL)("a PR's findings", () => {
     ]);
   });
 
+  it('keeps two of the same kind on the same line, and says each again in any order', async () => {
+    // Arrange
+    const other = { ...BUG, title: 'El total', text: 'Queda negativo.' };
+
+    // Act
+    const first = await save(db, [BUG, other]);
+    const again = await save(db, [{ ...other, title: 'El total negativo' }, BUG], FIRST, 'bbb222');
+
+    // Assert
+    expect(first).toMatchObject({ added: 2, updated: 0 });
+    expect(again).toMatchObject({ added: 0, updated: 2, ids: [first.ids[1], first.ids[0]] });
+    expect((await listFindings(db, PR.repo, PR.pr)).map((f) => f.title).sort()).toEqual(['El cupón', 'El total negativo']);
+  });
+
+  it('doesn’t replace one the same review already showed with another on its line (#1470)', async () => {
+    // Arrange
+    const { ids } = await save(db, [BUG]);
+
+    // Act
+    const saved = await saveFindings(db, {
+      ...PR,
+      headSha: 'aaa111',
+      origin: 'reading',
+      findings: [{ ...BUG, title: 'El total' }],
+      lineText: lineTextIn(FIRST),
+      taken: ids as string[],
+    });
+
+    // Assert
+    expect(saved).toMatchObject({ added: 1, updated: 0 });
+    expect((await listFindings(db, PR.repo, PR.pr)).map((f) => f.title).sort()).toEqual(['El cupón', 'El total']);
+  });
+
   it('keeps what the review says of one, and a mark of the chat on it leaves that as it was', async () => {
     // Arrange
     const detail = { severity: 'critical', confidence: 'high', fix: 'Validarlo.', fixCode: 'validar(cupon);' } as const;
