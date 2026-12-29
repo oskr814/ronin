@@ -13,6 +13,28 @@ import { composeVars, maskError, type AppVars } from './vars.js';
 const NOT_LISTENING_MS = 200;
 const BOX_ASK_MS = 250;
 
+const REDIRECTS_MAX = 10;
+
+// What the page answers, with the redirects within the app followed: the page
+// it goes to may still be building. One that goes elsewhere is an answer
+// already: an app that redirects with its whole address names the public one
+// (box/proxy.ts), which nothing publishes until the app is up.
+async function answerOf(url: string): Promise<Response> {
+  const signal = AbortSignal.timeout(10_000);
+  let at = url;
+  let response = await fetch(at, { redirect: 'manual', signal });
+  for (let i = 0; i < REDIRECTS_MAX && response.status >= 300 && response.status < 400; i++) {
+    const location = response.headers.get('location');
+    const next = location === null ? null : URL.parse(location, at);
+    if (next?.origin !== new URL(at).origin) break;
+
+    at = next.href;
+    response = await fetch(at, { redirect: 'manual', signal });
+  }
+
+  return response;
+}
+
 // Any answer below 500 counts as up: a 404 on "/" still means the server is
 // listening, which is all a readiness check needs.
 export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 2000, signal?: AbortSignal): Promise<void> {
@@ -21,7 +43,7 @@ export async function waitForUrl(url: string, timeoutMs: number, intervalMs = 20
   while (Date.now() < deadline) {
     signal?.throwIfAborted();
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const response = await answerOf(url);
       if (response.status < 500) return;
       lastError = `HTTP ${response.status}`;
     } catch (error) {

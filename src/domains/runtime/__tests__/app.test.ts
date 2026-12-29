@@ -88,6 +88,45 @@ describe('waitForUrl', () => {
 
     expect(asked).toEqual([0, 200, 400, 2_400]);
   });
+
+  it('takes a redirect to an address nobody publishes yet as an answer', async () => {
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url);
+
+      return new Response(null, { status: 303, headers: { location: 'https://pedidos.example.com:20001/web' } });
+    });
+
+    await waitForUrl('http://127.0.0.1:4000', 1_000);
+
+    expect(asked).toEqual(['http://127.0.0.1:4000']);
+  });
+
+  it('follows a redirect within the app, and waits while where it goes fails', async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const logins = [500, 200];
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(new URL(url).pathname);
+
+      return url.endsWith('/login') ? new Response(null, { status: logins.shift()! }) : new Response(null, { status: 307, headers: { location: '/login' } });
+    });
+
+    const waiting = waitForUrl('http://127.0.0.1:4000', 60_000);
+    await vi.runAllTimersAsync();
+    await waiting;
+
+    expect(asked).toEqual(['/', '/login', '/', '/login']);
+  });
+
+  it('ends on a page that redirects to itself', async () => {
+    const fetched = vi.fn(async () => new Response(null, { status: 302, headers: { location: '/' } }));
+    vi.stubGlobal('fetch', fetched);
+
+    await waitForUrl('http://127.0.0.1:4000', 1_000);
+
+    expect(fetched).toHaveBeenCalledTimes(11);
+  });
 });
 
 describe('rewriteComposeConfig', () => {
