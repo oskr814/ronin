@@ -75,12 +75,18 @@ export function previewPrOf(ref: ItemRef, gh: RepoGithub | undefined): number | 
 
 // The PR a work's page opens on: its lowest open slice's, or its spec's
 // while open (#772). Before any slice has a PR, its spec's even merged, so
-// the page doesn't fall back to the spec's draft while it plans.
+// the page doesn't fall back to the spec's draft while it plans. With every
+// slice's over, the last one's: the work isn't finished until its run says so,
+// and its page keeps the PR's tabs meanwhile.
 export function movingPr(work: Pick<IssueView, 'slices' | 'prs'>, open: Set<number>): number | undefined {
   const slices = work.slices.flatMap((s) => (s.prNumber !== null ? [s.prNumber] : []));
   const own = work.prs ?? [];
 
-  return [...slices, ...own].find((n) => open.has(n)) ?? (slices.length ? undefined : own[0]);
+  const moving = [...slices, ...own].find((n) => open.has(n));
+  if (moving !== undefined) return moving;
+  if (!slices.length) return own[0];
+
+  return slices.length === work.slices.length ? slices.at(-1) : undefined;
 }
 
 // What `number` is in this repo, from the cached repo read: an open issue

@@ -4,6 +4,7 @@ import { hasMention } from '../mention.js';
 import { EDIT_CHAT_ACTION_OF, EDIT_CHAT_ACTIONS } from './chat/edit.js';
 import { UNDO_CHAT_ACTION_OF, UNDO_CHAT_ACTIONS } from './chat/changes.js';
 import { agreed, app, gapLine, itemRef, published, readRef, repoName, repoPath, text } from './chat/fields.js';
+import { FINDING_CHAT_ACTION_OF, FINDING_CHAT_ACTIONS } from './chat/findings.js';
 import { ISSUE_READ_ACTIONS } from './chat/issues.js';
 import { delegateRun, MODEL_READ_ACTION_OF, MODEL_READ_ACTIONS } from './chat/models.js';
 import { PAGE_CHAT_ACTION_OF, PAGE_CHAT_ACTIONS } from './chat/page.js';
@@ -151,6 +152,7 @@ export const CHAT_ACTIONS = {
       })
       .strict(),
   },
+  ...FINDING_CHAT_ACTIONS,
   ...PLAN_CHAT_ACTIONS,
   ...PREVIEW_READ_ACTIONS,
   'preview.vars': {
@@ -395,6 +397,7 @@ export const CHAT_ACTION_OF = {
   'pr.mark': { action: 'mark', card: false },
   'preview.up': { action: 'preview', card: false },
   'part.change': { action: 'part-change', card: true },
+  ...FINDING_CHAT_ACTION_OF,
   ...PLAN_CHAT_ACTION_OF,
   ...PREVIEW_READ_ACTION_OF,
   // Offered to the chat only, like pr.analyze: the page has its own form (#1162).

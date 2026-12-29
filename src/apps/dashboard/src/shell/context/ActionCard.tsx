@@ -6,6 +6,7 @@ import { changeVars } from '@apps/dashboard/src/lib/preview-vars.js';
 import { useShell } from '../hooks.js';
 import { draftOf, NamedVars, type NamedValues } from '../vars/NamedVars.js';
 import { itemPath } from '../state/paths.js';
+import { FindingRows } from './FindingRows.js';
 
 // What ronin did from the page in the chat (#1081): done at once (#1334), a
 // card with what was done, whole what went out in the person's name, and how
@@ -127,6 +128,7 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
           <Md text={card.text.value} repo={repo} mentions />
         </div>
       )}
+      {card.findings && <FindingRows findings={card.findings} item={card.on ?? item} />}
       {asking ? (
         <NamedVars names={asking} values={values} onChange={setValues} disabled={busy !== null} />
       ) : (

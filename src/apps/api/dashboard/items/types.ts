@@ -69,6 +69,8 @@ export type ActionId =
   | 'analyze'
   // The answer to a question marks the code (#1149, part 5): offered to the chat only.
   | 'mark'
+  // Those findings, as comments on the PR's lines: offered to the chat only.
+  | 'publish-findings'
   // The variables its preview lacks (#1162): the chat asks for them on a card, by name.
   | 'preview-vars'
   // The last change not sent yet, undone (#1146): in the chat, as Archivos does.

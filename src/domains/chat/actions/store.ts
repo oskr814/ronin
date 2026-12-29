@@ -33,6 +33,8 @@ export interface ChatActionCard {
   other?: { label: string; input: Record<string, unknown> };
   // What it publishes on the person's behalf, whole.
   text?: { label: string; value: string };
+  // The findings it publishes, the gravest first, where each one is.
+  findings?: Array<{ id: string; kind: string; title: string; path: string; line: number }>;
   notes: string[];
   // Shown also once it's done, unlike the notes: a mention that reaches nobody (#1198).
   warnings?: string[];

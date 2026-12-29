@@ -79,6 +79,10 @@ export interface StoredFinding {
   updatedAt: string;
   // Added to the chat or talked about (part 5): a «covered» mark stays shown.
   talked: boolean;
+  // Sent to its change as a comment on its line, by whom, and the review it went in; it stays open here.
+  publishedAt: string | null;
+  publishedBy: string | null;
+  publishedUrl: string | null;
 }
 
 // An answer of the chat that marked the code (part 5): the conversation, the

@@ -3,7 +3,7 @@ import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { ChangedFile } from '@platform/integrations/contract/code-content.js';
 import { lineTextIn } from '../anchor.js';
-import { followUp, listFindings, reanchor, reopenFinding, resolveFinding, saveFindings, withdrawFindings, type NewFinding } from '../store.js';
+import { followUp, listFindings, markPublished, reanchor, reopenFinding, resolveFinding, saveFindings, withdrawFindings, type NewFinding } from '../store.js';
 
 const PR = { repo: 'northwind/shoppingcart', pr: 27 };
 const file = (patch: string): ChangedFile[] => [{ path: 'src/cart.ts', status: 'modified', additions: 1, deletions: 0, patch } as ChangedFile];
@@ -63,6 +63,22 @@ describe.skipIf(!TEST_DATABASE_URL)("a PR's findings", () => {
     // Assert
     expect(count).toBe(1);
     expect((await listFindings(db, PR.repo, PR.pr)).map((f) => f.title).sort()).toEqual(['behavior', 'decision', 'risk', 'shortcut']);
+  });
+
+  it('keeps a published one as it was, says where it went and never withdraws it', async () => {
+    // Arrange
+    const { ids } = await save(db, [BUG]);
+    const id = ids[0]!;
+
+    // Act
+    await markPublished(db, { ...PR, ids: [id], by: 'ana-dev', url: 'https://example.test/review/1' });
+    const gone = await withdrawFindings(db, { ...PR, ids: [id] });
+
+    // Assert
+    expect(gone).toBe(0);
+    expect(await listFindings(db, PR.repo, PR.pr)).toMatchObject([
+      { status: 'open', publishedAt: expect.any(String), publishedBy: 'ana-dev', publishedUrl: 'https://example.test/review/1' },
+    ]);
   });
 
   it('updates the one already found on the same line instead of adding it again', async () => {

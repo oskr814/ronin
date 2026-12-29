@@ -92,5 +92,15 @@ export function pendingByFile(perFile: Map<string, Finding[]>): Map<string, { n:
 export const gravest = (findings: Finding[]): FindingKind | null =>
   findings.map((f) => f.kind).sort((a, b) => GRAVITY.indexOf(a) - GRAVITY.indexOf(b))[0] ?? null;
 
+// The ones of a file that are comments on its change, and the last review they went in.
+export function publishedOf(findings: Finding[] | undefined): { n: number; url: string | null } | null {
+  const sent = (findings ?? []).filter((f) => f.publishedAt !== null);
+  if (!sent.length) return null;
+
+  const last = sent.reduce((a, b) => (b.publishedAt! > a.publishedAt! ? b : a));
+
+  return { n: sent.length, url: last.publishedUrl };
+}
+
 // «1 hallazgo sin resolver», «3 hallazgos sin resolver».
 export const unresolved = (n: number) => `${n} ${n === 1 ? 'hallazgo sin resolver' : 'hallazgos sin resolver'}`;

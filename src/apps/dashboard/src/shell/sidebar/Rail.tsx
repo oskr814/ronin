@@ -1,11 +1,11 @@
-import { progressText, ProjectIcon, projectItems, type Project } from '@apps/dashboard/src/lib/projects.js';
+import { progressText, projectItems, type Project } from '@apps/dashboard/src/lib/projects.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { AJ_SECTIONS, goHome, openProject, openSettings, repoShort, S, select, toggleRail } from '../state.js';
 import { VersionBadge } from '../version/VersionBadge.js';
 import { currentWorkspace, initials, workspaceColor } from '../workspace.js';
 import { ajSections } from './AjNav.js';
 import { isListed, listedProjects } from './listed.js';
-import { projectNews } from './ProjectRow.js';
+import { ProjectMark, projectNews, projectWorking } from './ProjectRow.js';
 import { quickEntries } from './Quick.js';
 import { QuickRail } from './QuickList.js';
 import { RailButton } from './RailButton.js';
@@ -37,7 +37,7 @@ function Work({ repo }: { repo: string }) {
           on={(S.page === 'proyecto' && S.proj === p.id) || projectItems(p).includes(S.sel ?? '')}
           go={() => openProject(p.id)}
         >
-          <ProjectIcon label={capital(p.term.one)} />
+          <ProjectMark label={capital(p.term.one)} working={projectWorking(p)} />
           <NewsDot news={projectNews(p)} />
         </RailButton>
       ))}

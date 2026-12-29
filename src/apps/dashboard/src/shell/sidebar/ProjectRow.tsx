@@ -1,11 +1,23 @@
 import { GhIcon } from '@apps/dashboard/src/lib/github.js';
 import { RunDot } from '@apps/dashboard/src/lib/runs.js';
-import { fullTitle, openChanges, progressText, ProjectIcon, projectRef, shortKey, type Project, type ProjectIssue } from '@apps/dashboard/src/lib/projects.js';
+import {
+  fullTitle,
+  openChanges,
+  progressText,
+  ProjectIcon,
+  projectRef,
+  projectItems,
+  shortKey,
+  type Project,
+  type ProjectIssue,
+} from '@apps/dashboard/src/lib/projects.js';
 import { unfollowIt } from '@apps/dashboard/src/lib/follows.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { ProgressRing } from '@ui/components/progress-ring/ProgressRing.js';
 import { useWords } from '../hooks.js';
+import { workingSlice } from './SliceMark.js';
 import { NewsDot } from './StateMark.js';
+import { ownerOfPart } from '../state/items.js';
 import { itemById, knowItem, openProject, S, select, toggleFolded, type Item } from '../state.js';
 
 // A tracker's project in the sidebar (#954), as an issue with its slices:
@@ -14,9 +26,31 @@ import { itemById, knowItem, openProject, S, select, toggleFolded, type Item } f
 // its row and, searching, the issues that match. An issue delegated to
 // ronin is here, not on a row of its own.
 
+// Whether an agent is on it now. A part of a spec has its runs on the
+// spec's item, which says which part they're of.
+function isWorking(id: string): boolean {
+  if (itemById(id)?.status === 'running') return true;
+  const spec = ownerOfPart(S.snap, id);
+  const part = spec?.slices?.find((slice) => slice.issue?.id === id);
+
+  return spec !== undefined && part !== undefined && workingSlice(spec) === part.index;
+}
+
+export const projectWorking = (project: Project): boolean => projectItems(project).some(isWorking);
+
+// The project's icon, or its agent's dot when no issue in sight shows it.
+export const ProjectMark = ({ label, working }: { label: string; working: boolean }) =>
+  working ? (
+    <span className="st-mark" role="img" aria-label={`${label}: hay un agente trabajando`}>
+      <RunDot state="running" />
+    </span>
+  ) : (
+    <ProjectIcon label={label} />
+  );
+
 // What an issue shows: ronin working on it, its last change, or the issue as it stands.
 export function IssueMark({ issue, item, repo }: { issue: ProjectIssue; item?: Item; repo: string }) {
-  if (item?.status === 'running') return <RunDot state="running" />;
+  if (isWorking(issue.item)) return <RunDot state="running" />;
   const last = issue.changes[issue.changes.length - 1];
   if (!issue.done && item?.pr) return <GhIcon kind="pr" state={item.pr.isDraft ? 'draft' : 'open'} repo={repo} />;
   if (!issue.done && last) return <GhIcon kind="pr" state={last.state} repo={repo} />;
@@ -56,7 +90,7 @@ export function ProjectRow({ project, followed = false }: { project: Project; fo
   const foldLabel = `${folded ? 'Mostrar' : 'Ocultar'} los issues de ${projectRef(project)}`;
   const row = (
     <button className="item proj" data-id={project.id} aria-current={S.page === 'proyecto' && S.proj === project.id} onClick={() => openProject(project.id)}>
-      <ProjectIcon label={label} />
+      <ProjectMark label={label} working={projectWorking(project) && !issues.some((i) => isWorking(i.item))} />
       <span className="t" {...fullTitle(project.key ? `${project.title} · ${shortKey(project.key)}` : project.title)}>
         {project.title}
       </span>

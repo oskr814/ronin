@@ -45,7 +45,7 @@ Son los mismos comandos que alguien corre en su máquina, siempre desde la raíz
 | `group` | Opcional, en `install` y en `commands`. Los que van seguidos y tienen el mismo grupo corren a la vez; los demás, en orden. |
 | `apps` | Las aplicaciones. Arrancan a la vez, al final: todas o, si alguna tiene `needs`, [las que toca el cambio](#qué-aplicaciones-arrancan). |
 | `apps[].run` | El comando que la deja corriendo. |
-| `apps[].url` | Dónde responde, en `http://localhost`. Sin puerto, es el 80. ronin espera a que esa URL conteste, así que puede ser una de comprobación, como `/health`. |
+| `apps[].url` | Dónde responde, en `http://localhost`. Sin puerto, es el 80. ronin espera a que esa URL conteste, así que puede ser una de comprobación, como `/health`. Si redirige a otra dirección, ya cuenta como respuesta. |
 | `apps[].alias` | Opcional. El nombre con que se ve. Sin él, se ve el comando. |
 | `apps[].path` | Opcional. La carpeta de sus archivos, como `apps/tienda`. Dice qué cambios son suyos, no desde dónde corre su comando. Sin ella, cualquier cambio la toca. |
 | `apps[].needs` | Opcional. Los nombres de las aplicaciones que necesita, como su API. El nombre es el `alias` o, sin él, el comando. Una lista vacía (`[]`) dice que no necesita ninguna. |
