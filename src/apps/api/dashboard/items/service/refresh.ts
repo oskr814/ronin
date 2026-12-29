@@ -10,6 +10,7 @@ import { ActionError } from '../actions.js';
 import { expireWorkDetails, itemDetail, refIssue } from '../detail.js';
 import { expireItem } from '../freshness.js';
 import { expireGithub } from '../github.js';
+import { forgetOpen } from '../tracker.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
 import type { ItemRef, Wake } from '../types.js';
 import type { itemContext } from './context.js';
@@ -41,6 +42,8 @@ export async function refreshItem({ entry, ref }: Pick<Ctx, 'entry' | 'ref'>, wa
 
   const read = await itemDetail(entry, ref);
   if (read.error) throw new ActionError(`No se pudo leer de la integración: ${read.error}`);
+  // Closed or given to someone else there, it leaves what the sidebar lists.
+  if (ref.kind === 'work') forgetOpen(ref.tracker.connectionId);
 
   const tracked = await trackedIssue(repo, ref);
   if (tracked) await applyTracked(getDb(), repo, tracked);

@@ -8,6 +8,7 @@ vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }
 vi.mock('@platform/db/db.js', () => ({ getDb: () => ({}) }));
 vi.mock('../freshness.js', () => ({ expireItem: (_repo: string, numbers: number[]) => void calls.push(`expire ${numbers.join(',')}`) }));
 vi.mock('../github.js', () => ({ expireGithub: () => void calls.push('list') }));
+vi.mock('../tracker.js', () => ({ forgetOpen: (id: string) => void calls.push(`assigned ${id}`) }));
 vi.mock('../detail.js', async (importOriginal) => ({
   refIssue: (await importOriginal<typeof import('../detail.js')>()).refIssue,
   expireWorkDetails: (id: string) => void calls.push(`expire ${id}`),
@@ -60,10 +61,10 @@ describe('Actualizar', () => {
     ]);
   });
 
-  it("reads another tracker's issue by its own id", async () => {
+  it("reads another tracker's issue by its own id, and the ones assigned there", async () => {
     await refresh({ kind: 'work', id: 'northwind/ENG-12', key: 'ENG-12', tracker: { connectionId: '1', kind: 'work', id: 'uuid-12' } });
 
-    expect(calls).toEqual(['expire ', 'expire northwind/ENG-12', 'list', 'model uuid-12']);
+    expect(calls).toEqual(['expire ', 'expire northwind/ENG-12', 'list', 'assigned 1', 'model uuid-12']);
   });
 
   it('says why when the integration does not answer, and leaves the model as it was', async () => {

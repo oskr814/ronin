@@ -69,6 +69,8 @@ export interface JiraIssuesOptions {
 const ISSUE_KEY = /^[a-z][a-z0-9_]*-\d+$/i;
 // How far back create looks for one it made with the key.
 const CREATED_LOOKBACK = 100;
+// The most a read of a list brings.
+const MAX_PAGE = 100;
 
 export class JiraIssues implements IssuesIntegration {
   readonly connectionId: string;
@@ -315,9 +317,18 @@ export class JiraIssues implements IssuesIntegration {
     return this.list(`project = ${quoted(this.project)} AND statusCategory != Done ORDER BY updated DESC`, opts.first);
   }
 
-  // An API token is a person's: its assigned are the token owner's.
-  async assigned(opts: { first?: number } = {}): Promise<ExternalWork[]> {
-    return this.list(`project = ${quoted(this.project)} AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`, opts.first);
+  // An API token is a person's: its assigned are the token owner's. An epic,
+  // or a type above it, groups issues and isn't one: it's left out by its
+  // level, which each issue brings, since a site names its types as it likes.
+  // Filtered after reading, it reads more than it gives.
+  async assigned({ first = this.pageSize }: { first?: number } = {}): Promise<ExternalWork[]> {
+    const jql = `project = ${quoted(this.project)} AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`;
+    const page = await searchIssues(this.client, jql, { max: MAX_PAGE, fields: `${FIELDS},issuetype` });
+
+    return page.issues
+      .filter((n) => (n.fields.issuetype?.hierarchyLevel ?? 0) < 1)
+      .slice(0, first)
+      .map((n) => this.toWork(n));
   }
 
   // A key (APP-12) is read as is, if it's the project's; other text goes to
@@ -361,7 +372,7 @@ export class JiraIssues implements IssuesIntegration {
   }
 
   private async list(jql: string, first = this.pageSize): Promise<ExternalWork[]> {
-    const page = await searchIssues(this.client, jql, { max: Math.min(first, 100) });
+    const page = await searchIssues(this.client, jql, { max: Math.min(first, MAX_PAGE) });
 
     return page.issues.slice(0, first).map((n) => this.toWork(n));
   }
