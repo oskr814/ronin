@@ -77,8 +77,9 @@ vi.mock('../preview/state.js', () => ({
   writePreview,
 }));
 
-const { startPreview } = await import('../preview/start.js');
-const { recordTimings } = await import('../preview/state.js');
+const { startPreview, withData } = await import('../preview/start.js');
+const { patchPreview, recordTimings } = await import('../preview/state.js');
+const { checkPreview } = await import('../preview/check.js');
 
 const pr = { branch: 'fix/x', headSha: 'aaaaaaa', base: 'main' } as never;
 
@@ -88,6 +89,50 @@ beforeEach(() => {
   vi.clearAllMocks();
   config.previewPrepareData = false;
   groups.length = 0;
+});
+
+describe('the check of a preview (#1586)', () => {
+  const problems = ['Falló `/api/pedidos`.'];
+
+  beforeEach(() => {
+    appUp.mockResolvedValue({ app: { users: [] }, ctx: { publicPorts: {} }, baseUrl: 'http://localhost:3000' });
+    vi.mocked(checkPreview).mockResolvedValue(problems);
+  });
+
+  it('is after the URL, and what it finds stays in the preview', async () => {
+    // Act
+    const result = await startPreview(7, pr);
+    const before = vi.mocked(checkPreview).mock.calls.length;
+    const check = await result.pendingCheck!();
+
+    // Assert
+    expect(before).toBe(0);
+    expect(result.url).toBe('http://preview.localhost:20000');
+    expect(check).toEqual({ problems, sha: 'aaaaaaa' });
+    expect(patchPreview).toHaveBeenCalledWith(7, { check });
+    expect(recordTimings).toHaveBeenCalledWith(7, { checkMs: expect.any(Number) });
+  });
+
+  it('says nothing when all is well', async () => {
+    // Arrange
+    vi.mocked(checkPreview).mockResolvedValue(null);
+
+    // Act
+    const check = await (await startPreview(7, pr)).pendingCheck!();
+
+    // Assert
+    expect(check).toBeUndefined();
+    expect(patchPreview).not.toHaveBeenCalled();
+  });
+
+  it('comes with the result of one that hands all over at once', async () => {
+    // Act
+    const result = await withData(await startPreview(7, pr));
+
+    // Assert
+    expect(result.check).toEqual({ problems, sha: 'aaaaaaa' });
+    expect(result).not.toHaveProperty('pendingCheck');
+  });
 });
 
 describe('startPreview and its workshop', () => {
@@ -116,7 +161,7 @@ describe('startPreview and its workshop', () => {
       kind: 'start',
       at: expect.any(String),
       steps,
-      checkMs: expect.any(Number),
+
       urlMs: expect.any(Number),
     });
     expect(recordTimings).toHaveBeenCalledWith(7, {}, true);

@@ -23,9 +23,9 @@ Se levantan todas las aplicaciones del manifiesto. Si hay varias, se elige cuál
 
 1. Levanta la aplicación con el código del pull request, su base y sus seeds, en el mismo clon donde ronin trabaja el pull request: con sus dependencias ya instaladas, arranca más rápido. Los [datos base](/ronin/referencia/app-json/#los-datos-base) salen de una copia de la rama principal, y los comandos que los cargan corren encima solo si el pull request trae seeds o migraciones que la copia no tiene.
 
-2. Comprueba que funcione, antes de entregarla: abre la página en un navegador y mira que los servicios sigan arriba ([abajo](#si-levanta-pero-no-funciona)).
+2. Responde donde se pidió (en el pull request, o en la conversación del ítem si fue desde el tablero) con la URL apenas la aplicación está arriba (solo se abre desde la tailnet). La URL nunca espera a los datos: mientras se preparan, la aplicación ya se abre con los seeds base.
 
-3. Responde donde se pidió (en el pull request, o en la conversación del ítem si fue desde el tablero) con la URL apenas la aplicación está arriba (solo se abre desde la tailnet). La URL nunca espera a los datos: mientras se preparan, la aplicación ya se abre con los seeds base.
+3. Comprueba que funcione, con la URL ya entregada: abre la página en un navegador y mira que los servicios sigan arriba ([abajo](#si-levanta-pero-no-funciona)). Si algo falla, lo dice en otra respuesta y en el panel.
 
 4. Prepara los datos que pide **Cómo probar** en la descripción del pull request, plegado o como título, más lo que escribiste al pedirla. Un agente recibe la forma de la base y los pasos, y escribe los datos mientras la aplicación termina de arrancar. Cada uno entra en cuanto está escrito, sin esperar a los demás. Si uno falla, los demás quedan, y la respuesta dice cuál y por qué. Si el cambio está detrás de un feature flag (u otro interruptor por tenant, por usuario o de configuración), lo deja **encendido** para los usuarios de prueba, aunque los pasos empiecen con el flag apagado, y la respuesta dice cómo apagarlo. Si el flag es una variable de entorno, no lo toca: la respuesta dice que hay que encenderlo ahí, y se hace en [sus variables de entorno](#variables-de-entorno).
 
@@ -45,7 +45,7 @@ En el tablero, la fila del issue lo dice: **preview…** mientras prepara los da
 
 - **Mientras se levanta,** desde cuándo se pidió, si está en cola o ya levantándose, y **Ver en vivo →**, que abre la corrida en marcha para seguirla paso a paso. Una preview puede usar varios agentes, uno tras otro, y todos están en la misma transcripción, que sigue sola de uno al siguiente; entre uno y otro, el enlace dice **Ver transcripción →**.
 - **La URL**, que abre la preview con el chat de ronin para pedir cambios (ver abajo), con un botón para copiarla y cuánto le queda antes de pausarse.
-- **Lo que no funciona:** aparece si la comprobación encontró algo que ronin no pudo arreglar, o si un servicio se cayó después, con un botón para reiniciarlo.
+- **Lo que no funciona:** aparece si la comprobación encontró algo, o si un servicio se cayó después, con un botón para reiniciarlo.
 - **Cambios pedidos:** aparece cuando hay cambios que le pediste al compañero del pull request, que la preview muestra antes de subirlos ([Pedir cambios al compañero](/ronin/guias/revisar-un-pr/#pedir-cambios-al-compañero)). Mientras ronin prepara los datos, la URL ya se abre, con los seeds base.
 - **Las variables de entorno** de la preview, para quien tiene permiso de acciones ([abajo](#variables-de-entorno)).
 - **Los datos para probar el pull request:** lo que pediste al levantarla, lo que quedó listo y lo que no se pudo preparar.
@@ -70,14 +70,14 @@ Con la preview arriba, levantarla de cero se pide así en el chat; sin preview, 
 
 ## Si levanta pero no funciona
 
-Que cada paso termine bien no alcanza: la página puede abrir y llamar a una API en `localhost:5001`, que solo existe en la máquina de quien desarrolla. Por eso, antes de dar la URL, ronin abre la página en un navegador que solo llega a donde va a llegar quien la prueba. No usa un agente. Busca:
+Que cada paso termine bien no alcanza: la página puede abrir y llamar a una API en `localhost:5001`, que solo existe en la máquina de quien desarrolla. Por eso, apenas da la URL, ronin abre la página en un navegador que solo llega a donde va a llegar quien la prueba. La URL no espera a esta comprobación. No usa un agente. Busca:
 
 - llamadas a una dirección de la máquina que no es de la preview;
 - partes de la página que no cargan;
 - respuestas con error de la aplicación;
 - servicios que se cayeron, y si fue por falta de memoria.
 
-La preview se entrega igual, y dice qué no funciona y por qué. No entra con ningún usuario, así que lo que está detrás del login no se comprueba.
+Si encuentra algo, la preview sigue arriba, y otra respuesta y su panel dicen qué no funciona y por qué. No entra con ningún usuario, así que lo que está detrás del login no se comprueba.
 
 **Si un servicio se cae después,** ronin lo nota en menos de un minuto y lo vuelve a arrancar una vez, sea un contenedor o una aplicación. También mira al terminar de preparar los datos. Si se vuelve a caer, el panel de la preview lo dice, con el motivo (por ejemplo, que Node se quedó sin memoria), y ofrece **Reiniciar el servicio**, con los mismos datos.
 

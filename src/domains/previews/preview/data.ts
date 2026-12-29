@@ -1,3 +1,4 @@
+import { fetchBase } from './fetch-base.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
 import type { PreviewChange } from './change.js';
@@ -123,7 +124,7 @@ export async function seedOnlyData(prNumber: number, appName: string, body: stri
 // What the PR changes against its base.
 export async function prDiff(pr: Pick<PreviewChange, 'base' | 'headSha'>): Promise<{ mergeBase: string; stat: string }> {
   const git = async (...args: string[]) => (await host().exec('git', args, { cwd: activeRepo().productRepoPath })).stdout.trim();
-  await git('fetch', 'origin', pr.base);
+  await fetchBase(pr.base);
   const mergeBase = await git('merge-base', `origin/${pr.base}`, pr.headSha);
 
   return { mergeBase, stat: await git('diff', '--stat', mergeBase, pr.headSha) };

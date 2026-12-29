@@ -1,3 +1,4 @@
+import { fetchBase } from './fetch-base.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
@@ -34,7 +35,7 @@ export function chooseManifest(
 // never from the checkout, which the agent can write (#257).
 export async function previewManifest(pr: Pick<PreviewChange, 'base' | 'headSha'>): Promise<string> {
   const repo = activeRepo().productRepoPath;
-  await host().exec('git', ['fetch', 'origin', pr.base], { cwd: repo });
+  await fetchBase(pr.base);
   const stored = storedManifest(activeRepo())?.raw ?? null;
   const baseRef = `origin/${pr.base}`;
   const mergeBase = (await host().exec('git', ['merge-base', baseRef, pr.headSha], { cwd: repo })).stdout.trim();

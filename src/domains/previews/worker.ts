@@ -43,7 +43,7 @@ import { createCommand, endStage, finishCommand, noteCommand, startCommand, star
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
-import { renderReseedFailed } from './preview/replies.js';
+import { renderCheck, renderReseedFailed } from './preview/replies.js';
 import { DataLoad } from './preview/load.js';
 import { retryDatum } from './preview/retry.js';
 import { patchPreview } from './preview/state.js';
@@ -299,7 +299,15 @@ async function handOver(result: PreviewResult, isNew = false): Promise<void> {
     await ensurePreviewChat(db, request.repo, request.prNumber, by).catch((error) =>
       log.error(`preview pull request #${request.prNumber}: no arrancó su chat`, error),
     );
-  const { load, pendingData, data: seeded } = result;
+  // What doesn't work in it, said when it's known: the URL is already theirs.
+  const checked = async () => {
+    const check = await result.pendingCheck?.();
+    if (check) await reply(renderCheck(check).join('\n'));
+  };
+  await Promise.all([loadData(result, isNew), checked()]);
+}
+
+async function loadData({ load, pendingData, data: seeded }: PreviewResult, isNew: boolean): Promise<void> {
   // Nothing to load beyond the base data: said once, on a new preview.
   if (!load || !pendingData) {
     if (isNew && seeded && !('error' in seeded) && seeded.seedOnly) await told('start', new DataLoad(), async () => seeded);

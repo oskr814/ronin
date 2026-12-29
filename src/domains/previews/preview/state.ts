@@ -45,15 +45,33 @@ export async function writePreview(state: PreviewState): Promise<void> {
 }
 
 // Changes some of its fields, if it still has one.
-export async function patchPreview(prNumber: number, patch: Partial<PreviewState>, drop: Array<keyof PreviewState> = []): Promise<PreviewState | null> {
-  const state = await readPreviewOf(prNumber);
-  if (!state) return null;
+export function patchPreview(prNumber: number, patch: Partial<PreviewState>, drop: Array<keyof PreviewState> = []): Promise<PreviewState | null> {
+  return changePreview(prNumber, () => patch, drop);
+}
 
-  const next = { ...state, ...patch };
-  for (const key of drop) delete next[key];
-  await writePreview(next);
+// One at a time in this process: a preview's check and its data end when they
+// do (#1586), and each writes the whole state again.
+let writing: Promise<unknown> = Promise.resolve();
 
-  return next;
+function changePreview(
+  prNumber: number,
+  patchOf: (state: PreviewState) => Partial<PreviewState>,
+  drop: Array<keyof PreviewState> = [],
+): Promise<PreviewState | null> {
+  const run = async () => {
+    const state = await readPreviewOf(prNumber);
+    if (!state) return null;
+
+    const next = { ...state, ...patchOf(state) };
+    for (const key of drop) delete next[key];
+    await writePreview(next);
+
+    return next;
+  };
+  const mine = writing.then(run);
+  writing = mine.catch(() => {});
+
+  return mine;
 }
 
 export async function deletePreview(prNumber: number): Promise<void> {
@@ -91,12 +109,8 @@ export async function rememberLeft(prNumber: number, load: Pick<DataLoad, 'cut' 
 // preview for.
 export async function recordTimings(prNumber: number, patch: Partial<PreviewTimings>, done = false): Promise<void> {
   try {
-    const timings = (await readPreviewOf(prNumber))?.timings;
-    if (!timings) return;
-
-    const next = { ...timings, ...patch };
-    await patchPreview(prNumber, { timings: next });
-    if (done) log.info(`preview pull request #${prNumber}: ${timingsLine(next)}`);
+    const next = (await changePreview(prNumber, ({ timings }) => (timings ? { timings: { ...timings, ...patch } } : {})))?.timings;
+    if (done && next) log.info(`preview pull request #${prNumber}: ${timingsLine(next)}`);
   } catch (error) {
     log.error(`preview pull request #${prNumber}: no se pudieron guardar sus tiempos`, error);
   }

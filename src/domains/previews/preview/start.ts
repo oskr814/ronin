@@ -5,7 +5,7 @@ import { config } from '@platform/config/config.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
-import { appDown, appPause, appStateDir, appUp, checkoutAgent, removeAppCheckout } from '@domains/runtime/app.js';
+import { appDown, appPause, appStateDir, appUp, checkoutAgent, removeAppCheckout, type AppVars } from '@domains/runtime/app.js';
 import { appsTouched, parseAppManifest, publicUrl } from '@domains/runtime/manifest.js';
 import { mainApp, SHARED_DATA } from '@domains/runtime/box/definition.js';
 import { readAppFile } from '@ui/app-file/read.js';
@@ -36,7 +36,7 @@ import { lookAfterData } from './watch.js';
 import { wantBaseData } from '@domains/runtime/base-data.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
-import type { PreviewResult, PreviewState } from '../types.js';
+import type { PreviewCheck, PreviewResult, PreviewState } from '../types.js';
 
 // What the app printed, which may have the values of its variables (#1162):
 // it goes once nobody is to read it.
@@ -154,29 +154,18 @@ export async function startPreview(
 
     return { published: locals.map((local) => ({ public: publicPorts[String(local)], local })), url: publicUrl(locals[0], session.ctx) };
   };
-  let checkMs: number | undefined;
-  const check = (session: AppSession) =>
-    measure(
-      async () => {
-        const { url } = await publish(session);
-        return checkPreview(prNumber, session, url, vars);
-      },
-      (ms) => (checkMs = ms),
-    );
   // The app runs from the workshop from here on: the tick's sweep leaves it
   // alone while it builds, which takes minutes, not only once it's up. A PR
   // whose branch isn't ronin's has no open head in the sweep to keep it.
   await markWorkshopApp(dir, true);
   let up: Awaited<ReturnType<typeof bringUp>>;
-  let problems: string[] | null;
   try {
     // Past the limits, the oldest up is paused: this one never waits for it.
     await makeRoom(prNumber);
     await opts.stages?.start(`Levantando la aplicación con el código de \`${sha.slice(0, 7)}\`.`);
     // appUp tears down what it started if it fails.
     up = await bringUp();
-    problems = await check(up.session);
-    await opts.stages?.end(problems?.[0]);
+    await opts.stages?.end();
   } catch (error) {
     await early.drop();
     await opts.stages?.end((error as Error).message.split('\n')[0].slice(0, 300));
@@ -211,7 +200,6 @@ export async function startPreview(
       ...(version ? { varsVersion: version } : {}),
       ...(config.previewPrepareData && !seeded ? { preparing: true } : {}),
       ...(seeded ? { data: seeded } : {}),
-      ...(problems ? { check: { problems, sha } } : {}),
       ...(opts.origin ? { origin: opts.origin } : {}),
       // Until the worker says who asked this time (worker.ts, handOver).
       ...(existing?.by ? { by: existing.by } : {}),
@@ -219,7 +207,6 @@ export async function startPreview(
         kind: 'start',
         at: began.toISOString(),
         steps: session.steps ?? [],
-        ...(checkMs !== undefined ? { checkMs } : {}),
         urlMs: Date.now() - began.getTime(),
       },
     };
@@ -232,7 +219,7 @@ export async function startPreview(
       sha,
       url,
       ...(seeded ? { data: seeded } : {}),
-      ...(problems ? { check: { problems } } : {}),
+      pendingCheck: () => checkLater(prNumber, { session, url, vars, sha }),
     };
   } catch (error) {
     await early.drop();
@@ -267,13 +254,30 @@ export async function startPreview(
   return { ...result, load, pendingData };
 }
 
-// The result with its data in it, for a caller that hands both over at
+// Whether the preview already handed over works: what's wrong is told, not
+// fixed, so its URL doesn't wait (#1586). It stays in its state.
+async function checkLater(prNumber: number, up: { session: AppSession; url: string; vars: AppVars; sha: string }): Promise<PreviewCheck | undefined> {
+  let checkMs = 0;
+  const problems = await measure(
+    () => checkPreview(prNumber, up.session, up.url, up.vars),
+    (ms) => (checkMs = ms),
+  );
+  await recordTimings(prNumber, { checkMs });
+  if (!problems) return undefined;
+
+  const check = { problems, sha: up.sha };
+  await patchPreview(prNumber, { check });
+
+  return check;
+}
+
+// The result with its data and its check in it, for a caller that hands both over at
 // once (an update that had to rebuild).
 export async function withData(result: PreviewResult): Promise<PreviewResult> {
-  if (!result.pendingData) return result;
+  const { pendingData, pendingCheck, load: _, ...rest } = result;
+  const [data, check] = await Promise.all([pendingData?.(), pendingCheck?.()]);
 
-  const { pendingData, load: _, ...rest } = result;
-  return { ...rest, data: await pendingData() };
+  return { ...rest, ...(data ? { data } : {}), ...(check ? { check } : {}) };
 }
 
 // Stops the PR's preview and keeps its data (#898, part 4): its time ran

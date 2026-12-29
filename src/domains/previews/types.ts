@@ -123,7 +123,7 @@ export interface PreviewTimings {
   at: string;
   // The manifest's steps (appUp, appRerun), and the wait for its baseUrl.
   steps: StepTiming[];
-  // Whether it works, before handing it over (check.ts): the last check's.
+  // Whether it works, checked once the URL is handed over (check.ts).
   checkMs?: number;
   // Until the URL was handed over.
   urlMs?: number;
@@ -162,6 +162,8 @@ export interface PreviewResult {
   // The data still to prepare, when the URL goes first (#898, part 5):
   // the caller awaits it after handing the URL over.
   pendingData?: () => Promise<PreviewData | undefined>;
+  // The same, whether it works (#1586): what's wrong, if anything.
+  pendingCheck?: () => Promise<PreviewCheck | undefined>;
 }
 
 // A port of the preview range published to one the app listens on.
