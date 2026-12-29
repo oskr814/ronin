@@ -107,7 +107,7 @@ export function Files({ v, q, review, keys }: { v: ItemPage; q: UseQueryResult<F
   // «Con ronin» (#960): only the files something was asked about, in the tree and the diffs.
   const files = onlyRonin && roninOn.size ? all.filter((f) => roninOn.has(f.path)) : all;
   // The findings on the code (#1149): a big diff with some still to resolve starts open.
-  const fxGo = (path: string, comment?: string, thread?: string) => nav.go(path, comment, thread);
+  const fxGo = (path: string, comment?: string, thread?: string) => go(path, comment, thread);
   const fx = useFindingsView({ key, files: all, on: Boolean(data?.headSha), go: fxGo, failed: api.failed });
   // A removed file starts folded too (#1182): its lines, all red, are a click away.
   const isFolded = (file: PrFile) =>

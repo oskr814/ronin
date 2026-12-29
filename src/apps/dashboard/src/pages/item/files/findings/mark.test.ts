@@ -41,6 +41,22 @@ describe('where a finding is underlined', () => {
   });
 });
 
+describe('two findings on the same code', () => {
+  it('underlines the one still to resolve, which says which it covers', () => {
+    // Arrange
+    const done = finding({ id: 'a', snippet: null, status: 'resolved' });
+    const left = finding({ id: 'b', snippet: null, kind: 'risk' });
+
+    // Act
+    const marks = marksOf('return total;', [done, left]);
+    const html = markHtml('return total;', marks);
+
+    // Assert
+    expect(marks.map((m) => [m.finding.id, m.under?.map((f) => f.id)])).toEqual([['b', ['a']]]);
+    expect(html).toBe('<span class="fx fxk-risk" id="fx-b" data-fx="b" data-under="a" tabindex="0">return total;</span>');
+  });
+});
+
 describe('the findings on a line', () => {
   const add = { t: 'add' as const, n: 3, text: 'x' };
   const del = { t: 'del' as const, o: 3, text: 'x' };
