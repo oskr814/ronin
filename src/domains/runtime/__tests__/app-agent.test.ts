@@ -55,26 +55,24 @@ vi.mock('@platform/host/host.js', () => ({
   }),
 }));
 
+// A box is a container: here, only its name.
+vi.mock('@domains/runtime/box/box.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  makeBox: async (_dir: string, _stateDir: string, state: { box?: string }) => {
+    state.box = 'caja';
+  },
+}));
+
 const { appDown, appRerun, appUp, checkoutAgent, ensureAppWorktree, removeAppCheckout, removeAppState, stepsToResume } =
   await import('@domains/runtime/app.js');
 
-const manifest = JSON.stringify({
-  apps: {
-    tienda: {
-      path: 'apps/tienda',
-      compose: { files: ['compose.dev.yml'] },
-      steps: [
-        { compose: 'up' },
-        { run: 'pnpm install' },
-        { run: '{{compose}} exec -T db psql -f /seed.sql' },
-        { name: 'web', start: 'vite --port {{port.web}}' },
-      ],
-      baseUrl: 'http://127.0.0.1:{{port.web}}',
-      users: [{ role: 'Admin', username: 'admin@ejemplo.com', password: 'clave' }],
-      login: [{ goto: '/login' }],
-    },
-  },
-});
+const FILE = {
+  compose: { file: 'compose.dev.yml' },
+  install: [{ run: 'pnpm install' }],
+  commands: [{ run: 'pnpm seed', data: true }],
+  apps: [{ run: 'cd apps/tienda && vite', url: 'http://localhost:5173', alias: 'tienda' }],
+};
+const manifest = JSON.stringify(FILE);
 
 const agent = { name: 'agent-acme', uid: 1600, gid: 1700, home: '/home/agent-acme' };
 
@@ -97,51 +95,8 @@ beforeEach(async () => {
   };
 });
 
-describe("a compose service's variables from the manifest", () => {
-  const withEnv = (env: Record<string, string>) => {
-    const parsed = JSON.parse(manifest);
-    parsed.apps.tienda.compose.env = { web: env };
-    return JSON.stringify(parsed);
-  };
-  const written = async () => JSON.parse(await fsp.readFile(join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3', 'compose.json'), 'utf8')).services.web;
-
-  beforeEach(() => {
-    const web = { build: { context: dir }, environment: { API_URL: 'http://localhost:5001/api', MODE: 'dev' }, ports: [{ target: 5000 }] };
-    exec.mockResolvedValue({ stdout: JSON.stringify({ services: { db: { image: 'postgres' }, web } }), stderr: '' });
-  });
-
-  it("replaces the compose's own with the public URL of the port ronin gave it", async () => {
-    const text = withEnv({ API_URL: 'http://127.0.0.1:{{ports.web.5000}}/api', PRICE: 'US$5' });
-
-    await appUp(dir, 'tienda', { manifest: text, as: agent, publicHost: 'preview.localhost', publicScheme: 'http', publicPort: async () => 20001 });
-
-    expect((await written()).environment).toEqual({ API_URL: 'http://preview.localhost:20001/api', MODE: 'dev', PRICE: 'US$$5' });
-  });
-
-  it("gives way to a person's variable when it's fixed, not when ronin fills it in", async () => {
-    const text = withEnv({ API_URL: '{{public.ports.web.5000}}/api', MODE: 'preview' });
-
-    await appUp(dir, 'tienda', { manifest: text, as: agent, vars: { API_URL: 'http://otra', MODE: 'prueba' } });
-
-    const { environment } = await written();
-    expect(environment.API_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api$/);
-    expect(environment.MODE).toBe('${RONIN_APP_VAR_MODE-}');
-  });
-
-  it('refuses a service the compose does not have', async () => {
-    const text = withEnv({}).replace('"web":{}', '"otro":{"A":"b"}');
-
-    await expect(appUp(dir, 'tienda', { manifest: text, as: agent })).rejects.toThrow(/no levanta el servicio "otro"/);
-  });
-});
-
 describe('the services the manifest asks for (#1565)', () => {
-  const withServices = (services: string[]) => {
-    const parsed = JSON.parse(manifest);
-    parsed.apps.tienda.compose.services = services;
-
-    return JSON.stringify(parsed);
-  };
+  const withServices = (names: string[]) => JSON.stringify({ ...FILE, compose: { ...FILE.compose, services: names.map((name) => ({ name })) } });
   const written = async () =>
     Object.keys(JSON.parse(await fsp.readFile(join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3', 'compose.json'), 'utf8')).services);
 
@@ -177,7 +132,7 @@ describe("an app on the agent's checkout", () => {
     const session = await appUp(dir, 'tienda', { manifest, as: agent });
     const outside = join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3');
     expect(session.stateDir).toBe(outside);
-    expect(JSON.parse(await fsp.readFile(join(outside, 'state.json'), 'utf8'))).toMatchObject({ processes: [{ name: 'web', pid: 4242 }], as: agent });
+    expect(JSON.parse(await fsp.readFile(join(outside, 'state.json'), 'utf8'))).toMatchObject({ processes: [{ name: 'tienda', pid: 4242 }], as: agent });
     expect((await fsp.stat(outside)).mode & 0o777).toBe(0o700);
     expect(
       await fsp.access(join(dir, '.ronin-app')).then(
@@ -189,19 +144,15 @@ describe("an app on the agent's checkout", () => {
     expect(exec.mock.calls.filter(([file]) => file === 'git')).toEqual([]);
   });
 
-  it("runs the app's code as the agent, with nothing of ronin's environment, and only the stack's steps as ronin", async () => {
+  it("runs the app's code in its box as the agent, with nothing of ronin's environment", async () => {
     await appUp(dir, 'tienda', { manifest, as: agent });
-    const install = runLogged.mock.calls.find(([command]) => command === 'pnpm install')![1];
-    expect(install).toMatchObject({ cwd: dir, uid: 1600, gid: 1700, env: { HOME: '/home/agent-acme', CI: 'true', RONIN_APP_PROCESS: '1' } });
-    expect(install.env.ANTHROPIC_API_KEY).toBeUndefined();
-    const [seed, asRonin] = runLogged.mock.calls.find(([command]) => command.includes('psql'))!;
-    expect(seed).toBe(
-      `'docker' 'compose' '-p' 'ronin-app-acme-tienda-tienda' '-f' '${join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3', 'compose.json')}' 'exec' '-T' 'db' 'psql' '-f' '/seed.sql'`,
-    );
-    expect(asRonin.uid).toBeUndefined();
-    const [, web] = startLogged.mock.calls[0];
-    expect(web).toMatchObject({ uid: 1600, gid: 1700, env: { HOME: '/home/agent-acme' } });
-    expect(web.env.ANTHROPIC_API_KEY).toBeUndefined();
+
+    const installed = runLogged.mock.calls.find(([command]) => command.includes('pnpm install'))!;
+    const started = startLogged.mock.calls[0]!;
+    for (const [command, { env }] of [installed, started]) {
+      expect(command).toContain(`'docker' 'exec' '-w' '${dir}' '-u' '1600:1700'`);
+      expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+    }
   });
 
   it("gives a person's variables to its processes and its stack, and writes none of their values (#1162)", async () => {
@@ -215,17 +166,15 @@ describe("an app on the agent's checkout", () => {
     // Act
     await appUp(dir, 'tienda', { manifest, as: agent, vars: { API_TOKEN: value } });
 
-    // Assert: a group apart from the agents', who can't read their environment then.
-    const ran = (says: string) => runLogged.mock.calls.find(([command]) => command.includes(says))![1];
-    expect(ran('pnpm install')).toMatchObject({ uid: 1600, gid: 21600, groups: [agent.gid], env: { API_TOKEN: value } });
-    expect(startLogged.mock.calls[0]![1]).toMatchObject({ uid: 1600, gid: 21600, groups: [agent.gid], env: { API_TOKEN: value } });
-    expect(ran('up -d --build').env).toMatchObject({ RONIN_APP_VAR_API_TOKEN: value });
-    expect(ran('psql').env.API_TOKEN).toBeUndefined();
+    // Assert
+    const ran = [...runLogged.mock.calls, ...startLogged.mock.calls];
+    expect(ran).toHaveLength(4);
+    for (const [, { env }] of ran) expect(env).toMatchObject({ RONIN_APP_VAR_API_TOKEN: value });
     const outside = join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3');
     const written = await Promise.all((await fsp.readdir(outside)).map((name) => fsp.readFile(join(outside, name), 'utf8')));
     expect(written.join()).not.toContain(value);
     expect(written.join()).toContain('${RONIN_APP_VAR_API_TOKEN-}');
-    expect(JSON.stringify([exec.mock.calls, runLogged.mock.calls.map(([command]) => command)])).not.toContain(value);
+    expect(JSON.stringify([exec.mock.calls, ran.map(([command]) => command)])).not.toContain(value);
   });
 
   it('runs again on the same ports with other variables', async () => {
@@ -237,15 +186,15 @@ describe("an app on the agent's checkout", () => {
     const session = await appUp(dir, 'tienda', { manifest, as: agent, vars: { OLD: 'anterior' } });
 
     // Act
-    await appRerun(dir, session.app, stepsToResume(session.app, []), { NEW: 'nuevo-valor' });
+    const again = await appRerun(dir, session.app, stepsToResume(session.app, []), { NEW: 'nuevo-valor' });
 
     // Assert
     const compose = JSON.parse(await fsp.readFile(join(worktrees, '.ronin-app', 'agent-prototype-portal-p-3', 'compose.json'), 'utf8'));
     expect(compose.services.api.environment).toEqual({ NEW: '${RONIN_APP_VAR_NEW-}' });
-    expect(compose.services.api.ports[0].published).toBe(String(session.ctx.ports.api!['80']));
+    expect(again.ctx.port).toEqual(session.ctx.port);
     expect(stopGroup).toHaveBeenCalledWith(4242);
-    expect(startLogged.mock.calls.at(-1)![1].env).toMatchObject({ NEW: 'nuevo-valor' });
-    expect(startLogged.mock.calls.at(-1)![1].env.OLD).toBeUndefined();
+    expect(startLogged.mock.calls.at(-1)![1].env).toMatchObject({ RONIN_APP_VAR_NEW: 'nuevo-valor' });
+    expect(startLogged.mock.calls.at(-1)![1].env.RONIN_APP_VAR_OLD).toBeUndefined();
   });
 
   it('tells how long each step took, and the wait for its URL', async () => {
@@ -256,8 +205,9 @@ describe("an app on the agent's checkout", () => {
     expect(steps).toEqual([
       ['compose', 'ran'],
       ['pnpm install', 'ran'],
-      ['{{compose}} exec -T db psql -f /seed.sql', 'ran'],
-      ['web', 'ran'],
+      ['pnpm seed', 'ran'],
+      ['tienda', 'ran'],
+      ['tienda responde', 'ran'],
       ['baseUrl', 'ran'],
     ]);
     expect(session.steps?.every((s) => s.ms >= 0)).toBe(true);
@@ -277,7 +227,7 @@ describe("an app on the agent's checkout", () => {
     await appDown(dir);
 
     expect(stopGroup.mock.calls).toEqual([[4242]]);
-    expect(exec).toHaveBeenLastCalledWith(
+    expect(exec).toHaveBeenCalledWith(
       'docker',
       [
         'compose',

@@ -1,11 +1,11 @@
 import { basename, join, resolve } from 'node:path';
 import { runAgentTask, type AgentTask } from '@platform/agents/agent-task.js';
-import type { AppDefinition, AppRun, PrototypeBrowser, PrototypeTaskBase, RunningApp } from './types.js';
+import type { AppRun, PrototypeBrowser, PrototypeTaskBase, RunningApp } from './types.js';
 import { appDown, appUp, removeAppCheckout } from './app.js';
 import { appStack } from './services.js';
 import type { RunApp } from '@platform/actions/executors.js';
 import { agentUsersOn, asAgent, type AgentUser } from '@platform/agents/agent-user.js';
-import { loginAllUsers, renderHtmlToPng } from './browser.js';
+import { renderHtmlToPng } from './browser.js';
 import { loadAppDefinition } from './manifest.js';
 import { config } from '@platform/config/config.js';
 import { mcpServer, originsOf } from './run-browser.js';
@@ -14,7 +14,7 @@ import { leasedCloneAt } from '@platform/git/worktree.js';
 import { host } from '@platform/host/host.js';
 
 // A run of an agent on the app, brought up from the base branch in a
-// checkout of its own with one logged-in browser per role and viewport: a
+// checkout of its own with one browser per viewport: a
 // prototype (prototype.ts: a portal request's, a spec's, an issue's) or a
 // portal request's reproduction (domains/portal/reproduce.ts). Nothing is pushed: the checkout is thrown away once the
 // caller has what the agent left. See docs/DESIGN.md §11.11.
@@ -32,52 +32,20 @@ export function prototypeDir(key: string): string {
   return join(activeRepo().worktreeBasePath, `prototype-${key}`);
 }
 
-// "Admin" → "admin", "Bodega Central" → "bodega-central": an MCP server name.
-export function serverName(role: string, viewport: 'desktop' | 'mobile'): string {
-  const slug =
-    role
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'rol';
-  return `${slug}-${viewport}`;
-}
-
-export function prototypeBrowsers(app: Pick<AppDefinition, 'users'>): PrototypeBrowser[] {
-  // The manifest names no user (#1586): the agent finds one in the seeds.
-  if (app.users.length === 0)
-    return [
-      { server: 'desktop', viewport: 'desktop' },
-      { server: 'mobile', viewport: 'mobile' },
-    ];
-
-  const seen = new Set<string>();
-  const browsers: PrototypeBrowser[] = [];
-  for (const user of app.users) {
-    for (const viewport of ['desktop', 'mobile'] as const) {
-      const server = serverName(user.role, viewport);
-      if (seen.has(server)) continue;
-      seen.add(server);
-      browsers.push({ server, role: user.role, viewport, ...(user.notes ? { notes: user.notes } : {}) });
-    }
-  }
-  return browsers;
-}
+// One browser per viewport. The manifest names no user (#1586): the agent
+// finds one in the seeds.
+const BROWSERS: PrototypeBrowser[] = [
+  { server: 'desktop', viewport: 'desktop' },
+  { server: 'mobile', viewport: 'mobile' },
+];
 
 // The running app and its browsers, for a prototype or a reproduction
 // (skills prototype and reproduce-error).
 export function runningApp(task: RunningApp): string {
-  // tone: keep — a prompt for the agent.
-  const where = `La app "${task.appName}" corre desde este checkout (su código en ${task.appPath}) en ${task.baseUrl}.`;
-  if (task.browsers.every((b) => !b.role))
-    // tone: keep — a prompt for the agent.
-    return `${where} Sus navegadores, ${task.browsers.map((b) => `"${b.server}"`).join(' y ')}, empiezan sin sesión en ${task.baseUrl}${task.homePath}. Si la app pide entrar, las cuentas las crean sus seeds: busca ahí un usuario del rol que necesitas y su contraseña, y entra tú. En un guion de capturas, los pasos para entrar van al principio de cada captura.`;
-
-  const browsers = task.browsers.map((b) => `- "${b.server}": rol "${b.role}", ${b.viewport}${b.notes ? ` — sobre este rol: ${b.notes}` : ''}`).join('\n');
+  const browsers = task.browsers.map((b) => `"${b.server}"`).join(' y ');
 
   // tone: keep — a prompt for the agent.
-  return `${where} Sus navegadores, cada uno ya con su usuario, empiezan en ${task.baseUrl}${task.homePath}:\n${browsers}`;
+  return `La app "${task.appName}" corre desde este checkout (su código en ${task.appPath}) en ${task.baseUrl}. Sus navegadores, ${browsers}, empiezan sin sesión en ${task.baseUrl}. Si la app pide entrar, las cuentas las crean sus seeds: busca ahí un usuario del rol que necesitas y su contraseña, y entra tú. En un guion de capturas, los pasos para entrar van al principio de cada captura.`;
 }
 
 // bin/ronin-shots.mjs, next to ronin's own code: in the image, /app/bin. It
@@ -189,8 +157,8 @@ export async function draftDiff(dir: string, generated: string[] = [], user: Age
   return parts.join('\n');
 }
 
-// Brings the app up from a fresh checkout, with one logged-in browser per
-// role and viewport, runs the agent on it and hands what it left to
+// Brings the app up from a fresh checkout, with one browser per viewport,
+// runs the agent on it and hands what it left to
 // `collect`: everything is thrown away right after.
 export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun) => Promise<T>): Promise<T> {
   const { key, appName } = target;
@@ -200,21 +168,17 @@ export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun
   try {
     const app = await loadAppDefinition(dir, appName);
     const session = await appUp(dir, appName, { instance: key, ...(user ? { as: user } : {}) });
-    const authStates = app.users.length ? await loginAllUsers(session) : {};
     const generated = await changedFiles(dir, user).catch(() => []);
-    const origins = originsOf(session.baseUrl, session.ctx.ports, session.ctx.port);
-    const browsers = prototypeBrowsers(app);
+    const origins = originsOf(session.baseUrl, session.ctx.port);
     await host().fs.mkdir(outDir, { recursive: true });
-    // Everything the agent's browsers read goes in its output dir: the
-    // logins, too — the app's state, where appUp left them, isn't its.
+    // Everything the agent's browsers read goes in its output dir.
     await host().fs.mkdir(join(outDir, 'auth'), { recursive: true });
     const servers: Record<string, unknown> = {};
     const shotBrowsers: Record<string, unknown> = {};
-    for (const b of browsers) {
+    for (const b of BROWSERS) {
       await host().fs.mkdir(join(outDir, b.server), { recursive: true });
-      const state = b.role ? authStates[b.role]! : null;
-      const login = join(outDir, 'auth', state ? basename(state) : `${b.server}.json`);
-      await host().fs.writeFile(login, state ? await host().fs.readFile(state) : JSON.stringify({ cookies: [], origins: [] }));
+      const login = join(outDir, 'auth', `${b.server}.json`);
+      await host().fs.writeFile(login, JSON.stringify({ cookies: [], origins: [] }));
       servers[b.server] = mcpServer(app, b.viewport, login, join(outDir, b.server), origins);
       const vp = app.viewports[b.viewport];
       shotBrowsers[b.server] = {
@@ -249,8 +213,7 @@ export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun
           outputPath,
           mcpConfigPath,
           baseUrl: session.baseUrl,
-          homePath: app.homePath ?? '/',
-          browsers,
+          browsers: BROWSERS,
           shots: { command: `node ${SHOTS_BIN} ${shotsConfigPath}`, scriptPath: join(outDir, 'guion.json') },
         },
         { app: appStack(dir, user), stage },
@@ -260,7 +223,7 @@ export async function runOnApp<T>(target: PrototypeTarget, collect: (run: AppRun
     // file sits at the top of outDir and renders at desktop size.
     const shot = async (path: string, name: string) => {
       const folder = basename(join(path, '..'));
-      const viewport = browsers.find((b) => b.server === folder)?.viewport ?? 'desktop';
+      const viewport = BROWSERS.find((b) => b.server === folder)?.viewport ?? 'desktop';
       if (!/\.html?$/i.test(path)) return { path, viewport };
       const png = join(outDir, `${name}-render.png`);
       await renderHtmlToPng(path, png, app.viewports[viewport]);

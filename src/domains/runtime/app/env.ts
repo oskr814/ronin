@@ -67,22 +67,6 @@ function needs(service: any): string[] {
   return [...Object.keys(service.depends_on ?? {}), ...contexts.flatMap((from) => (from.startsWith('service:') ? [from.slice('service:'.length)] : []))];
 }
 
-// The resolved config with the manifest's variables of each service
-// (`compose.env`, rendered) over its own. `$` is escaped: docker would
-// read it as a reference to its environment.
-export function withServiceEnv(config: any, env: Record<string, Record<string, string>>): any {
-  const services = { ...config.services };
-  for (const [name, values] of Object.entries(env)) {
-    if (!services[name])
-      throw new Error(`compose.env: la aplicación no levanta el servicio "${name}" del compose; levanta: ${Object.keys(services).join(', ')}`);
-
-    const own = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.replaceAll('$', '$$$$')]));
-    services[name] = { ...services[name], environment: { ...services[name].environment, ...own } };
-  }
-
-  return { ...config, services };
-}
-
 // How long a service is looked at closely while it starts, and how often.
 const START_PERIOD = '30s';
 const START_INTERVAL = '500ms';
@@ -113,8 +97,6 @@ export function quickHealth(config: any): any {
 export async function rewriteComposeConfig(
   resolved: any,
   freePort: () => Promise<number>,
-  // The ones a stack already up has, for a file written again for it.
-  kept: Record<string, Record<string, number>> = {},
 ): Promise<{ config: any; ports: Record<string, Record<string, number>> }> {
   const ports: Record<string, Record<string, number>> = {};
   const services: Record<string, any> = {};
@@ -123,7 +105,7 @@ export async function rewriteComposeConfig(
     if (Array.isArray(service.ports)) {
       rest.ports = [];
       for (const port of service.ports) {
-        const published = kept[name]?.[String(port.target)] ?? (await freePort());
+        const published = await freePort();
         rest.ports.push({ ...port, published: String(published), host_ip: '127.0.0.1' });
         (ports[name] ??= {})[String(port.target)] = published;
       }

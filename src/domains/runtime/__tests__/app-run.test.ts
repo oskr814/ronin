@@ -7,30 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { changedFiles, draftDiff, prototypeBrowsers, runningApp, serverName } from '../app-run.js';
+import { changedFiles, draftDiff, runningApp } from '../app-run.js';
 import { parsePrototypeResult } from '../prototype.js';
 
 const OUT = '/tmp/prototype-out/820-1';
-
-describe('serverName', () => {
-  it('turns a role into a plain MCP server name', () => {
-    expect(serverName('Admin', 'desktop')).toBe('admin-desktop');
-    expect(serverName('Bodega Central', 'mobile')).toBe('bodega-central-mobile');
-    expect(serverName('Vendedor/Público', 'desktop')).toBe('vendedor-publico-desktop');
-  });
-});
-
-describe('prototypeBrowsers', () => {
-  it('gives one browser per role and viewport, once per role', () => {
-    const users = [
-      { role: 'Admin', username: 'a', password: 'p', notes: 'todo' },
-      { role: 'Sales', username: 's', password: 'p' },
-      { role: 'Admin', username: 'a2', password: 'p' },
-    ];
-    expect(prototypeBrowsers({ users }).map((b) => b.server)).toEqual(['admin-desktop', 'admin-mobile', 'sales-desktop', 'sales-mobile']);
-    expect(prototypeBrowsers({ users })[0]).toEqual({ server: 'admin-desktop', role: 'Admin', viewport: 'desktop', notes: 'todo' });
-  });
-});
 
 describe('parsePrototypeResult', () => {
   it('keeps images inside the run dir, at most three of each', () => {
@@ -149,27 +129,18 @@ describe('draftDiff', () => {
   }, 60_000);
 });
 
-describe('an app whose manifest names no user (#1586)', () => {
-  it('gets one browser per viewport, without a session', () => {
-    const browsers = prototypeBrowsers({ users: [] });
-
-    expect(browsers).toEqual([
+it('the agent is told its browsers have no session, and where to find who to log in as (#1586)', () => {
+  const said = runningApp({
+    appName: 'Tienda',
+    appPath: '.',
+    outDir: '/out',
+    baseUrl: 'http://127.0.0.1:4100',
+    browsers: [
       { server: 'desktop', viewport: 'desktop' },
       { server: 'mobile', viewport: 'mobile' },
-    ]);
+    ],
   });
 
-  it('is told to the agent, with where to find who to log in as', () => {
-    const said = runningApp({
-      appName: 'Tienda',
-      appPath: '.',
-      outDir: '/out',
-      baseUrl: 'http://127.0.0.1:4100',
-      homePath: '/',
-      browsers: prototypeBrowsers({ users: [] }),
-    });
-
-    expect(said).toContain('"desktop" y "mobile", empiezan sin sesión en http://127.0.0.1:4100/');
-    expect(said).toContain('las cuentas las crean sus seeds');
-  });
+  expect(said).toContain('"desktop" y "mobile", empiezan sin sesión en http://127.0.0.1:4100.');
+  expect(said).toContain('las cuentas las crean sus seeds');
 });

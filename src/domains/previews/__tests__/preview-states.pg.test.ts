@@ -35,7 +35,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the previews in pr_previews', () => {
     // A worker that died while preparing.
     await writeFile(join(base, '.preview-pr-409.lock'), '999999999');
     await preview(410, {
-      users: [{ role: 'Administrador', username: 'admin@ejemplo.test', password: 'clave' }],
       data: { preparado: ['Un pedido vencido'], noPreparado: [] },
       published: [{ public: 20000, local: 41234 }],
     });
@@ -49,14 +48,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the previews in pr_previews', () => {
     expect(states).toEqual({ 408: true, 409: false, 410: false, 411: false });
   });
 
-  it("reads a PR's preview with its users and data, and nothing for a PR without one or of another repo", async () => {
+  it("reads a PR's preview with its data, and nothing for a PR without one or of another repo", async () => {
     const up = await readPreviewOf(410);
     const none = await readPreviewOf(412);
     repo = 'contoso/contoso';
     const elsewhere = await readPreviewOf(410);
     repo = 'acme/product';
 
-    expect(up).toMatchObject({ status: 'up', dir: '/w/workshop-410', users: [{ username: 'admin@ejemplo.test' }], data: { preparado: ['Un pedido vencido'] } });
+    expect(up).toMatchObject({ status: 'up', dir: '/w/workshop-410', data: { preparado: ['Un pedido vencido'] } });
     expect(none).toBeNull();
     expect(elsewhere).toBeNull();
   });

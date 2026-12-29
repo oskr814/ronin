@@ -8,7 +8,10 @@ const { config } = vi.hoisted(() => ({ config: { previewPrepareData: true } }));
 vi.mock('@platform/config/config.js', () => ({ config }));
 vi.mock('@platform/host/host.js', () => ({ host: () => ({ fs: { readFile: async () => '{}' } }) }));
 let seed: object | undefined;
-vi.mock('@domains/runtime/manifest.js', () => ({ APP_MANIFEST_FILE: 'ronin.app.json', parseAppManifest: () => ({ apps: { web: { steps: [], seed } } }) }));
+vi.mock('@domains/runtime/manifest.js', () => ({
+  APP_MANIFEST_FILE: 'ronin.app.json',
+  parseAppManifest: () => ({ apps: { web: { steps: seed ? [seed] : [] } } }),
+}));
 const appReseed = vi.fn();
 vi.mock('@domains/runtime/app.js', () => ({ appReseed: (...args: unknown[]) => appReseed(...args) }));
 vi.mock('@domains/runtime/preview-vars.js', () => ({ readPreviewVars: async () => ({ vars: { A: 'b' }, version: 'v2' }) }));
@@ -30,7 +33,7 @@ const pr = { title: 't', body: 'b', base: 'main', headSha: 'abc', branch: 'x' } 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  [status, seed, config.previewPrepareData] = ['up', { run: 'x' }, true];
+  [status, seed, config.previewPrepareData] = ['up', { run: 'x', data: true }, true];
   appReseed.mockResolvedValue({ steps: [] });
   prepareData.mockResolvedValue({ preparado: ['Un pedido vencido'], noPreparado: [] });
 });
@@ -39,7 +42,7 @@ it('seeds with its variables and puts the data of the pull request back on top',
   const done = await reloadBaseData(7, pr);
 
   expect(done).toEqual({ kind: 'done', data: { preparado: ['Un pedido vencido'], noPreparado: [] } });
-  expect(appReseed).toHaveBeenCalledWith('/w/pr', expect.objectContaining({ seed }), { A: 'b' });
+  expect(appReseed).toHaveBeenCalledWith('/w/pr', { steps: [seed] }, { A: 'b' });
   expect(prepareData).toHaveBeenCalledWith(expect.objectContaining({ prNumber: 7, instruction: 'un pedido vencido' }));
 });
 

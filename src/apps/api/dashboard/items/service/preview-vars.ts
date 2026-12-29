@@ -8,8 +8,7 @@ import { can } from '@domains/access/team.js';
 import { PERM_REFUSAL } from '@domains/access/visible.js';
 import { launchPreviewWorker, previewWorkerBusy, readPreviewOf } from '@domains/previews/preview.js';
 import { changePreviewVars, listPreviewVars, type PreviewVar, type VarsChange } from '@domains/runtime/preview-vars.js';
-import { filledByRonin, reservedVar, VAR_NAME } from '@domains/runtime/app.js';
-import { parseAppManifest, storedManifest } from '@domains/runtime/manifest.js';
+import { reservedVar, VAR_NAME } from '@domains/runtime/app.js';
 import { rootBranchOf } from '../actions/branches.js';
 import { NO_PR } from '../routes/shared.js';
 import { itemContext } from '../service.js';
@@ -60,30 +59,14 @@ async function exampleNames(entry: RepoEntry, branch: string | undefined): Promi
   return [];
 }
 
-// The ones the manifest fills in with a port or a URL of this preview.
-function roninsNames(entry: RepoEntry): Set<string> {
-  const raw = storedManifest(entry)?.raw;
-  if (!raw) return new Set();
-
-  try {
-    const steps = Object.values(parseAppManifest(raw).apps).flatMap((app) => (app.seed ? [...app.steps, app.seed] : app.steps));
-    const envs = steps.flatMap((step) => ('run' in step || 'start' in step ? Object.entries(step.env ?? {}) : []));
-
-    return new Set(envs.filter(([, template]) => filledByRonin(template)).map(([name]) => name));
-  } catch {
-    return new Set();
-  }
-}
-
 export async function previewVarsFor(person: Person, id: string): Promise<PreviewVarsView> {
   const { entry, pr, branch } = await previewOfItem(person, id);
-  const ronins = roninsNames(entry);
   const [examples, read] = await Promise.all([
     exampleNames(entry, branch),
     withActiveRepo(entry, async () => ({ vars: await listPreviewVars(pr), up: await isUp(pr) })),
   ]);
   const given = new Set(read.vars.map((v) => v.name));
-  const suggested = examples.filter((name) => VAR_NAME.test(name) && !reservedVar(name) && !ronins.has(name) && !given.has(name));
+  const suggested = examples.filter((name) => VAR_NAME.test(name) && !reservedVar(name) && !given.has(name));
 
   return { ...read, suggested: suggested.slice(0, MAX_SUGGESTED) };
 }
@@ -97,10 +80,6 @@ export async function changePreviewVarsFor(
   change: VarsChange & { restart: boolean },
 ): Promise<{ vars: PreviewVar[]; restarting: boolean }> {
   const { entry, pr } = await previewOfItem(person, id);
-  const ronins = roninsNames(entry);
-  const taken = change.set.find((v) => ronins.has(v.name));
-  if (taken) throw new DomainError(`${taken.name} se pone al levantar la aplicación: no se puede cambiar.`);
-
   const login = person.session.login;
 
   return withActiveRepo(entry, async () => {

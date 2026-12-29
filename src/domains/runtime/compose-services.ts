@@ -42,22 +42,13 @@ export function mountCheckout(resolved: any, baseDir: string, checkoutDir: strin
   return { ...resolved, services };
 }
 
-// Every compose file the manifest's apps name, without validating the rest
-// of it: the services don't need the app's steps, users or URLs.
+// The compose file the manifest names, if it names one: the services don't
+// need its commands or its apps.
 export function composeFilesOf(manifest: string): string[] {
-  const { file } = readAppFile(manifest);
-  if (file) return file.compose?.file ? [file.compose.file] : [];
+  const { file, error } = readAppFile(manifest);
+  if (!file) throw new ActionRefused(`el ${APP_MANIFEST_FILE} no se puede leer. ${error}`);
 
-  let apps: unknown;
-  try {
-    apps = (JSON.parse(manifest) as { apps?: unknown }).apps;
-  } catch {
-    throw new ActionRefused(`el ${APP_MANIFEST_FILE} no es JSON válido`);
-  }
-  const files = Object.values(apps && typeof apps === 'object' ? apps : {})
-    .flatMap((app: any) => (Array.isArray(app?.compose?.files) ? app.compose.files : []))
-    .filter((f: unknown): f is string => typeof f === 'string');
-  return [...new Set(files)];
+  return file.compose?.file ? [file.compose.file] : [];
 }
 
 // A command in a container, `docker <args> sh -c <command>`: its exit code

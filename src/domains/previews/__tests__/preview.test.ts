@@ -1,7 +1,4 @@
 import { describe, it, expect, vi } from 'vitest';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 vi.mock('@platform/config/config.js', () => ({ config: { githubLogin: 'ronin-agent' } }));
@@ -17,51 +14,16 @@ import {
   renderPreviewFailed,
   renderPreviewReady,
   resolvePreviewArgs,
-  undeclaredAppFolders,
-  untouchedAppNote,
 } from '../preview.js';
 import { appsTouched } from '@domains/runtime/manifest.js';
-import type { AppDefinition, TemplateContext } from '@domains/runtime/types.js';
-
-const app = {
-  steps: [
-    { compose: 'up' },
-    { run: 'psql -p {{ports.postgres.5432}}' },
-    { wait: 'http://127.0.0.1:{{ports.web.80}}/swagger' },
-    { start: 'vite --port {{port.backoffice}}', name: 'backoffice', env: { VITE_API_URL: '{{public.ports.web.80}}' } },
-  ],
-} as unknown as AppDefinition;
-
-const ctx: TemplateContext = {
-  ports: { web: { '80': 41234 }, postgres: { '5432': 41235 } },
-  port: { backoffice: 5173 },
-  compose: '',
-  dir: '/w',
-  publicHost: 'runner.tail.ts.net',
-};
+import type { AppDefinition } from '@domains/runtime/types.js';
 
 describe('previewPorts', () => {
-  it('publishes the page first, then only what the manifest marks as public', () => {
-    expect(previewPorts({ app, ctx, baseUrl: 'http://127.0.0.1:5173' })).toEqual([5173, 41234]);
-  });
+  const app = { box: { ports: [4000, 3000] } } as unknown as AppDefinition;
+  const ctx = { port: { 4000: 41234, 3000: 41235 } };
 
-  it('also publishes a loopback URL a start step hands to the browser, with no public marker', () => {
-    const loopback = {
-      steps: [
-        { run: 'curl http://127.0.0.1:{{ports.postgres.5432}}' },
-        { start: 'vite', name: 'backoffice', env: { VITE_API_URL: 'http://127.0.0.1:{{ports.web.80}}' } },
-      ],
-    } as unknown as AppDefinition;
-    expect(previewPorts({ app: loopback, ctx, baseUrl: 'http://127.0.0.1:5173' })).toEqual([5173, 41234]);
-  });
-
-  it('does not list the page twice when it is also marked public', () => {
-    const both = { ...app, steps: [{ start: 'x', name: 'x', env: { SELF: '{{public.port.backoffice}}' } }] } as unknown as AppDefinition;
-    expect(previewPorts({ app: both, ctx, baseUrl: 'http://127.0.0.1:5173' })).toEqual([5173]);
-  });
-
-  it('refuses a baseUrl without an explicit port', () => {
-    expect(() => previewPorts({ app, ctx, baseUrl: 'http://127.0.0.1' })).toThrow(/puerto explícito/);
+  it('publishes the page first, then the other apps', () => {
+    expect(previewPorts({ app, ctx, baseUrl: 'http://127.0.0.1:41235' })).toEqual([41235, 41234]);
   });
 });
 
@@ -75,31 +37,29 @@ describe('previewPrFromDirName', () => {
 });
 
 describe('renderPreviewReady', () => {
-  it('gives the URL, the commit, every user, and how to take it down', () => {
+  it('gives the URL, the commit, and how to take it down', () => {
     const body = renderPreviewReady(
       {
         appName: 'backoffice',
         sha: 'abcdef1234567',
         url: 'https://runner.tail.ts.net:5173',
-        users: [{ role: 'Admin', username: 'admin@x.com', password: 'password' }],
       },
       'ronin-agent',
     );
     expect(body).toContain('**https://runner.tail.ts.net:5173**');
     expect(body).toContain('`abcdef1`');
-    expect(body).toContain('| Admin | `admin@x.com` | `password` |');
     expect(body).toContain('Desde el tablero se baja antes.');
   });
 
   it('says when it goes on its own', () => {
-    const result = { appName: 'backoffice', sha: 'abcdef1234567', url: 'https://h:20001', users: [] };
+    const result = { appName: 'backoffice', sha: 'abcdef1234567', url: 'https://h:20001' };
     expect(renderPreviewReady(result, 'r', 60)).toContain('se pausa sola en 1 hora, con sus datos)');
     expect(renderPreviewReady(result, 'r', 0)).toContain('se baja sola al mergear o cerrar el pull request)');
   });
 
   // #678: the address, how long it lives and how to take it down, in one line; no instructions repeated every time.
   it('says what matters in its first line, and nothing that /help already says', () => {
-    const result = { appName: 'webapp', sha: 'abcdef1234567', url: 'https://h:20001', users: [{ role: 'admin', username: 'a@x.com', password: 'p' }] };
+    const result = { appName: 'webapp', sha: 'abcdef1234567', url: 'https://h:20001' };
 
     const body = renderPreviewReady(result, 'ronin', 60);
 
@@ -121,7 +81,7 @@ describe('describeTtl', () => {
 });
 
 describe('renderPreviewReady with prepared data', () => {
-  const base = { appName: 'backoffice', sha: 'abcdef1234567', url: 'https://h:1', users: [] };
+  const base = { appName: 'backoffice', sha: 'abcdef1234567', url: 'https://h:1' };
 
   it('says no data was prepared when «Cómo probar» asks only for the seed, and how to ask for more', () => {
     // Arrange
@@ -236,82 +196,20 @@ describe('parsePreviewData', () => {
 });
 
 describe('resolvePreviewArgs', () => {
-  it('uses the only app when nothing is said', () => {
-    expect(resolvePreviewArgs(undefined, ['backoffice'], ['backoffice'])).toEqual({ appName: 'backoffice' });
+  const apps = ['backoffice', 'web', 'web admin'];
+
+  it('opens the main app when none is named, with everything as the instruction', () => {
+    expect(resolvePreviewArgs(undefined, apps, 'web')).toEqual({ appName: 'web' });
+    expect(resolvePreviewArgs('un cliente\ncon 40 catálogos', apps, 'web')).toEqual({ appName: 'web', instruction: 'un cliente\ncon 40 catálogos' });
   });
 
-  it('marks the only app as implicit when the PR does not touch it', () => {
-    expect(resolvePreviewArgs(undefined, ['webapp'], [])).toEqual({ appName: 'webapp', implicit: true });
-    expect(resolvePreviewArgs('un cliente', ['webapp'], [])).toEqual({ appName: 'webapp', instruction: 'un cliente', implicit: true });
+  it('opens the app named first, the longest name that fits', () => {
+    expect(resolvePreviewArgs('Backoffice', apps, 'web')).toEqual({ appName: 'backoffice' });
+    expect(resolvePreviewArgs('web admin un cliente', apps, 'backoffice')).toEqual({ appName: 'web admin', instruction: 'un cliente' });
   });
 
-  it('stops when the text names a folder the manifest does not declare', () => {
-    const resolve = () => resolvePreviewArgs('Levanta backoffice, no webapp', ['webapp'], [], ['api', 'backoffice']);
-
-    expect(resolve).toThrow(/no declara la aplicación «backoffice» \(solo webapp\)/);
-    expect(resolve).toThrow(/`\/preview webapp <qué preparar>`/);
-  });
-
-  it('lets a declared app named first through, even if the data mentions an undeclared folder', () => {
-    expect(resolvePreviewArgs('webapp un ticket creado desde el backoffice', ['webapp'], [], ['backoffice'])).toEqual({
-      appName: 'webapp',
-      instruction: 'un ticket creado desde el backoffice',
-    });
-  });
-
-  it('takes the first word as the app only when the manifest has it', () => {
-    expect(resolvePreviewArgs('Backoffice', ['backoffice', 'web'])).toEqual({ appName: 'backoffice' });
-    expect(resolvePreviewArgs('web un cliente con 40 catálogos', ['backoffice', 'web'])).toEqual({
-      appName: 'web',
-      instruction: 'un cliente con 40 catálogos',
-    });
-  });
-
-  it('treats everything as the instruction when the first word is not an app', () => {
-    expect(resolvePreviewArgs('un cliente\ncon 40 catálogos', ['backoffice'], ['backoffice'])).toEqual({
-      appName: 'backoffice',
-      instruction: 'un cliente\ncon 40 catálogos',
-    });
-  });
-
-  it('asks for the app when there are several and none was named', () => {
-    expect(() => resolvePreviewArgs('un cliente', ['backoffice', 'web'])).toThrow(/backoffice, web\) y este pull request no toca/);
-    expect(() => resolvePreviewArgs(undefined, ['backoffice', 'web'], ['backoffice', 'web'])).toThrow(/toca backoffice y web/);
-  });
-
-  it('uses the only app the PR touches when there are several', () => {
-    expect(resolvePreviewArgs(undefined, ['backoffice', 'web'], ['backoffice'])).toEqual({ appName: 'backoffice' });
-    expect(resolvePreviewArgs('un cliente', ['backoffice', 'web'], ['backoffice'])).toEqual({ appName: 'backoffice', instruction: 'un cliente' });
-    expect(resolvePreviewArgs('web', ['backoffice', 'web'], ['backoffice'])).toEqual({ appName: 'web' });
-  });
-});
-
-describe('undeclaredAppFolders', () => {
-  it('lists the folders next to the declared apps that no app lives in', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'preview-apps-'));
-    for (const folder of ['apps/webapp', 'apps/backoffice', 'apps/api', 'packages/ui']) await mkdir(join(dir, folder), { recursive: true });
-    await writeFile(join(dir, 'apps/Dockerfile'), '');
-
-    const found = await undeclaredAppFolders(dir, { webapp: { path: './apps/webapp/' } });
-
-    expect(found.sort()).toEqual(['api', 'backoffice']);
-  });
-
-  it('finds nothing for an app at the root of the repository', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'preview-apps-'));
-    await mkdir(join(dir, 'src'));
-
-    expect(await undeclaredAppFolders(dir, { web: { path: '.' } })).toEqual([]);
-  });
-});
-
-describe('untouchedAppNote', () => {
-  it('says which folder the PR leaves alone and why that app came up', () => {
-    const note = untouchedAppNote('webapp', './apps/webapp');
-
-    expect(note).toContain('no cambia `apps/webapp/`');
-    expect(note).toContain('levanté `webapp` porque es la única aplicación del ronin.app.json');
-    expect(renderPreviewReady({ appName: 'webapp', sha: 'abcdef1234567', url: 'https://h:1', users: [], note }, 'ronin-agent')).toContain(`⚠️ ${note}`);
+  it('a word that only starts like an app is not one', () => {
+    expect(resolvePreviewArgs('webapp', apps, 'backoffice')).toEqual({ appName: 'backoffice', instruction: 'webapp' });
   });
 });
 
@@ -336,53 +234,30 @@ describe('renderPreviewFailed', () => {
   it('skips the block when there is no detail', () => {
     expect(renderPreviewFailed(new Error('no hay tailscale'))).not.toContain('<details>');
   });
-
-  it('says what ronin tried on the manifest before giving up (#925)', () => {
-    const error = Object.assign(new Error('"pnpm build" salió con código 126\nExec format error'), {
-      tried: ['Construye con pnpm --filter → siguió fallando: x'],
-    });
-
-    const body = renderPreviewFailed(error);
-
-    expect(body).toContain('Intenté ajustar cómo levantarla, sin éxito:\n- Construye con pnpm --filter → siguió fallando: x');
-    expect(body).toContain('Exec format error');
-  });
-});
-
-describe('renderPreviewReady after a repair', () => {
-  it('says what ronin changed in how the app comes up (#925)', () => {
-    const result = { appName: 'web', sha: 'abcdef1234567', url: 'https://runner.tail.ts.net:5173', users: [], learned: 'Construye con pnpm --filter' };
-
-    const body = renderPreviewReady(result, 'ronin-agent');
-
-    expect(body).toContain('🔧 Ajusté cómo levantar la aplicación: Construye con pnpm --filter');
-  });
 });
 
 describe('chooseManifest', () => {
-  it("takes the base's manifest unless the PR changes it", () => {
-    expect(chooseManifest(false, 'base', 'pr')).toEqual({ raw: 'base', from: 'base' });
-    expect(chooseManifest(true, 'base', 'pr')).toEqual({ raw: 'pr', from: 'pr' });
+  const old = JSON.stringify({ apps: { web: {} } });
+  const written = (run: string) => JSON.stringify({ apps: [{ run, url: 'http://localhost:3000' }] });
+  const [base, pr, stored] = ['base', 'pr', 'ronin'].map(written) as [string, string, string];
+
+  it("takes the base's manifest unless the PR changes it, before the one in Ajustes", () => {
+    expect(chooseManifest(false, base, pr, stored)).toEqual({ raw: base, from: 'base' });
+    expect(chooseManifest(true, base, pr, stored)).toEqual({ raw: pr, from: 'pr' });
   });
 
   it('falls back to whichever exists', () => {
-    expect(chooseManifest(false, null, 'pr')).toEqual({ raw: 'pr', from: 'pr' });
-    expect(chooseManifest(true, 'base', null)).toEqual({ raw: 'base', from: 'base' });
+    expect(chooseManifest(false, null, pr)).toEqual({ raw: pr, from: 'pr' });
+    expect(chooseManifest(true, base, null)).toEqual({ raw: base, from: 'base' });
+    expect(chooseManifest(false, null, null, stored)).toEqual({ raw: stored, from: 'ronin' });
     expect(chooseManifest(false, null, null)).toBeNull();
   });
 
-  const old = (name: string) => JSON.stringify({ apps: { [name]: {} } });
-  const written = (run: string) => JSON.stringify({ apps: [{ run, url: 'http://localhost:3000' }] });
+  it('never takes one of the format before, nor one that only has `agent` (#1586, #1044)', () => {
+    const agent = JSON.stringify({ agent: { setup: { steps: [{ run: 'mise install' }] } } });
 
-  it('takes the one ronin keeps over the files of the format before (#925)', () => {
-    expect(chooseManifest(false, null, null, 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
-    expect(chooseManifest(false, old('base'), null, 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
-    expect(chooseManifest(true, old('base'), old('pr'), 'ronin')).toEqual({ raw: 'ronin', from: 'ronin' });
-  });
-
-  it("takes the repo's app file over the one ronin keeps (#1586)", () => {
-    expect(chooseManifest(false, written('base'), written('pr'), 'ronin')).toEqual({ raw: written('base'), from: 'base' });
-    expect(chooseManifest(true, written('base'), written('pr'), 'ronin')).toEqual({ raw: written('pr'), from: 'pr' });
-    expect(chooseManifest(true, old('base'), written('pr'), 'ronin')).toEqual({ raw: written('pr'), from: 'pr' });
+    expect(chooseManifest(true, old, old, stored)).toEqual({ raw: stored, from: 'ronin' });
+    expect(chooseManifest(false, agent, agent, stored)).toEqual({ raw: stored, from: 'ronin' });
+    expect(chooseManifest(true, old, old, old)).toBeNull();
   });
 });

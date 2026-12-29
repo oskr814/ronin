@@ -22,14 +22,14 @@ export async function openBox(
   services: BoxNetwork['services'],
   options: AppUpOptions,
 ): Promise<void> {
-  for (const port of app.box!.ports) {
+  for (const port of app.box.ports) {
     ctx.port[port] ??= await getFreePort();
     if (options.publicPort) (ctx.publicPorts ??= {})[String(ctx.port[port])] ??= await options.publicPort(ctx.port[port]);
   }
-  const apps = app.box!.ports.map((port, i) => ({ listen: FIRST_DOOR + i, port, public: publicUrl(ctx.port[port]!, ctx) }));
+  const apps = app.box.ports.map((port, i) => ({ listen: FIRST_DOOR + i, port, public: publicUrl(ctx.port[port]!, ctx) }));
   // One port, one owner: the app that has it wins over a service nobody
   // would reach there.
-  const own = services.filter((service, i) => !app.box!.ports.includes(service.port) && services.findIndex((s) => s.port === service.port) === i);
+  const own = services.filter((service, i) => !app.box.ports.includes(service.port) && services.findIndex((s) => s.port === service.port) === i);
 
   await makeBox(dir, await stateDirOf(dir), state, { apps, services: own }, ctx.port);
 }

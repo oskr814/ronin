@@ -3,7 +3,7 @@ import type { LinearRef } from '@platform/linear/linear.js';
 import type { PrQuestion } from '@platform/integrations/contract/change-body.js';
 import type { ClosedWorkView } from '@domains/model/resume.js';
 import type { StuckWrites, WorkPause } from '@domains/model/types.js';
-import type { PreviewUser, PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from '@domains/previews/types.js';
+import type { PreviewData, PreviewTimings, PreviewCheck, PreviewCrash } from '@domains/previews/types.js';
 import type { SpecView } from '@domains/spec/types.js';
 import type { BlockRecord } from '@platform/state/local-state.js';
 import type { Slice } from '@platform/integrations/github/checklist.js';
@@ -345,7 +345,6 @@ export interface PreviewDetail {
   prNumber: number;
   // Its app stopped, with its data kept; without it, it's up.
   paused?: boolean;
-  users: PreviewUser[];
   data?: PreviewData;
   // What followed /preview: what was asked to be prepared.
   args?: string;

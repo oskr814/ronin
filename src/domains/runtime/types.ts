@@ -10,64 +10,34 @@ export interface EvidenceFile {
   path: string;
 }
 
-// One step of bringing an app up, run in order:
-// - compose: start the manifest's compose files, with every published port
-//   remapped to a free one (see domains/runtime/app/env.ts's rewriteComposeConfig).
+// One step of bringing an app up (box/definition.ts makes them from the
+// manifest):
+// - compose: start the services, waiting for them to be ready.
 // - run: a command that has to finish (install, seed, migrate).
 // - start: a long-running process (a dev server), stopped by appDown.
-// - wait: poll a URL until it answers, e.g. an API that migrates on startup.
+// - wait: poll a URL until it answers.
 //
-// `rerunOn`: globs over the repo's paths (`pnpm-lock.yaml`,
-// `apps/api/src/migrations/**`). When a running preview moves to a new
-// commit of its PR, only the steps whose globs match a changed file run
+// `rerunOn`: globs over the repo's paths. When a running preview moves to a
+// new commit of its PR, only the steps whose globs match a changed file run
 // again — the dev servers pick up the rest on their own (see
 // stepsToRerun).
 //
 // `after`: the steps it waits for, by name (`compose` is the compose one's),
 // instead of every one before it: see step-order.ts.
-//
-// `services`, on a compose step: only those, waiting for them to answer.
-// Never in a manifest: it's how ronin starts the data ones before the seed
-// (seed-steps.ts). `ready`: all of them, waiting for them to be ready.
 export type AppStep =
-  | { compose: 'up'; services?: string[]; ready?: true; rerunOn?: string[]; after?: string[] }
+  | { compose: 'up'; rerunOn?: string[]; after?: string[] }
   | RunStep
-  | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[]; after?: string[] }
+  | { start: string; name: string; rerunOn?: string[]; after?: string[] }
   | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] };
 
 export interface RunStep {
   run: string;
   name?: string;
-  cwd?: string;
-  env?: Record<string, string>;
   timeoutSeconds?: number;
   rerunOn?: string[];
   after?: string[];
   // It loads base data (#1586): a copy of it replaces it (app/base-copy.ts).
   data?: true;
-}
-
-// The command that leaves the base data (#1586): from an empty database or a
-// used one, it ends with the schema and the base records, and may run again.
-// What it runs is the repo's business. It goes once the services that hold
-// the data answer, and before the rest of the app starts (seed-steps.ts).
-export interface AppSeed extends RunStep {
-  // The compose services that hold the data; without it, the databases of
-  // the stack, by their image.
-  services?: string[];
-}
-
-// A step of the browser login, run with Playwright for each user — see
-// domains/runtime/browser.ts. `{{username}}`/`{{password}}` are filled per user.
-export type LoginStep = { goto: string } | { click: string } | { fill: string; value: string } | { waitForUrl: string } | { waitFor: string };
-
-export interface AppUser {
-  role: string;
-  username: string;
-  password: string;
-  // Free text the team adds about who uses this role and how ("bodega lo
-  // usa desde el teléfono") — an agent reads it as context.
-  notes?: string;
 }
 
 export interface Viewport {
@@ -79,68 +49,24 @@ export interface Viewport {
 export interface AppDefinition {
   // The app's own directory in the repo.
   path: string;
-  // `env`: variables of a service that replace the ones its compose file
-  // sets, with the manifest's templates: a compose that pins the API's URL
-  // for the browser (`http://localhost:5001`) can't know the port ronin
-  // gives it.
-  //
-  // `services`: the ones it needs, with what they depend on; without it, all.
-  // `ready`: what says each is, run in its container.
-  compose?: { files: string[]; services?: string[]; env?: Record<string, Record<string, string>>; ready?: Record<string, string> };
+  // `files`: with none, the one Docker finds by itself. `services`: the ones
+  // it needs, with what they depend on; without it, all. `ready`: what says
+  // each is, run in its container.
+  compose?: { files: string[]; services?: string[]; ready: Record<string, string> };
   steps: AppStep[];
   baseUrl: string;
-  // Where a logged-in user lands: where the smoke check starts.
-  homePath?: string;
-  users: AppUser[];
-  login: LoginStep[];
   viewports: { desktop: Viewport; mobile: Viewport };
-  // The files and directories whose content defines the base data (seeds,
-  // migrations), for the copy of its data (app/snapshot.ts).
-  // Without it, a convention finds them.
-  seedPaths?: string[];
-  // The data a preview keeps between runs (app/snapshot.ts): once the step
-  // named `after` succeeds, the volumes of the compose `services` hold the
-  // base data, and the next preview with the same seeds starts from a copy
-  // of them instead of seeding again.
-  snapshot?: AppSnapshot;
-  // In place of `snapshot`: how its base data is made. The copy previews
-  // start from comes only from the main branch (app/base-copy.ts).
-  seed?: AppSeed;
   // It runs in a box with a network of its own (box/box.ts), where each app
   // of the file answers on its port of localhost.
-  box?: { ports: number[] };
+  box: { ports: number[] };
 }
 
-export interface AppSnapshot {
-  after: string;
-  services: string[];
-}
-
-// What a template in the manifest can reference: `{{ports.<service>.<port>}}`
-// (the host port a compose service's container port was remapped to),
-// `{{port.<name>}}` (a free port reserved by name, e.g. for a dev server),
-// `{{compose}}` (the docker compose command for this app's stack, with its
-// project and file) and `{{dir}}` (the checkout's absolute path).
-//
-// For whatever a browser reaches — the page itself, and the API it calls —
-// `{{public.ports.<service>.<port>}}` and `{{public.port.<name>}}` render
-// the URL that port answers on for whoever is looking at the app, and
-// `{{publicHost}}` its host (for a dev server that checks the Host header).
-// Normally that's http://127.0.0.1:<port>; in a /preview it's the runner's
-// tailnet name over HTTPS, so another machine can use the app (see
-// preview.ts), and in personal mode's (#596) http://localhost on a port of
-// the preview range.
-//
-// `{{local.port.<name>}}` and `{{local.ports.<service>.<port>}}` are the same
-// port as without `local.`, but a loopback URL written with them in a
-// `start` step's env stays loopback (publicizeTemplate): for a URL only the
-// app's server calls, like the API a Next.js server action reaches. The
-// runner can't reach its own tailnet name from inside its container.
+// Where an app up answers. `port`: the one of this host for each of its
+// ports. For whoever looks at it from elsewhere, `publicHost`: in a /preview,
+// the runner's tailnet name over HTTPS (see preview.ts), and in personal
+// mode (#596) http://localhost on a port of the preview range.
 export interface TemplateContext {
-  ports: Record<string, Record<string, number>>;
   port: Record<string, number>;
-  compose: string;
-  dir: string;
   publicHost?: string;
   // With publicHost: https (the tailnet), unless it says http (personal
   // mode's localhost, #596).
@@ -197,7 +123,7 @@ export interface AppUpOptions {
   // Suffix for the compose project, so this instance runs next to the app's
   // default one.
   instance?: string;
-  // Host the `{{public.…}}` templates render with — see domains/runtime/manifest.ts.
+  // The host its public URLs have.
   publicHost?: string;
   // And its scheme, https unless said otherwise.
   publicScheme?: 'http' | 'https';
@@ -205,20 +131,18 @@ export interface AppUpOptions {
   // publishes in a range of its own; without it the public port is the
   // local one.
   publicPort?: (localPort: number) => Promise<number>;
-  // The manifest's text, instead of the checkout's ronin.app.json.
+  // The manifest's text, instead of the checkout's.
   manifest?: string;
   // The checkout is the agent's (#257): what runs the app's code — its
   // installs, builds and dev servers — runs as that user, with nothing of
   // ronin's environment, and the app's state stays out of the checkout.
   as?: AgentUser;
-  // The commit the checkout is at. With it, an app whose manifest has
-  // `snapshot` keeps a copy of its data after seeding and starts the next
-  // time from it (app/snapshot.ts), and one with `seed` starts from the main
-  // branch's (app/base-copy.ts): what a preview passes.
+  // The commit the checkout is at. With it, its data start from the copy of
+  // the main branch's (app/base-copy.ts): what a preview passes.
   snapshotCommit?: string;
   // The variables a person gave it (app/vars.ts): for its processes and
-  // containers only. With any, it neither keeps nor uses a snapshot: what
-  // it seeds may have them, and the copy is for other previews.
+  // containers only. With any, it doesn't start from the shared copy: what
+  // it seeds may have them.
   vars?: Record<string, string>;
 }
 
@@ -282,10 +206,7 @@ export interface AppRun {
 export interface PrototypeBrowser {
   // The MCP server's name, e.g. "admin-desktop".
   server: string;
-  // The user it's already logged in as; without it, whoever uses it logs in.
-  role?: string;
   viewport: 'desktop' | 'mobile';
-  notes?: string;
 }
 
 // The app a task runs on (app-run.ts's runOnApp).
@@ -294,7 +215,6 @@ export interface RunningApp {
   appPath: string;
   outDir: string;
   baseUrl: string;
-  homePath: string;
   browsers: PrototypeBrowser[];
 }
 

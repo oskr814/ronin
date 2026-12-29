@@ -122,7 +122,7 @@ export async function crashedServices(dir: string): Promise<CrashedService[]> {
 }
 
 // The end of what the ones that went down printed, services and processes.
-export async function crashLogs(dir: string, crashed: CrashedService[], vars: AppVars = {}, lines = 40): Promise<string> {
+async function crashLogs(dir: string, crashed: CrashedService[], vars: AppVars = {}, lines = 40): Promise<string> {
   const stateDir = await stateDirOf(dir);
   const services = crashed.filter((c) => !c.process).map((c) => c.service);
   const processes = crashed

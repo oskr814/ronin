@@ -74,7 +74,7 @@ vi.mock('@apps/api/dashboard/items/service.js', () => {
             },
             detail: {
               pr: { number: 27, body: '' },
-              ...(page.preview ? { preview: { prNumber: 27, users: [], ...(page.preview === 'paused' ? { paused: true } : {}) } } : {}),
+              ...(page.preview ? { preview: { prNumber: 27, ...(page.preview === 'paused' ? { paused: true } : {}) } } : {}),
             },
           }
         : null,

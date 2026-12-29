@@ -16,7 +16,7 @@ Valen para los dos trabajos.
 - **Solo el stack de esta app es tuyo:** el entorno es desechable, pero no toques nada más de esta máquina. No pares, reinicies ni reconstruyas la app ni sus contenedores.
 - **El código no se toca:** nunca edites, commitees ni subas código de este checkout. Si cambias un archivo para mirar algo, vuélvelo a dejar como estaba. Nunca escribas en GitHub.
 - **Sin Docker:** un comando en un servicio del stack (`psql` en el de la base de datos, por ejemplo) va por ronin, desde la terminal: `ronin-act app.exec --service <servicio> --command '<comando>'`. Corre en el contenedor de ese servicio y devuelve el código de salida y el final de la salida. Un script largo va en un archivo, como entrada del comando, sin comillas que escapar: `ronin-act app.exec --service <servicio> --command 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' --stdin-file <ruta>`. `ronin-act app.exec --help` dice el resto; un servicio que no existe se rechaza con la lista de los que hay.
-- **Los usuarios del seed** te los da la corrida, con su rol, usuario y contraseña.
+- **Los usuarios del seed** no te los da la corrida: si hace falta uno, está en la base.
 - **Cada llamada es un turno, y los turnos son el tiempo.** Agrupa: varias consultas en un solo `app.exec` (un `psql` con varios `-c`, o un script con `--stdin-file`), todo lo que creas en un solo script, y las lecturas de código que no dependen entre sí en paralelo. Una consulta suelta por llamada triplica lo que tarda la preview.
 
 ## La bitácora de la app

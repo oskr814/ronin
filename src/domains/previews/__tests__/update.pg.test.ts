@@ -46,27 +46,13 @@ const { adjustPreviewData, alreadyUp, planInPlaceUpdate, reloadPreviewVars, rend
 const { readPreviewOf, writePreview } = await import('../preview/state.js');
 const { changePreviewVars } = await import('@domains/runtime/preview-vars.js');
 
-const manifest = (steps: object[]) =>
-  JSON.stringify(
-    {
-      apps: {
-        web: {
-          path: 'apps/web',
-          steps,
-          baseUrl: 'http://127.0.0.1:{{port.web}}',
-          users: [{ role: 'Admin', username: 'admin@example.com', password: 'password' }],
-          login: [{ goto: '/login' }],
-        },
-      },
-    },
-    null,
-    2,
-  );
+const manifest = (commands: object[]) =>
+  JSON.stringify({ compose: {}, install: [{ run: 'pnpm install' }], commands, apps: [{ run: 'vite', url: 'http://localhost:5173', alias: 'web' }] }, null, 2);
 
-const install = { name: 'dependencias', run: 'pnpm install', rerunOn: ['pnpm-lock.yaml'] };
-const migrate = { name: 'migraciones', run: 'pnpm migrate', rerunOn: ['apps/api/migrations/**'] };
-const web = { name: 'web', start: 'vite --port {{port.web}}' };
-const MANIFEST = manifest([install, migrate, web]);
+const COMPOSE = expect.objectContaining({ compose: 'up' });
+const WEB = ['web', 'web responde'];
+const named = (...names: string[]) => names.map((name) => expect.objectContaining({ name }));
+const MANIFEST = manifest([{ run: 'pnpm migrate', data: true }]);
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
@@ -113,7 +99,7 @@ beforeEach(async () => {
     app,
     dir,
     baseUrl: 'http://127.0.0.1:5173',
-    ctx: { ports: {}, port: {}, compose: 'docker compose -p p', dir },
+    ctx: { port: {} },
     stateDir: join(dir, '.ronin-app'),
   }));
   git(root, 'init', '-q', '--bare', 'origin.git');
@@ -145,10 +131,10 @@ afterEach(async () => {
 const head = (sha: string) => ({ base: 'main', branch: 'pr', headSha: sha, title: 't', body: '', state: 'open', fromFork: false }) as never;
 
 describe('planInPlaceUpdate', () => {
-  it('moves the checkout and picks the steps whose rerunOn the new commit touches', async () => {
+  it('moves the checkout and picks the steps the new commit touches', async () => {
     const sha = await pushPr({ 'pnpm-lock.yaml': 'b', 'apps/web/page.tsx': 'b' });
     const plan = await planInPlaceUpdate(7, { sha: first, appName: 'web', dir: previewDir() }, head(sha));
-    expect(plan).toEqual({ app: expect.anything(), steps: [install], sha: expect.any(String) });
+    expect(plan).toEqual({ app: expect.anything(), steps: named('pnpm install', ...WEB), sha: expect.any(String) });
     expect(git(previewDir(), 'rev-parse', 'HEAD')).toBe(sha);
   });
 
@@ -162,16 +148,8 @@ describe('planInPlaceUpdate', () => {
   });
 
   it("can't follow in place when the PR changes the manifest it came up with", async () => {
-    const sha = await pushPr({ 'ronin.app.json': manifest([install, web]) });
+    const sha = await pushPr({ 'ronin.app.json': manifest([]) });
     expect(await planInPlaceUpdate(7, { sha: first, appName: 'web', dir: previewDir() }, head(sha))).toEqual({ reason: 'cambió el ronin.app.json' });
-  });
-
-  it("can't follow in place when no step declares rerunOn", async () => {
-    const bare = manifest([{ name: 'dependencias', run: 'pnpm install' }, web]);
-    await writeFile(join(previewDir(), '.ronin-app', 'preview-manifest.json'), bare);
-    const sha = await pushPr({ 'ronin.app.json': bare });
-    git(join(root, 'repo'), 'push', '-q', 'origin', `${sha}:main`);
-    expect(await planInPlaceUpdate(7, { sha: first, appName: 'web', dir: previewDir() }, head(sha))).toEqual({ reason: expect.stringContaining('rerunOn') });
   });
 
   it('still compares after a force-push that rewrote the history', async () => {
@@ -181,7 +159,7 @@ describe('planInPlaceUpdate', () => {
     git(repo, 'push', '-q', '--force', 'origin', `${rewritten}:refs/pull/7/head`);
     expect(await planInPlaceUpdate(7, { sha: first, appName: 'web', dir: previewDir() }, head(rewritten))).toEqual({
       app: expect.anything(),
-      steps: [migrate],
+      steps: named('pnpm migrate'),
       sha: expect.any(String),
     });
   });
@@ -191,8 +169,8 @@ describe('updatePreview', () => {
   it('reruns the steps in place and keeps the URL and the TTL count', async () => {
     const sha = await pushPr({ 'pnpm-lock.yaml': 'b' });
     const update = await updatePreview(7, head(sha));
-    expect(update).toEqual({ kind: 'in-place', from: first, sha, url: 'https://h:20001', rerun: ['dependencias'] });
-    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [install], {});
+    expect(update).toEqual({ kind: 'in-place', from: first, sha, url: 'https://h:20001', rerun: ['pnpm install', ...WEB] });
+    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), named('pnpm install', ...WEB), {});
     const state = await stateOf();
     expect(state).toMatchObject({ sha, startedAt: '2026-10-19T10:00:00.000Z' });
     expect(state.held).toBeUndefined();
@@ -216,7 +194,7 @@ describe('updatePreview', () => {
   });
 
   it('never brings it up from scratch: it stays as it is and says why', async () => {
-    const sha = await pushPr({ 'ronin.app.json': manifest([install, web]) });
+    const sha = await pushPr({ 'ronin.app.json': manifest([]) });
 
     const update = await updatePreview(7, head(sha));
 
@@ -316,7 +294,7 @@ describe('resumePreview', () => {
   it('starts the stack and its processes again, with its data, on the same commit', async () => {
     const result = await resumePreview(7, head(first));
 
-    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [web], {});
+    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [COMPOSE, ...named(...WEB)], {});
     expect(result).toMatchObject({ appName: 'web', sha: first, url: 'https://h:20001' });
     const state = await stateOf();
     expect(state).toMatchObject({ status: 'up', sha: first });
@@ -329,7 +307,7 @@ describe('resumePreview', () => {
 
     const result = await resumePreview(7, head(sha));
 
-    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [install, web], {});
+    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [COMPOSE, ...named('pnpm install', ...WEB)], {});
     expect(result).toMatchObject({ sha });
     expect(await stateOf()).toMatchObject({ status: 'up', sha });
   });
@@ -477,7 +455,7 @@ describe('reloadPreviewVars (#1162)', () => {
     // Assert
     expect([reloaded, again]).toEqual([true, false]);
     expect(appRerun).toHaveBeenCalledTimes(1);
-    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [web], { API_TOKEN: 'valor-reconocible' });
+    expect(appRerun).toHaveBeenCalledWith(previewDir(), expect.anything(), [COMPOSE, ...named(...WEB)], { API_TOKEN: 'valor-reconocible' });
     expect(JSON.stringify(await stateOf())).not.toContain('valor-reconocible');
     expect((await stateOf()).crashed).toBeUndefined();
   });
