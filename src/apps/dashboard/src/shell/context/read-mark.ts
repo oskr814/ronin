@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { chatKey, markRead, type ChatMessageView, type ChatView } from '@apps/dashboard/src/lib/chat/api.js';
-import { queryClient } from '../state.js';
+import { queryClient, refresh, S } from '../state.js';
 import { atEnd } from '@ui/components/conversation/follow.js';
 
 // How far the person can have read in each conversation of the chat (a
@@ -20,6 +20,11 @@ export function readUpTo(messages: ChatMessageView[], id: string | null): Map<st
   }
 
   return last;
+}
+
+// The sidebar says an answer is new until it's read: now, not on its next read.
+function answerRead() {
+  if (S.snap?.items.some((i) => i.news?.kind === 'reply')) void refresh();
 }
 
 // Seeing the last message, the server learns how far the person read: once per new message.
@@ -45,7 +50,7 @@ export function useReadMark(
 
       for (const [id, n] of news) {
         sent.current.set(id, n);
-        markRead(id, n).catch(() => sent.current.delete(id));
+        markRead(id, n).then(answerRead, () => sent.current.delete(id));
       }
       queryClient.setQueryData<ChatView>(chatKey(item), (c) => (c && c.id === own ? { ...c, unread: false } : c));
     };

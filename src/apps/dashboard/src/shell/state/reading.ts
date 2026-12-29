@@ -17,6 +17,7 @@ import {
 } from './store.js';
 import { Unauthorized, api, showLogin } from './api.js';
 import { itemById, ownerOfPart, runsRead } from './items.js';
+import { withoutSeen } from './news.js';
 import { withSentReviews } from './review.js';
 import { itemPath, itemUrl } from './paths.js';
 
@@ -203,7 +204,7 @@ export function reread(key: string): Promise<void> {
 export async function readSnapshot(): Promise<Snapshot> {
   let snap: Snapshot;
   try {
-    snap = withSentReviews(await api<Snapshot>('/api/snapshot'));
+    snap = withoutSeen(withSentReviews(await api<Snapshot>('/api/snapshot')));
   } catch (error) {
     if (error instanceof Unauthorized) showLogin(error);
     throw error;

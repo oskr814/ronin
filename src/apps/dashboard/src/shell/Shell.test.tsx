@@ -399,9 +399,9 @@ describe('the shell, in React', () => {
     expect(screen.getByText('Corriendo ahora').querySelector('.c')?.textContent).toBe('1');
     expect(screen.getByText('En cola').querySelector('.c')?.textContent).toBe('2');
     expect(container.querySelectorAll('.tree .item[data-id]')).toHaveLength(3);
-    // The blocked one in its repo, in its place, with its red dot: no group of its own.
+    // The blocked one in its repo, in its place, with its red icon: no group of its own.
     expect([...container.querySelectorAll('.tree .grp')].map((g) => g.textContent)).not.toContain('Necesitan a alguien1');
-    expect(container.querySelector('.item[data-id="acme/tienda#2"] .dot')?.className).toContain('crit');
+    expect(container.querySelector('.item[data-id="acme/tienda#2"] .st-ic.crit')).not.toBeNull();
     expect([...container.querySelectorAll('.tree .item[data-id^="acme/tienda"]')].map((b) => b.getAttribute('data-id'))).toEqual([
       'acme/tienda#1',
       'acme/tienda#2',

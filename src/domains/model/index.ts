@@ -53,7 +53,7 @@ export {
   toStackedPrs,
   workBranchOf,
 } from './stack.js';
-export { assignmentOf, assignWaiting, responsibleLogin } from './responsible.js';
+export { assignmentOf, assignWaiting, responsibleLogin, userOfAsker } from './responsible.js';
 export { openRunIssue } from './run-issue.js';
 export { closedWorkView, delegateWork, isShownPart, shownParts } from './resume.js';
 export type { ClosedWorkView } from './resume.js';

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from '@platform/actions/mention.js';
 import { covers, withoutCitations } from '@platform/actions/spec-refs.js';
+import { namedIssue } from './fields.js';
 
 // The parts of a plan already made (#1241): one changed, added or removed,
 // each on a card that the person confirms. No button of the page:
@@ -26,6 +27,11 @@ const body = withoutCitations(z.string().trim().min(1).max(6_000).refine(noMenti
 
 const dependsOn = z.array(partNumber).max(30);
 
+// The plan, in the workspace's chat (#1608): by its spec's issue, or one of its parts'.
+const item = namedIssue.describe(
+  'En el chat del workspace, el issue del spec o el de una de sus partes: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va',
+);
+
 const DETAIL = 'en Markdown, que se entiende sin el spec: qué hace, sus criterios de aceptación, los archivos o zonas que toca y sus pruebas';
 
 export const PLAN_CHAT_ACTIONS = {
@@ -34,6 +40,7 @@ export const PLAN_CHAT_ACTIONS = {
       'Pide cambiar una parte del plan que todavía no empezó: su título, su detalle, de qué partes depende o qué requisitos cubre. Solo va lo que cambia. Lee antes el plan con read.plan: el detalle nuevo reemplaza al anterior entero. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z
       .object({
+        item,
         part: partNumber.describe('El número de la parte'),
         title: title.optional(),
         body: body.optional().describe(`El detalle completo como queda, ${DETAIL}`),
@@ -50,6 +57,7 @@ export const PLAN_CHAT_ACTIONS = {
       'Pide agregar una parte al plan, al final o en un lugar: las siguientes corren un número. Nunca antes de una que ya empezó. Lee antes el plan con read.plan. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z
       .object({
+        item,
         at: partNumber.optional().describe('El número que toma la parte nueva; sin él, va al final'),
         title,
         body: body.describe(`Su detalle, ${DETAIL}`),
@@ -61,13 +69,13 @@ export const PLAN_CHAT_ACTIONS = {
   'plan.remove-part': {
     summary:
       'Pide quitar del plan una parte que todavía no empezó y de la que no depende otra: las siguientes corren un número. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({ part: partNumber.describe('El número de la parte') }).strict(),
+    input: z.object({ item, part: partNumber.describe('El número de la parte') }).strict(),
   },
-  // Only there with a plan, unlike the other reads (chat/offered.ts).
+  // Only there with a plan, unlike the other reads (chat/offered.ts), or in the workspace's chat.
   'read.plan': {
     summary:
-      'Lee el plan de este trabajo: sus partes con su número, su título, su detalle, de cuáles depende cada una, qué requisitos del spec cubre y si se puede cambiar. Solo lee. Se hace en el momento.',
-    input: z.object({}).strict(),
+      'Lee el plan de este trabajo, o en el chat del workspace el del issue que nombra `item`: sus partes con su número, su título, su detalle, de cuáles depende cada una, qué requisitos del spec cubre y si se puede cambiar. Solo lee. Se hace en el momento.',
+    input: z.object({ item }).strict(),
   },
 } as const;
 

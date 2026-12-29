@@ -1,12 +1,13 @@
 import type { Db } from '@platform/db/db.js';
 import { isTrackerKey, isWorkspaceItem } from '@platform/actions/catalog/chat.js';
+import { PLAN_CHAT_ACTION_OF } from '@platform/actions/catalog/chat/plan.js';
 import { can } from '@domains/access/team.js';
 import { visibleRepos } from '@domains/access/visible.js';
 import { moveChatAction, type ChatAction } from '@domains/chat/actions/store.js';
 import { itemRef, type itemContext } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { ItemDetail, ItemRef } from '@apps/api/dashboard/items/types.js';
-import { workspaceActionsOf, workspaceIdOf } from '../workspace.js';
+import { FROM_WORKSPACE, isFromWorkspace, workspaceActionsOf, workspaceIdOf } from '../workspace.js';
 
 // Delegar a ronin from the workspace's chat: `work.delegate` names an issue
 // that exists, by its tracker's key (PROJ-12) or as owner/repo#27, found as
@@ -15,7 +16,7 @@ import { workspaceActionsOf, workspaceIdOf } from '../workspace.js';
 // person, its card, its confirmation and its button (check.ts, execute.ts).
 // An item's chat delegates its page's issue, and no other. Asking for its
 // spec (`work.spec`) and starting an approved one again (`spec.retry`) name
-// the issue the same way.
+// the issue the same way, and so do a plan's parts (#1608), read or changed.
 //
 // An issue of Jira or Linear that ronin doesn't have yet has no repo of its
 // own: with several in its workspace, `repo` says which, and without it it's
@@ -31,8 +32,12 @@ export const whichRepo = (item: string, repos: string[]) => `Falta en qué repos
 
 export const notItsRepo = (repo: string, repos: string[]) => `${repo} no es un repositorio donde se pueda trabajar ese issue. Puede ser ${repos.join(', ')}.`;
 
+export const NO_PLAN = 'Este trabajo no tiene un plan con partes.';
+
+const ON_PLAN: string[] = Object.values(PLAN_CHAT_ACTION_OF).map((of) => of.action);
+
 // The ones that name an issue from the workspace's chat.
-const ON_NAMED = new Set(['assign', 'spec', 'retry-spec']);
+const ON_NAMED = new Set(['assign', 'spec', 'retry-spec', ...ON_PLAN]);
 
 const NOT_OFFERED = 'Aquí no se ofrece eso.';
 
@@ -129,6 +134,8 @@ export async function aimIssue(db: Db, row: ChatAction, person: Person): Promise
 
   const target = await found(db, workspace, given, person);
   if (!target) return { why: NOT_SEEN };
+  // One ronin doesn't have yet has no plan, whatever its repo.
+  if (target.pending && ON_PLAN.includes(row.action)) return { why: NO_PLAN };
 
   // `from` keeps where it was asked, for its card and its retries: the agent can't pass it (the schema is strict).
   return aimAt(db, row, target, person, { from: FROM_WORKSPACE });
@@ -178,11 +185,9 @@ export async function inItsRepo(ctx: ItemContext, row: ChatAction, person: Perso
   return entry ? { ...ctx, entry } : null;
 }
 
-const FROM_WORKSPACE = 'workspace';
-
 // What the card names when the workspace's chat asked: the issue's title, linking to its page.
 export function namedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work'>): { id: string; title: string } | undefined {
-  if (!ON_NAMED.has(row.action) || row.input.from !== FROM_WORKSPACE) return undefined;
+  if (!ON_NAMED.has(row.action) || !isFromWorkspace(row)) return undefined;
 
   return { id: row.item, title: detail.issue?.title ?? detail.work?.title ?? row.item };
 }

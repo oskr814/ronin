@@ -101,7 +101,7 @@ describe('the sidebar, folded (#1077)', () => {
       'El menú no cierra',
       'Desplegar la barra lateral',
     ]);
-    expect(rail().getByRole('button', { name: 'Cobrar en cuotas' }).querySelector('.dot.crit')).not.toBeNull();
+    expect(rail().getByRole('button', { name: 'Cobrar en cuotas' }).querySelector('.st-ic.crit')).not.toBeNull();
   });
 
   it('comes back folded, opens an issue from it and unfolds', async () => {

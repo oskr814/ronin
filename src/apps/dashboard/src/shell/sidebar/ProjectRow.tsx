@@ -5,6 +5,7 @@ import { unfollowIt } from '@apps/dashboard/src/lib/follows.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
 import { ProgressRing } from '@ui/components/progress-ring/ProgressRing.js';
 import { useWords } from '../hooks.js';
+import { NewsDot } from './StateMark.js';
 import { itemById, knowItem, openProject, S, select, toggleFolded, type Item } from '../state.js';
 
 // A tracker's project in the sidebar (#954), as an issue with its slices:
@@ -42,6 +43,9 @@ export function openIssue(project: Pick<Project, 'repo'>, issue: Pick<ProjectIss
 // Whether the sidebar's search finds it, by its title or its key.
 export const issueMatches = (issue: Pick<ProjectIssue, 'title' | 'key'>, q: string) => `${issue.title} ${issue.key}`.toLowerCase().includes(q);
 
+// Something new in one of its issues, for when they aren't in sight.
+export const projectNews = (project: Project): Item['news'] => project.issues.map((i) => itemById(i.item)?.news).find(Boolean);
+
 export function ProjectRow({ project, followed = false }: { project: Project; followed?: boolean }) {
   const w = useWords()(project.repo);
   const label = capital(project.term.one);
@@ -59,6 +63,7 @@ export function ProjectRow({ project, followed = false }: { project: Project; fo
       <span className="age ring-c" title={progressText(project)}>
         <ProgressRing done={done} total={project.issues.length} />
         {done} / {project.issues.length}
+        {folded && <NewsDot news={projectNews(project)} />}
       </span>
     </button>
   );
@@ -92,12 +97,21 @@ export function ProjectRow({ project, followed = false }: { project: Project; fo
             const prs = openNumbers(issue, item);
             const ref = shortKey(issue.key);
             return (
-              <button key={issue.item} className="kid" data-id={issue.item} aria-current={S.sel === issue.item} onClick={() => openIssue(project, issue)}>
+              <button
+                key={issue.item}
+                className={`kid${item?.news ? ' news' : ''}`}
+                data-id={issue.item}
+                aria-current={S.sel === issue.item}
+                onClick={() => openIssue(project, issue)}
+              >
                 <IssueMark issue={issue} item={item} repo={project.repo} />
                 <span className="t" {...fullTitle(`${ref} · ${issue.title}`)}>
                   {ref} · {issue.title}
                 </span>
-                <span className="age">{prs.length ? prs.map((n) => w.change.ref(n)).join(' ') : issue.done ? '' : '—'}</span>
+                <span className="age">
+                  {prs.length ? prs.map((n) => w.change.ref(n)).join(' ') : issue.done ? '' : '—'}
+                  <NewsDot news={item?.news} />
+                </span>
               </button>
             );
           })}

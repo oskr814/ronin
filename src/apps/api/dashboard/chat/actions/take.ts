@@ -114,7 +114,7 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
 
   const of = isChatAction(row.name) ? CHAT_ACTION_OF[row.name] : null;
   if (!of || of.action !== row.action) return moveChatAction(db, row.id, ['asking'], 'refused', { error: NOT_A_CHAT_ACTION });
-  // An issue the workspace's chat names, to delegate it or for its spec: from here on, that issue's.
+  // An issue the workspace's chat names, to delegate it, for its spec or its plan: from here on, that issue's.
   const aimed = await aimIssue(db, row, person);
   if (!aimed) return null;
   if ('why' in aimed) return moveChatAction(db, row.id, ['asking'], 'refused', { error: aimed.why });

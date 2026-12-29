@@ -411,7 +411,7 @@ export const CHAT_ACTION_OF = {
   ...PAGE_CHAT_ACTION_OF,
   ...EDIT_CHAT_ACTION_OF,
   'page.actions': null,
-  // The workspace's list (chat/workspace.ts); work.delegate, work.spec and spec.retry are there too, with their item (chat/actions/delegate.ts).
+  // The workspace's list (chat/workspace.ts); work.delegate, work.spec, spec.retry and the plan's are there too, with their item (chat/actions/delegate.ts).
   'issues.create': { action: 'new-issue', card: true },
   // Reads of what the person sees (#959): no button of the page.
   'read.item': null,
@@ -437,8 +437,20 @@ export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>[
 
 // What Hoy's page offers in the workspace's chat (#1083), and delegating an
 // issue that exists, or asking for its spec, checked against that issue's own
-// list; and deciding a person's request (#1500), checked as in its own chat.
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign', 'spec', 'retry-spec', 'request-decide'] as const;
+// list; deciding a person's request (#1500), checked as in its own chat; and
+// the parts of a plan (#1608), as in its spec's.
+export const WORKSPACE_ACTION_IDS = [
+  'new-issue',
+  'attention',
+  'assign',
+  'spec',
+  'retry-spec',
+  'request-decide',
+  'plan-read',
+  'plan-edit-part',
+  'plan-add-part',
+  'plan-remove-part',
+] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

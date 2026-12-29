@@ -455,6 +455,8 @@ export interface IssueView {
   workId?: string;
   // The agent connection chosen for it (#1137); without one, the workspace's.
   agent?: string;
+  // Who delegated it (#1371), by their id in the model.
+  responsible?: string;
   // In the model and nobody delegated it yet: the team's, like a portal
   // request's big one. Its page offers to delegate it.
   undelegated?: true;

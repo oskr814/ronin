@@ -72,6 +72,7 @@ export async function modelWorks(db: Db, repo: string): Promise<IssueView[]> {
       'works.state',
       'works.options',
       'works.agent_connection_id',
+      'works.responsible_user_id',
       'workspaces.slug',
       'workspaces.issues_connection_id',
     ])
@@ -224,6 +225,7 @@ export async function modelWorks(db: Db, repo: string): Promise<IssueView[]> {
         key,
         workId: work.id,
         ...(work.agent_connection_id !== null ? { agent: String(work.agent_connection_id) } : {}),
+        ...(work.responsible_user_id !== null ? { responsible: String(work.responsible_user_id) } : {}),
         ...(number !== undefined ? { number } : {}),
         title: work.title,
         url: ref?.url ?? '',

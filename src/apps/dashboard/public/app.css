@@ -1047,7 +1047,7 @@ a {
 }
 .item {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   gap: 2px var(--s-2);
   width: 100%;
   padding: var(--s-2) var(--s-2);
@@ -4205,45 +4205,113 @@ body.resizing {
 .ghi.neutral {
   color: var(--gh-neutral);
 }
-.item .sub .ipr {
-  white-space: nowrap;
+/* How an item stands: an icon of its own for each thing it waits for, in the dot's place. */
+.st-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 19px;
 }
-/* The item's preview: ready (green) or on its way. */
-.item .sub .pvtag {
-  display: inline-flex;
+.st-mark .dot {
+  margin: 0;
+}
+.st-ic,
+.rail-col .st-ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--muted);
+}
+.st-ic.crit,
+.rail-col .st-ic.crit {
+  color: var(--crit);
+}
+.st-ic.warn,
+.rail-col .st-ic.warn {
+  color: var(--warn);
+}
+.st-ic.ok,
+.rail-col .st-ic.ok {
+  color: var(--ok);
+}
+.st-ic.run,
+.rail-col .st-ic.run {
+  color: var(--run);
+}
+/* A row's end: its preview (ready, or on its way), its age and what's new. */
+.row-end {
+  display: flex;
   align-items: center;
-  gap: var(--s-1);
-  margin-right: var(--s-2);
-  padding: 0 var(--s-1);
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 16px;
-  vertical-align: 1px;
+  gap: var(--s-2);
 }
-.item .sub .pvtag svg {
-  width: 11px;
-  height: 11px;
+.pv-ic {
+  flex: none;
+  width: 14px;
+  height: 14px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-.item .sub .pvtag.ok {
+.pv-ic.ok {
+  color: var(--ok);
+}
+.pv-ic.run {
+  color: var(--run);
+}
+/* What an agent finished or answered and the person hasn't seen. */
+.item.news .t,
+.kid.news .t {
+  color: var(--ink);
+  font-weight: 700;
+}
+.news-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--run);
+}
+.item > .news-dot {
+  align-self: center;
+}
+.kid .news-dot {
+  margin-left: var(--s-1);
+}
+.rail-col .news-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  box-shadow: 0 0 0 2px var(--side);
+}
+.news-tag {
+  display: inline-block;
+  margin-right: var(--s-2);
+  padding: 0 var(--s-1);
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.news-tag.done {
   color: var(--ok);
   background: var(--ok-bg);
 }
-.item .sub .pvtag.prep {
+.news-tag.reply {
   color: var(--run);
   background: var(--run-bg);
 }
-/* A live edit session on the preview (#752): unsaved changes are on it. */
-.item .sub .pvtag.live {
-  color: var(--warn);
-  background: var(--warn-bg);
-}
-.item .sub .ipr .ghi {
-  margin-right: 2px;
+.news-tag.failed,
+.news-tag.blocked {
+  color: var(--crit);
+  background: var(--crit-bg);
 }
 .ghs {
   display: inline-flex;
