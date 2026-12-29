@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DataLoad, type PieceRan } from '../preview/load.js';
+import { DataLoad, shortError, type PieceRan } from '../preview/load.js';
 
 const eight = { what: '8 pedidos', where: 'Pedidos', path: '/pedidos', times: 8, sql: 'INSERT :n;' };
 const ok = async (): Promise<PieceRan> => ({ ok: true });
@@ -68,5 +68,22 @@ describe('DataLoad (#1586)', () => {
     expect(load.rows.map(({ what, state }) => ({ what, state }))).toEqual([{ what: '8 pedidos: 3 de 8', state: 'done' }]);
     expect(load.left).toEqual(['Un cliente nuevo']);
     expect(load.signal.aborted).toBe(true);
+  });
+});
+
+describe('shortError', () => {
+  it('is what the database says, not what the statements before it printed', () => {
+    // Arrange
+    const output = 'SET\nINSERT 0 1\npsql:<stdin>:4: ERROR:  no existe la columna «vence»\nLINE 1: …';
+
+    // Act
+    const why = shortError(output);
+
+    // Assert
+    expect(why).toBe('no existe la columna «vence»');
+  });
+
+  it('is the first line when it is no error of the database', () => {
+    expect(shortError('no cambió ninguna fila\ny algo más')).toBe('no cambió ninguna fila');
   });
 });

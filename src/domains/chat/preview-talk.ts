@@ -25,7 +25,8 @@ export function loadText(kind: DataKind, load: Pick<DataLoad, 'rows' | 'cut' | '
   if (kind === 'adjust') {
     if (!ended) return '';
     if (error) return `No se pudieron cambiar los datos: ${error}`;
-    if (cut) return rows.length ? 'Se cargaron estos:' : 'No se cargó ninguno.';
+    if (cut && rows.length) return 'Se cargaron estos:';
+    if (cut) return cut === 'move' ? 'Lo que faltaba pasó al pedido siguiente.' : 'No se cargó ninguno.';
     if (!rows.length) return 'No había nada que cambiar.';
 
     return rows.some((r) => r.state === 'done') ? 'Listo:' : 'No se pudo:';

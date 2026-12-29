@@ -43,7 +43,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.cv-data .why {
+.cv-data .reason {
   display: block;
   color: var(--muted);
   font-size: 12px;

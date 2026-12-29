@@ -28,6 +28,7 @@ describe('loadText (#1586)', () => {
     ['adjust', load(['done']), ready, 'Listo:'],
     ['adjust', load(['done'], { cut: 'stop' }), ready, 'Se cargaron estos:'],
     ['adjust', load([], { cut: 'stop' }), ready, 'No se cargó ninguno.'],
+    ['adjust', load([], { cut: 'move' }), ready, 'Lo que faltaba pasó al pedido siguiente.'],
   ] as const)('%s, %#', (kind, now, data, said) => {
     expect(loadText(kind, now, data && { data: data as never })).toBe(said);
   });

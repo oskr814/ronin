@@ -94,7 +94,8 @@ function Ronin({ m, parts }: { m: Message; parts: ThreadParts }) {
       m={m}
       live={live}
       phrases={m.data ? [m.data.length ? 'Cargando los datos' : 'Preparando los datos'] : parts.phrases}
-      text={(text) => parts.text({ ...m, text }) ?? <Empty m={m} />}
+      // Data on its way is said by its rows, with no text of its own (#1586).
+      text={(text) => parts.text({ ...m, text }) ?? (m.data ? null : <Empty m={m} />)}
     />
   );
 }
