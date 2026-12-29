@@ -7,6 +7,7 @@ import { host } from '@platform/host/host.js';
 import type { UserIds } from '@platform/host/as-user.js';
 import { APP_PROCESS_ENV } from '@platform/workers/process.js';
 import { namedPortsIn, publicizeTemplate, publicPortsIn, renderTemplate, usesCompose } from '@domains/runtime/manifest.js';
+import { DATA_STEP } from '@domains/runtime/seed-steps.js';
 import type { AppStep, TemplateContext, AppState, AppUpOptions } from '@domains/runtime/types.js';
 import { stackCommand } from '@domains/runtime/confine.js';
 import { appEnv } from './env.js';
@@ -104,7 +105,7 @@ export interface StepRun {
 
 // How a step is named in logs and in what a preview tells the PR.
 export function stepLabel(step: AppStep): string {
-  if ('compose' in step) return 'compose';
+  if ('compose' in step) return step.services ? DATA_STEP : 'compose';
   if ('run' in step) return step.name ?? step.run;
   if ('start' in step) return step.name;
   return step.name ?? step.wait;
@@ -140,14 +141,15 @@ async function runApart(step: AppStep, run: StepRun): Promise<void> {
 async function runOne(step: AppStep, run: StepRun): Promise<void> {
   const { appName, dir, state, ctx, options, logFile, vars } = run;
   if ('compose' in step) {
-    log.info(`app ${appName}: docker compose up (${state.project})`);
-    await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build`, {
+    const only = step.services ? [' --wait --wait-timeout 300', ...step.services].join(' ') : '';
+    log.info(`app ${appName}: docker compose up (${state.project}${step.services ? `: ${step.services.join(', ')}` : ''})`);
+    await host().runLogged(`docker ${composeArgs(state).join(' ')} up -d --build${only}`, {
       cwd: dir,
       env: appEnv(composeVars(vars)),
       logFile,
       timeoutMs: 20 * 60_000,
     });
-    await keepImages(state, vars);
+    if (!step.services) await keepImages(state, vars);
   } else if ('run' in step) {
     await reservePorts([step.run, ...Object.values(step.env ?? {})], ctx, options);
     const own = Object.fromEntries(Object.entries(step.env ?? {}).map(([k, v]) => [k, renderTemplate(v, ctx)]));

@@ -28,7 +28,12 @@ export function elapsed(ms: number): string {
   return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 60)} h`;
 }
 
-export const KIND: Record<Timings['kind'], string> = { start: 'al levantarla', resume: 'al reanudarla', update: 'al actualizarla' };
+export const KIND: Record<Timings['kind'], string> = {
+  start: 'al levantarla',
+  resume: 'al reanudarla',
+  update: 'al actualizarla',
+  reseed: 'al recargar los datos base',
+};
 
 const FROM_START = 'desde el inicio';
 

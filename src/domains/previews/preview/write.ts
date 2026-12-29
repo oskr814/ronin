@@ -101,8 +101,8 @@ export async function runPieces(dir: string, db: PreviewDatabase, pieces: DataPi
 // is where the data has to be. Never what a name says is a secret.
 const SECRET = /PASS|SECRET|TOKEN|KEY|CREDENTIAL|DSN|DATABASE_URL/i;
 
-export function appSettings(app: Pick<AppSession['app'], 'steps'>): string[] {
-  const all = app.steps.flatMap((step) => ('env' in step && step.env ? Object.entries(step.env) : []));
+export function appSettings(app: Pick<AppSession['app'], 'steps' | 'seed'>): string[] {
+  const all = [...app.steps, ...(app.seed ? [app.seed] : [])].flatMap((step) => ('env' in step && step.env ? Object.entries(step.env) : []));
 
   return [...new Set(all.filter(([name]) => !SECRET.test(name)).map(([name, value]) => `${name}=${value}`))];
 }

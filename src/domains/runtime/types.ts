@@ -25,11 +25,35 @@ export interface EvidenceFile {
 //
 // `after`: the steps it waits for, by name (`compose` is the compose one's),
 // instead of every one before it: see step-order.ts.
+//
+// `services`, on a compose step: only those, waiting for them to answer.
+// Never in a manifest: it's how ronin starts the data ones before the seed
+// (seed-steps.ts).
 export type AppStep =
-  | { compose: 'up'; rerunOn?: string[]; after?: string[] }
-  | { run: string; name?: string; cwd?: string; env?: Record<string, string>; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] }
+  | { compose: 'up'; services?: string[]; rerunOn?: string[]; after?: string[] }
+  | RunStep
   | { start: string; name: string; cwd?: string; env?: Record<string, string>; rerunOn?: string[]; after?: string[] }
   | { wait: string; name?: string; timeoutSeconds?: number; rerunOn?: string[]; after?: string[] };
+
+export interface RunStep {
+  run: string;
+  name?: string;
+  cwd?: string;
+  env?: Record<string, string>;
+  timeoutSeconds?: number;
+  rerunOn?: string[];
+  after?: string[];
+}
+
+// The command that leaves the base data (#1586): from an empty database or a
+// used one, it ends with the schema and the base records, and may run again.
+// What it runs is the repo's business. It goes once the services that hold
+// the data answer, and before the rest of the app starts (seed-steps.ts).
+export interface AppSeed extends RunStep {
+  // The compose services that hold the data; without it, the databases of
+  // the stack, by their image.
+  services?: string[];
+}
 
 // A step of the browser login, run with Playwright for each user — see
 // domains/runtime/browser.ts. `{{username}}`/`{{password}}` are filled per user.
@@ -76,6 +100,9 @@ export interface AppDefinition {
   // base data, and the next preview with the same seeds starts from a copy
   // of them instead of seeding again.
   snapshot?: AppSnapshot;
+  // In place of `snapshot`: how its base data is made. The copy previews
+  // start from comes only from the main branch (app/base-copy.ts).
+  seed?: AppSeed;
 }
 
 export interface AppSnapshot {
@@ -145,6 +172,8 @@ export interface AppSession {
   // and the wait for baseUrl at the end. An app attached from another
   // process (attachApp) has none.
   steps?: StepTiming[];
+  // Its data had no shared copy to start from (app/base-copy.ts).
+  noBaseCopy?: boolean;
 }
 
 // One step of a run of the app: its label (stepLabel), how long it took,
@@ -176,7 +205,8 @@ export interface AppUpOptions {
   as?: AgentUser;
   // The commit the checkout is at. With it, an app whose manifest has
   // `snapshot` keeps a copy of its data after seeding and starts the next
-  // time from it (app/snapshot.ts): what a preview passes.
+  // time from it (app/snapshot.ts), and one with `seed` starts from the main
+  // branch's (app/base-copy.ts): what a preview passes.
   snapshotCommit?: string;
   // The variables a person gave it (app/vars.ts): for its processes and
   // containers only. With any, it neither keeps nor uses a snapshot: what

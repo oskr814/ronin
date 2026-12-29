@@ -135,6 +135,7 @@ import * as m0133 from './0133_command_stages.js';
 import * as m0134 from './0134_request_chat.js';
 import * as m0135 from './0135_egress_hosts.js';
 import * as m0136 from './0136_preview_data.js';
+import * as m0137 from './0137_base_data.js';
 
 // Every migration, in order, by name. Listed here rather than read from the
 // folder: they're compiled into dist like the rest, and a missing one is a
@@ -277,4 +278,5 @@ export const migrations: Record<string, Migration> = {
   '0134_request_chat': m0134,
   '0135_egress_hosts': m0135,
   '0136_preview_data': m0136,
+  '0137_base_data': m0137,
 };

@@ -22,6 +22,7 @@ import { untouchedAppNote } from './replies.js';
 import { deletePreview, markPrepared, patchPreview, previewManifestPath, readPreviewOf, recordTimings, reservations, writePreview } from './state.js';
 import { measure } from './timings.js';
 import { lookAfterData } from './watch.js';
+import { wantBaseData } from '../base-data.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
 import type { DataTimings, PreviewCheck, PreviewResult, PreviewState } from '../types.js';
@@ -230,6 +231,8 @@ export async function startPreview(
   // Already over, unless its check couldn't run or it's the first manifest again (repair.ts).
   await opts.stages?.end();
   const { session, appName, instruction, note } = up;
+  // For the next one: this one already loaded its own (#1586).
+  if (session.noBaseCopy) await wantBaseData(appName);
 
   // When the base seed is enough, the data goes with the URL: no agent.
   const seeded = config.previewPrepareData ? await seedOnlyData(prNumber, appName, at.body, instruction) : null;

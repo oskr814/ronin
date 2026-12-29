@@ -8,8 +8,7 @@ import { ValueField } from './ValueField.js';
 
 const SUGGESTED = 6;
 
-export const VARS_HELP =
-  'Las recibe solo la aplicación de esta preview. Los valores no se vuelven a mostrar y se borran al bajarla. No conviene poner valores de producción ni secretos que se usen en otro lado: el código de la rama los puede leer. Si se usa uno, hay que rotarlo después. Lo que se usa al compilar (NEXT_PUBLIC_*, VITE_*) puede llegar al navegador.';
+export const VARS_HELP = 'Solo para esta preview: se borran al bajarla. Sin secretos ni valores de producción, porque el código de la rama los puede leer.';
 
 export function VarsEditor({ item, draft, onChange, disabled }: { item: string; draft: VarsDraft; onChange: (draft: VarsDraft) => void; disabled: boolean }) {
   const { data, error } = usePreviewVars(item);

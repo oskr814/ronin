@@ -3,8 +3,9 @@ import { host } from '@platform/host/host.js';
 import { config } from '@platform/config/config.js';
 import { currentRepo, type RepoEntry } from '@platform/agents/repo-context.js';
 import { parseAgentBlock } from '@platform/agents/agent-setup/manifest.js';
+import { liveSteps, SEED_STEP, upSteps } from './seed-steps.js';
 import { checkOrder } from './step-order.js';
-import type { AppDefinition, AppSnapshot, AppStep, LoginStep, Viewport, TemplateContext } from './types.js';
+import type { AppDefinition, AppSeed, AppSnapshot, AppStep, LoginStep, Viewport, TemplateContext } from './types.js';
 
 // The app manifest: how to bring each of a product repo's apps up in a
 // worktree so ronin can use it — see docs/DESIGN.md §11.2. ronin keeps it
@@ -198,6 +199,17 @@ function parseSnapshot(raw: unknown, steps: AppStep[], where: string): AppSnapsh
   return { after, services };
 }
 
+function parseSeed(raw: unknown, steps: AppStep[], where: string): AppSeed {
+  if (!isObject(raw)) throw new Error(`${where} no es un objeto`);
+
+  const services = raw.services === undefined ? undefined : parseServices(raw.services, `${where}.services`);
+  const step = parseStep({ ...raw, run: str(raw.run, `${where}.run`), name: SEED_STEP }, where) as AppSeed;
+  if (!steps.some((s) => 'compose' in s)) throw new Error(`${where}: la aplicación necesita un paso "compose" con la base de datos`);
+  if (steps.some((s) => stepName(s) === SEED_STEP)) throw new Error(`${where}: ya hay un paso con name "${SEED_STEP}": lo reemplaza este comando`);
+
+  return { ...step, ...(services ? { services } : {}) };
+}
+
 function parseLoginStep(raw: unknown, where: string): LoginStep {
   if (!isObject(raw)) throw new Error(`${where} no es un objeto`);
   if ('goto' in raw) return { goto: str(raw.goto, `${where}.goto`) };
@@ -267,7 +279,9 @@ function parseApp(raw: unknown, where: string): AppDefinition {
   }
 
   const snapshot = raw.snapshot === undefined ? undefined : parseSnapshot(raw.snapshot, steps, `${where}.snapshot`);
-  checkOrder(steps, snapshot, where);
+  const seed = raw.seed === undefined ? undefined : parseSeed(raw.seed, steps, `${where}.seed`);
+  if (seed && snapshot) throw new Error(`${where}: "seed" y "snapshot" no van juntos: con "seed" la copia de los datos ya sale sola`);
+  checkOrder(upSteps({ steps, ...(seed ? { seed } : {}) }, []), snapshot, where);
 
   const viewports = isObject(raw.viewports) ? raw.viewports : {};
   return {
@@ -284,6 +298,7 @@ function parseApp(raw: unknown, where: string): AppDefinition {
     },
     ...(seedPaths ? { seedPaths } : {}),
     ...(snapshot ? { snapshot } : {}),
+    ...(seed ? { seed } : {}),
   };
 }
 
@@ -324,9 +339,11 @@ export function appsTouched(apps: Record<string, { path: string }>, changed: str
     .map(([name]) => name);
 }
 
-export function stepsToRerun(app: Pick<AppDefinition, 'steps'>, changedFiles: string[]): AppStep[] | null {
-  if (!app.steps.some((step) => step.rerunOn)) return null;
-  return app.steps.filter((step) => step.rerunOn?.some((glob) => changedFiles.some((file) => matchesGlob(file, glob))));
+export function stepsToRerun(app: Pick<AppDefinition, 'steps' | 'seed'>, changedFiles: string[]): AppStep[] | null {
+  const steps = liveSteps(app);
+  if (!steps.some((step) => step.rerunOn)) return null;
+
+  return steps.filter((step) => step.rerunOn?.some((glob) => changedFiles.some((file) => matchesGlob(file, glob))));
 }
 
 // `manifest`: the manifest's text, when the caller read it from somewhere

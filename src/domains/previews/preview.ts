@@ -15,7 +15,8 @@
 // checkout.ts (the workshop), data.ts (the data to try the PR with), written
 // in one go by write.ts from the database's shape (database.ts, sheet.ts)
 // and the values its code declares (code-values.ts),
-// adjust.ts (what's asked of it while it's up),
+// adjust.ts (what's asked of it while it's up), reseed.ts (its base data
+// again),
 // start.ts (up, paused and down), update.ts (moving to a new commit, and
 // back from a pause), sweep.ts and replies.ts.
 export { acquirePreviewLock, launchPreviewWorker, previewPrFromDirName, previewWorkerBusy, releasePreviewLock, waitPreviewLock } from './preview/dirs.js';
@@ -36,6 +37,7 @@ export { parsePreviewData } from './preview/data.js';
 export { pausePreview, startPreview, stopPreview } from './preview/start.js';
 export { planInPlaceUpdate, reloadPreviewVars, resumePreview, updatePreview } from './preview/update.js';
 export { adjustPreviewData, alreadyUp } from './preview/adjust.js';
+export { reloadBaseData } from './preview/reseed.js';
 export type { PreviewUpdate } from './types.js';
 export { launchPreviewUpdates, stopLeftoverPreviews, sweepPreviews } from './preview/sweep.js';
 export { lookAtServices, restartServices } from './preview/watch.js';
@@ -51,6 +53,7 @@ export {
   renderPreviewStarting,
   renderPreviewUpdated,
   renderPreviewUpdateFailed,
+  renderReseeded,
   renderPreviewVarsFailed,
   untouchedAppNote,
 } from './preview/replies.js';

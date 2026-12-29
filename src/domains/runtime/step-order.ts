@@ -1,3 +1,4 @@
+import { DATA_STEP } from './seed-steps.js';
 import type { AppDefinition, AppStep } from './types.js';
 
 // What each step of an app waits for (#1566). Without `after`, every step
@@ -6,7 +7,7 @@ import type { AppDefinition, AppStep } from './types.js';
 // waits for earlier ones: the list still reads in order, and has no cycles.
 
 const COMPOSE = 'compose';
-const nameOf = (step: AppStep): string | undefined => ('compose' in step ? COMPOSE : step.name);
+const nameOf = (step: AppStep): string | undefined => ('compose' in step ? (step.services ? DATA_STEP : COMPOSE) : step.name);
 
 export const runsTogether = (steps: AppStep[]): boolean => steps.some((step) => step.after);
 
@@ -46,6 +47,7 @@ export function checkOrder(steps: AppStep[], snapshot: AppDefinition['snapshot']
   const ancestors: Array<Set<number>> = [];
   for (const [i, direct] of waits.entries()) ancestors[i] = new Set(direct.flatMap((j) => [j, ...ancestors[j]!]));
 
+  // The data services are enough for what runs in them, the seed.
   const compose = steps.findIndex((step) => 'compose' in step);
   for (const [i, step] of steps.entries())
     if (compose >= 0 && compose < i && mentions(step, /\{\{\s*compose\s*\}\}/) && !ancestors[i]!.has(compose))
