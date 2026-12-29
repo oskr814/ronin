@@ -32,7 +32,8 @@ import {
 import { PrPick } from './components/Actions/PrPick.js';
 import { LinkedPick } from './components/Actions/LinkedPick.js';
 import { RepoPick } from './components/Actions/RepoPick.js';
-import { DelegatePick, type PickedBase, type PickedRun } from './components/Actions/DelegatePick.js';
+import type { PickedBase, PickedRun } from './components/Actions/DelegatePick.js';
+import { DelegateFields } from './components/Actions/DelegateFields.js';
 import { DelegateCheck, useDelegateCheck } from './components/Actions/DelegateCheck.js';
 import { AppSelect } from './components/Actions/AppSelect.js';
 import { AppsField } from './components/Actions/AppsField.js';
@@ -340,7 +341,7 @@ export function ActionDialog({
             />
           )}
           {assigning && (!action.repos || repo) && (
-            <DelegatePick item={asked.item} repo={action.repos ? repo : v.item.repo} based={based} onBase={setBase} onRun={setRun} />
+            <DelegateFields item={asked.item} repo={action.repos ? repo : v.item.repo} based={based} onBase={setBase} onRun={setRun} />
           )}
           {action.prs && <PrPick prs={action.prs} repo={v.item.repo} words={change} value={linked} onPick={setLinked} inputRef={pick} />}
           {action.text && (
