@@ -35,7 +35,7 @@ export interface RemoteContext {
 }
 
 export async function remoteFor(prepared: PreparedTask, ctx: RemoteContext): Promise<AgentRemote | undefined> {
-  if (!config.remoteRuns || !prepared.remote || prepared.readOnly || repoAccount().kind !== 'claude') return undefined;
+  if (!config.remoteRuns || !prepared.remote || prepared.readOnly || prepared.noTools || repoAccount().kind !== 'claude') return undefined;
   if (prepared.mcpConfigFile || prepared.app) return undefined;
 
   const { sealed, conversation, checkout } = prepared;

@@ -23,8 +23,6 @@ export const TASK_SKILL: Record<string, string> = {
   'spec-prototype': 'spec-prototype',
   'resolve-conflicts': 'resolve-conflicts',
   'prepare-preview-data': 'prepare-data',
-  'preview-seed-catalog': 'prepare-data',
-  'preview-data-delta': 'prepare-data',
   'preview-app-manifest': 'app-manifest',
   'portal-request': 'read-request',
   'portal-interview': 'read-request',
@@ -41,8 +39,8 @@ export const TASK_SKILL: Record<string, string> = {
 // Task types whose prompt names no skill: the chat with ronin (#1079) uses
 // the one each message asks for, if any; its summary of a part that closed (#1209), none,
 // nor reading what was asked on a merged pull request (#1341), nor
-// completing the report of an error.
-export const NO_SKILL_TASKS: readonly string[] = ['chat', 'chat-summary', 'review-asks', 'report-error'];
+// completing the report of an error, nor writing a preview's data (#1586).
+export const NO_SKILL_TASKS: readonly string[] = ['chat', 'chat-summary', 'review-asks', 'report-error', 'write-preview-data'];
 
 // What every run carries, whatever its skill.
 export const ALL_RUNS = '*';

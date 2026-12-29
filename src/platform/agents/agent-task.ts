@@ -197,6 +197,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     openIssue,
     sealed,
     readOnly,
+    noTools,
     appPath,
     conversation,
     maxDurationMs,
@@ -212,9 +213,11 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   // What the repo's workspace adds to the task's skill (#739), and which versions.
   const instructions = await workspaceInstructions(task.type);
   // The manifest ronin keeps for a repo that can't have one (#925).
-  const manifest = await storedManifestLine(worktreeDir);
+  const manifest = noTools ? '' : await storedManifestLine(worktreeDir);
   // The repo's environment, prepared once for every run (#1044).
-  const tools = await prepareAgentTools().catch((error) => (log.error(`${task.type}: no se pudo preparar el entorno del repositorio`, error), null));
+  const tools = noTools
+    ? null
+    : await prepareAgentTools().catch((error) => (log.error(`${task.type}: no se pudo preparar el entorno del repositorio`, error), null));
   const prompt =
     asked +
     (await tableroContext(task, actions?.triggers ?? [])) +
@@ -346,7 +349,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
         needs: { sealed: true, actions: server !== null, plugins: true },
         model,
         effort,
-        ...(readOnly ? { tools: 'read' as const } : {}),
+        ...(noTools ? { tools: 'none' as const } : readOnly ? { tools: 'read' as const } : {}),
         ...(maxDurationMs ? { maxDurationMs } : {}),
         ...(agentsFile ? { subagentsFile: agentsFile } : {}),
         ...(mcpConfigFile ? { mcpConfigFile } : {}),

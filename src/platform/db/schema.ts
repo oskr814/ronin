@@ -447,6 +447,18 @@ export interface LiveRequestsTable {
   ended_at: MaybeStamp;
 }
 
+// The SQL of the data of a pull request's preview (0136, #1586).
+export interface PreviewDataTable {
+  repo: string;
+  pr: number;
+  app: string;
+  steps_hash: string;
+  instruction: string | null;
+  entries: ColumnType<unknown, string, unknown>;
+  data: ColumnType<unknown, string, string>;
+  changed_at: ColumnType<Date, never, unknown>;
+}
+
 // The last version each person was told about (0131, #1357).
 // The sites a repo's agents went out to outside its list (agents/egress/seen.ts).
 export interface EgressHostsTable {
@@ -1488,6 +1500,7 @@ export interface Database {
   spec_sessions: SpecSessionsTable;
   follows: FollowsTable;
   egress_hosts: EgressHostsTable;
+  preview_data: PreviewDataTable;
   seen_versions: SeenVersionsTable;
   spec_messages: SpecMessagesTable;
   staged_changes: StagedChangesTable;

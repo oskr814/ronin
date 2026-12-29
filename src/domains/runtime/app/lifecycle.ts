@@ -109,9 +109,8 @@ export async function appUp(dir: string, appName: string, options: AppUpOptions 
     await timeStep('baseUrl', () => waitForUrl(baseUrl, 120_000), steps);
     await writeState(dir, { ...state, baseUrl, ctx });
     log.info(`aplicación ${appName}: arriba en ${baseUrl}`);
-    const copy = snapshot?.copy();
 
-    return { appName, app, dir, baseUrl, ctx, stateDir, steps, ...(copy ? { copy } : {}) };
+    return { appName, app, dir, baseUrl, ctx, stateDir, steps };
   } catch (error) {
     log.error(`aplicación ${appName}: no levantó, bajando lo que alcanzó a arrancar`, error);
     await appDown(dir);
@@ -179,6 +178,9 @@ export async function appCompose(dir: string): Promise<{ args: string[]; service
   const resolved = JSON.parse(await host().fs.readFile(state.composeFile, 'utf8')) as { services?: Record<string, unknown> };
   return { args: composeArgs(state), services: Object.keys(resolved.services ?? {}) };
 }
+
+// The compose file it runs, resolved.
+export const appComposeFile = async (dir: string): Promise<string | null> => (await readState(dir))?.composeFile ?? null;
 
 // An app another process brought up with appUp and left running (the CLI's
 // `app up`), or null if nothing is fully up in `dir`.

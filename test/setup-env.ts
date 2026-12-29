@@ -23,7 +23,6 @@ process.env.WORKTREE_BASE_PATH = join(scratch, 'worktrees');
 process.env.RONIN_LOGS_DIR = join(scratch, 'logs');
 process.env.PORTAL_DATA_DIR = join(scratch, 'portal-data');
 process.env.MEETINGS_DATA_DIR = join(scratch, 'meetings-data');
-process.env.SEED_CATALOG_DATA_DIR = join(scratch, 'seed-catalog-data');
 process.env.KNOWLEDGE_DATA_DIR = join(scratch, 'knowledge-data');
 process.env.RONIN_DATA_DIR = join(scratch, 'data');
 // Nor the runner's database: a test that needs Postgres gets one of its own

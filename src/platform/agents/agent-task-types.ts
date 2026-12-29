@@ -100,6 +100,9 @@ export interface PreparedTask {
   // needs beyond the checkout is in outputDir, and its result is its answer.
   // Here, never on a runner: an older one would give it every tool.
   readOnly?: boolean;
+  // A plain call to the model, without any tool: all it needs is in its
+  // prompt, and its result is its answer (#1586). Here, as readOnly.
+  noTools?: boolean;
   // It only needs the repo at its commit and what's in its output directory,
   // or its actions: it may run on another machine (#1340, remote-run.ts).
   remote?: boolean;

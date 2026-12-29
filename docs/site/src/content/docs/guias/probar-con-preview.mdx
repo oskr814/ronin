@@ -23,13 +23,15 @@ Si el repositorio tiene varias aplicaciones, se elige una: viene marcada la que 
 
 3. Responde donde se pidió (en el pull request, o en la conversación del ítem si fue desde el tablero) con la URL apenas la aplicación está arriba (solo se abre desde la tailnet) y los usuarios de prueba de cada rol. Mientras prepara los datos, la aplicación ya se abre con los seeds base.
 
-4. Prepara los datos que pide **Cómo probar** en la descripción del pull request (los de ronin lo traen plegado al final de *Cómo se verificó*), más lo que escribiste después del comando. Si el pull request no lo trae, los deduce de su diff. Si el cambio está detrás de un feature flag (u otro interruptor por tenant, por usuario o de configuración), lo deja **encendido** para los usuarios de prueba, aunque los pasos empiecen con el flag apagado, y la respuesta dice cómo apagarlo. Si el flag es una variable de entorno, no lo toca: la respuesta dice que hay que encenderlo ahí, y se hace en [sus variables de entorno](#variables-de-entorno).
+4. Prepara los datos que pide **Cómo probar** en la descripción del pull request, plegado o como título, más lo que escribiste al pedirla. Un agente recibe la forma de la base y los pasos, y escribe los datos de una sola vez, por lo general en menos de medio minuto. Si uno falla, los demás quedan, y la respuesta dice cuál y por qué. Si el cambio está detrás de un feature flag (u otro interruptor por tenant, por usuario o de configuración), lo deja **encendido** para los usuarios de prueba, aunque los pasos empiecen con el flag apagado, y la respuesta dice cómo apagarlo. Si el flag es una variable de entorno, no lo toca: la respuesta dice que hay que encenderlo ahí, y se hace en [sus variables de entorno](#variables-de-entorno).
 
-   Los datos quedan donde la aplicación los muestra: si entra siempre a un tenant fijo, se preparan en ese. Antes de entregarlos, ronin prueba contra la API cada usuario, enlace o token; el que la aplicación rechaza no sale como listo, sino entre lo que no pudo preparar.
+   Los datos quedan donde la aplicación los muestra: si entra siempre a un tenant fijo, se preparan en ese. No se comprueban uno por uno en las pantallas: si algo no quedó como esperabas, pídelo en el chat.
 
-   Si **Cómo probar** dice que alcanzan los datos del seed base, o no pide datos, y no escribiste nada después del comando, no prepara nada: la primera respuesta ya dice que se prueba con los usuarios del seed, sin esperar a un agente. Si necesitas otros datos, pídelos en el chat ([Cambiar los datos de la preview](#cambiar-los-datos-de-la-preview)). Para que el agente los prepare siempre, está *Preparar datos siempre* en [Ajustes → Previews](/ronin/operar/ajustes/).
+   Si **Cómo probar** dice que alcanzan los datos del seed base, o el pull request no trae **Cómo probar**, y no escribiste nada al pedirla, no prepara nada: la primera respuesta ya dice que se prueba con los usuarios del seed, sin esperar a un agente. Si necesitas otros datos, pídelos en el chat ([Cambiar los datos de la preview](#cambiar-los-datos-de-la-preview)). Para que el agente los prepare siempre, está *Preparar datos siempre* en [Ajustes → Previews](/ronin/operar/ajustes/).
 
-   Si el pull request es de ronin y su **Cómo probar** trae un **Script de datos**, lo corre tal cual, en segundos, sin esa comprobación. Si no, o si falla, un agente inserta los datos en la base con un solo script, en uno o dos minutos.
+   Lo que prepara queda guardado con el pull request, también lo que se cambia después desde el chat: al levantarla otra vez de cero, vuelve en segundos y sin agente. Se escribe de nuevo si cambian los pasos de **Cómo probar** o si pides otra cosa, y se borra al mergear o cerrar el pull request.
+
+   Con una base que no es PostgreSQL, el agente la explora y tarda uno o dos minutos, y sus datos no quedan guardados.
 
 5. Vuelve a responder con qué datos quedaron listos y cuáles no pudo preparar.
 
@@ -44,7 +46,7 @@ En el tablero, la fila del issue lo dice: **preview…** mientras prepara los da
 - **Las variables de entorno** de la preview, para quien tiene permiso de acciones ([abajo](#variables-de-entorno)).
 - **Los usuarios de prueba,** uno por rol: el rol arriba, y debajo el usuario y la contraseña, oculta hasta que tocas **Mostrar contraseñas**, cada uno con su botón para copiarlo.
 - **Los datos para probar el pull request:** lo que pediste al levantarla, lo que quedó listo y lo que no se pudo preparar.
-- **Tiempos,** cerrado hasta que lo abres: cuánto tardó cada paso del `ronin.app.json` la última vez que se levantó, se reanudó o se actualizó, cuánto tardaron la comprobación y la URL, el catálogo de seeds y los datos. Sirve para ver dónde se va el tiempo de una preview. Si tardó más de 3 minutos, el título dice qué fue lo que más tardó.
+- **Tiempos,** cerrado hasta que lo abres: cuánto tardó cada paso del `ronin.app.json` la última vez que se levantó, se reanudó o se actualizó, cuánto tardaron la comprobación y la URL y los datos. Sirve para ver dónde se va el tiempo de una preview. Si tardó más de 3 minutos, el título dice qué fue lo que más tardó.
 - **Si no se pudo levantar,** el error y las últimas líneas del log, **Ver transcripción →** y un botón para levantarla otra vez.
 - **Bajar** y **Abrir**, al pie.
 
@@ -58,11 +60,8 @@ Con la preview arriba, levantarla de cero se pide así en el chat; sin preview, 
 
 ![El chip de la preview abierto en el encabezado: la URL, cuánto le queda, los usuarios de prueba, los datos preparados, Bajar y Abrir](../../../assets/capturas/preview.png) Todo lo que pasó para levantarla es una sola corrida, **Preview**: cada intento de levantar la aplicación, con su error si no arrancó, lo que ajustó el agente y la preparación de los datos.
 
-**Los datos base.** La primera preview que prepara datos con unos seeds y migraciones dados escribe un catálogo de lo que traen (usuarios, clientes, pedidos, sus casos). Si la aplicación guarda una copia de sus datos ([`snapshot`](/ronin/referencia/app-json/)), lo escribe después de entregarte la preview, sin que lo esperes; si no, esa preview tarda unos minutos más. Las siguientes con los mismos seeds parten de él: si ya alcanzan para probar el pull request, ronin no prepara nada y te dice con qué registros del seed probarlo; si no, crea solo lo que falta.
-
-**La bitácora.** Si la aplicación tiene prendida *Bitácora en las previews* en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/), los agentes que preparan los datos leen la [bitácora de la aplicación](/ronin/guias/pedidos-del-portal/#la-bitácora-de-cada-aplicación), la misma que usan los pedidos del portal, y la completan:
+**La bitácora.** Si la aplicación tiene prendida *Bitácora en las previews* en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/), los agentes que preparan los datos leen la [bitácora de la aplicación](/ronin/guias/pedidos-del-portal/#la-bitácora-de-cada-aplicación), la misma que usan los pedidos del portal, y el que tiene que explorar la aplicación la completa:
 - **Qué leen:** dónde está cada pantalla, cómo se llega a ella y lo que costó la vez anterior, como un dato que solo entra por SQL o un flag que hay que prender.
-- **El catálogo sigue aparte:** el catálogo dice qué datos trae el seed y la bitácora dice dónde está cada cosa en la aplicación y en el código.
 - **Lo que escriben:** se basa en la cabeza del pull request. Lo que el pull request cambió queda *a verificar* para los demás mientras no se mergee. Al mergearse, la rama base tiene los mismos archivos y la entrada vale para todos.
 - **Por defecto:** viene apagada en las previews.
 
@@ -171,9 +170,9 @@ La preview corre desde la copia en la que ronin trabaja el pull request, así qu
 - **Vuelve a correr solo los pasos que el commit toca,** si el `ronin.app.json` lo dice con [`rerunOn`](/ronin/referencia/app-json/#rerunon): instalar si cambió el lockfile, migrar si hay migraciones nuevas. La URL, los usuarios, los datos y la sesión de quien la está probando se conservan.
 - **Nunca se levanta de cero sola.** Si ningún paso declara `rerunOn`, si cambió el `ronin.app.json` o un compose de la aplicación, o si falla un paso, la preview sigue arriba como estaba, y su panel dice por qué no siguió. Para dejarla al día, pide en el chat que la levante de cero: vuelve con una base y datos nuevos.
 - **Con cambios del chat sin enviar,** no se mueve: ya los muestra, y sigue al pull request cuando se envían o se descartan.
-- **Los datos:** un modelo barato mira los commits nuevos y decide si cambian lo que hay que probar. Si los cambian, ronin agrega lo que falta sobre lo que ya estaba, sin borrar nada. Ese modelo no atiende pedidos: lo que se pide sobre los datos tiene [su propio camino](#cambiar-los-datos-de-la-preview).
+- **Los datos** quedan como estaban. Si el commit nuevo necesita otros, pídelos en el chat ([Cambiar los datos de la preview](#cambiar-los-datos-de-la-preview)).
 
-Cuando vuelve a correr algún paso o suma datos, o cuando no pudo seguir un commit, deja un comentario corto en el pull request. Si el dev server tomó el cambio solo, no dice nada.
+Cuando vuelve a correr algún paso, o cuando no pudo seguir un commit, deja un comentario corto en el pull request. Si el dev server tomó el cambio solo, no dice nada.
 
 ## Cuánto dura
 
@@ -181,7 +180,7 @@ Una preview está arriba, pausada o abajo. **Pausada** quiere decir que su aplic
 
 - **Se pausa sola** a la hora de levantarse (cuánto vive una preview: 60 minutos por defecto, en Ajustes → Previews). Las actualizaciones no reinician la hora. El pull request lo dice en un comentario.
 - **Hay un tope** de previews arriba a la vez: 2 por workspace y 4 en toda la instalación, por defecto, en Ajustes → Previews. Una nueva nunca espera: con el cupo lleno, ronin pausa la más vieja que está arriba, primero en el mismo workspace, y lo dice en su pull request. Una pausada no cuenta. El tope de la instalación es el de todas las aplicaciones que ronin levanta: un prototipo o una reproducción espera a que haya lugar, y las previews van primero.
-- **Reanudar la preview,** en el panel de la preview o en **Acciones**, la trae de vuelta con sus datos, en la misma URL y en el último commit del pull request: ronin vuelve a correr solo lo que piden los commits nuevos y completa los datos que hagan falta. Si escribes otro texto, o si no se puede en el lugar (cambió el `ronin.app.json`, por ejemplo), se levanta de cero.
+- **Reanudar la preview,** en el panel de la preview o en **Acciones**, la trae de vuelta con sus datos, en la misma URL y en el último commit del pull request: ronin vuelve a correr solo lo que piden los commits nuevos. Si escribes otro texto, o si no se puede en el lugar (cambió el `ronin.app.json`, por ejemplo), se levanta de cero.
 - **Se baja** al mergear o cerrar el pull request, o con **Bajar**, en el panel de su chip, y con ella se borran sus datos y sus variables. Si hay una sesión en vivo abierta, primero la cierra y guarda lo pendiente en una rama aparte.
 - **Un despliegue del runner de ronin** detiene sus procesos. Después, se vuelve a pedir desde el tablero.
 

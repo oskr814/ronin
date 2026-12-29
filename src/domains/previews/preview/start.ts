@@ -11,7 +11,7 @@ import { parsePortRange } from '../reservations.js';
 import { checkPreview } from './check.js';
 import { previewCheckout } from './checkout.js';
 import { manifestDraft } from './draft.js';
-import { prepareData, saveData, seedOnlyData } from './data.js';
+import { prepareData, seedOnlyData } from './data.js';
 import { legacyPreviewDirFor } from './dirs.js';
 import { makeRoom } from './room.js';
 import { NoManifestError, prFiles, previewManifest, previewPorts, resolvePreviewArgs, undeclaredAppFolders } from './manifest.js';
@@ -232,7 +232,7 @@ export async function startPreview(
   const { session, appName, instruction, note } = up;
 
   // When the base seed is enough, the data goes with the URL: no agent.
-  const seeded = config.previewPrepareData ? seedOnlyData(at.body, instruction) : null;
+  const seeded = config.previewPrepareData ? await seedOnlyData(prNumber, appName, at.body, instruction) : null;
   let result: PreviewResult;
   try {
     const { published, url } = await publish(session);
@@ -291,7 +291,6 @@ export async function startPreview(
     return result;
   }
   if (seeded) {
-    await saveData(session, seeded).catch((error) => log.error(`preview pull request #${prNumber}: no se pudieron guardar los datos`, error));
     await recordTimings(prNumber, { dataMs: Date.now() - began.getTime() }, true);
 
     return result;

@@ -363,12 +363,6 @@ export const config = {
   meetings: {
     dataDir: resolve(process.env.MEETINGS_DATA_DIR || 'meetings-data'),
   },
-  // What each app's base seed has (#202), per repo, app and hash of what
-  // defines it — see domains/previews/seed-catalog.ts. Never in the product repo: it
-  // names the seeded clients and users, and ronin regenerates it on its own.
-  seedCatalogs: {
-    dataDir: resolve(process.env.SEED_CATALOG_DATA_DIR || 'seed-catalog-data'),
-  },
   // What the agents learned about each app (#412), per repo and app — see
   // domains/knowledge/knowledge.ts. ronin's own: it can be deleted, and the
   // agents start again from the code.

@@ -35,9 +35,7 @@ export function timingsLine(t: PreviewTimings): string {
   const phases = [
     t.checkMs !== undefined ? `comprobación ${compactDuration(t.checkMs)}` : null,
     t.urlMs !== undefined ? `URL a los ${compactDuration(t.urlMs)}` : null,
-    t.seedCatalogMs !== undefined ? `catálogo de seeds ${compactDuration(t.seedCatalogMs)}` : null,
-    t.dataScriptMs !== undefined ? `script de datos ${compactDuration(t.dataScriptMs)}` : null,
-    t.dataDeltaMs !== undefined ? `revisión de los commits nuevos ${compactDuration(t.dataDeltaMs)}` : null,
+    t.dataScriptMs !== undefined ? `datos guardados ${compactDuration(t.dataScriptMs)}` : null,
     t.dataAgentMs !== undefined ? `agente de datos ${compactDuration(t.dataAgentMs)}` : null,
     t.dataMs !== undefined ? `datos listos a los ${compactDuration(t.dataMs)}` : null,
   ].filter((p): p is string => p !== null);

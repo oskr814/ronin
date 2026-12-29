@@ -1,6 +1,4 @@
 import { normalize } from 'node:path';
-import { previewRunGroup, withRunGroup } from '@platform/agents/run-group.js';
-import { config } from '@platform/config/config.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
@@ -8,14 +6,13 @@ import { APP_MANIFEST_FILE, parseAppManifest, stepsToRerun } from '@domains/runt
 import { appRerun, stepLabel, stepsToResume, stepTimingsOf } from '@domains/runtime/app.js';
 import type { AppDefinition, AppSession, AppStep } from '@domains/runtime/types.js';
 import { previewCheckout } from './checkout.js';
-import { completeData } from './data.js';
 import { changedFiles, previewManifest } from './manifest.js';
 import { servePort } from './publish.js';
 import { makeRoom } from './room.js';
 import { pausePreview, startPreview } from './start.js';
 import { patchPreview, previewManifestPath, readPreviewOf, recordTimings } from './state.js';
 import { readPreviewVars } from '@domains/runtime/preview-vars.js';
-import type { DataTimings, PreviewData, PreviewResult, PreviewState, PreviewTimings, PreviewUpdate } from '../types.js';
+import type { PreviewResult, PreviewState, PreviewTimings, PreviewUpdate } from '../types.js';
 
 type Plan = { app: AppDefinition; steps: AppStep[]; sha: string } | { reason: string };
 
@@ -64,24 +61,6 @@ export async function planInPlaceUpdate(
 
 const firstLine = (error: unknown) => (error as Error).message.split('\n')[0].slice(0, 200);
 
-// What the commits since `from` need of the data (completeData), when a
-// preparation is on. Its timings go with the preview's, `began` being when
-// the update or resume started; the log tells them all once it's done.
-async function dataSince(prNumber: number, pr: PreviewChange, session: AppSession, state: PreviewState, from: string, began: number) {
-  if (!config.previewPrepareData) {
-    await recordTimings(prNumber, {}, true);
-    return null;
-  }
-
-  const timings: DataTimings = {};
-  const completed = await withRunGroup(previewRunGroup(prNumber), () =>
-    completeData({ prNumber, pr, session, from, timings, ...(state.instruction ? { instruction: state.instruction } : {}) }),
-  );
-  await recordTimings(prNumber, { ...timings, ...(completed ? { dataMs: Date.now() - began } : {}) }, true);
-
-  return completed;
-}
-
 // The timings of an update or resume that began at `began`, with the steps
 // appRerun ran: until now, when the app answers again; how far they got,
 // when one failed (`up` false).
@@ -95,8 +74,8 @@ const rerunTimings = (kind: PreviewTimings['kind'], began: number, steps: Previe
 // A new commit on a PR whose preview is up (pull_request.synchronize, or
 // the sweep noticing it). The preview runs from the PR's workshop, so the
 // dev servers already show what's in it: following the PR is only running
-// again the steps the commits touch (migrations, dependencies) and
-// completing the data. It's never brought up from scratch on its own
+// again the steps the commits touch (migrations, dependencies). Its data
+// stays: what a new commit needs is asked in the chat (#1586). It's never brought up from scratch on its own
 // (#919): that would take its data and the session of whoever is trying
 // it. When it can't follow in place (its manifest or compose changed, a
 // step failed), it stays as it is and says why (`held`), until someone
@@ -147,18 +126,14 @@ export async function updatePreview(prNumber: number, pr: PreviewChange): Promis
   ]);
   log.info(`preview pull request #${prNumber}: sigue en el lugar a ${plan.sha.slice(0, 7)}`);
 
-  const update: PreviewUpdate = { kind: 'in-place', from, sha: plan.sha, url: state.url, rerun: plan.steps.map(stepLabel) };
-  const completed = await dataSince(prNumber, pr, session, state, from, began);
-  if (!completed) return update;
+  await recordTimings(prNumber, {}, true);
 
-  return 'data' in completed ? { ...update, data: completed.data } : { ...update, dataKept: completed.kept };
+  return { kind: 'in-place', from, sha: plan.sha, url: state.url, rerun: plan.steps.map(stepLabel) };
 }
 
 // A paused preview back up (#898, part 4), at the PR's head: its stack
-// starts again with the data it had, the steps the commits since touched
-// run again, and the data is completed for them, after the URL is handed
-// over (`pendingData`, #898 part 5). When it can't be done in place, it's
-// brought up from scratch. Null when it wasn't paused.
+// starts again with the data it had, and the steps the commits since touched
+// run again. When it can't be done in place, it's brought up from scratch. Null when it wasn't paused.
 export async function resumePreview(prNumber: number, pr: PreviewChange): Promise<PreviewResult | null> {
   const state = await readPreviewOf(prNumber);
   if (state?.status !== 'paused') return null;
@@ -200,21 +175,9 @@ export async function resumePreview(prNumber: number, pr: PreviewChange): Promis
   }
   log.info(`preview pull request #${prNumber}: reanudada en ${plan.sha.slice(0, 7)}`);
 
-  const result: PreviewResult = { appName: state.appName, sha: plan.sha, url: state.url, users: state.users ?? [] };
-  if (plan.sha === state.sha) {
-    await recordTimings(prNumber, {}, true);
-    return { ...result, ...(state.data ? { data: state.data } : {}) };
-  }
+  await recordTimings(prNumber, {}, true);
 
-  const pendingData = async (): Promise<PreviewData | undefined> => {
-    const completed = await dataSince(prNumber, pr, session, state, state.sha, began);
-
-    return completed && 'data' in completed ? completed.data : undefined;
-  };
-
-  if (!config.previewPrepareData) await recordTimings(prNumber, {}, true);
-
-  return { ...result, ...(state.data ? { data: state.data } : {}), ...(config.previewPrepareData ? { pendingData } : {}) };
+  return { appName: state.appName, sha: plan.sha, url: state.url, users: state.users ?? [], ...(state.data ? { data: state.data } : {}) };
 }
 
 // The variables of a preview up changed (#1162): its compose stack and its

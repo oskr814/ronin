@@ -1,9 +1,9 @@
-import { join } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
 import type { PreviewChange } from './change.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
+import type { RunApp } from '@platform/actions/executors.js';
 import { checkoutAgent } from '@domains/runtime/app.js';
 import type { AppSession, TemplateContext } from '@domains/runtime/types.js';
 import { appStack } from '@domains/runtime/services.js';
@@ -14,23 +14,14 @@ import type { KnowledgeForRun } from '@domains/knowledge/types.js';
 import { previewTask } from '../prompts.js';
 import { refreshWorkshop } from '@platform/agents/workshop.js';
 import { config } from '@platform/config/config.js';
-import { seedCatalog } from './catalog.js';
+import { previewDatabase } from './database.js';
 import { withOutputDir } from './output.js';
-import { dataPlan, type DataScript } from './script.js';
-import { markPrepared, patchPreview } from './state.js';
+import { replay, saveData, savedData, stepsHash, stillServes, writtenBy, type ReadyData, type SavedData, type SavedEntry } from './saved.js';
+import { dataPlan, seedIsEnough, type DataPlan, type DataScript } from './script.js';
 import { measure } from './timings.js';
-import { lookAfterData } from './watch.js';
+import { pieceLine, writeData, type DataPiece } from './write.js';
 import { previewVarsOf } from '@domains/runtime/preview-vars.js';
 import type { DataTimings, PreviewData } from '../types.js';
-
-// What preview-data-delta answers: whether the new commits need more data.
-export function parseDataDecision(raw: string): { completar: boolean; motivo: string } {
-  const json = raw.match(/\{[\s\S]*\}/)?.[0];
-  if (!json) throw new Error(`la respuesta no tiene JSON: ${raw.trim().slice(0, 120)}`);
-  const parsed = JSON.parse(json) as { completar?: unknown; motivo?: unknown };
-  if (typeof parsed.completar !== 'boolean') throw new Error(`la respuesta no dice si completar: ${json.slice(0, 120)}`);
-  return { completar: parsed.completar, motivo: typeof parsed.motivo === 'string' ? parsed.motivo.trim() : '' };
-}
 
 // `usar`: when the base seed was already enough, the records to try the PR
 // with — nothing was prepared. The agent answers with it as its last
@@ -80,8 +71,20 @@ const stringLines = (value: unknown) =>
 // The app's stack for app.exec. What a container writes in the checkout
 // goes back to the agent's user, when the checkout is its own; what comes
 // back has none of the values of the preview's variables.
-export async function previewStack(dir: string, prNumber: number) {
-  return appStack(dir, await checkoutAgent(dir), () => previewVarsOf(prNumber));
+// `onWrite`: gets the SQL that changed something.
+export async function previewStack(dir: string, prNumber: number, onWrite?: (entry: SavedEntry) => void): Promise<RunApp> {
+  const stack = appStack(dir, await checkoutAgent(dir), () => previewVarsOf(prNumber));
+  if (!onWrite) return stack;
+
+  return {
+    async exec(service, command, oneOff, stdin) {
+      const ran = await stack.exec(service, command, oneOff, stdin);
+      const written = ran.exitCode === 0 ? writtenBy({ service, command, oneOff, ...(stdin !== undefined ? { stdin } : {}) }) : null;
+      if (written) onWrite(written);
+
+      return ran;
+    },
+  };
 }
 
 export function describeServices(ctx: TemplateContext): string {
@@ -95,78 +98,71 @@ export function describeServices(ctx: TemplateContext): string {
 // The cheat sheet ronin appends to its own PRs says nothing about the data.
 export const ownBody = (body: string) => body.split(HELP_FOOTER_MARKER)[0];
 
-// The data of a new preview that needs no agent (dataPlan): «Cómo probar»
-// asks for nothing beyond the base seed and nobody asked for more after
-// /preview. Null when the PR's script or the agents have to run.
-export function seedOnlyData(body: string, instruction?: string): PreviewData | null {
-  const plan = dataPlan(ownBody(body), { ...(instruction ? { instruction } : {}), always: config.previewPrepareDataAlways });
+// What a new preview's data comes from: the SQL kept for this PR, when it's
+// still what it needs; what dataPlan says otherwise.
+async function dataSource(prNumber: number, appName: string, body: string, instruction?: string): Promise<{ plan: DataPlan; saved: SavedData | null }> {
+  const own = ownBody(body);
+  const plan = dataPlan(own, { ...(instruction ? { instruction } : {}), always: config.previewPrepareDataAlways });
+  const saved = await savedData(prNumber, appName).catch((error) => {
+    log.error(`preview pull request #${prNumber}: no se pudo leer el SQL de sus datos`, error);
+    return null;
+  });
+  const serves = saved && stillServes(saved, { stepsHash: stepsHash(own), seedOnly: seedIsEnough(own), ...(instruction ? { instruction } : {}) });
 
-  return plan.kind === 'seed' ? { preparado: [], noPreparado: [], seedOnly: true } : null;
+  return { plan, saved: serves ? saved : null };
 }
 
-// What the PR changes against its base, or since the commit `from`.
-export async function prDiff(pr: Pick<PreviewChange, 'base' | 'headSha'>, from?: string): Promise<{ mergeBase: string; stat: string }> {
+// The data of a new preview that has nothing to run: the PR asks for
+// nothing beyond the base seed, and neither did anybody. Null when the SQL
+// kept, the PR's script or an agent has to.
+export async function seedOnlyData(prNumber: number, appName: string, body: string, instruction?: string): Promise<PreviewData | null> {
+  const { plan, saved } = await dataSource(prNumber, appName, body, instruction);
+
+  return plan.kind === 'seed' && !saved ? { preparado: [], noPreparado: [], seedOnly: true } : null;
+}
+
+// What the PR changes against its base.
+export async function prDiff(pr: Pick<PreviewChange, 'base' | 'headSha'>): Promise<{ mergeBase: string; stat: string }> {
   const git = async (...args: string[]) => (await host().exec('git', args, { cwd: activeRepo().productRepoPath })).stdout.trim();
-  if (!from) await git('fetch', 'origin', pr.base);
-  const mergeBase = from ?? (await git('merge-base', `origin/${pr.base}`, pr.headSha));
+  await git('fetch', 'origin', pr.base);
+  const mergeBase = await git('merge-base', `origin/${pr.base}`, pr.headSha);
 
   return { mergeBase, stat: await git('diff', '--stat', mergeBase, pr.headSha) };
 }
 
-// What a later update builds on (completeData).
-export async function saveData(session: AppSession, data: PreviewData): Promise<void> {
-  await host().fs.writeFile(join(session.stateDir, 'preview-data.json'), JSON.stringify(data, null, 2));
-}
-
-// After the app is up with its base seeds: with the catalog of those seeds,
-// an agent reads the PR (its testing steps, its diff) and whatever the
-// requester asked for, and leaves the data that exercises the change, or
-// says the base seed is already enough — see prompts.ts. Never fails the
-// preview: an app without the extra data is still worth handing over.
-//
-// `since`: the preview already had data and moved to newer commits — the
-// agent gets only their diff and what was there, adds what they need, and
-// writes to a file of its own so the earlier one stays until it's merged
-// (see completeData). `timings`: where it leaves how long its script and
+// After the app is up with its base seeds: leaves the data that exercises
+// the change, from «Cómo probar» and what the requester asked for. Written
+// in one go when the app has a Postgres (write.ts); an agent on the stack
+// otherwise. Never fails the preview: an app without the extra data is still
+// worth handing over. `timings`: where it leaves how long its script and
 // agents took.
 export async function prepareData(opts: {
   prNumber: number;
   pr: Pick<PreviewChange, 'title' | 'body' | 'base' | 'headSha' | 'branch'>;
   session: AppSession;
   instruction?: string;
-  since?: { from: string; previous: { preparado: string[]; noPreparado: string[] } };
   timings?: DataTimings;
 }): Promise<PreviewData> {
-  const { prNumber, pr, session, since } = opts;
+  const { prNumber, pr, session, instruction } = opts;
   const timings = opts.timings ?? {};
-  const dir = session.dir;
-  // On an update the database is no longer the base seed's, and the delta
-  // already decided the data needs completing.
-  const plan = since
-    ? null
-    : dataPlan(ownBody(pr.body), { ...(opts.instruction ? { instruction: opts.instruction } : {}), always: config.previewPrepareDataAlways });
-  if (plan?.kind === 'seed') {
-    log.info(`preview pull request #${prNumber}: «${TEST_STEPS_TITLE}» pide solo los seeds base, sin agente`);
-    const data: PreviewData = { preparado: [], noPreparado: [], seedOnly: true };
-    await saveData(session, data).catch((error) => log.error(`preview pull request #${prNumber}: no se pudieron guardar los datos`, error));
+  const { dir } = session;
+  const { plan, saved } = await dataSource(prNumber, session.appName, pr.body, instruction);
+  if (plan.kind === 'seed' && !saved) {
+    log.info(`preview pull request #${prNumber}: se prueba con los seeds base, sin agente`);
 
-    return data;
+    return { preparado: [], noPreparado: [], seedOnly: true };
   }
 
   try {
-    const about = {
-      prNumber,
-      checkoutDir: dir,
-      title: pr.title,
-      body: ownBody(pr.body),
-      ...(opts.instruction ? { instruction: opts.instruction } : {}),
-      diff: await prDiff(pr, since?.from),
-    };
-    // No triage first (it said "enough" once in 18 previews, for ~17 s each):
-    // the agent that prepares the data says so itself, and prepares nothing.
-    // The PR's own data script, when its agent left one (#898, part 5b):
-    // run as is, no agent. What the requester asked for on top needs one.
-    const script = plan?.kind === 'script' ? plan.script : null;
+    if (saved)
+      return await measure(
+        () => replayed(opts, saved),
+        (ms) => (timings.dataScriptMs = ms),
+      );
+
+    // The PR's own data script (#898, part 5b), of one opened before ronin
+    // kept the SQL itself: run as is, no agent.
+    const script = plan.kind === 'script' ? plan.script : null;
     const ran = script
       ? await measure(
           () => runDataScript(prNumber, dir, script),
@@ -174,53 +170,129 @@ export async function prepareData(opts: {
         )
       : null;
     if (script && ran?.ok) {
-      const data = { preparado: script.data.length > 0 ? script.data : [`Lo que pide «${TEST_STEPS_TITLE}»`], noPreparado: [] };
-      await saveData(session, data);
+      const data = { preparado: scriptData(script), noPreparado: [] };
+      await keep(opts, [{ sql: script.sql, via: { service: script.service, command: script.command, oneOff: false } }], data);
+
       return data;
     }
 
-    const catalog = since
-      ? null
-      : await measure(
-          () =>
-            seedCatalog(prNumber, pr.headSha, session, async () => ({
-              baseUrl: session.baseUrl,
-              services: describeServices(session.ctx),
-              app: await previewStack(dir, prNumber),
-            })),
-          (ms) => (timings.seedCatalogMs = ms),
-        );
-    const app = await previewStack(dir, prNumber);
-    const agentStarted = Date.now();
+    const failure = ran && !ran.ok ? ran.output : undefined;
+
+    return await measure(
+      async () => (await writtenData(opts, script && failure ? { script, failure } : null)) ?? (await exploredData(opts, failure)),
+      (ms) => (timings.dataAgentMs = ms),
+    );
+  } catch (error) {
+    log.error(`preview pull request #${prNumber}: no se pudieron preparar los datos`, error);
+
+    return { error: (error as Error).message.split('\n')[0]!.slice(0, 300) };
+  }
+}
+
+const scriptData = (script: DataScript) => (script.data.length > 0 ? script.data : [`Lo que pide «${TEST_STEPS_TITLE}»`]);
+
+type PrepareOptions = Parameters<typeof prepareData>[0];
+
+// In one go; null when the app's database can't be read that way.
+async function writtenData(opts: PrepareOptions, broken: { script: DataScript; failure: string } | null): Promise<PreviewData | null> {
+  const { prNumber, pr, session, instruction } = opts;
+  const db = await previewDatabase(session.dir);
+  if (!db) return null;
+
+  const written = await writeData({
+    prNumber,
+    pr,
+    body: ownBody(pr.body),
+    session,
+    db,
+    ...(instruction ? { instruction } : {}),
+    ...(broken ? { failed: [{ piece: { what: scriptData(broken.script).join('; '), sql: broken.script.sql }, error: broken.failure }] } : {}),
+    ...(await knowledgeForPreview(session.appName)),
+  });
+
+  if (!written) return null;
+
+  await keep(opts, written.pieces.map(entryOf), written.data);
+
+  return written.data;
+}
+
+// For the next time it comes up from scratch. Never fails the data.
+async function keep(opts: PrepareOptions, entries: SavedEntry[], data: ReadyData): Promise<void> {
+  const { prNumber, pr, session, instruction } = opts;
+  await saveData(prNumber, session.appName, { stepsHash: stepsHash(ownBody(pr.body)), instruction: instruction?.trim() || null, entries, data }).catch(
+    (error) => log.error(`preview pull request #${prNumber}: no se pudo guardar el SQL de sus datos`, error),
+  );
+}
+
+export const entryOf = ({ what, where, sql }: DataPiece): SavedEntry => ({ what, ...(where ? { where } : {}), sql });
+
+const CHAT_ENTRY = 'Lo que se cambió desde el chat';
+
+// The SQL kept, run again on the new base. What fails now (the schema moved
+// on) goes to the agent, and only that.
+async function replayed(opts: PrepareOptions, saved: SavedData): Promise<PreviewData> {
+  const { prNumber, pr, session } = opts;
+  const db = await previewDatabase(session.dir);
+  const { done, failed } = await replay(session.dir, db, saved.entries);
+  log.info(`preview pull request #${prNumber}: ${done.length} de ${saved.entries.length} datos guardados corrieron otra vez, sin agente`);
+  const { seedOnly: _, ...data } = saved.data;
+  if (failed.length === 0) return saved.entries.length > 0 && data.preparado.length === 0 && !data.base ? { ...data, preparado: [CHAT_ENTRY] } : data;
+
+  const pieces = failed.map(({ entry, error }) => ({
+    piece: { what: entry.what ?? CHAT_ENTRY, ...(entry.where ? { where: entry.where } : {}), sql: entry.sql || entry.via!.command },
+    error,
+  }));
+  const lines = new Set(pieces.map(({ piece }) => pieceLine(piece)));
+  const kept = { ...data, preparado: data.preparado.filter((line) => !lines.has(line)) };
+  const again = db
+    ? await writeData({ prNumber, pr, body: ownBody(pr.body), session, db, failed: pieces }).catch((error) => {
+        log.error(`preview pull request #${prNumber}: no se pudieron corregir los datos guardados`, error);
+        return null;
+      })
+    : null;
+  if (!again)
+    return { ...kept, noPreparado: [...kept.noPreparado, ...pieces.map(({ piece, error }) => `${piece.what}: ${error.split('\n')[0]!.slice(0, 200)}`)] };
+
+  const now = { ...kept, preparado: [...kept.preparado, ...again.data.preparado], noPreparado: [...kept.noPreparado, ...again.data.noPreparado] };
+  await saveData(prNumber, session.appName, { ...saved, entries: [...done, ...again.pieces.map(entryOf)], data: now }).catch((error) =>
+    log.error(`preview pull request #${prNumber}: no se pudo guardar el SQL de sus datos`, error),
+  );
+
+  return now;
+}
+
+// By an agent on the app's stack, which finds out what it needs.
+async function exploredData(opts: PrepareOptions, scriptFailure: string | undefined): Promise<PreviewData> {
+  const { prNumber, pr, session, instruction } = opts;
+  const { dir } = session;
+  try {
     const raw = await withOutputDir(prNumber, 'data', async (out) =>
       runAgentTask(
         previewTask({
           type: 'prepare-preview-data',
-          ...about,
+          prNumber,
+          checkoutDir: dir,
+          title: pr.title,
+          body: ownBody(pr.body),
+          ...(instruction ? { instruction } : {}),
+          diff: await prDiff(pr),
           appName: session.appName,
           appPath: session.app.path,
           outputDir: out,
-          ...(catalog ? { catalog } : {}),
-          ...(since ? { previous: since.previous } : {}),
-          ...(ran && !ran.ok ? { scriptFailure: ran.output } : {}),
+          ...(scriptFailure ? { scriptFailure } : {}),
           ...(await knowledgeForPreview(session.appName, out)),
           baseUrl: session.baseUrl,
           services: describeServices(session.ctx),
-          app,
+          app: await previewStack(dir, prNumber),
           users: session.app.users,
         }),
       ),
     );
-    timings.dataAgentMs = Date.now() - agentStarted;
     const data = parsePreviewData(raw);
     await keepLearned(session.appName, raw, pr.headSha);
-    // What a later update builds on (completeData): the first preparation's
-    // as it came; an update's, merged there.
-    if (!since) await saveData(session, data);
+
     return data;
-  } catch (error) {
-    log.error(`preview pull request #${prNumber}: no se pudieron preparar los datos`, error);
-    return { error: (error as Error).message.split('\n')[0].slice(0, 300) };
   } finally {
     // The agent is told never to touch the code, and the dev server is
     // serving it: make sure of it, back to the branch on origin, if no run
@@ -244,71 +316,4 @@ async function runDataScript(prNumber: number, dir: string, script: DataScript):
     log.error(`preview pull request #${prNumber}: no se pudo correr el script de datos del pull request`, error);
     return { ok: false, output: (error as Error).message.slice(0, 500) };
   }
-}
-
-// After an in-place update, on top of the data an earlier run left: a cheap
-// model reads the new commits and decides whether they change what has to
-// be tried (preview-data-delta), and only then prepare-preview-data adds
-// what they need, on their diff alone. What someone asks of the data is
-// never the delta's (#1073): it has no stack, and adjust.ts does. Nothing when the earlier
-// preparation left nothing to build on (it failed, or never ran) — a
-// /preview brings everything back. Never fails the update.
-export async function completeData(opts: {
-  prNumber: number;
-  pr: Pick<PreviewChange, 'title' | 'body' | 'base' | 'headSha' | 'branch'>;
-  session: AppSession;
-  from: string;
-  instruction?: string;
-  timings?: DataTimings;
-}): Promise<{ data: PreviewData } | { kept: string } | null> {
-  const { prNumber, pr, session, from, instruction } = opts;
-  const timings = opts.timings ?? {};
-  const dataPath = join(session.stateDir, 'preview-data.json');
-  const previous = await host()
-    .fs.readFile(dataPath, 'utf8')
-    .then(parsePreviewData, () => null);
-  if (!previous) return null;
-  let decision: { completar: boolean; motivo: string };
-  try {
-    const { stat } = await prDiff(pr, from);
-    const knowledge = await knowledgeForPreview(session.appName);
-    const deltaStarted = Date.now();
-    decision = parseDataDecision(
-      await withOutputDir(prNumber, 'delta', (outputDir) =>
-        runAgentTask(
-          previewTask({
-            type: 'preview-data-delta',
-            prNumber,
-            checkoutDir: session.dir,
-            outputDir,
-            title: pr.title,
-            body: ownBody(pr.body),
-            diff: { from, stat },
-            previous,
-            ...knowledge,
-          }),
-        ),
-      ),
-    );
-    timings.dataDeltaMs = Date.now() - deltaStarted;
-  } catch (error) {
-    log.error(`preview pull request #${prNumber}: no se pudo decidir si los commits nuevos necesitan más datos, quedan los que había`, error);
-    return null;
-  }
-  log.info(`preview pull request #${prNumber}: ${decision.completar ? 'completando los datos' : 'los datos siguen sirviendo'} (${decision.motivo})`);
-  if (!decision.completar) return { kept: decision.motivo };
-  await patchPreview(prNumber, { preparing: true });
-  const data = await prepareData({ prNumber, pr, session, since: { from, previous }, timings, ...(instruction ? { instruction } : {}) });
-  // What the next update builds on: everything left ready so far, and what
-  // is still missing as of now.
-  const merged = 'error' in data ? null : { preparado: [...previous.preparado, ...data.preparado], noPreparado: data.noPreparado };
-  if (merged) {
-    await host()
-      .fs.writeFile(dataPath, JSON.stringify(merged, null, 2))
-      .catch((error) => log.error(`preview pull request #${prNumber}: no se pudieron guardar los datos completados`, error));
-  }
-  // The tab shows all of what's ready; a failed completion keeps the earlier.
-  await lookAfterData(prNumber);
-  await markPrepared(prNumber, merged ?? undefined);
-  return { data };
 }

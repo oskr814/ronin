@@ -68,7 +68,7 @@ export interface AppDefinition {
   login: LoginStep[];
   viewports: { desktop: Viewport; mobile: Viewport };
   // The files and directories whose content defines the base data (seeds,
-  // migrations), for the preview's seed catalog — see domains/previews/seed-catalog.ts.
+  // migrations), for the copy of its data (app/snapshot.ts).
   // Without it, a convention finds them.
   seedPaths?: string[];
   // The data a preview keeps between runs (app/snapshot.ts): once the step
@@ -145,15 +145,6 @@ export interface AppSession {
   // and the wait for baseUrl at the end. An app attached from another
   // process (attachApp) has none.
   steps?: StepTiming[];
-  // The copy of its base data (the manifest's `snapshot`), when appUp could tell which.
-  copy?: SnapshotCopy;
-}
-
-// Which copy of an app's base data: its key (app/snapshot.ts), and the image
-// ID of each of its services.
-export interface SnapshotCopy {
-  key: string;
-  images: Record<string, string>;
 }
 
 // One step of a run of the app: its label (stepLabel), how long it took,

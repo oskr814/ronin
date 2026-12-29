@@ -86,11 +86,11 @@ describe('the PR body', () => {
     expect(PR_BODY_RULE.indexOf('<summary>Cómo probar</summary>')).toBeGreaterThan(PR_BODY_RULE.indexOf('## Cómo se verificó'));
   });
 
-  // #898, part 5b: the data as SQL the preview runs without an agent, headed by where it runs.
-  it('asks for a data script in «Cómo probar» when the seed is loaded with SQL', () => {
-    expect(PR_BODY_RULE).toContain('"**Script de datos:**" and an ```sql block');
-    expect(PR_BODY_RULE).toContain('"-- servicio: <the compose service of those seed steps>"');
-    expect(PR_BODY_RULE).toContain('never a hardcoded id');
+  // #1586: the SQL is in ronin's database; some repositories keep the description in the commit.
+  it('never asks for SQL in the description', () => {
+    expect(PR_BODY_RULE).not.toContain('Script de datos');
+    expect(PR_BODY_RULE).not.toContain('```sql');
+    expect(PR_BODY_RULE).toContain('never as SQL');
   });
 });
 

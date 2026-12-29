@@ -67,7 +67,7 @@ const FROM_FILE = 'f=$1; shift; exec "$@" < "$f"';
 export async function inContainer(
   args: string[],
   command: string,
-  opts: { cwd: string; checkoutDir: string; owner: AgentUser | null; stdin?: string; vars?: AppVars },
+  opts: { cwd: string; checkoutDir: string; owner: AgentUser | null; stdin?: string; vars?: AppVars; outputMax?: number },
 ): Promise<{ exitCode: number; output: string }> {
   let exitCode = 0;
   let output: string;
@@ -99,7 +99,9 @@ export async function inContainer(
   // Masked before it's cut: half a value wouldn't be recognized.
   output = maskVars(output, opts.vars);
 
-  return { exitCode, output: output.length > OUTPUT_MAX ? `…${output.slice(-OUTPUT_MAX)}` : output };
+  const max = opts.outputMax ?? OUTPUT_MAX;
+
+  return { exitCode, output: output.length > max ? `…${output.slice(-max)}` : output };
 }
 
 interface Stack {

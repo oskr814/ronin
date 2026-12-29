@@ -56,6 +56,7 @@ vi.mock('@platform/agents/agent-task.js', () => ({ runAgentTask: vi.fn() }));
 
 const { launchPreviewUpdates, sweepPreviews } = await import('../preview.js');
 const { readPreviewOf, writePreview } = await import('../preview/state.js');
+const { addToSaved, savedDataPrs } = await import('../preview/saved.js');
 
 const workshop = () => join(base, 'workshop-ronin-818');
 const REPO = 'acme/product';
@@ -93,6 +94,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the preview sweep', () => {
     config.previewTtlMinutes = 60;
     await db!.deleteFrom('pr_previews').execute();
     await db!.deleteFrom('live_sessions').execute();
+    await db!.deleteFrom('preview_data').execute();
   });
 
   afterEach(async () => {
@@ -100,6 +102,20 @@ describe.skipIf(!TEST_DATABASE_URL)('the preview sweep', () => {
   });
 
   describe('sweepPreviews', () => {
+    it('drops the SQL kept of a PR that is no longer open, with its preview or without one, and keeps the rest (#1586)', async () => {
+      // Arrange
+      await put(818, {});
+      await openFakeChange(code, REPO, 820);
+      for (const pr of [818, 819, 820]) await addToSaved(pr, 'backoffice', [{ sql: 'SELECT 1;' }]);
+
+      // Act
+      await sweepPreviews();
+
+      // Assert
+      expect(await readPreviewOf(818)).toBeNull();
+      expect(await savedDataPrs()).toEqual([820]);
+    });
+
     it('launches the update of a preview that is behind its PR, without a comment of its own', async () => {
       await put(818, {});
       await openFakeChange(code, REPO, 818);

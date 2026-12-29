@@ -6,25 +6,19 @@ vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }
 vi.mock('@platform/agents/repo-context.js', () => ({
   activeRepo: () => ({ productRepo: 'northwind/shoppingcart', productRepoPath: '/repo', worktreeBasePath: '/w' }),
 }));
-const writeFile = vi.fn(async () => {});
 vi.mock('@platform/host/host.js', () => ({
   host: () => ({
     exec: async (_file: string, args: string[]) => ({ stdout: args[0] === 'merge-base' ? 'base123\n' : '', stderr: '' }),
-    fs: { writeFile, mkdir: async () => {}, rm: async () => {}, readFile: async () => '' },
+    fs: { mkdir: async () => {}, rm: async () => {}, readFile: async () => JSON.stringify(compose) },
   }),
 }));
 const exec = vi.fn();
-vi.mock('@domains/runtime/services.js', () => ({ appStack: () => ({ exec }) }));
-vi.mock('@domains/runtime/app.js', () => ({ checkoutAgent: async () => null }));
+const stackQuery = vi.fn();
+vi.mock('@domains/runtime/services.js', () => ({ appStack: () => ({ exec }), stackQuery: (...args: unknown[]) => stackQuery(...args) }));
+let compose: object | null = null;
+vi.mock('@domains/runtime/app.js', () => ({ checkoutAgent: async () => null, appComposeFile: async () => (compose ? '/compose.json' : null) }));
 const runAgentTask = vi.fn();
 vi.mock('@platform/agents/agent-task.js', () => ({ runAgentTask: (...args: unknown[]) => runAgentTask(...args) }));
-const readSeedCatalog = vi.fn(async () => 'clientes:\n  total: 8');
-vi.mock('../seed-catalog.js', () => ({
-  parseSeedCatalog: (t: string) => t,
-  readSeedCatalog: () => readSeedCatalog(),
-  saveSeedCatalog: async () => {},
-  seedCatalogPath: async () => '/catalog.yaml',
-}));
 vi.mock('@domains/knowledge/knowledge.js', () => ({ knowledgeForRun: async () => null, parseLearned: () => null, saveLearned: async () => {} }));
 vi.mock('@platform/agents/workshop.js', () => ({ refreshWorkshop: async () => true }));
 
@@ -59,6 +53,7 @@ const session = {
 describe('prepareData with the PR’s data script (#898, part 5b)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    compose = null;
   });
 
   it('runs the script as is, without an agent, and tells its «Datos»', async () => {
@@ -115,10 +110,11 @@ const seedOnlyBody = [
 describe('prepareData when the base seed is enough', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    compose = null;
     config.previewPrepareDataAlways = false;
   });
 
-  it('runs no agent, reads no catalog and says so', async () => {
+  it('runs no agent and says so', async () => {
     // Arrange
     const seedPr = { ...pr, body: seedOnlyBody };
 
@@ -127,10 +123,8 @@ describe('prepareData when the base seed is enough', () => {
 
     // Assert
     expect(runAgentTask).not.toHaveBeenCalled();
-    expect(readSeedCatalog).not.toHaveBeenCalled();
     expect(exec).not.toHaveBeenCalled();
     expect(data).toEqual({ preparado: [], noPreparado: [], seedOnly: true });
-    expect(writeFile).toHaveBeenCalledWith('/w/state/preview-data.json', expect.stringContaining('seedOnly'));
   });
 
   it('runs the agent when the requester asked for something', async () => {
@@ -141,7 +135,7 @@ describe('prepareData when the base seed is enough', () => {
     const data = await prepareData({ prNumber: 7, pr: { ...pr, body: seedOnlyBody }, session, instruction: 'un pedido vencido' });
 
     // Assert
-    expect(runAgentTask.mock.calls[0][0]).toMatchObject({ type: 'prepare-preview-data', catalog: 'clientes:\n  total: 8' });
+    expect(runAgentTask.mock.calls[0][0]).toMatchObject({ type: 'prepare-preview-data' });
     expect(data).toEqual({ preparado: ['Un pedido vencido'], noPreparado: [] });
   });
 
@@ -157,15 +151,69 @@ describe('prepareData when the base seed is enough', () => {
     expect(runAgentTask).toHaveBeenCalledTimes(1);
   });
 
-  it('runs the agent when the PR has no «Cómo probar»', async () => {
-    // Arrange
-    runAgentTask.mockResolvedValue('{"preparado": [], "noPreparado": []}');
-
+  it('runs no agent when the PR has no «Cómo probar» (#1586)', async () => {
     // Act
-    await prepareData({ prNumber: 7, pr: { ...pr, body: 'Arregla el filtro de pedidos.' }, session });
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: 'Arregla el filtro de pedidos.' }, session });
 
     // Assert
-    expect(readSeedCatalog).toHaveBeenCalledTimes(1);
+    expect(runAgentTask).not.toHaveBeenCalled();
+    expect(data).toMatchObject({ seedOnly: true });
+  });
+});
+
+describe('prepareData written in one go (#1586)', () => {
+  const steps = '## Cómo probar\n\n**Datos:**\n- Un pedido vencido\n\n**Pasos:**\n1. Abrir /pedidos.';
+  const structure = { columns: [['public', 'pedidos', 'id', 'integer', true, null]], rules: [], enums: [] };
+  const ran = () => stackQuery.mock.calls.filter(([, , command]) => command.includes(' -1')).map(([, , , sql]) => sql as string);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    runAgentTask.mockReset();
+    config.previewPrepareDataAlways = false;
+    compose = { services: { db: { image: 'postgres:17' }, web: { image: 'nginx' } } };
+    stackQuery.mockImplementation(async (_dir: string, _service: string, command: string, sql: string) => {
+      if (command.includes(' -At')) return { exitCode: 0, output: sql.includes('pg_class') ? JSON.stringify(structure) : '["public","pedidos",0,null]' };
+
+      return sql.includes('MALO') ? { exitCode: 3, output: 'ERROR:  no existe la columna\nLINE 1' } : { exitCode: 0, output: '' };
+    });
+  });
+
+  it('runs each piece the agent wrote and tells them with their screen', async () => {
+    // Arrange
+    runAgentTask.mockResolvedValue('-- dato: Un pedido vencido | Pedidos\nINSERT 1;\n-- no: El correo: falta un servicio externo');
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session });
+
+    // Assert
     expect(runAgentTask).toHaveBeenCalledTimes(1);
+    expect(runAgentTask.mock.calls[0][0]).toMatchObject({ type: 'write-preview-data', sheet: expect.stringContaining('## pedidos (0 filas)') });
+    expect(ran()).toEqual([expect.stringContaining('INSERT 1;')]);
+    expect(data).toEqual({ preparado: ['Un pedido vencido (Pedidos)'], noPreparado: ['El correo: falta un servicio externo'] });
+  });
+
+  it('gives back once what failed, and keeps the rest', async () => {
+    // Arrange
+    runAgentTask.mockResolvedValueOnce('-- dato: a\nINSERT 1;\n-- dato: b\nMALO;').mockResolvedValueOnce('-- dato: b\nINSERT 2;');
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session });
+
+    // Assert
+    expect(runAgentTask).toHaveBeenCalledTimes(2);
+    expect(runAgentTask.mock.calls[1][0].retry.failed).toEqual([{ piece: { what: 'b', sql: 'MALO;' }, error: 'ERROR:  no existe la columna\nLINE 1' }]);
+    expect(data).toEqual({ preparado: ['a', 'b'], noPreparado: [] });
+  });
+
+  it('says what could not be prepared when it fails again', async () => {
+    // Arrange
+    runAgentTask.mockResolvedValue('-- dato: b\nMALO;');
+
+    // Act
+    const data = await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session });
+
+    // Assert
+    expect(runAgentTask).toHaveBeenCalledTimes(2);
+    expect(data).toEqual({ preparado: [], noPreparado: ['b: ERROR:  no existe la columna'] });
   });
 });

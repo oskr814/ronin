@@ -40,7 +40,6 @@ import { createCommand, endStage, finishCommand, noteCommand, startCommand, star
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
-import { runLater } from './preview/later.js';
 import { patchPreview } from './preview/state.js';
 
 const request = workerRequest<PreviewWorkerRequest>();
@@ -214,8 +213,7 @@ async function run(): Promise<void> {
 }
 
 // The URL first, as soon as the app is up (#898, part 5), and the data
-// after, in a second answer: what was prepared, or, for a resumed preview,
-// what was added for the new commits.
+// after, in a second answer: what was prepared.
 async function handOver(result: PreviewResult): Promise<void> {
   await reply(renderPreviewReady(result, config.githubLogin, config.previewTtlMinutes));
   // Theirs from now on, whoever's it was (#1084).
@@ -231,7 +229,7 @@ async function handOver(result: PreviewResult): Promise<void> {
   if (!result.pendingData) return;
 
   const data = await result.pendingData();
-  if (data) await reply(renderPreviewData(data, Boolean(result.data)));
+  if (data) await reply(renderPreviewData(data));
 }
 
 async function main(): Promise<void> {
@@ -275,8 +273,6 @@ async function main(): Promise<void> {
         log.error(`preview pull request #${request.prNumber}: no se pudo cerrar el comando ${command}`, error),
       );
   }
-  // With the preview handed over and its lock free.
-  await withProductRepo(request.repo, runLater);
 }
 
 runWorker('preview-worker', main);

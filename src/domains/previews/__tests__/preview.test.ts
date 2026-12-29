@@ -131,8 +131,8 @@ describe('renderPreviewReady with prepared data', () => {
     const body = renderPreviewReady(result, 'r');
 
     // Assert
-    expect(body).toContain('«Cómo probar» pide solo los seeds base');
-    expect(body).toContain('pídelo en el chat');
+    expect(body).toContain('Se prueba con los datos y los usuarios del seed base');
+    expect(body).toContain('se pide en el chat');
     expect(body).not.toContain('Ahora preparo los datos');
   });
 
@@ -181,18 +181,16 @@ describe('renderPreviewReady with prepared data', () => {
 });
 
 describe('renderPreviewData', () => {
-  it('tells the data once prepared, or what was added for the new commits', () => {
+  it('tells the data once prepared', () => {
     // Arrange
     const data = { preparado: ['3 catálogos vencidos'], noPreparado: [] };
 
     // Act
     const first = renderPreviewData(data);
-    const more = renderPreviewData(data, true);
     const failed = renderPreviewData({ error: 'timed out' });
 
     // Assert
     expect(first).toBe('📋 Los datos para probar este pull request están listos.\n\n**Datos para probarlo**\n- 3 catálogos vencidos');
-    expect(more).toMatch(/^📋 Completé los datos para los commits nuevos\./);
     expect(failed).toMatch(/^⚠️ No pude preparar los datos/);
   });
 });

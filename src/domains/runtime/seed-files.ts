@@ -1,11 +1,10 @@
 // The files that define an app's base data (seeds, migrations): what the
-// preview's seed catalog (domains/previews/seed-catalog.ts) and the copy of
-// its data (app/snapshot.ts) are keyed by.
+// copy of its data (app/snapshot.ts) is keyed by.
 
 // Without `seedPaths` in the manifest: every tracked file under a seeds,
 // migrations, dumps or fixtures directory, or whose name says seed. Too
-// much only costs an extra catalog now and then; too little would keep a
-// stale one.
+// much only costs seeding again now and then; too little would keep a
+// stale copy.
 const CONVENTION_RE = /(^|\/)(seeds?|migrations?|dumps?|fixtures?)\/|(^|\/)[^/]*seed[^/]*$/i;
 
 export interface TreeEntry {
