@@ -9,7 +9,7 @@ import type { ChatOffer } from '@domains/chat/types.js';
 // The workspace's list (#1083): what Hoy's page offers who writes in the
 // workspace's chat, as an item's page has its own (actionsOf). Nuevo issue,
 // in the workspace's repos where they have `acciones`, reading what needs
-// someone, in the ones they see, and delegating an issue that exists, or
+// someone, in the ones they see, and delegating an issue that exists, asking for its spec, or
 // deciding a request (#1500), where they have `acciones`. The chat asks only for these.
 
 export interface WorkspaceActionView {
@@ -40,6 +40,13 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
     ...(repos.length ? [{ id: 'attention' as const, label: 'Necesitan tu atención' }] : []),
     // An issue that exists, as its page delegates it: its own list says if it can (chat/actions/delegate.ts).
     ...(creates.length ? [{ id: 'assign' as const, label: 'Delegar' }] : []),
+    // Its spec, and starting an approved one again: that issue's own list says if it can, too.
+    ...(creates.length
+      ? [
+          { id: 'spec' as const, label: 'Pedir un spec' },
+          { id: 'retry-spec' as const, label: 'Volver a intentar un spec' },
+        ]
+      : []),
     // A person's request (#1500), as its own chat decides it (chat/actions/request.ts).
     ...(creates.length ? [{ id: 'request-decide' as const, label: 'Decidir un pedido' }] : []),
   ];

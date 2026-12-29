@@ -5,7 +5,7 @@ import { notifyChange } from '@platform/events/changes.js';
 import { withActiveRepo } from '@platform/agents/repo-context.js';
 import type { Upload } from '@platform/agents/conversation/attachments.js';
 import { can } from '@domains/access/team.js';
-import { PERM_REFUSAL } from '@domains/access/visible.js';
+import { PERM_REFUSAL, visibleRepos } from '@domains/access/visible.js';
 import type { Access } from '@domains/access/types.js';
 import { settleCards } from '@domains/chat/actions/store.js';
 import { adoptRepoIssue, adoptTrackerWork } from '@domains/model/tracker-work.js';
@@ -32,12 +32,22 @@ export interface SpecAsked {
   item: string;
   text?: string;
   app?: string | null;
+  // Where it's worked, for a tracker's issue ronin doesn't have yet: its page's repo without it.
+  repo?: string;
   files?: Upload[];
 }
 
 export async function askSpec(db: Db, who: { login: string; access: Access }, asked: SpecAsked): Promise<SpecSession> {
   const found = await issueOfItem(who.access, asked.item);
   if (!found) throw new DomainError('el spec se pide desde un issue', { status: 404 });
+  if (asked.repo && asked.repo !== found.entry.productRepo) {
+    const entry =
+      found.ref.kind === 'work' && found.ref.pending?.repos.includes(asked.repo)
+        ? (await visibleRepos(who.access)).find((r) => r.productRepo === asked.repo)
+        : undefined;
+    if (!entry) throw new DomainError(`Ese issue no se trabaja en ${asked.repo}.`, { status: 409 });
+    found.entry = entry;
+  }
   const repo = found.entry.productRepo;
   if (!can(who.access, repo, 'acciones')) throw new DomainError(PERM_REFUSAL.acciones, { status: 403 });
   const text = (asked.text ?? '').trim();

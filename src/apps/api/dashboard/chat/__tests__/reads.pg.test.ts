@@ -235,6 +235,41 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
     expect(trackers.github.search).not.toHaveBeenCalled();
   });
 
+  it('says how the spec of an issue of the tracker is, and nothing of one worked where the person sees nothing', async () => {
+    // Arrange
+    const specIn = (id: string, repo: string, error: string) =>
+      db!
+        .insertInto('spec_sessions')
+        .values({
+          id,
+          repo,
+          issue: 'san-39',
+          issue_key: 'SAN-39',
+          item: 'tienda/SAN-39',
+          requested_by: 'persona',
+          branch: 'ronin/SAN-39/spec',
+          spec_dir: 'docs/ronin',
+          status: 'closed',
+          approved_by: 'ana-dev',
+          plan_state: 'blocked',
+          error,
+        })
+        .execute();
+    await specIn('spec-hidden', HIDDEN, 'Otro motivo');
+    const before = await asked('read.item', { item: 'SAN-39' });
+    await specIn('spec-own', REPO, 'Argument Validation Error');
+
+    // Act
+    const row = await asked('read.item', { item: 'SAN-39' });
+    await db!.deleteFrom('spec_sessions').execute();
+
+    // Assert
+    expect(before.result).not.toHaveProperty('spec');
+    expect(row.result?.spec).toContain('ya está aprobado (por ana-dev)');
+    expect(row.result?.spec).toContain('Argument Validation Error');
+    expect(row.result?.spec).not.toContain('Otro motivo');
+  });
+
   it("looks for issues in the tracker of the conversation's repository, and not in one the person doesn't see (#1294)", async () => {
     // Act
     const found = await asked('read.issues', { query: 'SAN-39' });

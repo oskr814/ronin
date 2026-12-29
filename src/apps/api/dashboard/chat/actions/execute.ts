@@ -113,7 +113,7 @@ async function run(person: Person, row: ChatAction, wake?: Wake, app?: string): 
       return itemActionFor(person, item, { action: 'link-pr', pr: Number(input.pr) }, wake);
     // Convertir en spec (#1075): as the page's button asks for it, its conversation in the issue.
     case 'spec':
-      return specFor(person, item, str(input.text), appOf);
+      return specFor(person, item, { text: str(input.text), app: appOf, repo: str(input.repo) });
     default:
       throw new Error(`chat: no se sabe hacer "${row.action}"`);
   }
@@ -128,8 +128,8 @@ async function stopLoading(person: Person, row: ChatAction): Promise<unknown> {
   return {};
 }
 
-async function specFor(person: Person, item: string, text: string | undefined, app: string | undefined): Promise<unknown> {
-  await askSpec(getDb(), { login: person.session.login, access: person.access }, { item, ...(text ? { text } : {}), app: app ?? null });
+async function specFor(person: Person, item: string, asked: { text?: string; app?: string; repo?: string }): Promise<unknown> {
+  await askSpec(getDb(), { login: person.session.login, access: person.access }, { ...asked, item, app: asked.app ?? null });
 
   return {};
 }

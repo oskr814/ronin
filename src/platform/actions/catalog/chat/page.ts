@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { app, text } from './fields.js';
+import { app, readRef, repoName, text } from './fields.js';
 
 // The page's buttons the chat didn't ask for yet (#1146, 1): each one the
 // same as its button, done at once with a card of what was done (#1334). Their text is the
@@ -9,11 +9,28 @@ const reason = text.optional().describe('Por qué, si la persona lo dijo: queda 
 
 const focus = (what: string) => text.optional().describe(what);
 
+// The issue, in the workspace's chat: an item's chat is about its own.
+const item = readRef
+  .optional()
+  .describe('En el chat del workspace, el issue: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va');
+
 export const PAGE_CHAT_ACTIONS = {
+  'work.spec': {
+    summary:
+      'Pide el spec de un issue que ya existe, o convierte en spec uno bloqueado cuando lo que falta es más que una respuesta: ronin conversa el spec con la persona en el chat del issue y, al aprobarlo, su plan reemplaza el arreglo. En el chat de un ítem, el de la página; en el del workspace, el que nombra `item`. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+    input: z
+      .object({
+        item,
+        repo: repoName.optional().describe('Dónde se trabaja un issue de Jira o Linear (dueño/nombre): va si el workspace tiene varios repositorios'),
+        text: text.optional().describe('Por dónde empezar: el primer mensaje del spec, a nombre de la persona'),
+        app: app.optional(),
+      })
+      .strict(),
+  },
   'spec.retry': {
     summary:
-      'Pide volver a intentar el trabajo de un spec ya aprobado que no pudo empezar, con el mismo spec, como Volver a intentar. No cambia el spec. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
+      'Pide volver a intentar el trabajo de un spec ya aprobado que no pudo empezar, con el mismo spec, como Volver a intentar. No cambia el spec. En el chat del workspace, el del issue que nombra `item`. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+    input: z.object({ item }).strict(),
   },
   // No button of the page: only the chat asks for it.
   'pr.ask-review': {
@@ -103,6 +120,7 @@ export const PAGE_CHAT_ACTIONS = {
 // The id of each one in the item's list (items/types.ts's ActionId): all leave a card but
 // asking for a review, a step of the answer that says of whom.
 export const PAGE_CHAT_ACTION_OF = {
+  'work.spec': { action: 'spec', card: true },
   'spec.retry': { action: 'retry-spec', card: true },
   'pr.ask-review': { action: 'ask-review', card: false },
   'pr.resolve-conflicts': { action: 'resolve-conflicts', card: true },

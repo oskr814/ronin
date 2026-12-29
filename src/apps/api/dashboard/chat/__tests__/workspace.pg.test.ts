@@ -158,7 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
 
   const issue = (title: string, more: Record<string, unknown> = {}) => ({ title, body: `Contexto de ${title.toLowerCase()}.`, ...more });
 
-  it('offers what Hoy offers there: Nuevo issue, reading what needs someone, delegating an issue that exists, and deciding a request', async () => {
+  it('offers what Hoy offers there: Nuevo issue, reading what needs someone, delegating an issue that exists or asking for its spec, and deciding a request', async () => {
     // Act
     const offered = await workspaceOffered(db!, workspace, accessOf());
 
@@ -167,6 +167,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
       { action: 'new-issue', item: `workspace:${workspace}` },
       { action: 'attention', item: `workspace:${workspace}` },
       { action: 'assign', item: `workspace:${workspace}` },
+      { action: 'spec', item: `workspace:${workspace}` },
+      { action: 'retry-spec', item: `workspace:${workspace}` },
       { action: 'request-decide', item: `workspace:${workspace}` },
     ]);
   });

@@ -123,7 +123,7 @@ export interface CardOf {
   text?: { label: string; value: string };
   // What it's done on, when the action says which: a comment's issue or PR.
   on?: { issue: boolean; number: number };
-  // The item, when it isn't the conversation's: an issue the workspace's chat delegates.
+  // The item, when it isn't the conversation's: an issue the workspace's chat names.
   item?: { id: string; title: string };
   // What a delegated work runs with, when they chose it (run-models.ts).
   runsWith?: string;
@@ -141,8 +141,8 @@ export async function cardOf(
   const asked = TEXTS[row.action];
   const value = asked ? row.input[asked.field] : undefined;
   const notes = [listed.help];
-  // Where it's worked, always: a workspace may have several repositories.
-  if (row.action === 'assign') notes.unshift(`Se trabaja en ${repo}.`);
+  // Where it's worked, always when delegated or named in the workspace's chat: it may have several repositories.
+  if (row.action === 'assign' || (row.action === 'spec' && item)) notes.unshift(`Se trabaja en ${repo}.`);
   // Delegated on another branch (#1040): which one it starts from.
   if (row.action === 'assign' && typeof row.input.base === 'string' && row.input.base) notes.push(`Parte de la rama ${row.input.base}.`);
   if (runsWith) notes.push(runsWith);

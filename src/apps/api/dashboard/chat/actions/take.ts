@@ -7,7 +7,7 @@ import { filesContext, itemContext, offeredTo } from '@apps/api/dashboard/items/
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { cardOf } from './card.js';
-import { aimDelegate, aimPage, delegatedItem } from './delegate.js';
+import { aimIssue, aimPage, namedItem } from './delegate.js';
 import { unsentChatChanges } from '@domains/review/companion/chat-changes.js';
 import { checkChatAction, failureOf, GONE, NO_PERMISSION, personOf, type Checked } from './check.js';
 import { isAnalyze, runAnalyze } from './analyze.js';
@@ -113,8 +113,8 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
 
   const of = isChatAction(row.name) ? CHAT_ACTION_OF[row.name] : null;
   if (!of || of.action !== row.action) return moveChatAction(db, row.id, ['asking'], 'refused', { error: NOT_A_CHAT_ACTION });
-  // An issue the workspace's chat delegates: from here on, that issue's.
-  const aimed = await aimDelegate(db, row, person);
+  // An issue the workspace's chat names, to delegate it or for its spec: from here on, that issue's.
+  const aimed = await aimIssue(db, row, person);
   if (!aimed) return null;
   if ('why' in aimed) return moveChatAction(db, row.id, ['asking'], 'refused', { error: aimed.why });
   row = aimed.row;
@@ -213,7 +213,7 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
 
   // Answers that all go into the person's pending review need no card: nothing goes out until they send it (#1080).
   const kept = of.card && !(checked.replies && allPending(checked.replies));
-  const item = kept ? delegatedItem(row, checked.ctx.detail) : undefined;
+  const item = kept ? namedItem(row, checked.ctx.detail) : undefined;
   const card = kept
     ? await cardOf(db, row, {
         repo: row.repo,

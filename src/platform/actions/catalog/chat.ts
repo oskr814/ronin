@@ -216,16 +216,6 @@ export const CHAT_ACTIONS = {
       'Pide destrabar el trabajo sin respuesta, para que ronin lo vuelva a intentar: el plan quedó vacío por la cuota, o lo que lo frenó ya se resolvió. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z.object({}).strict(),
   },
-  'work.spec': {
-    summary:
-      'Pide convertir el issue en un spec, cuando lo que falta es más que una respuesta: ronin conversa el spec con la persona y, al aprobarlo, su plan reemplaza el arreglo. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z
-      .object({
-        text: text.optional().describe('Por dónde empezar: el primer mensaje del spec, a nombre de la persona'),
-        app: app.optional(),
-      })
-      .strict(),
-  },
   'writes.retry': {
     summary:
       'Pide volver a mandar lo que ronin no pudo escribir en el tracker o en la integración de código. Se hace en el momento y queda una tarjeta con lo que se hizo.',
@@ -416,13 +406,12 @@ export const CHAT_ACTION_OF = {
   // questions' box does; without one, to try again, with a card.
   'work.answer': { action: 'unblock', card: false },
   'work.retry': { action: 'unblock', card: true },
-  'work.spec': { action: 'spec', card: true },
   'writes.retry': { action: 'retry-writes', card: true },
   'checks.rerun': { action: 'rerun-checks', card: true },
   ...PAGE_CHAT_ACTION_OF,
   ...EDIT_CHAT_ACTION_OF,
   'page.actions': null,
-  // The workspace's list (chat/workspace.ts); work.delegate is there too, with its item (chat/actions/delegate.ts).
+  // The workspace's list (chat/workspace.ts); work.delegate, work.spec and spec.retry are there too, with their item (chat/actions/delegate.ts).
   'issues.create': { action: 'new-issue', card: true },
   // Reads of what the person sees (#959): no button of the page.
   'read.item': null,
@@ -447,9 +436,9 @@ export const CHAT_ACTION_OF = {
 export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>['action'];
 
 // What Hoy's page offers in the workspace's chat (#1083), and delegating an
-// issue that exists, checked against that issue's own list; and deciding a
-// person's request (#1500), checked as in its own chat.
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign', 'request-decide'] as const;
+// issue that exists, or asking for its spec, checked against that issue's own
+// list; and deciding a person's request (#1500), checked as in its own chat.
+export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign', 'spec', 'retry-spec', 'request-decide'] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

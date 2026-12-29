@@ -3,7 +3,7 @@ import { TEST_DATABASE_URL } from '@platform/db/testing.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
 import type { Db } from '@platform/db/db.js';
 import { MAX_SAID } from '../said.js';
-import { approvedSpecText, specTalk } from '../spec.js';
+import { approvedSpecText, specStateText, specTalk } from '../spec.js';
 import { newConversation } from './helpers.js';
 import type { Conversation } from '../types.js';
 
@@ -158,6 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the issue's spec, for the chat's agent", ()
 
     // Act
     const open = await approvedSpecText(db(), conversation);
+    const read = await specStateText(db(), [conversation.repo!], conversation.items[0]!.split('#')[1]!);
     await approve('blocked', 'Linear: Argument Validation Error');
     const blocked = await approvedSpecText(db(), conversation);
     await approve('started', null);
@@ -165,6 +166,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the issue's spec, for the chat's agent", ()
 
     // Assert
     expect(open).toBeNull();
+    expect(read).toContain('un spec en conversación');
     expect(blocked).toContain('ya está aprobado (por persona): no es un borrador');
     expect(blocked).toContain('no pudo empezar');
     expect(blocked).toContain('Linear: Argument Validation Error');
