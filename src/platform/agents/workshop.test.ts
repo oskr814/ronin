@@ -267,6 +267,30 @@ describe("a branch's workshop", () => {
     expect(leases.has(dir)).toBe(false);
   });
 
+  it.each([
+    ['one that was never used', () => {}],
+    [
+      'one last used long ago',
+      (dir: string) => {
+        mkdirSync(`${dir}.agent`, { recursive: true });
+        writeFileSync(`${dir}.agent/workshop.json`, JSON.stringify({ branch: '', at: new Date(Date.now() - 5 * HOUR).toISOString() }));
+      },
+    ],
+  ])('is in use since it is cloned: the sweep leaves %s, also while it is being made', async (_which, before) => {
+    // Arrange
+    const branch = 'feat/recien-clonado';
+    commitOnOrigin(branch, 'c.txt', 'recién clonado');
+    before(workshopDirFor(branch));
+
+    // Act
+    const [{ dir }] = await Promise.all([workshopClone(branch, 'preview #12'), sweepWorkshops([])]);
+    const after = await sweepWorkshops([]);
+
+    // Assert
+    expect(after).toEqual([]);
+    expect(existsSync(join(dir, '.git'))).toBe(true);
+  });
+
   it("goes at once, with its session, when its branch's run ends and it never gets a PR (#996)", async () => {
     const { dir } = await run();
 
