@@ -58,6 +58,10 @@ const DATABASES: Array<{ image: RegExp; ready: string }> = [
 
 const databaseOf = (service: ComposeService) => DATABASES.find(({ image }) => image.test(service.image ?? ''));
 
+// The program that says whether a known database answers, to name it; null
+// for an image ronin has no check for.
+export const databaseCheck = (image: string): string | null => databaseOf({ image })?.ready.split(' ')[0] || null;
+
 // The services of the stack that hold the base data.
 export function dataServices(seed: AppSeed, services: Record<string, ComposeService>): string[] {
   const missing = seed.services?.find((name) => !(name in services));
