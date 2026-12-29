@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CommentKind } from '../commands/comment.js';
 import { closingRefs } from '@platform/integrations/contract/change-body.js';
+import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
@@ -24,7 +25,7 @@ const sliceTitle = withoutCitations(
     .string()
     .trim()
     .min(1)
-    .max(200)
+    .max(TITLE_MAX, TITLE_TOO_LONG)
     .refine((s) => !s.includes('\n'), { message: 'un título por slice, en una línea' })
     .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre' }),
 );
@@ -151,7 +152,7 @@ export const ACTIONS = {
         .string()
         .trim()
         .min(1)
-        .max(256)
+        .max(TITLE_MAX, TITLE_TOO_LONG)
         .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre' })
         .describe('El título del PR'),
       body: z
@@ -187,7 +188,7 @@ export const ACTIONS = {
         .string()
         .trim()
         .min(1)
-        .max(256)
+        .max(TITLE_MAX, TITLE_TOO_LONG)
         .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre' })
         .describe('El título del issue'),
       body: z

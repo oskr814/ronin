@@ -227,7 +227,9 @@ Al aprobarlo, el spec pasa a `main` del repositorio de specs y su conversación 
 | Linear | Un proyecto nuevo con el título del spec, con `spec.md` y `design.md` como documentos; el issue pasa al proyecto | Sub-issues del issue, dentro del proyecto |
 | JIRA | La descripción del épico que ronin crea para las partes, con el issue adentro; si el issue ya es un épico, al final de su descripción | Issues del épico |
 
-En Linear, un issue que ya está en un proyecto del equipo se queda ahí, y ronin no crea otro: sus partes van a ese proyecto, y el spec queda enlazado desde el issue. En JIRA, un proyecto sin tipo épico no crea nada, igual que hoy. En todos, la descripción del issue queda como la escribió la persona, con el enlace al spec en ronin al final.
+En Linear, un issue que ya está en un proyecto del equipo se queda ahí, y ronin no crea otro: sus partes van a ese proyecto, y el spec queda enlazado desde el issue. El nombre del proyecto lleva como mucho 80 caracteres: un título más largo se corta con «…», y entero queda en el documento del spec. En JIRA, un proyecto sin tipo épico no crea nada, igual que hoy. En todos, la descripción del issue queda como la escribió la persona, con el enlace al spec en ronin al final.
+
+Los títulos que escribe ronin (el del spec, los de sus partes, los de los issues y los de los cambios) tienen también ese máximo.
 
 Después, ronin arma el plan leyendo el spec del repositorio de specs, crea una por parte en el tracker, con su detalle, y abre un pull request por parte. Cada parte y su review interna reciben el `spec.md`, que no está en el repositorio del producto. Al mergearse la última, cierra el issue como completado. Si es el de un pedido del portal, recién ahí le llega a la persona que está resuelto. Sin cuota de Claude, el spec queda aprobado y el trabajo empieza cuando vuelve.
 

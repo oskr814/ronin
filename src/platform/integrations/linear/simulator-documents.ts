@@ -14,6 +14,35 @@ export interface SimProject {
   leadId: string | null;
 }
 
+export interface SimProjectInput {
+  name: string;
+  description: string;
+  content: string;
+  teamIds: string[];
+  statusId?: string;
+  leadId?: string;
+}
+
+export const newProject = (teamId: string, input: SimProjectInput): SimProject => ({
+  id: randomUUID(),
+  teamId,
+  name: input.name,
+  description: input.description,
+  content: input.content,
+  statusId: input.statusId ?? null,
+  leadId: input.leadId ?? null,
+});
+
+// Linear's answer to a project's name of more than 80 characters.
+export const LONG_NAME = {
+  errors: [
+    {
+      message: 'Argument Validation Error',
+      extensions: { code: 'INVALID_INPUT', userPresentableMessage: 'name must be shorter than or equal to 80 characters.' },
+    },
+  ],
+};
+
 export interface SimDocument {
   id: string;
   title: string;

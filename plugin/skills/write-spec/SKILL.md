@@ -61,7 +61,7 @@ Respóndelos todos en el mismo turno, uno por punto y en orden, y en «changed»
 
 Todo va en la carpeta que te da el primer mensaje (`…/<fecha>-<tema>/`):
 
-- **`spec.md`, el qué y el porqué**, legible para alguien que no conoce el código. Empieza con un `# ` título y estas secciones `## `, con estos títulos y en este orden, porque el tablero las muestra así en la pestaña Spec:
+- **`spec.md`, el qué y el porqué**, legible para alguien que no conoce el código. Empieza con un `# ` título, de como mucho 80 caracteres (nombra el proyecto y los issues; el detalle va en el resumen), y estas secciones `## `, con estos títulos y en este orden, porque el tablero las muestra así en la pestaña Spec:
   - `## Lo que se busca`: el resumen, en un párrafo: el problema y lo que se quiere lograr;
   - `## Alcance`: lo que entra y **lo que queda fuera**;
   - `## Criterios de aceptación`: los **requisitos numerados** (`R1`, `R2`…), cada uno con su criterio («Cuando … entonces …»);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from '@platform/actions/mention.js';
 import { covers, withoutCitations } from '@platform/actions/spec-refs.js';
 
@@ -16,7 +17,7 @@ const title = withoutCitations(
     .string()
     .trim()
     .min(1)
-    .max(200)
+    .max(TITLE_MAX, TITLE_TOO_LONG)
     .refine((s) => !s.includes('\n'), { message: 'el título va en una línea' })
     .refine(noMention, MENTION),
 );
