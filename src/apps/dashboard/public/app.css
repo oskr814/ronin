@@ -10976,6 +10976,25 @@ select.aj-in {
   font-size: 12px;
 }
 /* Ajustes → repositorio: its manifest, as a form or as JSON (#1586). */
+.mf-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-3);
+}
+.mf-base > div {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mf-base pre {
+  max-height: 240px;
+  overflow: auto;
+  margin: var(--s-2) 0 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
 .mf-top {
   display: flex;
   flex-wrap: wrap;

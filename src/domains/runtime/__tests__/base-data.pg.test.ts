@@ -17,7 +17,7 @@ const launchWorker = vi.fn();
 vi.mock('@platform/workers/worker-launch.js', () => ({ launchWorker: (...args: unknown[]) => launchWorker(...args) }));
 let busy = false;
 vi.mock('@platform/workers/worktree-lock.js', () => ({
-  worktreeLock: () => ({ busy: async () => busy, acquire: async () => !busy, release: async () => {} }),
+  worktreeLock: () => ({ busy: async () => busy, acquire: async () => !busy, wait: async () => !busy, release: async () => {} }),
 }));
 const release = vi.fn();
 let room = true;
@@ -32,7 +32,7 @@ vi.mock('@domains/runtime/app.js', () => ({
   removeAppCheckout: () => removeAppCheckout(),
 }));
 
-const { baseDataOf, makeBaseData, wantBaseData } = await import('../base-data.js');
+const { askBaseData, baseDataOf, baseDataView, makeBaseData, wantBaseData } = await import('../base-data.js');
 const REPO = 'northwind/shoppingcart';
 const steps = [{ step: 'seed', ms: 4000, outcome: 'ran' }];
 
@@ -83,7 +83,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the shared base data', () => {
     await wantBaseData('web');
 
     expect(before).toBe(1);
-    expect(launchWorker.mock.calls[1]).toEqual(['domains/previews/base-worker', { repo: REPO, app: 'web' }]);
+    expect(launchWorker.mock.calls[1]).toEqual(['domains/runtime/base-worker', { repo: REPO, app: 'web' }]);
   });
 
   it('one at a time, and only when there is room for its stack', async () => {
@@ -97,5 +97,30 @@ describe.skipIf(!TEST_DATABASE_URL)('the shared base data', () => {
     expect(launchWorker).not.toHaveBeenCalled();
     expect(buildBaseCopy).not.toHaveBeenCalled();
     expect(await baseDataOf(REPO, 'web')).toBeUndefined();
+  });
+
+  it('says it is being prepared as soon as a person asks, and that it was cut when nobody is at it', async () => {
+    await askBaseData(REPO, 'ana');
+
+    const asked = await baseDataView();
+    const later = await baseDataView(Date.now() + 10 * 60_000);
+    busy = true;
+    const working = await baseDataView(Date.now() + 10 * 60_000);
+    busy = false;
+
+    expect(launchWorker).toHaveBeenCalledWith('domains/runtime/base-worker', { repo: REPO, app: 'datos-base', by: 'ana', refresh: true });
+    expect(asked).toMatchObject({ status: 'building', by: 'ana', copy: null });
+    expect(later).toMatchObject({ status: 'failed', error: 'Se cortó antes de terminar.' });
+    expect(working?.status).toBe('building');
+  });
+
+  it('tells a person there was no room for the one they asked for', async () => {
+    await askBaseData(REPO, 'ana');
+    room = false;
+
+    await makeBaseData({ app: 'datos-base', by: 'ana', refresh: true });
+    room = true;
+
+    expect(await baseDataView()).toMatchObject({ status: 'failed', error: expect.stringContaining('No hubo lugar') });
   });
 });

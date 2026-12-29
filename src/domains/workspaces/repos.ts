@@ -15,6 +15,8 @@ import { DEFAULT_REVIEWS } from '@platform/config/repo-reviewers.js';
 import { applyReviewersChange, withTeamRead } from './repo-reviewers.js';
 import { applyEgressChange } from './repo-egress.js';
 import { applyManifestChange } from './repo-manifest.js';
+import { prepareAfterSave } from './repo-base-data.js';
+import type { StoredManifest } from '@platform/agents/repo-context.js';
 import { patternProblem } from '@platform/git/tag-pattern.js';
 import { EFFORTS, MODELS } from '@platform/config/settings.js';
 
@@ -332,8 +334,9 @@ export async function editRepo(admin: string, repo: string, body: Record<string,
   const entry = entries.find((e) => e.productRepo === repo);
   if (!entry) throw new SettingsError('Ese repositorio no está en ronin.', { status: 404 });
   const manifest = await repoApps(entry);
-  const changes = await editInDb(repo, await withTeamRead(repo, body), manifest, admin);
+  const { changes, saved } = await editInDb(repo, await withTeamRead(repo, body), manifest, admin);
   for (const change of changes) await record({ login: admin, what: `Repositorios · ${repo} · ${change.what}`, from: change.from, to: change.to });
+  if (saved !== undefined) await prepareAfterSave(admin, repo, saved);
   if (changes.length) log.info(`repositorios: ${admin} cambió ${repo}: ${changes.map((c) => c.what).join(', ')}`);
   return { changed: changes.length };
 }
@@ -341,8 +344,8 @@ export async function editRepo(admin: string, repo: string, body: Record<string,
 type Change = { what: string; from: string; to: string };
 
 // Its project's entry, locked while it changes, and checked with the
-// others as loadRepos would read them.
-async function editInDb(repo: string, body: Record<string, unknown>, manifest: string[], admin: string): Promise<Change[]> {
+// others as loadRepos would read them. `saved`: the text of the manifest, when it's another.
+async function editInDb(repo: string, body: Record<string, unknown>, manifest: string[], admin: string): Promise<{ changes: Change[]; saved?: string | null }> {
   return getDb()
     .transaction()
     .execute(async (trx) => {
@@ -350,8 +353,10 @@ async function editInDb(repo: string, body: Record<string, unknown>, manifest: s
       const list = rows.filter((r) => typeof r.config?.productRepo === 'string').map((r) => ({ ...r.config }) as Raw);
       const raw = list.find((e) => e.productRepo === repo);
       if (!raw) throw new SettingsError('Ese repositorio no está en la base.', { status: 404 });
-      const found = apply(raw, body, manifest, admin);
-      if (!found.length) return found;
+      const textOf = () => (raw.appManifest as StoredManifest | undefined)?.text ?? null;
+      const before = textOf();
+      const changes = apply(raw, body, manifest, admin);
+      if (!changes.length) return { changes };
       try {
         validateRepos(list);
       } catch (error) {
@@ -362,6 +367,8 @@ async function editInDb(repo: string, body: Record<string, unknown>, manifest: s
         .set({ config: JSON.stringify(raw) })
         .where('repo', '=', repo)
         .execute();
-      return found;
+      const saved = textOf();
+
+      return { changes, ...(saved === before ? {} : { saved }) };
     });
 }

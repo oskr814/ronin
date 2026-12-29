@@ -8,9 +8,11 @@ import { log } from '@platform/logger.js';
 import { maskCredentials } from '@platform/mask-credentials.js';
 import { launchWorker } from '@platform/workers/worker-launch.js';
 import { worktreeLock } from '@platform/workers/worktree-lock.js';
-import { buildBaseCopy, checkoutAgent, ensureAppWorktree, removeAppCheckout } from '@domains/runtime/app.js';
-import { takeAppTurn } from '@domains/runtime/budget.js';
-import { manifestAt } from '@domains/runtime/manifest.js';
+import { buildBaseCopy, checkoutAgent, ensureAppWorktree, removeAppCheckout } from './app.js';
+import { takeAppTurn } from './budget.js';
+import { SHARED_DATA } from './box/definition.js';
+import { manifestAt } from './manifest.js';
+import type { StepTiming } from './types.js';
 
 // The shared copy of an app's base data (#1586, runtime/app/base-copy.ts),
 // made from the main branch in a worker of its own (base-worker.ts): when a
@@ -25,13 +27,51 @@ export interface BaseDataRequest {
   refresh?: boolean;
 }
 
-const WORKER = 'domains/previews/base-worker';
+const WORKER = 'domains/runtime/base-worker';
 const TURN_MS = 60 * 60_000;
 
 const mainRef = () => activeRepo().worktreeBaseRef ?? config.worktreeBaseRef;
 const lockOf = (app: string) => worktreeLock(`base-data-${app}`);
 
-export const launchBaseData = (request: BaseDataRequest): void => void launchWorker(WORKER, request);
+const launchBaseData = (request: BaseDataRequest): void => void launchWorker(WORKER, request);
+
+// How the copy of a repo is going, for whoever wrote its manifest.
+export interface BaseDataView {
+  status: 'building' | 'ready' | 'failed';
+  error: string | null;
+  steps: StepTiming[];
+  by: string | null;
+  startedAt: string;
+  // The copy there is, which a later try that failed doesn't take away.
+  copy: { sha: string; at: string } | null;
+}
+
+// A person asks for a new copy: saving the manifest, or from its page. It
+// says so right away: the worker may wait for its turn.
+export async function askBaseData(repo: string, by: string): Promise<void> {
+  await started(repo, SHARED_DATA, by);
+  launchBaseData({ repo, app: SHARED_DATA, by, refresh: true });
+}
+
+// How long its worker may take to start before it's taken for gone.
+const STARTS_IN_MS = 5 * 60_000;
+
+// On the active repo.
+export async function baseDataView(now = Date.now()): Promise<BaseDataView | null> {
+  const row = await baseDataOf(activeRepo().productRepo, SHARED_DATA);
+  if (!row) return null;
+
+  const cut = row.status === 'building' && now - row.started_at.getTime() > STARTS_IN_MS && !(await lockOf(SHARED_DATA).busy());
+
+  return {
+    status: cut ? 'failed' : row.status,
+    error: cut ? 'Se cortó antes de terminar.' : row.error,
+    steps: row.steps as StepTiming[],
+    by: row.requested_by,
+    startedAt: row.started_at.toISOString(),
+    copy: row.sha && row.copied_at ? { sha: row.sha, at: row.copied_at.toISOString() } : null,
+  };
+}
 
 export async function baseDataOf(repo: string, app: string) {
   return getDb().selectFrom('base_data').selectAll().where('repo', '=', repo).where('app', '=', app).executeTakeFirst();
@@ -63,13 +103,21 @@ export async function wantBaseData(app: string): Promise<void> {
 // On the active repo, from its worker. False when another one is at it.
 export async function makeBaseData({ app, by, refresh }: Omit<BaseDataRequest, 'repo'>): Promise<boolean> {
   const lock = lockOf(app);
-  if (!(await lock.acquire())) return false;
+  // One a person asked for goes after the one under way, which may be from the
+  // manifest before.
+  if (!(await (refresh ? lock.wait({ intervalMs: 2_000, timeoutMs: TURN_MS }) : lock.acquire()))) return false;
 
   try {
     // It's one more app up while it lasts: it waits for its place.
     const turn = await takeAppTurn(`datos base de ${app}`, { timeoutMs: TURN_MS });
     if (!turn) {
       log.info(`datos base de ${app}: no hubo lugar para levantar su base, se intenta con la próxima preview`);
+      if (refresh)
+        await ended(activeRepo().productRepo, app, {
+          status: 'failed',
+          error: 'No hubo lugar: hay demasiadas aplicaciones arriba. Se puede volver a intentar.',
+        });
+
       return false;
     }
 

@@ -24,7 +24,7 @@ import { untouchedAppNote } from './replies.js';
 import { deletePreview, markPrepared, patchPreview, previewManifestPath, readPreviewOf, recordTimings, reservations, writePreview } from './state.js';
 import { measure } from './timings.js';
 import { lookAfterData } from './watch.js';
-import { wantBaseData } from '../base-data.js';
+import { wantBaseData } from '@domains/runtime/base-data.js';
 import { dropPreviewVars, readPreviewVars } from '@domains/runtime/preview-vars.js';
 import type { AppSession } from '@domains/runtime/types.js';
 import type { DataTimings, PreviewCheck, PreviewResult, PreviewState } from '../types.js';

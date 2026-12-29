@@ -28,17 +28,21 @@ const repo = (manifest: Partial<Repo['manifest']>) =>
     manifest: { own: null, stored: null, ref: 'origin/main', composeFiles: COMPOSE, ...manifest },
   }) as unknown as Repo;
 
+let base: unknown;
 let answer: { status: number; body: unknown };
 const posts: Array<Record<string, unknown>> = [];
 const sent = () => JSON.parse(String(posts.at(-1)!.appManifest)) as Record<string, unknown>;
 
 beforeEach(() => {
   posts.length = 0;
+  base = { previews: true, base: null };
   answer = { status: 200, body: { changed: 1 } };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      const path = input instanceof Request ? input.url : String(input);
+      if (init?.method !== 'POST' && path.endsWith('/base-data')) return json(200, base);
       if (init?.method !== 'POST') return json(200, { repos: [] });
       posts.push(JSON.parse(String(init.body)) as Record<string, unknown>);
 
@@ -180,5 +184,29 @@ describe('ManifestEditor', () => {
 
     await waitFor(() => expect(posts).toEqual([{ appManifestRevert: good.at }]));
     expect(offered).toEqual([true, false]);
+  });
+
+  it('says what failed preparing the base, and that the previews keep the one there was', async () => {
+    base = {
+      previews: true,
+      base: { status: 'failed', error: 'falló "npm run migrate"\n\nrelation exists', steps: [], by: 'ana', startedAt: at, copy: { sha: 'aaaaaaa1111', at } },
+    };
+
+    showPage(<ManifestEditor r={repo({ stored: STORED })} />);
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('No se pudo preparar la base: falló "npm run migrate".');
+    expect(status.textContent).toContain('Mientras tanto, las previews usan la anterior');
+    expect(within(status).getByText('relation exists')).toBeTruthy();
+    expect(button('Volver a intentar')).toBeTruthy();
+  });
+
+  it('says the previews are off, with nothing to prepare', async () => {
+    base = { previews: false, base: null };
+
+    showPage(<ManifestEditor r={repo({ stored: STORED })} />);
+
+    expect(await screen.findByText(/Las previews están apagadas/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Preparar' })).toBeNull();
   });
 });
