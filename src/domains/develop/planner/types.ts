@@ -126,6 +126,9 @@ export interface SnapshotDeps {
   // How many of the tablero's requests on the PR wait for an answer (#446).
   // Absent: none is read, as when the tick already answered them.
   requests?: (prNumber: number) => Promise<number>;
+  // Whether the internal review leaves out the pull requests a person linked
+  // by hand (#945): with only what's delegated, ronin reviews only its own.
+  skipLinked?: boolean;
 }
 
 // ronin's own counters per PR number (platform/state/local-state.ts).
