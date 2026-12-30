@@ -13,10 +13,10 @@ import { DomainError } from '@platform/errors.js';
 
 // The request portal's accounts from the dashboard (#114), for its admins
 // only; since #174 they're shown in Ajustes → Usuarios, with the role
-// Usuario, and every change goes to the Registro:
+// Pedidos, and every change goes to the Registro:
 //   GET  /api/portal-admin                   the accounts, and the apps that can be granted
-//   POST /api/portal-admin/users             { email, name, grants, dailyLimit?, asksInDashboard? }: creates one and emails the invitation
-//   POST /api/portal-admin/users/<id>        { name?, grants?, dailyLimit?, disabled?, asksInDashboard? }
+//   POST /api/portal-admin/users             { email, name, grants, dailyLimit? }: creates one and emails the invitation
+//   POST /api/portal-admin/users/<id>        { name?, grants?, dailyLimit?, disabled? }
 //   POST /api/portal-admin/users/<id>/link   emails a new link to set the password
 // When an email fails, the answer carries the link so the admin can pass it on.
 
@@ -37,7 +37,7 @@ export async function portalAdminView(ctx: PortalAdminContext) {
   };
 }
 
-type AccountFields = Partial<UserFields> & { disabled?: boolean; asksInDashboard?: boolean };
+type AccountFields = Partial<UserFields> & { disabled?: boolean };
 
 function fields(body: Record<string, unknown>, entries: RepoEntry[], before?: PortalUser): AccountFields {
   const creating = !before;
@@ -59,10 +59,6 @@ function fields(body: Record<string, unknown>, entries: RepoEntry[], before?: Po
     if (typeof body.disabled !== 'boolean') throw new PortalAdminError('"disabled" debe ser true o false.');
     out.disabled = body.disabled;
   }
-  if (body.asksInDashboard !== undefined) {
-    if (typeof body.asksInDashboard !== 'boolean') throw new PortalAdminError('"asksInDashboard" debe ser true o false.');
-    out.asksInDashboard = body.asksInDashboard;
-  }
   return out;
 }
 
@@ -74,9 +70,7 @@ function accountChanges(before: PortalUser, after: PortalUser): Array<{ what: st
       .sort()
       .join(', ') || 'ninguna';
   const limit = (u: PortalUser) => (u.dailyLimit === undefined ? 'el de General' : String(u.dailyLimit));
-  const role = (u: PortalUser) => (u.asksInDashboard ? 'Pedidos' : 'Usuario');
   const changes = [];
-  if (role(before) !== role(after)) changes.push({ what: 'rol', from: role(before), to: role(after) });
   if (before.name !== after.name) changes.push({ what: 'nombre', from: before.name, to: after.name });
   if (apps(before) !== apps(after)) changes.push({ what: 'apps', from: apps(before), to: apps(after) });
   if (limit(before) !== limit(after)) changes.push({ what: 'pedidos por día', from: limit(before), to: limit(after) });
@@ -85,25 +79,20 @@ function accountChanges(before: PortalUser, after: PortalUser): Array<{ what: st
   return changes;
 }
 
-// Giving the role Pedidos needs the setting on; taking it away doesn't.
-function checkRole(ctx: PortalAdminContext, given: AccountFields): void {
-  if (given.asksInDashboard && !ctx.requestsInDashboard)
-    throw new PortalAdminError('El rol Pedidos está apagado: se enciende en Ajustes → General → Experimental.', { status: 409 });
-}
-
 // The link to set the password opens where the account enters: the
-// dashboard with the role Pedidos, else the portal.
+// dashboard, or the portal while the setting is off.
 const sendLink = (ctx: PortalAdminContext, user: PortalUser, kind: LinkKind) =>
-  ctx.requestsInDashboard && user.asksInDashboard
+  ctx.requestsInDashboard
     ? sendDashboardLink(user, kind, { dashboardUrl: ctx.dashboardUrl, send: ctx.send })
     : sendPasswordLink(user, kind, { portalUrl: ctx.url, entries: ctx.entries, send: ctx.send });
 
 const linkResult = (sent: boolean, url: string) => (sent ? { sent } : { sent, url });
 
-// Every change needs the portal configured, and an account's own errors
-// (a repeated email, a grant that doesn't exist) are the admin's to fix.
+// Every change needs somewhere to ask, the dashboard or the portal, and an
+// account's own errors (a repeated email, a grant that doesn't exist) are
+// the admin's to fix.
 async function change<T>(ctx: PortalAdminContext, fn: () => Promise<T>): Promise<T> {
-  if (!ctx.enabled) throw new PortalAdminError('El portal no está configurado: falta PORTAL_URL o PORTAL_SESSION_SECRET en .env.', { status: 409 });
+  if (!ctx.enabled) throw new PortalAdminError('Los pedidos están apagados: se encienden en Ajustes → General, en Pedidos.', { status: 409 });
   try {
     return await fn();
   } catch (error) {
@@ -116,14 +105,13 @@ export function createAccount(ctx: PortalAdminContext, body: Record<string, unkn
   return change(ctx, async () => {
     if (typeof body.email !== 'string') throw new PortalAdminError('Falta el correo.');
     const given = fields(body, ctx.entries);
-    checkRole(ctx, given);
     const user = await createUser({ ...(given as AccountFields & UserFields), email: body.email, createdBy: ctx.admin });
     log.info(`portal: ${ctx.admin} creó la cuenta de ${user.email}`);
     await record({
       login: ctx.admin,
       what: `Usuarios · ${user.email}`,
       from: '—',
-      to: user.asksInDashboard ? 'invitado con el rol Pedidos' : 'invitado al portal',
+      to: ctx.requestsInDashboard ? 'invitado con el rol Pedidos' : 'invitado al portal',
     });
     const { sent, url } = await sendLink(ctx, user, 'invite');
     return { user: adminView((await getUser(user.id)) ?? user), ...linkResult(sent, url) };
@@ -155,7 +143,6 @@ export function editAccount(ctx: PortalAdminContext, id: string, body: Record<st
       throw new PortalAdminError('Es tu cuenta: con ella entras al tablero. Otro administrador puede desactivarla.', { status: 409 });
 
     const given = fields(body, ctx.entries, before);
-    checkRole(ctx, given);
     const user = await updateUser(id, given);
     // Its sessions of the dashboard see it now, not in a few seconds.
     forgetAccount(id);

@@ -13,7 +13,7 @@ import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { createAccount, editAccount, portalAdminView, sendAccountLink } from '@domains/portal/admin.js';
 import type { PortalAdminContext } from '@domains/portal/types.js';
 import { refusal, visibleRepos, visibleRuns } from '@domains/access/visible.js';
-import { missingPortalConfig } from '@domains/portal/http.js';
+import { requestsEnabled } from '@domains/portal/http.js';
 import { listUsers } from '@domains/access/accounts.js';
 import { requestWorkItem } from '@domains/portal/tracker.js';
 import { getDb } from '@platform/db/db.js';
@@ -185,7 +185,7 @@ export function portalAdminRoutes() {
   const json = () => jsonBody(64 * 1024, 'se espera JSON');
   const ctx = async (admin: string): Promise<PortalAdminContext> => ({
     url: config.portal.url,
-    enabled: missingPortalConfig(config.portal).length === 0,
+    enabled: requestsEnabled(),
     dailyLimit: config.portal.dailyLimit,
     dashboardUrl: config.dashboard.url,
     requestsInDashboard: config.requestsInDashboard,
@@ -194,7 +194,7 @@ export function portalAdminRoutes() {
   });
   return new Hono<DashboardEnv>()
     .onError(onError)
-    .use('*', adminsOnly('solo los administradores del tablero manejan las cuentas del portal'), onlyJson)
+    .use('*', adminsOnly('solo los administradores del tablero manejan las cuentas de quienes piden'), onlyJson)
     .get('/', async (c) => c.json(await portalAdminView(await ctx(c.env.session.login)), 200))
     .post('/users', json(), account, async (c) => c.json(await createAccount(await ctx(c.env.session.login), c.req.valid('json')), 200))
     .post('/users/:id/link', async (c) => c.json(await sendAccountLink(await ctx(c.env.session.login), c.req.param('id')), 200))

@@ -12,7 +12,7 @@ export function PortalTabs() {
       <button className="doctab" role="tab" aria-selected="true" onClick={() => shell.openRequests()}>
         Pedidos <span className="c">{session.requestsTotal}</span>
       </button>
-      <button className="doctab" role="tab" title="Las cuentas del portal están en Ajustes → Usuarios" onClick={() => shell.openPortalAccounts()}>
+      <button className="doctab" role="tab" title="Las cuentas de quienes piden están en Ajustes → Usuarios" onClick={() => shell.openPortalAccounts()}>
         Usuarios <Glyph name="out" />
       </button>
     </div>

@@ -247,8 +247,8 @@ export const config = {
   // Reviews, experimental: off, the dashboard has no page of the reviews asked
   // of each person, and Hoy doesn't show them.
   reviewsEnabled: false as boolean,
-  // The portal's requests in the dashboard (#1467), experimental: off, the role
-  // Pedidos can't be given and whoever has it doesn't enter.
+  // The requests in the dashboard (#1467): off, nobody enters with the role
+  // Pedidos, and they're only asked in the portal.
   requestsInDashboard: false as boolean,
   // A preview nobody took down is paused this long after it came up
   // (sweepPreviews). 0 = only on /preview stop or when the PR merges/closes.

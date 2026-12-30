@@ -17626,6 +17626,13 @@ table.fdiff tr.inctx.flash td {
   margin: var(--s-1) 0 0;
   color: var(--ink-2);
 }
+.mr-change {
+  scroll-margin-top: var(--s-5);
+}
+/* The release an email's link names. */
+.mr-change.lit {
+  border-color: var(--ink-2);
+}
 .mr-mail {
   display: flex;
   align-items: center;

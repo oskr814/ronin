@@ -306,9 +306,10 @@ export type PersonEnv = { Bindings: HttpBindings & { person?: PortalUser } };
 export interface PortalAdminContext {
   // PORTAL_URL; empty while the portal isn't configured.
   url: string;
+  // Whether there's anywhere to ask: the dashboard or the portal.
   enabled: boolean;
   dailyLimit: number;
-  // The dashboard's address, and whether the role Pedidos can be given (#1467).
+  // The dashboard's address, and whether people ask in it (#1467).
   dashboardUrl: string;
   requestsInDashboard: boolean;
   entries: RepoEntry[];

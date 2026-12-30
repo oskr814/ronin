@@ -34,7 +34,7 @@ export function Users({ data }: { data: Data }) {
   const portalData = data.portal;
   const query = q.trim().toLowerCase();
   const people = d.people.filter((u) => !query || `${u.login} ${u.name ?? ''} ${u.email ?? ''}`.toLowerCase().includes(query));
-  // The team's accounts are in Equipo (#617): here, only who asks in the portal.
+  // The team's accounts are in Equipo (#617): here, only who has the role Pedidos.
   const askers = (portalData?.users ?? []).filter((u) => !u.login);
   const portal = portalAdmin ? askers.filter((u) => !query || `${u.name} ${u.email}`.toLowerCase().includes(query)) : [];
   const f = portalAdmin ? data.filter : 'equipo';
@@ -53,7 +53,7 @@ export function Users({ data }: { data: Data }) {
       {[
         ['todos', 'Todos'],
         ['equipo', 'Equipo'],
-        ['portal', 'Portal'],
+        ['portal', 'Pedidos'],
       ].map(([k, n]) => (
         <button key={k} data-ajf={k} aria-pressed={f === k} onClick={() => data.chooseFilter(k)}>
           {n} <span className="c">{counts[k]}</span>
@@ -70,7 +70,7 @@ export function Users({ data }: { data: Data }) {
         {portalAdmin ? (
           <>
             {' '}
-            <b>Usuarios</b> son quienes piden ajustes en el portal, con correo y contraseña: solo ven las aplicaciones que se les habilitan.
+            El rol <b>Pedidos</b> es de quienes piden ajustes sin ser del equipo: solo ven lo suyo, en las aplicaciones que se les habilitan.
           </>
         ) : null}
       </p>
@@ -113,7 +113,7 @@ export function Users({ data }: { data: Data }) {
       </div>
       <p className="aj-foot">
         Del equipo aparece quien entró alguna vez o agregó un administrador.
-        {portalAdmin ? ' Las cuentas del portal existen solo si alguien las invita.' : ''}
+        {portalAdmin ? ' Quien tiene el rol Pedidos entra solo si alguien lo invita.' : ''}
       </p>
       {adding && <AddPerson portal={portalData} portalFirst={portalAdmin && f === 'portal'} onClose={() => setAdding(false)} />}
     </>
@@ -290,7 +290,7 @@ export function User({ data, login }: { data: Data; login: string }) {
           <button className="btn-s" data-ajremove onClick={() => void remove()}>
             Quitar de la lista
           </button>
-          <p className="aj-foot">Deja de poder entrar al tablero. Su cuenta sigue, para el portal si la usa.</p>
+          <p className="aj-foot">Deja de poder entrar al tablero. Su cuenta sigue: con alguna aplicación habilitada, pasa al rol Pedidos.</p>
         </section>
       )}
     </>

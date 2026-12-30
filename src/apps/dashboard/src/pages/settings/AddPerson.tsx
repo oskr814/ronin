@@ -7,7 +7,7 @@ import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { appKey, type Portal, type PortalChange } from './model.js';
 
 // Agregar persona: someone of the team, before they come in; or, where
-// the portal is set up, one of its accounts, invited by email.
+// people can ask, one with the role Pedidos, invited by email.
 export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal: Portal | undefined; portalFirst: boolean; onClose: () => void }) {
   const shell = useShell();
   const session = useSession();
@@ -19,7 +19,6 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
   const [role, setRole] = useState('member');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [asks, setAsks] = useState(false);
   const [grants, setGrants] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +55,7 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
         return;
       }
       const chosen = apps.filter((x) => grants.has(appKey(x))).map((x) => ({ repo: x.repo, app: x.app }));
-      const out = (await ok(
-        client.api['portal-admin'].users.$post({ json: { name, email, grants: chosen, ...(asks ? { asksInDashboard: true } : {}) } }),
-      )) as PortalChange;
+      const out = (await ok(client.api['portal-admin'].users.$post({ json: { name, email, grants: chosen } }))) as PortalChange;
       onClose();
       queryClient.setQueryData(['portal-admin'], await ok(client.api['portal-admin'].$get()));
       setLink(
@@ -97,7 +94,7 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
                 Del equipo · con GitHub
               </button>
               <button data-ajkind="portal" aria-pressed={portal} onClick={() => switchTo('portal')}>
-                Usuario del portal · con correo
+                Solo para pedir · con correo
               </button>
             </div>
           )}
@@ -132,15 +129,6 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
                   onKeyDown={enter}
                 />
               </label>
-              {portalData?.requestsInDashboard && (
-                <label className="field">
-                  <span>Rol</span>
-                  <select id="aj-add-asks" value={asks ? 'pedidos' : 'usuario'} onChange={(event) => setAsks(event.target.value === 'pedidos')}>
-                    <option value="usuario">Usuario · solo el portal</option>
-                    <option value="pedidos">Pedidos · también el tablero</option>
-                  </select>
-                </label>
-              )}
               <fieldset className="aj-add-apps">
                 <legend>Puede pedir ajustes en</legend>
                 {apps.length ? (
@@ -163,7 +151,7 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
                     </label>
                   ))
                 ) : (
-                  <span className="m">Ningún repositorio tiene aplicaciones en el portal: se ponen en Ajustes, en la configuración del repositorio.</span>
+                  <span className="m">Ningún repositorio tiene aplicaciones para pedir: se ponen en Ajustes, en la configuración del repositorio.</span>
                 )}
               </fieldset>
             </>
@@ -193,7 +181,7 @@ export function AddPerson({ portal: portalData, portalFirst, onClose }: { portal
                   onChange={(event) => setEmail(event.target.value)}
                   onKeyDown={enter}
                 />
-                <small>Le llega un enlace para crear su contraseña. Si el portal ya tiene una cuenta con ese correo, es esa.</small>
+                <small>Le llega un enlace para crear su contraseña. Si ya hay una cuenta con ese correo, es esa.</small>
               </label>
               <label className="field">
                 <span>Rol</span>

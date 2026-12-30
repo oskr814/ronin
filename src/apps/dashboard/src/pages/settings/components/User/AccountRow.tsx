@@ -41,10 +41,11 @@ export function AccountRow({ login, account, me }: { login: string; account: Ron
       (r) => (r.sent ? 'Le mandamos un enlace nuevo.' : 'El correo no salió: pásale el enlace.'),
     );
   const take = () => {
-    if (!confirm(`¿Quitarle a @${login} su cuenta? Deja de poder entrar al tablero; la cuenta sigue para el portal.`)) return;
+    if (!confirm(`¿Quitarle a @${login} su cuenta? Deja de poder entrar con el equipo; con alguna aplicación habilitada, la cuenta pasa al rol Pedidos.`))
+      return;
     void run(
       async () => (await ok(users.account.remove.$post({ param: { login } }))) as never,
-      () => 'Ya no entra al tablero.',
+      () => 'Ya no entra con el equipo.',
     );
   };
   const linkNote = link ? (
@@ -56,7 +57,7 @@ export function AccountRow({ login, account, me }: { login: string; account: Ron
     return (
       <Row
         label="Cuenta del tablero"
-        desc="Con la que entra al tablero. Si el portal ya tiene una cuenta con ese correo, es esa: desde ahora es la misma."
+        desc="Con la que entra al tablero. Si ya hay una cuenta con ese correo, es esa: desde ahora es la misma."
         ctl={
           <div className="aj-inline">
             <input
@@ -82,7 +83,7 @@ export function AccountRow({ login, account, me }: { login: string; account: Ron
       label="Cuenta del tablero"
       desc={
         account.disabled
-          ? 'La cuenta está desactivada (desde el portal): no entra.'
+          ? 'La cuenta está desactivada: no entra.'
           : account.hasPassword
             ? 'Entra con este correo y su contraseña. Si la olvidó, se la cambia desde «¿Olvidaste tu contraseña?» o con un enlace de aquí.'
             : 'Todavía no creó su contraseña: tiene un enlace para hacerlo.'

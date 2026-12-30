@@ -63,13 +63,12 @@ const call = (method: string, path: string, opts: { cookie?: string; body?: unkn
     ...(method === 'GET' ? {} : { body: JSON.stringify(opts.body ?? {}) }),
   });
 
-async function account(email: string, opts: { asks?: boolean } = {}): Promise<PortalUser> {
+async function account(email: string, grants = [{ repo: REPO, app: 'backoffice' }]): Promise<PortalUser> {
   const user = await createUser({
     email,
     name: 'Laura',
-    grants: [{ repo: REPO, app: 'backoffice' }],
+    grants,
     createdBy: 'oskr814',
-    asksInDashboard: opts.asks ?? true,
   });
   const { token } = await issueLink(user.id, 'invite');
 
@@ -116,11 +115,11 @@ describe('entering with the role Pedidos', () => {
     expect(await me.json()).toEqual({ asker: true, name: 'Laura' });
   });
 
-  it('refuses an account without the role, and everyone with the setting off', async () => {
-    await account('portal@example.com', { asks: false });
+  it('refuses an account without any application, and everyone with the setting off', async () => {
+    await account('sin-apps@example.com', []);
     await account('laura@example.com');
 
-    const without = await login('portal@example.com');
+    const without = await login('sin-apps@example.com');
     Object.assign(config, { requestsInDashboard: false });
     const off = await login('laura@example.com');
 
@@ -130,7 +129,7 @@ describe('entering with the role Pedidos', () => {
 
   it.each([
     ['the setting is turned off', async () => void Object.assign(config, { requestsInDashboard: false })],
-    ['the role is taken away', async (user: PortalUser) => void (await updateUser(user.id, { asksInDashboard: false }))],
+    ['its last application is taken away', async (user: PortalUser) => void (await updateUser(user.id, { grants: [] }))],
     ['the account is disabled', async (user: PortalUser) => void (await updateUser(user.id, { disabled: true }))],
     ['the account joins the team', async (user: PortalUser) => void (await setLogin(user.id, 'laura'))],
   ])('ends the open session when %s', async (_why, change) => {
@@ -143,7 +142,7 @@ describe('entering with the role Pedidos', () => {
   });
 
   it('sets the password from a link of the dashboard, and sends one when it was forgotten', async () => {
-    const user = await createUser({ email: 'laura@example.com', name: 'Laura', grants: [], createdBy: 'oskr814', asksInDashboard: true });
+    const user = await createUser({ email: 'laura@example.com', name: 'Laura', grants: [{ repo: REPO, app: 'backoffice' }], createdBy: 'oskr814' });
     const { token } = await issueLink(user.id, 'invite');
 
     const link = await call('POST', '/api/auth/link', { body: { token } });
@@ -335,6 +334,22 @@ describe('the prototype of a request, live', () => {
 
     expect(answers.map((r) => r.status)).toEqual([404, 404, 404, 404]);
     expect((await getRequest(number))!.messages.some((m) => m.live)).toBe(false);
+  });
+
+  it('is approved in the dashboard when it was asked in the portal', async () => {
+    const { user, cookie } = await entered();
+    const { number } = await createRequest({ userId: user.id, repo: REPO, app: 'backoffice', text: 'Un filtro', images: [] });
+    await updateRequest(number, (r) => {
+      r.status = 'proposed';
+      r.verdict = { kind: 'minor', proposal: 'Un filtro', instruction: 'Un filtro', summary: 'lo técnico', at: '' };
+      r.prototypes = [{ round: 1, summary: '', messageId: 1, at: '' }];
+    });
+
+    const list = await call('GET', '/api/portal/requests', { cookie });
+    const decided = await call('POST', `/api/portal/requests/${number}/decision`, { cookie, body: { decision: 'aprobar' } });
+
+    expect(await list.json()).toMatchObject([{ number, status: 'proposed' }]);
+    expect(await decided.json()).toMatchObject({ number, status: 'awaiting-dev' });
   });
 
   it('goes on in the dashboard when it is asked there', async () => {

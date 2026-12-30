@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ok } from '@ui/api-client.js';
 import { client, ended, ME_KEY, UPDATES_KEY, type Change, type Me } from '../api.js';
 import { Zoom } from './Zoom.js';
@@ -7,8 +7,8 @@ import { Zoom } from './Zoom.js';
 const day = (iso: string) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long' });
 
 // Novedades (#462): what changed lately in their applications, newest first
-// and by day, as the portal's.
-export function Updates() {
+// and by day. `release`: the one an email's link names, which it opens on.
+export function Updates({ release }: { release?: string }) {
   const queryClient = useQueryClient();
   const { data, error } = useQuery({ queryKey: UPDATES_KEY, queryFn: () => ok(client.updates.$get()) });
   const [onlyMine, setOnlyMine] = useState(false);
@@ -25,11 +25,18 @@ export function Updates() {
     void ok(client.updates.seen.$post()).catch(() => {});
   }, [loaded, queryClient]);
 
+  // From the email: to that release's changes.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loaded && release) list.current?.querySelector(`[data-release="${CSS.escape(release)}"]`)?.scrollIntoView({ block: 'start' });
+  }, [loaded, release]);
+
+  const gone = Boolean(release && data && !data.changes.some((c) => releaseOf(c) === release));
   const changes = (data?.changes ?? []).filter((c) => !onlyMine || c.mine);
   const days = [...new Set(changes.map((c) => day(c.at)))];
 
   return (
-    <div className="today pd">
+    <div className="today pd" ref={list}>
       <h1>Novedades</h1>
       <p className="lead">Lo que cambió en tus aplicaciones en las últimas dos semanas.</p>
       <div className="pd-filters">
@@ -41,6 +48,7 @@ export function Updates() {
         </button>
       </div>
       {error && !loaded ? <p className="bad">{error.message}</p> : null}
+      {gone ? <p className="m">Esa actualización ya no está en la lista: salió hace más de dos semanas.</p> : null}
       {loaded && !changes.length ? <p className="m">Todavía no hay novedades.</p> : null}
       {days.map((d) => (
         <section key={d} className="mr-day">
@@ -48,7 +56,7 @@ export function Updates() {
           {changes
             .filter((c) => day(c.at) === d)
             .map((c, i) => (
-              <Item key={i} c={c} zoom={setZoom} />
+              <Item key={i} c={c} lit={releaseOf(c) === release} zoom={setZoom} />
             ))}
         </section>
       ))}
@@ -57,9 +65,11 @@ export function Updates() {
   );
 }
 
-function Item({ c, zoom }: { c: Change; zoom: (src: string) => void }) {
+const releaseOf = (c: Change) => `${c.repo}/${c.tag}`;
+
+function Item({ c, lit, zoom }: { c: Change; lit: boolean; zoom: (src: string) => void }) {
   return (
-    <article className="pd-card">
+    <article className={`pd-card mr-change${lit ? ' lit' : ''}`} data-release={releaseOf(c)}>
       <h3>
         {c.app.name}
         {c.fix ? ' · Corrección' : ''}

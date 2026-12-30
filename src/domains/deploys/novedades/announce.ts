@@ -1,8 +1,8 @@
 import { activeRepo } from '@platform/agents/repo-context.js';
-import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { sendMail } from '@platform/notify/notifier.js';
 import { listUsers, mailPrefs } from '@domains/access/accounts.js';
+import { askingUrl } from '@domains/access/askers.js';
 import type { PortalUser } from '@domains/access/types.js';
 import { getDb } from '@platform/db/db.js';
 import { PORTAL_FROM_NAME } from '@platform/notify/portal-mail.js';
@@ -14,7 +14,7 @@ import type { DeployRecord } from '@domains/deploys/types.js';
 import { getUpdate, MAX_ATTEMPTS } from './store.js';
 import type { UpdateEntry } from './types.js';
 
-// Tells the people of the portal an update is live (#462): everyone with
+// Tells whoever asks that an update is live (#462): everyone with
 // access to an app it touches, if they keep «Cuando sale una actualización»
 // on — the same email for all. Waits a little for its entry in Novedades;
 // past that, or if it couldn't be written, it goes with the requests it
@@ -53,7 +53,7 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
     log.info(`novedades: ${record.tag} de ${record.repo} no trae nada que se note en el portal; nadie recibe correo`);
     return;
   }
-  const url = updateUrl(config.portal.url, record.repo, record.tag);
+  const url = updateUrl(askingUrl(), record.repo, record.tag);
   let sent = 0;
   // The whole update, as on its page: every app it touches.
   const update = {
@@ -64,7 +64,7 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
   for (const user of await listUsers()) {
     if (!apps.some((app) => canSee(user, record.repo, app)) || !mailPrefs(user).deployed) continue;
 
-    const ok = await sendMail(updateMail(user, update, url, config.portal.url), PORTAL_FROM_NAME).then(
+    const ok = await sendMail(updateMail(user, update, url, askingUrl()), PORTAL_FROM_NAME).then(
       () => true,
       (error) => {
         log.error(`novedades: no se pudo avisar ${record.tag} a ${user.email}`, error);
