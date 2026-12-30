@@ -102,6 +102,17 @@ Un icono es siempre un SVG, nunca un carácter que se le parece (▾, ▸, ✓, 
 
 `test/style/icons.test.ts` lo prueba. Si el carácter es un dato y no un icono, lleva en la línea de antes `// icon: keep` con el motivo.
 
+## El loader
+
+Lo que está en curso se muestra con el punto que gira, siempre el mismo: `<Dot cls="live" />` o `RunDot` en el tablero (`src/apps/dashboard/src/lib/runs.tsx`), `.dot.live` en `src/ui` y en el chat de la preview, y `.spin` en el portal. No se dibuja otro para una pantalla.
+
+- **Se ve entero en cualquier lugar,** también dentro de un texto: un `<span>` sin `display` no toma su ancho ni su alto, y el círculo sale como una raya. Por eso la clase que gira lleva su `display` (`inline-block`) en su propia regla, y no depende de que quien la contiene sea flex.
+- **La pantalla solo ajusta su margen o su tamaño,** nunca su `display`.
+- **Uno por cosa en curso** (#519): los demás lugares que la nombran usan el punto fijo (`RunDot` con `still`).
+- **Se mira girando** antes de abrir el pull request, en el lugar donde quedó.
+
+`test/style/spinner.test.ts` prueba que todo lo que gira tenga su `display`.
+
 ## También en el teléfono
 
 El tablero y el portal se usan también desde un teléfono, y ahí tienen que verse ordenados y poder usarse, no solo caber. Todo cambio de UI, y todo prototipo, se mira también a 360–412 px de ancho:

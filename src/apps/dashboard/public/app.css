@@ -1103,8 +1103,10 @@ a {
   color: var(--muted);
 }
 
-/* status dots */
+/* status dots: a box of its own also inside a text, where a bare span has no
+   width or height and the spinner is drawn as a sliver */
 .dot {
+  display: inline-block;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -1150,6 +1152,7 @@ a {
   height: 10px;
   margin-top: var(--s-1);
   margin-left: -1px;
+  vertical-align: -1px;
   animation: spin 0.9s linear infinite;
 }
 @keyframes spin {
@@ -12878,7 +12881,6 @@ select.aj-in {
   color: var(--warn);
 }
 .lv-src .dot {
-  display: inline-block;
   margin: 0 var(--s-1) 0 0;
   vertical-align: 1px;
 }
@@ -15092,7 +15094,6 @@ select.cv-pill {
 /* A prototype in a spec's conversation (#801): under ronin's answers, by
    when it was asked for. */
 .spec-proto .m .dot {
-  display: inline-block;
   vertical-align: -1px;
   margin: 0 var(--s-1) 0 0;
 }
@@ -15891,7 +15892,6 @@ select.cv-pill {
 }
 .ofield .dot,
 .onote .dot {
-  display: inline-block;
   margin: 0 var(--s-1) 0 0;
 }
 .omap ul {
