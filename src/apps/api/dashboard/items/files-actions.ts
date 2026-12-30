@@ -5,6 +5,7 @@ import type { DiffSpot, PendingReview, ReviewVerdict } from '@platform/integrati
 import { codeOf, personIdentity, type RepoCode } from '@platform/integrations/registry/code-of.js';
 import { DomainError } from '@platform/errors.js';
 import { askRonin, fixCommentsRequest } from './decision.js';
+import { hasAutoMerge } from '@domains/develop/sweep-merges.js';
 import { autoMergeDirect } from './actions.js';
 import { isSomeoneElses } from './actions/decide.js';
 import { sideFrom, type PrFiles } from './files-view.js';
@@ -225,7 +226,8 @@ export async function runFilesAction(
       // An approval can turn on the PR's auto-merge too, but on another person's, and ronin
       // answers with what's still missing. Never along with the fix-comments:
       // it would merge before ronin got to them.
-      if (body.autoMerge === true && verdict === 'approve' && !isSomeoneElses(files, { identity: as, ronin: code.actor.identity }))
+      const merges = hasAutoMerge(code.actor) && !isSomeoneElses(files, { identity: as, ronin: code.actor.identity });
+      if (body.autoMerge === true && verdict === 'approve' && merges)
         return { url: sent.url, autoMerge: await autoMergeDirect(entry, prNumber, session.login, true, wake) };
 
       return sent;

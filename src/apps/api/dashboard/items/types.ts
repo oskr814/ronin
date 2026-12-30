@@ -134,6 +134,8 @@ export interface ActionView {
   resumes?: { onChange: boolean };
   // Approving a pull request that also asks for its merge: not on another person's.
   merges?: boolean;
+  // Approving one that then waits for someone to merge it: there's no auto-merge for it.
+  mergeByHand?: boolean;
   // The one that fits what the item is waiting for.
   primary?: boolean;
   // The comment that will be left, shown before it's sent; with text, `…` stands for it.

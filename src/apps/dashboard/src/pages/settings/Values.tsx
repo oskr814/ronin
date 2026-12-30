@@ -127,6 +127,7 @@ export function General({ d }: { d: Page }) {
         {row('preview.enabled')}
         {row('metrics.enabled')}
         {row('reviews.enabled')}
+        {onePerson ? row('autoMerge.personal') : null}
       </Sec>
     </>
   );

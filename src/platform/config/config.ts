@@ -250,6 +250,9 @@ export const config = {
   // The requests in the dashboard (#1467): off, nobody enters with the role
   // Pedidos, so nobody can ask.
   requestsInDashboard: false as boolean,
+  // Auto-merge in a personal installation (#1393), experimental: off, only what
+  // the person approves in ronin merges on its own. A team's doesn't depend on it.
+  personalAutoMerge: false as boolean,
   // A preview nobody took down is paused this long after it came up
   // (sweepPreviews). 0 = only on /preview stop or when the PR merges/closes.
   previewTtlMinutes: 60 as number,

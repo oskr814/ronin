@@ -1,5 +1,6 @@
 import { claudeModel } from '@platform/integrations/claude/model-name.js';
 import { config } from '@platform/config/config.js';
+import { autoMergeOn } from '@platform/config/reach.js';
 import { log } from '@platform/logger.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { MAX_REPO_CONCURRENCY, validateRepos } from '@platform/config/repos.js';
@@ -98,7 +99,8 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
           deploy: entry.deploy
             ? { prerelease: entry.deploy.prerelease === true, selective: entry.deploy.selective === true, auto: entry.deploy.auto?.tag ?? null }
             : null,
-          autoMerge: entry.autoMerge !== false,
+          // Only where the installation has it.
+          autoMerge: autoMergeOn() ? entry.autoMerge !== false : null,
           mergeAsAdmin: entry.mergeAsAdmin === true,
           knowledgeCode: entry.knowledge?.code === true,
           concurrency: entry.concurrency ?? null,

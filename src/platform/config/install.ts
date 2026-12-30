@@ -19,11 +19,12 @@ export interface InstallSettings {
   // Who uses it: one person (the dev, admin by default, who enters with
   // the link `local.sh open` gives) or a team, each with a login.
   people: 'one' | 'many';
-  // Whether ronin's account on GitHub is a person's own (the dev's token):
-  // what it writes goes as them, every work's
-  // responsible is them, there's no auto-merge (they can't approve their
-  // own pull request). Which credential it works with is each workspace's
-  // (#1393): their token, or an App or an account of its own.
+  // Whether ronin's account on GitHub may be a person's own (the dev's
+  // token): what it writes goes as them, every work's responsible is them,
+  // and there's no auto-merge (they can't approve their own pull request)
+  // unless the workspace works with another (develop/sweep-merges.ts).
+  // Which credential it works with is each workspace's (#1393): their
+  // token, or an App or an account of its own.
   ownAccount: boolean;
   // What it takes: only what was delegated from the dashboard, or also what
   // it's given on GitHub (orders in comments, other people's pull requests

@@ -82,6 +82,7 @@ describe('values', () => {
       'metrics.enabled',
       'reviews.enabled',
       'requests.inDashboard',
+      'autoMerge.personal',
       'explore.timezone',
       'preview.prepareData',
       'preview.prepareDataAlways',

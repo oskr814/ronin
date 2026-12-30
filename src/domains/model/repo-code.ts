@@ -255,12 +255,15 @@ export async function retargetDependents(mergedBranch: string, newBase: string):
 // account, on the head they saw (`sha`), and where the base has no rule
 // about reviews, the approvals themselves count. Only the one that skips the
 // rules stays with the connection's: it's what the repo let ronin do.
-export async function mergeApprovedPr(number: number, approved: { here?: OwnApproval; admin?: boolean; as?: IdentityRef; sha?: string } = {}): Promise<void> {
+export async function mergeApprovedPr(
+  number: number,
+  approved: { here?: OwnApproval; admin?: boolean; as?: IdentityRef; sha?: string; standing?: boolean } = {},
+): Promise<void> {
   const repo = await activeCode();
   const ref = repo.change(number);
   const change = await repo.code.getChange(ref);
   const approval = await approvalOf(change);
-  const decision = approval.decision ?? (approved.as ? approval.standing : null);
+  const decision = approval.decision ?? (approved.as || approved.standing ? approval.standing : null);
   const here = decision !== 'changes_requested' && approved.here?.sha === change.headSha;
   if (decision !== 'approved' && !here) {
     throw new Error(

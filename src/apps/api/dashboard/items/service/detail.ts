@@ -3,6 +3,7 @@ import type { Access } from '@domains/access/types.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { listRequests } from '@domains/portal/requests.js';
 import { requestBehind } from '@domains/portal/close-note.js';
+import { hasAutoMerge } from '@domains/develop/sweep-merges.js';
 import { roninIsPerson } from '@domains/workspaces/integrations.js';
 import { can } from '@domains/access/team.js';
 import { runningOf } from '@platform/agents/runs.js';
@@ -53,7 +54,15 @@ async function personIn({ entry, detail: { pr } }: ListedItem, viewer: Viewer): 
   try {
     const code = await codeOf(entry.productRepo);
 
-    return { can: allowed, identity: await personOf(viewer.login, code), ronin: code.code.actor.identity, overRules: entry.mergeAsAdmin === true };
+    const { actor } = code.code;
+
+    return {
+      can: allowed,
+      identity: await personOf(viewer.login, code),
+      ronin: actor.identity,
+      overRules: entry.mergeAsAdmin === true,
+      autoMerge: hasAutoMerge(actor),
+    };
   } catch (error) {
     log.error(`tablero: no se pudo leer la cuenta de ${viewer.login} para ${entry.productRepo}#${pr.number}`, error);
 

@@ -5,7 +5,7 @@ import type { IdentityRef } from '@platform/integrations/contract/common.js';
 import { log } from '@platform/logger.js';
 import { approvedHere, forgetOwnApproval, getInternalReviews, getOwnApprovals } from '@platform/state/local-state.js';
 import { mergeApprovedPr, openPrs, readPrStatus } from '@domains/model/repo-code.js';
-import { autoMergeBlockers, headIndex, rootBranchName, type AutoMergeCandidate } from './auto-merge.js';
+import { autoMergeBlockers, headIndex, rootBranchName, withStandingReviews, type AutoMergeCandidate } from './auto-merge.js';
 
 // Merging a pull request because a person asked for it (#1081), from its
 // page or the chat: now and with their account, once it has all that
@@ -76,12 +76,4 @@ export async function mergeAsPerson(prNumber: number, as: IdentityRef, seenSha: 
   }
 
   if (here) await forgetOwnApproval(prNumber).catch((error) => log.error(`pull request #${prNumber}: no se pudo olvidar su aprobación`, error));
-}
-
-// Where the base has no rule about reviews the host gives no decision: the
-// approval is in the reviews. Auto-merge doesn't count it (docs/DESIGN.md §13).
-function withStandingReviews(candidate: AutoMergeCandidate): AutoMergeCandidate {
-  if (candidate.status.reviewDecision !== '') return candidate;
-
-  return { ...candidate, status: { ...candidate.status, reviewDecision: candidate.status.standing ?? '' } };
 }

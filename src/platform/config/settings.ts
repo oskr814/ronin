@@ -54,6 +54,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'metrics.enabled', path: ['metricsEnabled'], type: 'bool', default: false },
   { key: 'reviews.enabled', path: ['reviewsEnabled'], type: 'bool', default: false },
   { key: 'requests.inDashboard', path: ['requestsInDashboard'], type: 'bool', default: false },
+  { key: 'autoMerge.personal', path: ['personalAutoMerge'], type: 'bool', default: false },
   // The team's clock; its key is from when only the explorations used it (#961).
   { key: 'explore.timezone', path: ['timezone'], type: 'text', default: 'America/Tegucigalpa', check: validTimezone },
   // Previews: past its time or the limits, one is paused, not taken down (#898)
