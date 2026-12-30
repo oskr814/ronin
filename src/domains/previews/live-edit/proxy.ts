@@ -40,7 +40,7 @@ export interface Viewer {
 
 export interface Relayed {
   method: string;
-  // Under the chat's API: `chat?…`, `chat/messages`, `changes/send`.
+  // Under the chat's API: `chat?…`, `chat/messages`.
   path: string;
   body: string | null;
   login: string;

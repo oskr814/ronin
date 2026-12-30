@@ -257,7 +257,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the preview's chat, through its process", (
     expect(launched).toEqual([{ repo: REPO, prNumber: 51, action: 'retry-data', conversation: conversation.id, row: 'fallo-1' }]);
   });
 
-  it('stops and marks as read only its own conversation, and sends only changes there are', async () => {
+  it('stops and marks as read only its own conversation, and sends no changes: that is Archivos', async () => {
     // Arrange
     await write({ mode: 'ask', text: 'Hola' });
     const other = await openConversation(db!, REPO, { item: `${REPO}#13`, kind: 'issue', related: [] });
@@ -266,10 +266,9 @@ describe.skipIf(!TEST_DATABASE_URL)("the preview's chat, through its process", (
     const stopped = await call(`/chat/${other.id}/stop`, json({}));
     const readThere = await call(`/chat/${other.id}/read`, json({ n: 1 }));
     const sending = await call('/changes/send', json({}));
-    const reader = await call('/changes/discard', json({}), 'eva', member(false));
+    const discarding = await call('/changes/discard', json({}));
 
     // Assert
-    expect([stopped.status, readThere.status, sending.status, reader.status]).toEqual([404, 404, 409, 403]);
-    expect(((await sending.json()) as { error: string }).error).toBe('No hay cambios sin enviar.');
+    expect([stopped.status, readThere.status, sending.status, discarding.status]).toEqual([404, 404, 404, 404]);
   });
 });

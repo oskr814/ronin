@@ -96,21 +96,14 @@ export function LiveBox({ view, page, picked, picking, fresh, onPick, onUnpick, 
         <Unsent
           count={live.unsent.count}
           see={
-            // Archivos, in the dashboard, on the unsent ones.
+            // Archivos, in the dashboard, on the unsent ones: they're sent or discarded there.
             live.dashboard && (
               <a href={`${live.dashboard}?tab=files&commit=unsent`} target="_blank" rel="noopener">
                 Ver <Glyph name="out" />
               </a>
             )
           }
-        >
-          <button type="button" className="btn-s primary" disabled={sending || working} onClick={() => void act(() => post('changes/send'))}>
-            Enviar
-          </button>
-          <button type="button" className="btn-s" disabled={sending || working} onClick={() => void act(() => post('changes/discard'))}>
-            Descartar
-          </button>
-        </Unsent>
+        />
       )}
       <Composer
         text={draft}
