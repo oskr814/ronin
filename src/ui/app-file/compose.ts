@@ -1,4 +1,4 @@
-import type { AppFile, ComposeFiles } from './types.js';
+import type { AppFile, ComposeFiles, ComposeService, FoundService } from './types.js';
 
 // The names Docker looks for, in its order: a file with one of them doesn't
 // have to be named.
@@ -26,6 +26,11 @@ export function startCompose(found: ComposeFiles): Pick<AppFile, 'compose'> {
 
   return { compose: only ? { file: only } : {} };
 }
+
+// The services an app file asks for. Without choosing, the ones Docker brings
+// up by itself: those with no profile (#1636).
+export const chosenServices = (file: AppFile, services: FoundService[]): ComposeService[] =>
+  file.compose?.services ?? services.filter((s) => !s.profiles?.length).map(({ name }) => ({ name }));
 
 // The services Docker brings up with one, because it depends on them.
 export function broughtBy(service: string, file: string, found: ComposeFiles): string[] {

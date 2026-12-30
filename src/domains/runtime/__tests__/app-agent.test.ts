@@ -110,20 +110,18 @@ describe('the services the manifest asks for (#1565)', () => {
     exec.mockResolvedValue({ stdout: JSON.stringify({ services }), stderr: '' });
   });
 
-  it('are the only ones in the file it runs, with what they depend on', async () => {
+  // Which ones come is Docker's to say: compose-config.test.ts.
+  it('are asked of Docker by name', async () => {
     await appUp(dir, 'tienda', { manifest: withServices(['api']), as: agent });
 
-    expect(await written()).toEqual(['db', 'api']);
+    const asked = exec.mock.calls.map(([, args]) => args as string[]).find((args) => args.includes('config'));
+    expect(asked?.slice(-3)).toEqual(['--format', 'json', 'api']);
   });
 
   it('are all of them when it says nothing', async () => {
     await appUp(dir, 'tienda', { manifest, as: agent });
 
     expect(await written()).toEqual(['db', 'api', 'web', 'mail']);
-  });
-
-  it('must be in the compose', async () => {
-    await expect(appUp(dir, 'tienda', { manifest: withServices(['cola']), as: agent })).rejects.toThrow(/no tiene el servicio "cola"; tiene: db, api/);
   });
 });
 

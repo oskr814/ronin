@@ -1,4 +1,4 @@
-import { broughtBy, composeFileNames, composeFileOf, standardFile } from '@ui/app-file/compose.js';
+import { broughtBy, chosenServices, composeFileNames, composeFileOf, standardFile } from '@ui/app-file/compose.js';
 import { HEALTHCHECK, type ComposeService } from '@ui/app-file/types.js';
 import { FormCard, type FormProps } from './fields.js';
 
@@ -11,12 +11,12 @@ function automatic(check: string | null): string {
 }
 
 // The services the apps need: the repo's compose file, and which of its
-// services. Without choosing, all of them.
+// services. Without choosing, the ones with no profile.
 export function ComposeCard({ file, found, bad, set }: FormProps) {
   const current = file.compose ? composeFileOf(file, found) : NONE;
   const names = composeFileNames(found);
   const services = found[current] ?? [];
-  const chosen: ComposeService[] = file.compose?.services ?? services.map(({ name }) => ({ name }));
+  const chosen: ComposeService[] = chosenServices(file, services);
   const missing = chosen.filter((s) => !services.some((f) => f.name === s.name));
   const put = (next: ComposeService[]) => set({ ...file, compose: { ...file.compose, services: next } });
 

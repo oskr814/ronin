@@ -52,6 +52,8 @@ export interface FoundService {
   // the check of a known database (its command), or none.
   check: string | null;
   dependsOn?: string[];
+  // Docker leaves it out unless it's named.
+  profiles?: string[];
 }
 
 export const HEALTHCHECK = 'healthcheck';
