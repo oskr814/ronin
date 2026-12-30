@@ -26,7 +26,16 @@ export interface ListProbe {
   changed: boolean;
   // The ones changed since, up to a page of them.
   numbers: number[];
+  // When each one moved, to say how late it was seen (#1476).
+  moves: ListMove[];
   seen: ListSeen;
+}
+
+export interface ListMove {
+  number: number;
+  updatedAt: number;
+  // Only of a pull request opened since `last`.
+  openedAt: number | null;
 }
 
 // The last answer's ETag, and when the last one in it had changed.
@@ -39,17 +48,29 @@ export const NO_LIST: ListSeen = { etag: null, at: null };
 
 const LIST = (repo: string, kind: 'issues' | 'pulls') => `/repos/${repo}/${kind}?state=all&sort=updated&direction=desc&per_page=30`;
 
+interface ListItem {
+  number: number;
+  created_at: string;
+  updated_at: string;
+  pull_request?: unknown;
+}
+
 export async function probeList(client: GithubClient, repo: string, last: ListSeen, kind: 'issues' | 'pulls'): Promise<ListProbe> {
-  const page = await client.conditional<Array<{ number: number; updated_at: string }>>(LIST(repo, kind), last.etag);
-  if (!page || page.etag === last.etag) return { changed: false, numbers: [], seen: last };
+  const page = await client.conditional<ListItem[]>(LIST(repo, kind), last.etag);
+  if (!page || page.etag === last.etag) return { changed: false, numbers: [], moves: [], seen: last };
 
   const seen = { etag: page.etag, at: page.data[0]?.updated_at ?? last.at };
-  if (last.etag === null) return { changed: false, numbers: [], seen };
+  if (last.etag === null) return { changed: false, numbers: [], moves: [], seen };
 
   // One changed in the same second as the last one seen may be another.
-  const numbers = page.data.filter((item) => last.at === null || item.updated_at >= last.at).map((item) => item.number);
+  const items = page.data.filter((item) => last.at === null || item.updated_at >= last.at);
+  const opened = (item: ListItem) => (kind === 'pulls' || Boolean(item.pull_request)) && last.at !== null && item.created_at > last.at;
+  // Without the last one seen, which comes again.
+  const moves = items
+    .filter((item) => last.at !== null && item.updated_at > last.at)
+    .map((item) => ({ number: item.number, updatedAt: Date.parse(item.updated_at), openedAt: opened(item) ? Date.parse(item.created_at) : null }));
 
-  return { changed: true, numbers, seen };
+  return { changed: true, numbers: items.map((item) => item.number), moves, seen };
 }
 
 export type CheckState = 'none' | 'pending' | 'success' | 'failure';
@@ -57,6 +78,7 @@ export type CheckState = 'none' | 'pending' | 'success' | 'failure';
 export interface ChangeSeen {
   // What of the pull request itself matters.
   print: string;
+  updatedAt: number;
   sha: string;
   // How many checks are in each state.
   counts: string;
@@ -130,6 +152,7 @@ function seenOf(node: WatchedNode): ChangeSeen {
 
   return {
     print: JSON.stringify([node.state, node.isDraft, node.title, node.mergeStateStatus, node.updatedAt, node.baseRefName]),
+    updatedAt: Date.parse(node.updatedAt),
     sha: node.headRefOid,
     counts: JSON.stringify([said(runs), said(statuses)]),
     checks: together([...runs, ...statuses].map((c) => stateOfCheck(c.state))),

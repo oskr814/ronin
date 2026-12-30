@@ -74,6 +74,8 @@ pnpm timings 7
 
 Sirve de línea base para comparar antes y después de un cambio.
 
+- **Las consultas periódicas a GitHub:** la última parte de `pnpm timings` dice cuánto después se vio cada cambio en un pull request propio, el final de sus checks y un pull request nuevo de otra persona, con el tablero abierto o cerrado. También se mide con webhooks: dice en cuántos llegó antes uno, cuántos ticks evitaron y cuántas consultas salen por hora. Sirve para saber cuánto se perdería al apagarlos. Los datos quedan en `logs/watch/<día>.jsonl`.
+
 - **El tick lento:** el objetivo de un tick por repositorio sin agentes es ≤ 15 s y ≤ 20 llamadas a GitHub, en la mediana de sus últimos 6 ticks sin agentes (unas 3 horas, con el tick cada 30 minutos). Un repositorio que pasa de ahí aparece como *tick lento* en la barra de estado del tablero, y en *Runner*, que se abre desde el tick en esa barra, con su mediana. `pnpm timings` lo marca con ⚠ debajo del repositorio. Un tick lento suelto, por GitHub o por un trabajo largo, no lo dispara. Un tick que corrió agentes no cuenta.
 
 - **El tablero en el navegador:** `pnpm perf` abre el tablero de una instalación en Chromium, sin caché, y mide desde el clic hasta ver el resultado: abrir el tablero, abrir un issue de la barra, abrir un pull request por su enlace y su pestaña Archivos, y recorrerla hasta el final. También cuenta las tareas del navegador que traban la página. `--cpu 4` la corre con la CPU cuatro veces más lenta, y `pnpm perf --bundle` dice cuánto pesa el tablero. Los objetivos y la línea base están en [`docs/PERFORMANCE.md`](https://github.com/Oskr814/ronin/blob/main/docs/PERFORMANCE.md).
