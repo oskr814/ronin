@@ -332,14 +332,16 @@ Una preview corre el código de un pull request. Si se publicara en el mismo hos
 - **Su auth key:** `TS_PREVIEWS_AUTHKEY`, con un tag propio (por ejemplo `tag:ronin-previews`), distinto del del nodo del tablero. Como con el otro nodo, solo hace falta la primera vez.
 - **Cómo lo usa ronin:** por su socket, `TAILSCALE_PREVIEWS_SOCKET`, que `compose.yml` ya fija en `/var/run/tailscale-previews/tailscaled.sock`. El tablero sigue en el nodo principal.
 
-**La política de la tailnet.** ronin no la maneja: la escribe quien administra la tailnet. A alguien de afuera se le abre solo `PREVIEW_PORT_RANGE` en el nodo de las previews; al nodo del tablero llega solo el equipo:
+**La política de la tailnet.** ronin no la maneja: la escribe quien administra la tailnet. A alguien de afuera se le abre solo `PREVIEW_PORT_RANGE` en el nodo de las previews; al nodo del tablero llega solo el equipo, y solo al puerto con el que se publica (`DASHBOARD_TAILNET_HTTPS_PORT`):
 
 ```json
 "acls": [
   { "action": "accept", "src": ["persona@gmail.com"], "dst": ["tag:ronin-previews:20000-20999"] },
-  { "action": "accept", "src": ["group:equipo"], "dst": ["tag:ronin:*", "tag:ronin-previews:*"] }
+  { "action": "accept", "src": ["group:equipo"], "dst": ["tag:ronin:8443", "tag:ronin-previews:20000-20999"] }
 ]
 ```
+
+**Nombra los puertos, no uses `*`,** tampoco para el equipo. Los dos nodos corren Tailscale en modo userspace, que puede pasar lo que llega a cualquier otro puerto a lo que escucha dentro del contenedor, como los servicios internos o las bases de prueba. Lo único que lo impide es la política.
 
 Si la política vieja le abría `PREVIEW_PORT_RANGE` a externos en el tag del nodo del tablero, sácalo: ese nodo ya no publica previews.
 

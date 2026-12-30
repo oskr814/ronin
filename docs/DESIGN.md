@@ -532,8 +532,11 @@ Para probar un PR sin entrar al server, armar el worktree y levantar la app a ma
 
   ```json
   { "src": ["persona@gmail.com"], "dst": ["tag:ronin-previews"], "ip": ["tcp:20000-20999"] },
-  { "src": ["group:equipo"], "dst": ["tag:ronin", "tag:ronin-previews"], "ip": ["*"] }
+  { "src": ["group:equipo"], "dst": ["tag:ronin"], "ip": ["tcp:8443"] },
+  { "src": ["group:equipo"], "dst": ["tag:ronin-previews"], "ip": ["tcp:20000-20999"] }
   ```
+
+  También la del equipo nombra los puertos: con Tailscale en modo userspace, lo que llega a otro puerto del nodo puede terminar en lo que escucha en la red compartida (el tablero sin HTTPS, el Docker de las corridas, los Postgres de las slices). Lo que lo impide es la política.
 
   El rango queda fuera del rango efímero del kernel (32768-60999), porque ahí caen los puertos aleatorios de Docker. Por ejemplo, los Postgres de las slices se publican en `0.0.0.0:<efímero>`. Si un rango abierto a externos se solapara con el efímero, cualquiera de esos podría quedar adentro. Cada puerto se reserva con un archivo exclusivo en `.preview-reservations/ports/` (`O_EXCL`, compartido por todos los repos y workers), así que dos previews nunca toman el mismo. Un puerto en el que ya escucha otro proceso se saltea. Una reserva cuyo worktree ya no existe se reclama. Una preview pausada conserva sus puertos: vuelve en la misma URL.
 

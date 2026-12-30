@@ -76,7 +76,7 @@ El tablero está siempre en un workspace ([#708](https://github.com/Oskr814/roni
 
 ## Quién lo ve en la red
 
-Para llegar al tablero, una persona necesita acceso por Tailscale al nodo del tablero. Las previews van en [otro nodo](/ronin/operar/docker/#el-nodo-de-las-previews), y la política de la tailnet les abre a usuarios externos solo ese, así que el tablero solo lo ve el equipo. Para sumar a alguien de afuera, o a quien pide con el rol Pedidos, hay que abrirle también el nodo del tablero en la política.
+Para llegar al tablero, una persona necesita acceso por Tailscale al nodo del tablero. Las previews van en [otro nodo](/ronin/operar/docker/#el-nodo-de-las-previews), y la política de la tailnet les abre a usuarios externos solo ese, así que el tablero solo lo ve el equipo. Para sumar a alguien de afuera, o a quien pide con el rol Pedidos, hay que abrirle también el puerto del tablero (`8443`, si no se cambió) en su nodo. La política nombra siempre los puertos: ver [el ejemplo](/ronin/operar/docker/#el-nodo-de-las-previews).
 
 En una instalación a mano sin nodo de previews, los dos comparten nodo: el puerto del tablero queda fuera de `PREVIEW_PORT_RANGE`, lo único que la política les abre a externos ahí. Es la opción menos segura.
 

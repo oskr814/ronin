@@ -95,6 +95,7 @@ Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previ
 - Lo que no es GET necesita un `Origin` propio, y el tablero sirve una CSP estricta, `frame-ancestors 'none'` y `nosniff`.
 - Las previews se publican en un nodo de Tailscale propio, otro host que el del tablero, así que el navegador no les manda las cookies del tablero.
 - A los externos la política de la tailnet les abre solo el rango de puertos de las previews, y solo en el nodo de las previews. Al nodo del tablero llega solo el equipo y, si se enciende el rol Pedidos, quien pide con él: para esas personas, lo que las separa del resto del tablero es su rol, no la red.
+- La política que recomienda la documentación nombra los puertos que se publican, también para el equipo: el del tablero en su nodo y el rango de las previews en el suyo. **Límite:** la escribe quien administra la tailnet, y ronin no la comprueba. Una que abra todos los puertos deja a su alcance lo que escucha dentro del contenedor.
 - Una preview vive una hora, hay a lo sumo dos por repo y se baja al cerrar el PR.
 - Las variables que una persona le da a una preview (#1162) van selladas en la base con `RONIN_CONNECTIONS_KEY`, fuera de los respaldos, y se borran al bajarla. No pasan por el agente, ni por mensajes, comentarios o logs, y la API no las devuelve. Las lee el código del PR, que puede mostrarlas o mandarlas: no son para secretos que se usen en otro lado.
 
@@ -148,6 +149,7 @@ Lo que el modo personal todavía no cubre se sigue, como el resto, en el repo pr
 - **ronin corre como root, con un Docker privilegiado.** Ejecutar código dentro del proceso de ronin equivale a root en la máquina. Se acepta porque los agentes, que procesan texto externo, no corren como root ni hablan con Docker; lo que se cuida es que no lleguen a hacerlo.
 - **En modo personal, con un token del dev, ronin actúa con su cuenta.** Lo que hace en GitHub lo hace él, con los permisos de ese token: uno clásico, el que hace falta para leer los checks, alcanza todos los repos de la cuenta. Con una App, ronin actúa como su bot, solo en los repos donde se instaló. En GitHub no se ve a simple vista qué escribió ronin y qué el dev: lo dicen la base de ronin y, en los commits, el trailer. ronin trabaja solo lo que el dev le delega.
 - **La inyección en el prompt no se puede impedir del todo.** Los marcadores y las instrucciones la hacen más difícil, pero un modelo puede seguir un texto externo. Por eso lo que importa es lo que el agente alcanza: sin las credenciales de ronin y con cada escritura validada en código.
+- **La respuesta a un pedido puede contar algo del código.** El agente que lo lee tiene el repositorio, y que responda sin código es una instrucción, no un control. Se acepta porque quien pide tiene una cuenta que creó un admin y llega por la tailnet, y porque las credenciales con una forma conocida se quitan antes de que la respuesta salga. **Límite:** una contraseña cualquiera escrita en el código no se reconoce: no debe estar en el repositorio.
 
 ## 5. El diseño de #501 contra este modelo
 
