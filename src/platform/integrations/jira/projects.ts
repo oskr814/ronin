@@ -16,7 +16,7 @@ import { FIELDS, PROPERTY, type JiraIssueNode } from './types.js';
 
 const KEY = /^[a-z][a-z0-9_]*-\d+$/i;
 const BROWSE = /\/browse\/([a-z][a-z0-9_]*-\d+)/i;
-const PROJECT_FIELDS = `${FIELDS},issuetype,parent`;
+const PROJECT_FIELDS = `${FIELDS},parent`;
 // How many children an epic shows: JQL's page.
 const CHILDREN = 100;
 
@@ -140,6 +140,7 @@ export class JiraProjects implements ProjectsRead {
     return {
       ref: { connectionId: this.opts.connectionId, kind: 'project', id: node.id, url },
       kind: 'epic',
+      ...(node.fields.issuetype ? { type: node.fields.issuetype.id } : {}),
       key: node.key,
       title: node.fields.summary,
       body: adfToMarkdown(node.fields.description),

@@ -8,6 +8,7 @@ import { Chip } from './Chip.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
 import { useTour } from '@apps/dashboard/src/pages/settings/components/Tour/context.js';
 import { Missing } from './Missing.js';
+import { ShownTypes } from './ShownTypes.js';
 import { useGithub } from './useGithub.js';
 import { TokenField } from '@apps/dashboard/src/pages/settings/TokenField.js';
 
@@ -287,6 +288,8 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
           )}
         </div>
       </section>
+
+      {x.issues?.integration === 'github' ? <ShownTypes x={x} tracker="github" /> : null}
     </>
   );
 }

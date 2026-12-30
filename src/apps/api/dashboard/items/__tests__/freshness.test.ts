@@ -16,7 +16,7 @@ vi.mock('../detail.js', () => ({
   expireWorkDetails: (id: string) => expired.push(`page ${id}`),
   distrustDetails: () => expired.push('every page'),
 }));
-vi.mock('../tracker.js', () => ({ expireOpen: () => expired.push('queues') }));
+vi.mock('../tracker.js', () => ({ expireOpen: () => expired.push('queues'), forgetOpen: () => expired.push('queues (waits)') }));
 vi.mock('../files.js', () => ({
   expireFiles: (repo: string, n: number, opts?: { wait?: boolean }) => expired.push(`files ${repo}#${n}${waits(opts)}`),
   expireReviewsOf: (repo: string, n: number) => expired.push(`mine ${repo}#${n}`),
@@ -135,12 +135,12 @@ describe('what the event bus changes on the dashboard', () => {
 
 // #832: another domain says what it changed, and the tablero clears its own cache.
 describe('what another domain changes on the dashboard', () => {
-  it('the workspaces: what the installation is ready for', () => {
+  it('the workspaces: what the installation is ready for, and the issues nobody delegated', () => {
     expired.length = 0;
 
     notifyChange({ type: 'workspaces' });
 
-    expect(expired).toEqual(['readiness']);
+    expect(expired).toEqual(['readiness', 'queues (waits)']);
   });
 
   it('a repo: its sidebar, read again or from scratch', () => {

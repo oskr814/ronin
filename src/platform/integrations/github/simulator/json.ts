@@ -57,6 +57,7 @@ export function issueJson(item: SimItem, api: string) {
     assignee: item.assignees[0] ? userJson(item.assignees[0]) : null,
     assignees: item.assignees.map(userJson),
     comments: item.comments.length,
+    sub_issues_summary: { total: item.subIssues.length },
     created_at: iso(item.createdAt),
     updated_at: iso(item.updatedAt),
     closed_at: iso(item.closedAt),

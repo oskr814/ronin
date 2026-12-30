@@ -238,6 +238,8 @@ export function buildItems(repos: string[], runs: RunSummary[], github: Array<Re
       ...gh.issues.map((work) => ({ own: work as IssueView | undefined, id: work.id, number: work.number, title: work.title, url: work.url })),
       ...gh.openIssues
         .filter((issue) => !managed.has(issue.number))
+        // One whose type isn't shown as an issue (#1615), only with a run or a spec of its own.
+        .filter((issue) => !issue.shown || runsByKey.has(`${repo}#${issue.number}`) || gh.specs?.some((spec) => spec.issue === String(issue.number)))
         .map((issue) => ({ own: undefined, id: `${repo}#${issue.number}`, number: issue.number as number | undefined, title: issue.title, url: issue.url })),
     ];
     for (const issue of issues) {

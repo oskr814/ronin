@@ -8,6 +8,7 @@ import { Row, Sec, useChange } from '@apps/dashboard/src/pages/settings/parts.js
 import { JiraTeam } from './JiraTeam.js';
 import { PickByName } from './PickByName.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
+import { ShownTypes } from './ShownTypes.js';
 import { TrackerStates } from './TrackerStates.js';
 import { keyOf, queryOf, works } from './query.js';
 
@@ -249,6 +250,7 @@ export function Jira({ x }: { x: IntegrationsData }) {
           />
         </Sec>
       ) : null}
+      <ShownTypes x={x} tracker="jira" />
       {jira.scope && jira.states ? (
         <TrackerStates tracker="jira" connection={jira.scope.connectionId} states={jira.states} types={types.map((t) => t.name)} label="ronin:discarded" />
       ) : null}

@@ -77,6 +77,8 @@ export class JiraSimulator {
   teams: Map<string, { name: string; members: string[] }> | null = new Map();
   // Statuses only some issue types' workflows have, by name: their type ids.
   readonly onlyFor = new Map<string, string[]>();
+  // The types the token can't create: createmeta leaves them out.
+  readonly notCreatable = new Set<string>();
   // Transitions the workflow doesn't have, as "from status name → to status name".
   readonly forbidden = new Set<string>();
   // Whose token the adapter uses.
@@ -193,7 +195,7 @@ export class JiraSimulator {
           type: { name: 'Blocks', inward: 'is blocked by', outward: 'blocks' },
           inwardIssue: { id: this.find(key)!.id, key },
         })),
-        issuetype: { id: i.type ?? '3', hierarchyLevel: TYPES.find((t) => t.id === (i.type ?? '3'))?.hierarchyLevel ?? 0 },
+        issuetype: TYPES.find((t) => t.id === (i.type ?? '3')) ?? { id: i.type, hierarchyLevel: 0 },
         ...(i.parent ? { parent: { key: i.parent, fields: { issuetype: { hierarchyLevel: 1 } } } } : {}),
       },
       ...(withKey ? { properties: i.property ? { ronin: i.property } : {} } : {}),
@@ -257,7 +259,11 @@ export class JiraSimulator {
       return reply(200, { values: [...this.projects].sort().map((key) => ({ key, name: `Proyecto ${key}` })), isLast: true });
     if (method === 'GET' && (m = /^\/rest\/api\/3\/issue\/createmeta\/([^/]+)\/issuetypes$/.exec(p))) {
       if (!this.projects.has(decodeURIComponent(m[1]!))) return reply(404, { errorMessages: ['No project could be found'] });
-      return reply(200, { issueTypes: TYPES });
+      return reply(200, { issueTypes: TYPES.filter((t) => !this.notCreatable.has(t.id)) });
+    }
+    if (method === 'GET' && (m = /^\/rest\/api\/3\/project\/([^/]+)$/.exec(p))) {
+      const key = decodeURIComponent(m[1]!);
+      return this.projects.has(key) ? reply(200, { key, name: `Proyecto ${key}`, issueTypes: TYPES }) : missing();
     }
     if (method === 'GET' && (m = /^\/rest\/api\/3\/project\/([^/]+)\/statuses$/.exec(p))) {
       if (!this.projects.has(decodeURIComponent(m[1]!))) return reply(404, { errorMessages: ['No project could be found'] });

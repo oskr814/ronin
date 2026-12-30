@@ -3,13 +3,14 @@ import type { ExternalRef } from '../contract/common.js';
 import { IntegrationError } from '../contract/errors.js';
 import type { ExternalProject, ProjectBlocker, ProjectChange, ProjectChild, ProjectsRead } from '../contract/projects.js';
 import type { ExternalWork } from '../contract/issues.js';
+import { projectShownAs, type TypeChoices } from '../contract/shown.js';
 import type { GithubClient } from './client.js';
 import { parseKey, repoOf, type Repo, type RestIssue } from './shared.js';
 
 // GitHub's projects (#954): two things group issues there, and both are
 // one: a parent issue with its sub-issues, and a milestone with its issues.
-// The issue's own decides which it's in: its parent if it has one, its
-// milestone if not. A parent issue is found by its number or its link; a
+// The issue's own decides which it's in: its parent if it has one and parents
+// are shown as projects (#1615), its milestone if not. A parent issue is found by its number or its link; a
 // milestone, by its name or its link. The changes of an issue are the pull
 // requests that close it.
 //
@@ -80,6 +81,7 @@ export interface GithubProjectsOptions {
   repos: Repo[];
   // The adapter's own view of an issue.
   toWork: (repo: Repo, issue: RestIssue) => ExternalWork;
+  typeChoices: () => Promise<TypeChoices>;
 }
 
 export class GithubProjects implements ProjectsRead {
@@ -184,7 +186,8 @@ export class GithubProjects implements ProjectsRead {
     }>(PROJECTS_Q.of, { owner: repo.owner, name: repo.name, number: key.number });
     const issue = data.repository?.issue;
     if (!issue) throw new IntegrationError('not_found', `GitHub: ${work.id} no es un issue`);
-    if (issue.parent) return this.ref(`${issue.parent.repository.nameWithOwner}#${issue.parent.number}`, issue.parent.url);
+    if (issue.parent && projectShownAs({ kind: 'parent' }, await this.opts.typeChoices()) === 'project')
+      return this.ref(`${issue.parent.repository.nameWithOwner}#${issue.parent.number}`, issue.parent.url);
 
     return issue.milestone ? this.ref(`${repo.fullName}/milestone/${issue.milestone.number}`, issue.milestone.url) : null;
   }

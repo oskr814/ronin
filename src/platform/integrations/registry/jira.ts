@@ -1,9 +1,9 @@
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { stateMapOf } from '@platform/integrations/contract/states.js';
 import { fetchTransport, JiraClient, type JiraTransport } from '@platform/integrations/jira/client.js';
 import { openedJira } from '@platform/integrations/jira/credential.js';
 import { JiraIssues } from '@platform/integrations/jira/issues.js';
 import type { JiraSettings } from '@platform/integrations/jira/workflow.js';
+import { listSettingsOf } from './row-config.js';
 import type { ConnectionRow, ConnectionStore } from './store.js';
 
 // JIRA's issues (#501), for the project of the workspaces that use the
@@ -44,10 +44,9 @@ export async function jiraRole(
 
 export function settingsOf(issues: unknown): JiraSettings {
   const conf = (issues ?? {}) as Record<string, unknown>;
-  const states = stateMapOf(conf.states);
 
   return {
     ...(typeof conf.defaultType === 'string' && conf.defaultType ? { defaultType: conf.defaultType } : {}),
-    ...(states ? { states } : {}),
+    ...listSettingsOf(conf),
   };
 }

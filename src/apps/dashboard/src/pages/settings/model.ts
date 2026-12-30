@@ -102,6 +102,8 @@ export interface Integrations {
   linear?: LinearIntegration;
   // JIRA (#501): its connection, whether it answers, and the workspace's project.
   jira?: JiraIntegration;
+  // How each type of its trackers is listed (#1615); null without the tracker, or when it didn't answer.
+  shown?: Record<'github' | 'linear' | 'jira', TrackerTypes | null> | null;
   options: { github: boolean };
   mail: { user: string; password: boolean };
 }
@@ -143,6 +145,13 @@ export interface RepoBranch {
   branch: string;
   main: string | null;
   found: boolean | null;
+}
+
+// As an issue, as a project or not at all, of what the type can be (contract/shown.ts).
+export type ShownAs = 'issue' | 'project' | 'hidden';
+export interface TrackerTypes {
+  connection: string;
+  types: Array<{ id: string; name: string; shown: ShownAs; options: ShownAs[] }>;
 }
 
 export interface LinearCheck {

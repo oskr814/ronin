@@ -138,6 +138,49 @@ describe('JiraIssues', () => {
     expect(one.map((w) => w.title)).toEqual(['Que sume el IVA']);
   });
 
+  it('leaves a hidden type out of the assigned, and still finds one by its key or its link (#1615)', async () => {
+    // Arrange
+    const { sim } = await setup();
+    const issues = await JiraIssues.connect({
+      connectionId: 'conn-jira',
+      client: new JiraClient(sim.transport),
+      site: sim.site,
+      project: PROJECT,
+      profile: 'personal',
+      settings: async () => ({ types: { 2: 'hidden' } }),
+    });
+    const story = sim.createIssue(PROJECT, { summary: 'Pagar con tarjeta', type: '2' });
+    const task = sim.createIssue(PROJECT, { summary: 'El total' });
+    for (const { id } of [story, task]) sim.edit(id, { assignee: sim.viewer });
+
+    // Act
+    const assigned = await issues.assigned();
+    const byKey = await issues.search(story.key.toLowerCase());
+    const byLink = await issues.search(`${sim.site}/browse/${story.key}`);
+
+    // Assert
+    expect(assigned.map((w) => w.title)).toEqual(['El total']);
+    expect(byKey.map((w) => w.title)).toEqual(['Pagar con tarjeta']);
+    expect(byLink).toEqual(byKey);
+  });
+
+  it("says every type of the project, also one the token can't create (#1615)", async () => {
+    const { sim, issues } = await setup();
+    sim.notCreatable.add('2');
+
+    const types = await issues.types();
+    const creatable = await issues.workTypes();
+
+    expect(types.map((t) => [t.name, t.default])).toEqual([
+      ['Historia', 'issue'],
+      ['Tarea', 'issue'],
+      ['Subtarea', 'issue'],
+      ['Epic', 'project'],
+      ['Iniciativa', 'hidden'],
+    ]);
+    expect(creatable.map((t) => t.name)).toEqual(['Tarea']);
+  });
+
   it("creates as the connection's default type, and refuses one the project doesn't have", async () => {
     const { sim, issues } = await setup({ defaultType: '2' });
 

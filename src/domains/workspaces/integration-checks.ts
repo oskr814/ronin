@@ -10,6 +10,7 @@ import { jiraTypes } from './jira-settings.js';
 import { checkLinearOf, scopeOf as linearScopeOf } from './linear.js';
 import { SettingsError } from './settings.js';
 import { trackerStates } from './tracker-states.js';
+import { trackerTypes } from './tracker-types.js';
 
 // Whether a workspace's integrations answer, asked apart from its page
 // (integrations.ts): the page shows what the database has at once, asks for
@@ -124,7 +125,13 @@ export async function checkIntegrations(
     linear: () => [checkLinearOf(db, workspace, fresh), ...(linear ? [trackerStates(db, 'linear', linear.connectionId, linear.teamId)] : [])],
     jira: () => [
       checkJiraOf(db, workspace, fresh),
-      ...(jira ? [jiraTypes(db, jira.connectionId, jira.projectKey), trackerStates(db, 'jira', jira.connectionId, jira.projectKey)] : []),
+      ...(jira
+        ? [
+            jiraTypes(db, jira.connectionId, jira.projectKey),
+            trackerStates(db, 'jira', jira.connectionId, jira.projectKey),
+            trackerTypes(db, 'jira', workspace),
+          ]
+        : []),
     ],
   };
   const which = only ? [only] : (Object.keys(asks) as CheckedIntegration[]);

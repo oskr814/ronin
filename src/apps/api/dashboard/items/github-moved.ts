@@ -1,12 +1,13 @@
 import { withActiveRepo } from '@platform/agents/repo-context.js';
 import { loadRepos } from '@platform/config/repos.js';
 import type { ExternalWork } from '@platform/integrations/contract/issues.js';
+import type { TypeChoices } from '@platform/integrations/contract/shown.js';
 import { isIntegrationError } from '@platform/integrations/contract/errors.js';
 import { inLane } from '@platform/integrations/github/lanes.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
 import { log } from '@platform/logger.js';
-import { closingIn, expireGithub, githubInUse, githubLanded, listedPr, updateGithub, type GithubRead } from './github.js';
+import { closingIn, expireGithub, githubInUse, githubLanded, listedPr, openIssueOf, updateGithub, type GithubRead } from './github.js';
 import type { OpenPr } from './types.js';
 
 // What changed in a repo, read by its numbers and put in what the dashboard
@@ -107,10 +108,11 @@ async function issuesOf(repo: string, numbers: number[]): Promise<Array<[number,
   const numbered = numbers.length ? await trackerNumbered(repo) : null;
   if (!numbered) return [];
 
+  const choices = (await numbered.issues.typeChoices?.()) ?? {};
   const read = await Promise.all(
     numbers.map(async (number): Promise<Array<[number, Moved]>> => {
       try {
-        return [[number, movedIssue(number, await numbered.issues.get(numbered.ref(number)))]];
+        return [[number, movedIssue(number, await numbered.issues.get(numbered.ref(number)), choices)]];
       } catch (error) {
         // Deleted, or moved to another repo.
         if (isIntegrationError(error, 'not_found')) return [[number, {}]];
@@ -122,8 +124,10 @@ async function issuesOf(repo: string, numbers: number[]): Promise<Array<[number,
   return read.flat();
 }
 
-const movedIssue = (number: number, { status, closedReason, title, url }: ExternalWork): Moved =>
-  status === 'open' ? { issue: { number, title, url } } : { ended: { as: closedReason === 'not_planned' ? 'not_planned' : 'completed', title } };
+const movedIssue = (number: number, work: ExternalWork, choices: TypeChoices): Moved =>
+  work.status === 'open'
+    ? { issue: openIssueOf(number, work, choices) }
+    : { ended: { as: work.closedReason === 'not_planned' ? 'not_planned' : 'completed', title: work.title } };
 
 // In its place, or first: the lists go by the last changed.
 function put<T extends { number: number }>(list: T[], number: number, item: T | undefined): T[] {

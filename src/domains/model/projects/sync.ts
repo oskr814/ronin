@@ -3,6 +3,7 @@ import { log } from '@platform/logger.js';
 import { isIntegrationError } from '@platform/integrations/contract/errors.js';
 import type { IssuesIntegration } from '@platform/integrations/contract/issues.js';
 import type { ExternalProject, ProjectsRead } from '@platform/integrations/contract/projects.js';
+import { projectShownAs } from '@platform/integrations/contract/shown.js';
 import { placeWork } from './links.js';
 import { forgetProject, markChecked, projectByRef, projectsToRead, saveProject, worksToCheck, type StoredProject } from './store.js';
 
@@ -37,18 +38,28 @@ export async function readProject(db: Db, resolve: ResolveIssues, project: Store
   return saveProject(db, { workspaceId: project.workspaceId, repo: project.repo }, read);
 }
 
-// What the tracker finds for `query` in the workspace, kept in `repo` so its page opens.
+// What the tracker finds for `query` in the workspace, kept in `repo` so its
+// page opens. Only what's shown as a project (#1615); `hidden`, also what
+// isn't shown, for a query that asks for one by its key or its link.
 export async function searchProjects(
   db: Db,
   resolve: ResolveIssues,
   where: { workspaceId: string; connectionId: string; repo: string; byRepo: boolean },
   query: string,
   first: number,
+  { hidden = false }: { hidden?: boolean } = {},
 ): Promise<StoredProject[]> {
-  const reader = await readerOf(resolve, where.connectionId);
-  if (!reader) return [];
+  const issues = await resolve(where.connectionId);
+  if (!issues.projects) return [];
 
-  const found = await reader.search(query, { first, ...(where.byRepo ? { project: { repo: where.repo } } : {}) });
+  const choices = (await issues.typeChoices?.()) ?? {};
+  const all = await issues.projects.search(query, { first, ...(where.byRepo ? { project: { repo: where.repo } } : {}) });
+
+  const found = all.filter((p) => {
+    const shown = projectShownAs(p, choices);
+
+    return shown === 'project' || (hidden && shown === 'hidden');
+  });
 
   return Promise.all(found.map((p) => saveProject(db, { workspaceId: where.workspaceId, repo: where.repo }, p)));
 }

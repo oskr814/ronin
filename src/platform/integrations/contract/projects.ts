@@ -51,6 +51,8 @@ export interface ExternalProject {
   // kind 'project'.
   ref: ExternalRef;
   kind: ProjectKind;
+  // Its type's id there, where there can be several of its kind (JIRA's epics).
+  type?: string;
   // What people call it, when it has one: SAN-20, owner/repo#20. A Linear
   // project and a milestone have none: they're found by name or by link.
   key: string | null;

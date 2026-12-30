@@ -4,6 +4,7 @@ import type { ProjectRef } from './code.js';
 import type { WorkActivityRead } from './activity.js';
 import type { ProjectsRead } from './projects.js';
 import type { TrackerStatuses } from './states.js';
+import type { TrackerType, TypeChoices } from './shown.js';
 import type { Connection, Cursor, ExternalRef, IdempotencyKey, IdentityRef, Page, WriteAttempt } from './common.js';
 import type { SubWorkRef } from './sub-works.js';
 
@@ -99,6 +100,8 @@ export interface ExternalWork {
   blocked?: boolean;
   url: string;
   updatedAt: Date;
+  // Its type there (#1615, shown.ts): how it's listed goes by it.
+  type?: TrackerType;
 }
 
 // A closed work, with the change whose merge closed it: the key of the
@@ -304,6 +307,7 @@ export interface IssuesIntegration extends Connection<IssuesCapabilities> {
   // connection's own account: ronin's, or the token owner's in a local
   // install. The last changed first, up to `first`. It's what the dashboard
   // lists by default (#501): the rest of the tracker is found by searching.
+  // Only the ones whose type is shown as an issue (#1615).
   assigned(opts?: { first?: number; project?: ProjectRef }): Promise<ExternalWork[]>;
   // The works of the scope (or of `project`), open or closed, that the
   // tracker's own search finds for `query` with the connection's
@@ -358,4 +362,6 @@ export interface IssuesIntegration extends Connection<IssuesCapabilities> {
   // What groups its works (#954, projects.ts): an epic, a project, a
   // milestone or a parent issue, with their works.
   projects?: ProjectsRead;
+  // How the connection's admin chose to list its types (#1615, shown.ts).
+  typeChoices?(): Promise<TypeChoices>;
 }
