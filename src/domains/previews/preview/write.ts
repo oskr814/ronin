@@ -270,6 +270,7 @@ async function asker(opts: WriteOptions): Promise<Ask | null> {
           ...(opts.adjust ? { adjust: opts.adjust } : {}),
           ...(opts.knowledge ? { knowledge: opts.knowledge } : {}),
           settings,
+          engine: opts.db.engine,
           sheet,
           code,
           ...(retry ? { retry } : {}),

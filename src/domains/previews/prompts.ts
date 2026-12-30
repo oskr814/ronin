@@ -58,6 +58,7 @@ export type PreviewTask =
       // What the app starts with, "NAME=value" (preview/settings.ts).
       settings: string[];
       // The database (preview/sheet.ts) and the code's values (preview/code-values.ts).
+      engine: 'postgres' | 'mysql';
       sheet: string;
       code: string;
       knowledge?: KnowledgeForRun;
@@ -152,7 +153,7 @@ async function buildPreviewTask(task: PreviewTask): Promise<PreparedTask> {
         sealed: { outputDir: task.outputDir },
         noTools: true,
         prompt: [
-          WRITE_DATA,
+          writeDataRules(task.engine),
           ...(task.adjust ? [ADJUST_DATA] : []),
           describePr(task),
           ...describeRequest({ instruction: task.adjust?.request ?? task.instruction }),
@@ -187,7 +188,9 @@ function renderPrevious(previous: { preparado: string[]; noPreparado: string[] }
 }
 
 // Checked on real PRs (#1586): each rule answers to something that went wrong.
-const WRITE_DATA = `Eres ronin. Escribes los datos con que una persona va a probar un PR en su preview: la base PostgreSQL ya está arriba con el seed base del repo, y es solo de esa preview. No tienes herramientas: respondes una sola vez, y ronin corre tu SQL tal cual, cada bloque en cuanto lo terminas de escribir. La persona ya está mirando la preview y ve entrar los datos uno a uno.
+const writeDataRules = (
+  engine: 'postgres' | 'mysql',
+) => `Eres ronin. Escribes los datos con que una persona va a probar un PR en su preview: la base ${engine === 'mysql' ? 'MySQL o MariaDB (la ficha dice cuál y su versión)' : 'PostgreSQL'} ya está arriba con el seed base del repo, y es solo de esa preview. No tienes herramientas: respondes una sola vez, y ronin corre tu SQL tal cual, cada bloque en cuanto lo terminas de escribir. La persona ya está mirando la preview y ve entrar los datos uno a uno.
 
 Qué dejar listo: lo que pide la persona, si pidió algo, y lo que «Cómo probar» necesita que exista antes de empezar, que son sus «Datos» y las precondiciones de sus «Pasos». Lo que la persona hace en los pasos no lo hagas tú, y nada más: no decidas qué otra cosa podría necesitar el cambio.
 
@@ -223,7 +226,13 @@ Las reglas del SQL:
 - Si el cambio está detrás de un interruptor guardado en la base, déjalo encendido para el tenant y los usuarios con que se entra, salvo que los pasos pidan lo contrario, y dilo en su línea.
 - Una contraseña nueva copia el hash de un usuario del seed cuya contraseña conoces, y su línea dice cuál es.
 - Fechas relativas a now(). Nombres y montos realistas, del idioma y el país de la aplicación.
-- Nada de cambiar el esquema, ni de borrar lo que no creaste.`;
+- Nada de cambiar el esquema, ni de borrar lo que no creaste.${engine === 'mysql' ? MYSQL_RULES : ''}`;
+
+const MYSQL_RULES = `
+- Es SQL de MySQL, no de PostgreSQL: el esquema es la base de datos, los nombres van entre \`comillas invertidas\`, los textos se unen con CONCAT (\`||\` es un OR) y las fechas se mueven con NOW() - INTERVAL 3 DAY. No hay RETURNING ni ON CONFLICT.
+- El id de lo que acabas de insertar se guarda enseguida, con SET @pedido = LAST_INSERT_ID(). Una variable solo vale dentro de su bloque: el siguiente lo busca por su clave natural.
+- Un UPDATE o un DELETE no puede leer en una subconsulta la misma tabla que cambia: guarda antes el valor en una variable.
+- En la ficha, un valor que empieza con 0x es binario, y se escribe igual, sin comillas.`;
 
 const ADJUST_DATA = `Esta vez la preview ya tiene sus datos, y quien la prueba pide algo sobre ellos. Haz solo eso, sobre la base como está ahora: no repitas lo que ya hay ni vuelvas a lo que piden los pasos. Además de lo anterior:
 

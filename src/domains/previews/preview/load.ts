@@ -23,13 +23,13 @@ type Cut = 'stop' | 'move' | 'drop';
 const whereOf = ({ where, path }: Pick<PieceHead, 'where' | 'path'>): Pick<DataRow, 'where'> =>
   where ? { where: { label: where, ...(path ? { path } : {}) } } : {};
 
-// What went wrong, for who reads it: psql's error, without its prefixes and
-// without what the statements before it printed («SET», «INSERT 0 1»).
+// What went wrong, for who reads it: the database's error, without its prefixes
+// and without what the statements before it printed («SET», «INSERT 0 1»).
 export const shortError = (error: string): string => {
   const lines = error.split('\n');
-  const line = lines.find((l) => /\bERROR:/.test(l)) ?? lines[0]!;
+  const line = lines.find((l) => /\bERROR(:| \d+ \()/.test(l)) ?? lines[0]!;
 
-  return line.replace(/^(psql:\S*\s*)?(ERROR:\s*)?/, '').slice(0, 200);
+  return line.replace(/^(psql:\S*\s*)?(ERROR:\s*|ERROR \d+ \(\w+\)( at line \d+)?:\s*)?/, '').slice(0, 200);
 };
 
 // Of a piece that goes by many, the ones that are in.
