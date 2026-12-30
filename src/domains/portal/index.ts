@@ -11,7 +11,7 @@ export { expirePortalRequests } from './expire.js';
 export { dropCloseNote, noteClosing, requestBehind } from './close-note.js';
 export { followedRepos, syncRequestProgress } from './progress.js';
 export { releaseRepos, syncRequestReleases } from './releases.js';
-export { missingPortalConfig } from './http.js';
+export { missingPortalConfig, requestsEnabled } from './http.js';
 export { MAX_IMAGES, MAX_IMAGE_BYTES, parseImages } from './images.js';
 export { sweepPortalRequests } from './launch.js';
 export { stopRequest, withdrawMessage } from './asker-chat.js';

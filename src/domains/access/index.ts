@@ -22,7 +22,7 @@ export {
   updateUser,
   userForLink,
 } from './accounts.js';
-export { askerSession, entersToAsk, isAskerSession } from './askers.js';
+export { askerSession, askingUrl, asksHere, entersToAsk, isAskerSession } from './askers.js';
 export { accountsByLogin, alignWithAccounts, giveAccount, linkByEmail, resendAccountLink, sendDashboardLink } from './dashboard-accounts.js';
 export { inviteFirstAdmin } from './first-admin.js';
 export { connectedGithubToken, forgetLeavers } from './my-accounts.js';

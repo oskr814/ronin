@@ -16,7 +16,7 @@ El portal es para que la gente que usa las aplicaciones le pida a ronin ajustes 
    - `PORTAL_SESSION_SECRET`: `openssl rand -hex 32`, distinto del del tablero;
    - opcional: `PORTAL_DATA_DIR` (`portal-data`).
 
-   La duración de la sesión del portal (30 días), los pedidos por día (5) y las horas del recordatorio (12) y del vencimiento (24) de un pedido que espera a la persona ([si la persona no responde](/ronin/guias/pedidos-del-portal/#cómo-avanza-un-pedido)) se cambian en Ajustes → General, en *Portal de pedidos*.
+   La duración de la sesión del portal (30 días), los pedidos por día (5) y las horas del recordatorio (12) y del vencimiento (24) de un pedido que espera a la persona ([si la persona no responde](/ronin/guias/pedidos-del-portal/#cómo-avanza-un-pedido)) se cambian en Ajustes → General, en *Pedidos*.
 
 2. **En la configuración de cada repositorio que se ofrece** (Ajustes → Repositorios, las aplicaciones en el portal), un bloque `portal`:
 
@@ -41,37 +41,38 @@ Los pedidos y las cuentas viven en [la base de datos](/ronin/operar/base-de-dato
 
 ## Las cuentas
 
-Nadie se registra solo. En **Ajustes → Usuarios** (filtro *Portal*: son las personas con el rol *Usuario*), un administrador:
+Nadie se registra solo. En **Ajustes → Usuarios** (filtro *Pedidos*: son las personas con ese rol), un administrador:
 
 - **invita a alguien:** nombre, correo, las aplicaciones que puede pedir y, si quieres, un tope de pedidos por día distinto del general;
 - **cambia sus aplicaciones,** desactiva la cuenta o le manda otro enlace para la contraseña.
 
 La persona recibe un correo con un enlace para crear su contraseña, que vence a las 24 horas. Si el correo no sale, el tablero muestra el enlace para pasárselo por otro medio.
 
-## Pedidos en el tablero (experimental)
+## Pedidos en el tablero
 
-Quien pide también puede hacerlo desde el tablero, con el rol **Pedidos**, en lugar del portal. Cómo se usa: ver [Pedir desde el tablero](/ronin/guias/pedidos-del-portal/#pedir-desde-el-tablero-experimental). Es experimental y viene apagado: **el portal sigue funcionando igual**, esté encendido o no, y se va a quitar cuando esto deje de ser experimental ([#1467](https://github.com/Oskr814/ronin/issues/1467)).
+Quien pide también puede hacerlo desde el tablero, con el rol **Pedidos**, en lugar del portal. Cómo se usa: ver [Pedir desde el tablero](/ronin/guias/pedidos-del-portal/#pedir-desde-el-tablero). Viene apagado. **El portal se va a quitar en una versión próxima** ([#1484](https://github.com/Oskr814/ronin/issues/1484)): conviene encenderlo antes y comprobar que todas las personas pueden entrar.
 
 <Steps>
 
-1. **Enciéndelo** en *Ajustes → General → Experimental → Pedidos en el tablero*.
+1. **Abre el acceso por red:** cada persona necesita Tailscale y que la política de la tailnet le abra el puerto del tablero ([Quién lo ve en la red](/ronin/operar/tablero/#quién-lo-ve-en-la-red)). Los correos van a llevar ahí, así que esto va primero.
 
-2. **Da el rol Pedidos** en *Ajustes → Usuarios*: al invitar a alguien, o en la página de una cuenta que ya usa el portal. Las aplicaciones en las que puede pedir y su tope por día son los mismos. A quien se invita así, el enlace para crear la contraseña le llega del tablero.
-
-3. **Abre el acceso por red:** la persona necesita Tailscale y que la política de la tailnet le abra el puerto del tablero ([Quién lo ve en la red](/ronin/operar/tablero/#quién-lo-ve-en-la-red)).
+2. **Enciéndelo** en *Ajustes → General → Pedidos → Pedidos en el tablero*.
 
 </Steps>
+
+No hay que hacer nada con las cuentas: todas las que no son del equipo tienen el rol Pedidos, con las mismas aplicaciones, el mismo tope por día y la misma contraseña. A quien se invita desde entonces, el enlace para crear la contraseña le llega del tablero.
 
 | Rol | Qué ve | Se asigna por |
 |---|---|---|
 | **Administrador** | Todo | Instalación |
 | **Miembro** | El tablero, según su nivel en cada workspace | Workspace o repositorio |
-| **Pedidos** | Sus pedidos y Novedades, en el tablero y en el portal | Aplicación |
-| **Usuario** | Sus pedidos y Novedades, solo en el portal | Aplicación |
+| **Pedidos** | Sus pedidos y Novedades | Aplicación |
 
-- **No ve nada del equipo:** ni repositorios, ni issues, ni corridas, ni los pedidos de otras personas.
-- **Los dos conviven:** comparten las cuentas y los pedidos, y el equipo los ve en la misma lista. Cada pedido termina por el camino en que empezó, y sus correos llevan ahí. Con el ajuste apagado, todos llevan al portal.
-- **Para dejar de darlo:** quitarle el rol, desactivar la cuenta o apagar el ajuste cierran su sesión del tablero.
+- **No ve nada del equipo:** ni repositorios, ni issues, ni corridas. De los pedidos de otras personas, solo los parecidos al suyo, para leerlos.
+- **Sin ninguna aplicación habilitada no entra.** Por eso, a quien se quita del equipo no le queda este acceso, salvo que tenga alguna.
+- **Los correos llevan al tablero,** también los de Novedades y los de un pedido que empezó en el portal, que se puede seguir y aprobar desde ahí. Con el ajuste apagado, todos llevan al portal.
+- **Mientras el portal exista,** se puede entrar por los dos: comparten las cuentas y los pedidos, y el equipo los ve en la misma lista.
+- **Para quitar el acceso:** desactivar la cuenta, dejarla sin aplicaciones o apagar el ajuste cierran su sesión del tablero.
 
 ## Quién del equipo recibe los correos
 

@@ -373,8 +373,6 @@ export interface PortalUser {
   email: string;
   // The dashboard login it enters as, if it's someone of the team's (#617).
   login?: string;
-  // With the role Pedidos (#1467): it enters the dashboard too, only to ask.
-  asksInDashboard?: boolean;
   grants: Grant[];
   dailyLimit?: number | null;
   disabled: boolean;
@@ -386,7 +384,7 @@ export interface PortalUser {
 }
 export interface Portal {
   dailyLimit: number;
-  // Whether the role Pedidos can be given (Ajustes → General → Experimental).
+  // Whether they ask in the dashboard (Ajustes → General → Pedidos).
   requestsInDashboard: boolean;
   apps: PortalApp[];
   users: PortalUser[];

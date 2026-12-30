@@ -1,7 +1,7 @@
 import { useRepoColor } from '@apps/dashboard/src/shell/hooks.js';
 import { appLabel, portalStatus, since, type Portal, type PortalUser } from '@apps/dashboard/src/pages/settings/model.js';
 
-// Who asks in the portal, in the list: their applications and what's left of today's requests.
+// Who has the role Pedidos, in the list: their applications and what's left of today's requests.
 export function PortalRow({ u, apps, openAccount }: { u: PortalUser; apps: Portal['apps'] | undefined; openAccount: (id: string) => void }) {
   const repoColor = useRepoColor();
   const [cls, label] = portalStatus(u);
@@ -20,18 +20,12 @@ export function PortalRow({ u, apps, openAccount }: { u: PortalUser; apps: Porta
         <small>{u.email}</small>
       </td>
       <td>
-        <span className="aj-pill user">{u.asksInDashboard ? 'Pedidos' : 'Usuario'}</span>
-        <small>
-          {u.asksInDashboard ? 'Tablero y portal' : 'Portal'}
-          {cls === 'ok' ? (
-            ''
-          ) : (
-            <>
-              {' '}
-              · <span className={cls === 'warn' ? 'warn-t' : 'm'}>{label}</span>
-            </>
-          )}
-        </small>
+        <span className="aj-pill user">Pedidos</span>
+        {cls === 'ok' ? null : (
+          <small>
+            <span className={cls === 'warn' ? 'warn-t' : 'm'}>{label}</span>
+          </small>
+        )}
       </td>
       <td className="hide-m">
         {u.grants.length ? (

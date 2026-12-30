@@ -197,7 +197,7 @@ describe('portal mails', () => {
   });
 });
 
-describe('the mails of a request asked in the dashboard (#1467)', () => {
+describe('the mails of a request with the requests in the dashboard (#1467)', () => {
   afterEach(() => void Object.assign(config, { requestsInDashboard: false }));
 
   it('take the person there, and to the portal once the setting is off', () => {
@@ -213,5 +213,14 @@ describe('the mails of a request asked in the dashboard (#1467)', () => {
     expect(on.text).not.toContain('imágenes');
     expect(on.html).not.toContain(URL);
     expect(off.text).toContain(`${URL}/p/31`);
+  });
+
+  it('take the person there too when they asked in the portal (#1484)', () => {
+    Object.assign(config, { requestsInDashboard: true });
+
+    const mail = doneMail(request({ status: 'done' }), user, URL);
+
+    expect(mail.text).toContain(`${config.dashboard.url}/pedidos/31`);
+    expect(mail.html).not.toContain(URL);
   });
 });

@@ -23,8 +23,11 @@ function useSetValue() {
       queryClient.setQueryData<Page>(['settings'], (d) => d && { ...d, valores: d.valores.map((s) => (s.key === key ? setting : s)) });
       // The snapshot says whether the dashboard has them.
       if (key === 'preview.enabled' || key === 'metrics.enabled' || key === 'reviews.enabled') void refresh();
-      // The accounts say whether the role Pedidos can be given.
-      if (key === 'requests.inDashboard') void queryClient.invalidateQueries({ queryKey: ['portal-admin'] });
+      // The snapshot says whether there's anywhere to ask, and the accounts, where.
+      if (key === 'requests.inDashboard') {
+        void refresh();
+        void queryClient.invalidateQueries({ queryKey: ['portal-admin'] });
+      }
       shell.toast(value === null ? `${named[key]?.[0] ?? key}: vuelve al de por defecto (${word(setting.value)}).` : 'Guardado. Vale desde ahora.');
     });
 }
@@ -83,7 +86,7 @@ export function General({ d }: { d: Page }) {
     <>
       <h1>General</h1>
       <p className="lead">
-        {onePerson ? 'El tablero y cómo se trabaja.' : 'El tablero y el portal de pedidos.'} Un cambio vale al momento, sin reiniciar, y queda en el{' '}
+        {onePerson ? 'El tablero y cómo se trabaja.' : 'El tablero y los pedidos.'} Un cambio vale al momento, sin reiniciar, y queda en el{' '}
         <SectionLink to="registro">Registro</SectionLink>.
       </p>
       <Sec title="Hora">{row('explore.timezone')}</Sec>
@@ -93,14 +96,15 @@ export function General({ d }: { d: Page }) {
       </Sec>
       {onePerson ? null : (
         <Sec
-          title="Portal de pedidos"
+          title="Pedidos"
           lead={
             <>
-              Las cuentas del portal están en <SectionLink to="usuarios">Usuarios</SectionLink>, con el rol Usuario.
+              Las cuentas de quienes piden están en <SectionLink to="usuarios">Usuarios</SectionLink>, con el rol Pedidos.
             </>
           }
         >
-          <Fixed label="Dirección" value={d.portal.url || '—'} env="PORTAL_URL" />
+          {row('requests.inDashboard')}
+          <Fixed label="Dirección del portal" value={d.portal.url || '—'} env="PORTAL_URL" />
           {row('portal.dailyLimit')}
           {row('portal.atOnceLimit')}
           {row('portal.priorityDailyLimit')}
@@ -125,7 +129,6 @@ export function General({ d }: { d: Page }) {
         {row('preview.enabled')}
         {row('metrics.enabled')}
         {row('reviews.enabled')}
-        {onePerson ? null : row('requests.inDashboard')}
       </Sec>
     </>
   );

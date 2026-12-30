@@ -49,13 +49,12 @@ export function linkMail(user: PortalUser, kind: LinkKind, url: string, portalUr
 
 export const linkUrl = (portalUrl: string, token: string) => `${portalUrl}/contrasena#t=${token}`;
 
-// Where the person follows it: the portal, or the dashboard when they asked
-// there (#1467) and it's still on.
-const inDashboard = (request: Pick<PortalRequest, 'inDashboard'>) => Boolean(request.inDashboard && config.requestsInDashboard);
-export const requestUrl = (portalUrl: string, request: Pick<PortalRequest, 'number' | 'inDashboard'>) =>
-  inDashboard(request) ? `${config.dashboard.url}/pedidos/${request.number}` : `${portalUrl}/p/${request.number}`;
-const homeUrl = (portalUrl: string, request: PortalRequest) => (inDashboard(request) ? config.dashboard.url : portalUrl);
-const place = (request: PortalRequest) => (inDashboard(request) ? 'tablero' : 'portal');
+// Where the person follows it: the dashboard, wherever they asked (#1484),
+// or the portal while the setting is off.
+export const requestUrl = (portalUrl: string, request: Pick<PortalRequest, 'number'>) =>
+  config.requestsInDashboard ? `${config.dashboard.url}/pedidos/${request.number}` : `${portalUrl}/p/${request.number}`;
+const homeUrl = (portalUrl: string) => (config.requestsInDashboard ? config.dashboard.url : portalUrl);
+const place = () => (config.requestsInDashboard ? 'tablero' : 'portal');
 
 // To the person, when ronin answered them (a question, an answer, a
 // proposal): the reply itself, so they don't need to keep the page open.
@@ -71,12 +70,8 @@ export function replyMail(request: PortalRequest, user: PortalUser, portalUrl: s
     topic: ask ? 'answer' : 'updates',
     to: user.email,
     subject: `${ask ? 'ronin te hizo una pregunta' : 'ronin te respondió'}: ${request.title}`,
-    text: `${lines.join('\n\n')}\n\n${reply}\n\n${ask ? `Respóndele desde el ${place(request)}: ` : ''}${url}`,
-    html: html(
-      [...lines.map(esc), `<i>${esc(reply).replace(/\n/g, '<br>')}</i>`],
-      { label: ask ? 'Responder' : 'Ver el pedido', url },
-      homeUrl(portalUrl, request),
-    ),
+    text: `${lines.join('\n\n')}\n\n${reply}\n\n${ask ? `Respóndele desde el ${place()}: ` : ''}${url}`,
+    html: html([...lines.map(esc), `<i>${esc(reply).replace(/\n/g, '<br>')}</i>`], { label: ask ? 'Responder' : 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -91,8 +86,8 @@ export function proposalMail(request: PortalRequest, user: PortalUser, portalUrl
     topic: 'answer',
     to: user.email,
     subject: `Revisa la propuesta: ${request.title}`,
-    text: `${lines.join('\n\n')}\n\n${reply}\n\nDecide en el ${place(request)}: ${url}`,
-    html: html([...lines.map(esc), `<i>${esc(reply).replace(/\n/g, '<br>')}</i>`], { label: 'Ver la propuesta', url }, homeUrl(portalUrl, request)),
+    text: `${lines.join('\n\n')}\n\n${reply}\n\nDecide en el ${place()}: ${url}`,
+    html: html([...lines.map(esc), `<i>${esc(reply).replace(/\n/g, '<br>')}</i>`], { label: 'Ver la propuesta', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -111,12 +106,8 @@ export function interviewMail(request: PortalRequest, user: PortalUser, portalUr
     topic: 'answer',
     to: user.email,
     subject: `ronin te dejó unas preguntas: ${request.title}`,
-    text: `${lines.join('\n\n')}\n\n${reply?.text ?? ''}\n\nRespóndelas desde el ${place(request)}: ${url}`,
-    html: html(
-      [...lines.map(esc), `<i>${esc(reply?.text ?? '').replace(/\n/g, '<br>')}</i>`],
-      { label: 'Responder las preguntas', url },
-      homeUrl(portalUrl, request),
-    ),
+    text: `${lines.join('\n\n')}\n\n${reply?.text ?? ''}\n\nRespóndelas desde el ${place()}: ${url}`,
+    html: html([...lines.map(esc), `<i>${esc(reply?.text ?? '').replace(/\n/g, '<br>')}</i>`], { label: 'Responder las preguntas', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -128,7 +119,7 @@ export function prototypeMail(request: PortalRequest, user: PortalUser, portalUr
   const lines = [
     `Hola ${first},`,
     `Ya está el prototipo de tu pedido P-${request.number} ("${request.title}"): ${request.prototypes?.at(-1)?.html ? 'muestra cómo quedaría la pantalla con el cambio' : 'son imágenes de cómo se ve hoy y de cómo quedaría con el cambio'}.`,
-    `Míralo en el ${place(request)} y dime si lo apruebas, si quieres ajustar algo o si no es lo que buscabas.`,
+    `Míralo en el ${place()} y dime si lo apruebas, si quieres ajustar algo o si no es lo que buscabas.`,
   ];
   const url = requestUrl(portalUrl, request);
   return {
@@ -136,7 +127,7 @@ export function prototypeMail(request: PortalRequest, user: PortalUser, portalUr
     to: user.email,
     subject: `Tu prototipo está listo: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el prototipo', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el prototipo', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -159,7 +150,7 @@ export function bigRequestMail(request: PortalRequest, user: PortalUser, portalU
     to: user.email,
     subject: `Recibimos tu pedido: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -179,7 +170,7 @@ export function doneMail(request: PortalRequest, user: PortalUser, portalUrl: st
     to: user.email,
     subject: `Listo, sale en la próxima actualización: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -194,7 +185,7 @@ export function followedMail(request: PortalRequest, follower: PortalUser, porta
     to: follower.email,
     subject: `Ya está en la aplicación: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -214,7 +205,7 @@ export function closedMail(request: PortalRequest, user: PortalUser, portalUrl: 
       ? `El equipo de desarrollo resolvió tu pedido P-${request.number} ("${request.title}").${note.length ? '' : ' Si era un cambio en la aplicación, sale en una próxima actualización.'}`
       : `El equipo de desarrollo revisó tu pedido P-${request.number} ("${request.title}") y decidió no hacerlo por ahora${note.length ? ':' : '.'}`,
     ...note,
-    solved ? 'Gracias por pedirlo.' : `Si necesitas algo más, puedes enviar un pedido nuevo desde el ${place(request)}.`,
+    solved ? 'Gracias por pedirlo.' : `Si necesitas algo más, puedes enviar un pedido nuevo desde el ${place()}.`,
   ];
   const url = requestUrl(portalUrl, request);
   return {
@@ -225,7 +216,7 @@ export function closedMail(request: PortalRequest, user: PortalUser, portalUrl: 
     html: html(
       lines.map((line) => esc(line).replace(/\n/g, '<br>')),
       { label: 'Ver el pedido', url },
-      homeUrl(portalUrl, request),
+      homeUrl(portalUrl),
     ),
   };
 }
@@ -255,7 +246,7 @@ export function reminderMail(request: PortalRequest, user: PortalUser, portalUrl
     to: user.email,
     subject: `Tu pedido espera tu respuesta: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -268,8 +259,8 @@ export function expiredMail(request: PortalRequest, user: PortalUser, portalUrl:
     `Hola ${first},`,
     answered ? `Cerramos ${what}.` : `Cancelamos ${what} porque no tuvimos respuesta en ${hours} horas.`,
     answered
-      ? `Si necesitas algo más, puedes enviar un pedido nuevo desde el ${place(request)}.`
-      : `Si todavía lo necesitas, puedes enviar uno nuevo desde el ${place(request)}.`,
+      ? `Si necesitas algo más, puedes enviar un pedido nuevo desde el ${place()}.`
+      : `Si todavía lo necesitas, puedes enviar uno nuevo desde el ${place()}.`,
   ];
   const url = requestUrl(portalUrl, request);
   return {
@@ -278,7 +269,7 @@ export function expiredMail(request: PortalRequest, user: PortalUser, portalUrl:
     to: user.email,
     subject: `${answered ? 'Cerramos tu pedido' : 'Cancelamos tu pedido'}: ${request.title}`,
     text: `${lines.join('\n\n')}\n\n${url}`,
-    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl, request)),
+    html: html(lines.map(esc), { label: 'Ver el pedido', url }, homeUrl(portalUrl)),
   };
 }
 
@@ -330,7 +321,7 @@ export function teamWroteMail(request: PortalRequest, user: PortalUser, portalUr
     html: html(
       lines.map((line) => esc(line).replace(/\n/g, '<br>')),
       { label: 'Ver el pedido', url },
-      homeUrl(portalUrl, request),
+      homeUrl(portalUrl),
     ),
   };
 }

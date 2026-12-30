@@ -8,7 +8,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Cuánto dura una sesión del tablero antes de volver a entrar. Las que ya están abiertas no cambian.',
     'días',
   ],
-  'portal.dailyLimit': ['Pedidos por día', 'Los que puede empezar cada persona del portal por día, salvo que su cuenta tenga otro tope.', 'pedidos'],
+  'portal.dailyLimit': ['Pedidos por día', 'Los que puede empezar cada persona con el rol Pedidos por día, salvo que su cuenta tenga otro tope.', 'pedidos'],
   'portal.atOnceLimit': [
     'Pedidos a la vez',
     'En cuántos pedidos de una persona con el rol Pedidos se trabaja a la vez antes de que pueda empezar otro. No cuentan los que esperan su respuesta o al equipo.',
@@ -16,7 +16,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'portal.priorityDailyLimit': [
     'Prioritarios por día',
-    'Los pedidos que cada persona del portal puede marcar como prioritarios al aprobarlos, por día. 0 apaga la opción.',
+    'Los pedidos que cada persona con el rol Pedidos puede marcar como prioritarios al aprobarlos, por día. 0 apaga la opción.',
     'pedidos',
   ],
   'portal.sessionDays': ['Duración de la sesión del portal', 'Las sesiones que ya están abiertas no cambian.', 'días'],
@@ -58,7 +58,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'requests.inDashboard': [
     'Pedidos en el tablero',
-    'Quien pide puede entrar al tablero con el rol Pedidos, que se da en Usuarios: solo ve lo suyo. El portal sigue igual. Apagado, ese rol no se puede dar ni entra al tablero.',
+    'Quien tiene el rol Pedidos entra al tablero a pedir, y solo ve lo suyo. Sus correos llevan aquí. Apagado, solo se pide en el portal.',
     '',
   ],
   // Its key is from when the nightly exploration had the only use of it.
