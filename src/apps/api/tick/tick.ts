@@ -226,7 +226,12 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
           return [];
         });
         if (closed.length) log.info(`taller: ${closed.map((n) => `#${n}`).join(', ')} se cerraron con cambios sin enviar`);
-        await pruneInternalReviewedSha(open.map((pr) => pr.number));
+        // Every change the model has open, not only ronin's branches: the internal
+        // review also goes over a work's pull request linked by hand (#945), and
+        // forgetting it would review the same commit again on each pass.
+        await openChangeNumbers(repo)
+          .then(pruneInternalReviewedSha)
+          .catch((error) => log.error('review interna: no se pudieron olvidar las de pull requests cerrados', error));
       } catch (error) {
         log.error('worktrees: no se pudieron barrer los de pull requests cerrados', error);
       }

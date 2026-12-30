@@ -113,11 +113,12 @@ vi.mock('@platform/state/processed-comments.js', () => ({
 const incrementChecksPendingCount = vi.fn();
 const resetChecksPendingCount = vi.fn();
 const setLastReviewedSha = vi.fn();
+const pruneInternalReviewedSha = vi.fn();
 vi.mock('@platform/state/local-state.js', () => ({
   incrementChecksPendingCount: (...args: unknown[]) => incrementChecksPendingCount(...args),
   resetChecksPendingCount: (...args: unknown[]) => resetChecksPendingCount(...args),
   setLastReviewedSha: (...args: unknown[]) => setLastReviewedSha(...args),
-  pruneInternalReviewedSha: vi.fn(),
+  pruneInternalReviewedSha: async (...args: unknown[]) => pruneInternalReviewedSha(...args),
   getOwnApprovals: async () => ({}),
   labelsImported: async () => true,
   markLabelsImported: vi.fn(),
@@ -128,7 +129,9 @@ const removeWorktree = vi.fn();
 vi.mock('@platform/git/worktree.js', () => ({
   worktreeDirFor: (...args: unknown[]) => worktreeDirFor(...args),
   removeWorktree: (...args: unknown[]) => removeWorktree(...args),
+  sweepOrphanedWorktrees: async () => {},
 }));
+vi.mock('@platform/agents/workshop.js', async (original) => ({ ...(await original<object>()), sweepWorkshops: async () => [] }));
 
 // Where a plan's or a spike's run left its checkout (#996).
 const removeBranchCheckout = vi.fn();
@@ -1237,6 +1240,33 @@ describe("the sweeps' read of ronin's pull requests, in the discovery", () => {
     await run();
 
     expect(openRoninPrs).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('what the sweeps forget of the internal reviews', () => {
+  const run = () => runScoped({ flows: ['sweeps'], resources: ['issue-228'] });
+
+  beforeEach(() => {
+    activeRepo.mockReturnValue({ productRepo: 'acme/product' });
+    openRoninPrs.mockReset().mockResolvedValue([]);
+    openChangeNumbers.mockReset().mockResolvedValue([]);
+    pruneInternalReviewedSha.mockReset();
+  });
+
+  it("keeps the one of a work's open pull request on a branch that isn't ronin's", async () => {
+    openChangeNumbers.mockResolvedValue([229, 612]);
+
+    await run();
+
+    expect(pruneInternalReviewedSha).toHaveBeenCalledWith([229, 612]);
+  });
+
+  it("forgets nothing when the open ones can't be read", async () => {
+    openChangeNumbers.mockRejectedValue(new Error('base'));
+
+    await run();
+
+    expect(pruneInternalReviewedSha).not.toHaveBeenCalled();
   });
 });
 
