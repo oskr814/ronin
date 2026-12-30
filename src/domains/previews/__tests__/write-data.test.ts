@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { declarationsOf } from '../preview/code-values.js';
 import { changedNothing, databaseIn } from '../preview/database.js';
+import { appSettings } from '../preview/settings.js';
 import { renderSheet, schemaGroups, type Structure } from '../preview/sheet.js';
 import { parseDataAnswer, readAnswer } from '../preview/answer.js';
 
@@ -188,6 +189,24 @@ describe('declarationsOf', () => {
 
     // Assert
     expect(found).toBe('class Status(models.TextChoices):\n    OPEN = "open"\n\n    LATE = "late"');
+  });
+});
+
+describe('appSettings', () => {
+  it('gives what the commands fix in the environment, without what is a secret', () => {
+    // Arrange
+    const steps = [
+      { compose: 'up' as const },
+      { run: 'JWT_SECRET=a DB=postgres://u:p@localhost/x pnpm seed --only=users' },
+      { start: 'cd apps/web && VITE_API=http://localhost:3000 VITE_TENANT="demo" SMTP_HOST= pnpm dev', name: 'web' },
+      { start: 'VITE_TENANT=demo pnpm api', name: 'api' },
+    ];
+
+    // Act
+    const settings = appSettings({ steps });
+
+    // Assert
+    expect(settings).toEqual(['VITE_API=http://localhost:3000', 'VITE_TENANT=demo']);
   });
 });
 

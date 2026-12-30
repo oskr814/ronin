@@ -8,6 +8,7 @@ import { runPiece, type PreviewDatabase } from './database.js';
 import { prFiles } from './manifest.js';
 import { withOutputDir } from './output.js';
 import type { ReadyData } from './saved.js';
+import { appSettings } from './settings.js';
 import { databaseSheet } from './sheet.js';
 import { parseDataAnswer, pieceLine, readAnswer, type DataAnswer, type DataPiece, type PieceHead } from './answer.js';
 import { partOf, shortError, type DataLoad, type FailedPiece, type PieceRan } from './load.js';
@@ -248,7 +249,8 @@ async function corrected(ask: Ask, first: Pieces, load: DataLoad, run: Construct
 async function asker(opts: WriteOptions): Promise<Ask | null> {
   const { prNumber, pr, session, load } = opts;
   const { app, dir } = session;
-  const sheet = await databaseSheet(dir, opts.db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? ''].join('\n'));
+  const settings = appSettings(app);
+  const sheet = await databaseSheet(dir, opts.db, [opts.body, opts.instruction ?? '', opts.adjust?.request ?? '', ...settings].join('\n'));
   if (!sheet) return null;
 
   const code = await codeValues(pr.headSha, app.path, await prFiles(pr));
@@ -267,6 +269,7 @@ async function asker(opts: WriteOptions): Promise<Ask | null> {
           ...(opts.instruction ? { instruction: opts.instruction } : {}),
           ...(opts.adjust ? { adjust: opts.adjust } : {}),
           ...(opts.knowledge ? { knowledge: opts.knowledge } : {}),
+          settings,
           sheet,
           code,
           ...(retry ? { retry } : {}),

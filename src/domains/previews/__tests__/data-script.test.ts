@@ -194,6 +194,26 @@ describe('prepareData written in one go (#1586)', () => {
     expect(data).toEqual({ preparado: ['Un pedido vencido (Pedidos)'], noPreparado: ['El correo: falta un servicio externo'] });
   });
 
+  it('tells first the tenant the app opens, and what fixes it', async () => {
+    // Arrange
+    const alike = { ...structure, columns: ['alfa', 'demo'].map((name) => [`tenant_${name}`, 'pedidos', 'id', 'integer', true, null]) };
+    stackQuery.mockImplementation(async (_dir: string, _service: string, _command: string, sql: string) => ({
+      exitCode: 0,
+      output: sql.includes('pg_class') ? JSON.stringify(alike) : '["tenant_demo","pedidos",0,null]',
+    }));
+    runAgentTask.mockResolvedValue('-- nada');
+    const app = { path: 'apps/web', steps: [{ start: 'cd apps/web && VITE_TENANT=demo pnpm dev', name: 'web' }] };
+
+    // Act
+    await prepareData({ prNumber: 7, pr: { ...pr, body: steps }, session: { dir: '/w/preview-pr-7', appName: 'web', app } as unknown as typeof session });
+
+    // Assert
+    expect(runAgentTask.mock.calls[0][0]).toMatchObject({
+      settings: ['VITE_TENANT=demo'],
+      sheet: expect.stringContaining('# esquema "tenant_demo" (la misma forma en: tenant_alfa)'),
+    });
+  });
+
   it('gives back once what failed, and keeps the rest', async () => {
     // Arrange
     runAgentTask.mockResolvedValueOnce('-- dato: a\nINSERT 1;\n-- dato: b\nMALO;').mockResolvedValueOnce('-- dato: b\nINSERT 2;');
