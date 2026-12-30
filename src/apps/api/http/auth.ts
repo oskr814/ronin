@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { log } from '@platform/logger.js';
 import { parseCookies } from '@platform/http/cookies.js';
 import { findUserByEmail, normalizeEmail, recordLogin, redeemLink, userForLink } from '@domains/access/accounts.js';
-import { askerSession, entersToAsk, isAskerSession } from '@domains/access/askers.js';
+import { askerSession, asksHere, entersToAsk, isAskerSession } from '@domains/access/askers.js';
 import type { PortalUser } from '@domains/access/types.js';
 import { burnPasswordCheck, hashPassword, PasswordBusyError, passwordProblem, verifyPassword } from '@domains/access/password.js';
 import { RateLimit, takeAttempt, undoAttempt, type Attempt } from '@domains/portal/rate-limit.js';
@@ -16,7 +16,7 @@ import { authLog } from './auth-log.js';
 import { newSessionId, sessionStore, type SessionStore } from './sessions.js';
 
 // The dashboard's login (#617): ronin's own accounts, with an email and a
-// password (domains/access/accounts.ts, the same the portal uses), each
+// password (domains/access/accounts.ts), each
 // entering as its login (domains/access/dashboard-accounts.ts). Nobody signs
 // up: an admin gives the account and the person sets their password from a
 // link by email, which is also how a forgotten one is changed. GitHub is no
@@ -350,7 +350,7 @@ async function authRoutes(
       return true;
     }
     const user = token ? await userForLink(token) : undefined;
-    if (!user?.link || !(user.login || entersToAsk(user))) {
+    if (!user?.link || !(user.login || asksHere(user))) {
       linkByIp.hit(ip());
       json(res, 404, { error: BAD_LINK });
       return true;
@@ -372,7 +372,7 @@ async function authRoutes(
       return true;
     }
     const pending = token ? await userForLink(token) : undefined;
-    const user = pending && (pending.login || entersToAsk(pending)) ? await redeemLink(token, await hashPassword(body.password as string)) : undefined;
+    const user = pending && (pending.login || asksHere(pending)) ? await redeemLink(token, await hashPassword(body.password as string)) : undefined;
     if (!user) {
       linkByIp.hit(ip());
       json(res, 404, { error: BAD_LINK });

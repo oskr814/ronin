@@ -76,8 +76,8 @@ export function WorkspaceAutonomy({ slug }: { slug: string }) {
   return (
     <>
       <p className="lead">
-        Cuánta revisión necesita cada alcance de cada aplicación para los pedidos menores del portal y los cambios de los trabajos con propuesta técnica. Subir
-        un nivel lo decide una persona; baja solo un paso en cuanto alguien pide cambios en un {w.change.one} que iba solo. Si un alcance está listo para subir
+        Cuánta revisión necesita cada alcance de cada aplicación para los pedidos menores y los cambios de los trabajos con propuesta técnica. Subir un nivel lo
+        decide una persona; baja solo un paso en cuanto alguien pide cambios en un {w.change.one} que iba solo. Si un alcance está listo para subir
         {snap.metrics ? <>, y con qué casos, se ve en {metrics}</> : ', lo dice su fila'}.
       </p>
       <Sec title="Los niveles">

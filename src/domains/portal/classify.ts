@@ -299,11 +299,10 @@ async function checkout(n: number): Promise<string> {
 async function notify(request: PortalRequest, user: PortalUser | undefined, proposed = false): Promise<void> {
   if (request.status === 'big') await handOverMail(request, user);
   else if (proposed) {
-    if (user) await sendPortalMails(request, [proposalMail(request, user, config.portal.url)]);
+    if (user) await sendPortalMails(request, [proposalMail(request, user)]);
   } else if (request.status === 'interviewing') {
-    if (user) await sendPortalMails(request, [interviewMail(request, user, config.portal.url)]);
-  } else if (request.status !== 'minor' && request.status !== 'reproducing' && user)
-    await sendPortalMails(request, [replyMail(request, user, config.portal.url)]);
+    if (user) await sendPortalMails(request, [interviewMail(request, user)]);
+  } else if (request.status !== 'minor' && request.status !== 'reproducing' && user) await sendPortalMails(request, [replyMail(request, user)]);
 }
 
 // `session`: the agent's, after a full read (#841), for the next to resume:

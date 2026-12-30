@@ -5,7 +5,7 @@ description: "El manifiesto que dice cómo levantar las aplicaciones de un repos
 
 import { Aside } from '@astrojs/starlight/components';
 
-El manifiesto dice cómo se levantan las aplicaciones de un repositorio. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos y el portal. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
+El manifiesto dice cómo se levantan las aplicaciones de un repositorio. Lo necesitan las [previews](/ronin/guias/probar-con-preview/), los prototipos y los pedidos. Los spikes y los specs lo usan solo para elegir la aplicación, y se piden igual sin él. También dice cómo [preparar el entorno del agente](#preparar-el-entorno-del-agente) cuando el repositorio no es de Node.
 
 **Lo escribe una persona,** en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración) → **Manifiesto**, con un formulario o como JSON. También puede ir en un `ronin.app.json` en la raíz del repositorio: si está ahí, manda el del repositorio y en Ajustes solo se lee. Un pull request que lo cambia usa el suyo en su preview.
 
@@ -104,7 +104,7 @@ Los dev servers toman solos los cambios en el código. Si cambia el archivo del 
 
 - **El archivo del compose** se elige de los que hay en el repositorio, y al elegirlo aparecen sus servicios.
 - **El icono de la base de datos,** junto a un comando, dice que carga datos. **El del eslabón** lo hace correr a la vez que el anterior.
-- **El alias, el portal y la bitácora** de cada aplicación están en su desplegable.
+- **El alias, los pedidos y la bitácora** de cada aplicación están en su desplegable.
 - **JSON** muestra lo mismo como texto, para copiarlo o pegarlo. Lo que se cambia en uno se ve en el otro.
 - **Lo que falta** se dice en cada campo, y no se guarda hasta corregirlo.
 

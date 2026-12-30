@@ -5,7 +5,7 @@
 # every container before starting any, so the new API would wait, down, for
 # the old runner's drain. Run it on main:
 #   git pull && scripts/deploy.sh          the API and then the runner
-#   scripts/deploy.sh api                  only the API (the dashboard, the portal, the webhooks)
+#   scripts/deploy.sh api                  only the API (the dashboard, the webhooks)
 #   scripts/deploy.sh runner               only the runner (the jobs and the agents)
 #   scripts/deploy.sh --version latest     goes to the last version published, or to the one it says
 #   scripts/deploy.sh --build              goes back to building what's checked out

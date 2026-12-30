@@ -1,4 +1,3 @@
-import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { getUser } from '@domains/access/accounts.js';
 import { teamWroteMail } from './mail.js';
@@ -64,6 +63,6 @@ export async function removePriority(n: number, input: { reason: string; by: str
   });
   log.info(`portal: ${input.by} le quitó la prioridad al pedido P-${n}`);
   const user = await getUser(removed.userId);
-  if (user) await sendPortalMails(removed, [teamWroteMail(removed, user, config.portal.url, removed.messages.at(-1)!.text, 0)]);
+  if (user) await sendPortalMails(removed, [teamWroteMail(removed, user, removed.messages.at(-1)!.text, 0)]);
   return removed;
 }

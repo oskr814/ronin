@@ -4,12 +4,11 @@ import { client, ok } from '@apps/dashboard/src/api.js';
 import { useRepoColor, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import type { Link } from './AddPerson.js';
-import { RoleChoice } from './components/Users/RoleChoice.js';
 import { onCommit, Row, Sec, SectionLink, useChange } from './parts.js';
 import { appKey, appLabel, portalStatus, since, type Portal, type PortalChange } from './model.js';
 import type { Data } from './Settings.js';
 
-// One of the portal's accounts (#174, stage 3), as Pedidos del portal →
+// One of the accounts that ask (#174, stage 3), as Pedidos del portal →
 // Usuarios had it in a dialog: its name, the apps it can ask in, its daily
 // limit, the link to set its password and turning it off.
 export function Account({ data, id }: { data: Data; id: string }) {
@@ -23,7 +22,7 @@ export function Account({ data, id }: { data: Data; id: string }) {
   useEffect(() => linkBox.current?.select(), []);
   const crumbs = (
     <div className="aj-crumbs">
-      <SectionLink to="usuarios">Usuarios</SectionLink> › <span>Portal</span>
+      <SectionLink to="usuarios">Usuarios</SectionLink> › <span>Pedidos</span>
     </div>
   );
   const portal = data.portal;
@@ -93,8 +92,7 @@ export function Account({ data, id }: { data: Data; id: string }) {
       </p>
       {cls !== 'ok' ? (
         <div className={`aj-note ${cls === 'warn' || cls === 'crit' ? 'warn' : ''}`}>
-          <b>{label[0].toUpperCase() + label.slice(1)}.</b>{' '}
-          {u.disabled ? 'No puede entrar al portal; sus pedidos siguen en Pedidos del portal.' : 'Todavía no creó su contraseña.'}
+          <b>{label[0].toUpperCase() + label.slice(1)}.</b> {u.disabled ? 'No puede entrar; sus pedidos siguen en Pedidos.' : 'Todavía no creó su contraseña.'}
         </div>
       ) : null}
       {shown ? (
@@ -107,13 +105,13 @@ export function Account({ data, id }: { data: Data; id: string }) {
         <Row
           label="Rol"
           desc={
-            !u.asksInDashboard
-              ? 'Pide ajustes en el portal con su correo y contraseña. No entra al tablero.'
-              : portal.requestsInDashboard
-                ? 'Entra al tablero con su correo y contraseña, y solo ve sus pedidos. El portal le sigue funcionando.'
-                : 'Pedidos en el tablero está apagado, en General: por ahora entra solo al portal.'
+            !portal.requestsInDashboard
+              ? 'No entra: Pedidos en el tablero está apagado, en General.'
+              : u.grants.length
+                ? 'Entra al tablero con su correo y contraseña, y solo ve sus pedidos y Novedades.'
+                : 'Entra al tablero cuando tenga al menos una aplicación.'
           }
-          ctl={<RoleChoice u={u} available={portal.requestsInDashboard} busy={busy} choose={(asksInDashboard) => void write({ asksInDashboard })} />}
+          ctl={<span className="aj-pill user">Pedidos</span>}
         />
         <Row
           label="Nombre"
@@ -165,7 +163,7 @@ export function Account({ data, id }: { data: Data; id: string }) {
         {gone.length ? (
           <div className="aj-row">
             <div className="l">
-              <small>{gone.map((g) => appLabel(portal.apps, g)).join(', ')}: ya no está en el portal (la configuración del repositorio).</small>
+              <small>{gone.map((g) => appLabel(portal.apps, g)).join(', ')}: ya no se puede pedir ahí (la configuración del repositorio).</small>
             </div>
           </div>
         ) : null}
@@ -211,7 +209,7 @@ export function Account({ data, id }: { data: Data; id: string }) {
           label="Sus pedidos"
           ctl={
             <button className="btn-s" data-ajcpedidos onClick={() => shell.openRequests()}>
-              Ver en Pedidos del portal
+              Ver en Pedidos
             </button>
           }
         />

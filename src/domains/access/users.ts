@@ -213,7 +213,7 @@ export async function removeUser(admin: string, login: string): Promise<unknown>
   await forgetAccounts(login);
   await removeMember(login);
   await loadTeam();
-  // Their account stays, for the portal; it no longer enters the dashboard.
+  // Their account stays, to ask if it has an app; it no longer enters the dashboard.
   await takeAccount(login);
   await recordChange({ login: admin, what: `Usuarios · @${login}`, from: 'en la lista', to: 'quitado' });
   return { ok: true };

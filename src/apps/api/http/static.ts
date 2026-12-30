@@ -5,17 +5,15 @@ import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acceptedEncoding, compress, compressible, MIN_COMPRESS_BYTES, type Encoding } from '@platform/http/compress.js';
 
-// The static files of the server's two web apps, as Vite builds them
-// (`pnpm build`) into dist/public/: the dashboard (apps/dashboard, served by
-// tailnet.ts) and the request portal (apps/portal, by portal.ts). From dist/
+// The static files of the dashboard (apps/dashboard, served by tailnet.ts),
+// as Vite builds them (`pnpm build`) into dist/public/. From dist/
 // whether the server runs built or with tsx (`pnpm server`): to work on a
-// page, rebuild it, or `pnpm portal:dev` for the portal.
+// page, rebuild it.
 const HERE = dirname(fileURLToPath(import.meta.url));
 // dist/apps/api/http, or src/apps/api/http with tsx.
 const ROOT = resolve(HERE, '..', '..', '..', '..');
 const PUBLIC = join(ROOT, 'dist', 'public');
 export const WEB_ROOT = join(PUBLIC, 'dashboard');
-export const PORTAL_WEB_ROOT = join(PUBLIC, 'portal');
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -27,10 +25,10 @@ const MIME: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
-// Cloudflare, in front of the public listener, gives the JS and CSS its own
+// A proxy in front may give the JS and CSS its own
 // browser cache time (4 hours) over our no-cache: after a deploy, a browser
 // would keep running the old ones. So the index.html names each with its
-// content's hash (`/portal.js?v=1a2b3c4d5e`): a change is a new URL. The
+// content's hash (`/theme.js?v=1a2b3c4d5e`): a change is a new URL. The
 // HTML itself isn't cached.
 const versions = new Map<string, { mtimeMs: number; v: string }>();
 
@@ -44,7 +42,7 @@ function version(file: string): string {
 }
 
 // What Vite names by its content's hash (assets/<name>-<hash>.js): the
-// dashboard's JS and its pages (#504), the portal's. Already a new URL with
+// dashboard's JS and its pages (#504). Already a new URL with
 // each change, so it's left as it is: the dashboard's pages import its JS by
 // that very URL, and with a `?v=` the browser would load it twice.
 const HASHED = /(?:^|[\\/])assets[\\/][^\\/]+-[\w-]{8}\.js$/;
@@ -59,8 +57,8 @@ export function withVersions(html: string, root: string): string {
 
 // A fingerprint of a page's files, sent with every answer of its API: a page
 // opened before a deploy sees it change and loads again, instead of running
-// its old code against what the new server answers (the portal's
-// src/apps/portal/src/api.ts; the dashboard's lib/fresh.ts, #1499). The
+// its old code against what the new server answers (the
+// dashboard's lib/fresh.ts, #1499). The
 // index.html names the built JS by its hash, so it changes with it.
 export function filesVersion(root: string, files: string[]): string {
   const hash = createHash('sha256');

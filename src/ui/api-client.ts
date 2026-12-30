@@ -1,7 +1,7 @@
 import type { ClientResponse } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 
-// What the tablero's and the portal's pages share to talk to their API,
+// What the web apps share to talk to their API,
 // typed with Hono's client (hc) from the server's routes: a change on the
 // server that a page doesn't follow breaks the build, not the page.
 

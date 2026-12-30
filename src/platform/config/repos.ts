@@ -212,7 +212,7 @@ function validatePortal(portal: unknown, where: string): PortalRepoConfig {
   const unknownKeys = Object.keys(rest);
   if (unknownKeys.length > 0) throw new Error(`${where} tiene campos desconocidos: ${unknownKeys.join(', ')} (válidos: name, apps, notifyTo)`);
   if (typeof name !== 'string' || !name.trim())
-    throw new Error(`${where}.name debe ser el nombre con el que el portal muestra el repositorio (p. ej. "Northwind")`);
+    throw new Error(`${where}.name debe ser el nombre con el que se muestra el repositorio a quien pide (p. ej. "Northwind")`);
   if (typeof apps !== 'object' || apps === null || Array.isArray(apps) || Object.keys(apps).length === 0) {
     throw new Error(`${where}.apps debe ser un objeto aplicación de ronin.app.json → { name, description? }`);
   }

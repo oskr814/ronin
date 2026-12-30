@@ -170,8 +170,6 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
       types: jira.scope ? await jiraTypes(db, jira.scope.connectionId, jira.scope.projectKey, { known: true }) : null,
       states: jira.scope ? await trackerStates(db, 'jira', jira.scope.connectionId, jira.scope.projectKey, { known: true }) : null,
     })),
-    // Where a GitHub App's webhooks reach ronin, by default (#610).
-    publicUrl: config.portal.url,
     mail,
   };
 }

@@ -37,7 +37,7 @@ describe('the probes of a repository', () => {
     it('only takes the picture the first time', async () => {
       const first = await list();
 
-      expect(first).toEqual({ changed: false, numbers: [], seen: { etag: expect.stringMatching(/^W\//), at: expect.any(String) } });
+      expect(first).toEqual({ changed: false, numbers: [], moves: [], seen: { etag: expect.stringMatching(/^W\//), at: expect.any(String) } });
     });
 
     it('spends nothing when nothing changed: GitHub answers 304', async () => {
@@ -45,7 +45,7 @@ describe('the probes of a repository', () => {
 
       const again = await list(seen);
 
-      expect(again).toEqual({ changed: false, numbers: [], seen });
+      expect(again).toEqual({ changed: false, numbers: [], moves: [], seen });
       expect(readings.at(-1)).toEqual(readings.at(-2));
     });
 
@@ -58,6 +58,31 @@ describe('the probes of a repository', () => {
 
       expect(byIssues).toMatchObject({ changed: true, numbers: [1] });
       expect(byPulls.changed).toBe(false);
+    });
+
+    it('does not say again that the last one seen moved (#1476)', async () => {
+      const { seen } = await list();
+      gh.sim.advance(2000);
+      gh.sim.createIssue(REPO, { title: 'Cupones', by: 'ana' });
+
+      const after = await list(seen);
+
+      expect(after.numbers).toContain(1);
+      expect(after.moves.map((m) => m.number)).toEqual([2]);
+    });
+
+    it('says when each one moved, and which pull requests are new (#1476)', async () => {
+      const { seen } = await list();
+      gh.sim.advance(2000);
+      gh.sim.setLabels(gh.sim.item(REPO, 1), ['a']);
+      gh.sim.createIssue(REPO, { title: 'Cupones', by: 'ana' });
+      const pull = openPull();
+
+      const { moves } = await list(seen);
+
+      const opened = Object.fromEntries(moves.map((m) => [m.number, m.openedAt]));
+      expect(opened).toEqual({ 1: null, 2: null, [pull]: expect.any(Number) });
+      expect(moves.every((m) => m.updatedAt > Date.parse(seen.at!))).toBe(true);
     });
   });
 

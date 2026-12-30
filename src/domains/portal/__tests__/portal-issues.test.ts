@@ -156,7 +156,7 @@ describe('portal issues', () => {
       return workOf(905);
     });
     await openPortalIssue(n);
-    expect(closeRequestWork).toHaveBeenCalledWith(workOf(905), 'discarded', `La persona canceló el pedido P-${n} desde el portal de pedidos.`, null);
+    expect(closeRequestWork).toHaveBeenCalledWith(workOf(905), 'discarded', `La persona canceló el pedido P-${n}.`, null);
     expect(sendMail).not.toHaveBeenCalled();
   });
 

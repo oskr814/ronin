@@ -1,4 +1,3 @@
-import { config } from '@platform/config/config.js';
 import { personIdentity } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import { getUser } from '@domains/access/accounts.js';
@@ -54,7 +53,7 @@ export async function teamClose(n: number, input: { reason: string; by: string }
   if (!closed) return (await getRequest(n))!;
   log.info(`portal: ${input.by} cerró el pedido P-${n} desde el tablero`);
   const user = await getUser(closed.userId);
-  if (user) await sendPortalMails(closed, [closedMail(closed, user, config.portal.url)]);
+  if (user) await sendPortalMails(closed, [closedMail(closed, user)]);
   return closed;
 }
 
@@ -68,7 +67,7 @@ async function closeItsIssue(r: PortalRequest, input: { reason: string; by: stri
   await updateRequest(r.number, (x) => {
     x.closeNote = { text: input.reason, by: input.by, at: now.toISOString() };
   });
-  const comment = `No se hará: ${input.by} cerró el pedido P-${r.number} del portal desde el tablero. Le llega a la persona con estas palabras:\n\n${input.reason
+  const comment = `No se hará: ${input.by} cerró el pedido P-${r.number} desde el tablero. Le llega a la persona con estas palabras:\n\n${input.reason
     .split('\n')
     .map((l) => `> ${l}`)
     .join('\n')}`;

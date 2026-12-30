@@ -236,7 +236,7 @@ describe.skipIf(!TEST_DATABASE_URL)('a portal request with its issues in Linear'
 
     const said = fake.world.comments(before.work!.ref).map((c) => c.body);
     expect(said).toEqual([expect.stringContaining('> También lo decide administración.')]);
-    expect(said[0]).toContain('Persona → equipo (María Fernández, desde el portal)');
+    expect(said[0]).toContain('Persona → equipo (María Fernández)');
   });
 
   it("follows the PR ronin opened for its work, from the model's change", async () => {

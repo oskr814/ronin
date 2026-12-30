@@ -41,9 +41,9 @@ export function Deploys({ repo, r, w, save }: { repo: string; r: Repo; w: Words;
             label="Despliegue automático de los pedidos"
             desc={
               <>
-                Cada tick, los {w.change.many} de pedidos del portal mergeados salen solos en un release, sobre el último. El patrón del tag:{' '}
-                <code>{'{major}'}</code>, <code>{'{minor}'}</code> y <code>{'{patch}'}</code> del último release (con <code>+1</code>), <code>{'{yyyy}'}</code>,{' '}
-                <code>{'{mm}'}</code>, <code>{'{dd}'}</code> y <code>{'{n}'}</code>, el lote del día. Vacío: apagado.
+                Cada tick, los {w.change.many} de pedidos mergeados salen solos en un release, sobre el último. El patrón del tag: <code>{'{major}'}</code>,{' '}
+                <code>{'{minor}'}</code> y <code>{'{patch}'}</code> del último release (con <code>+1</code>), <code>{'{yyyy}'}</code>, <code>{'{mm}'}</code>,{' '}
+                <code>{'{dd}'}</code> y <code>{'{n}'}</code>, el lote del día. Vacío: apagado.
                 {r.deploy.selective ? '' : ` Necesita «Solo los ${w.change.many} que se elijan».`}
               </>
             }

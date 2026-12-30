@@ -56,7 +56,7 @@ export function TeamWrite({ d }: { d: Detail }) {
       queryClient.setQueryData(['request', d.number], written);
       setText('');
       setImages([]);
-      shell.toast(`Le escribiste a ${who}: le llega en el portal y por correo.`);
+      shell.toast(`Le escribiste a ${who}: le llega en su pedido y por correo.`);
     } catch (e) {
       setSending(false);
       if (e instanceof ApiError && e.status === 401) return shell.unauthorized(e.message);
@@ -96,7 +96,7 @@ export function TeamWrite({ d }: { d: Detail }) {
         )
       }
       error={error}
-      hint={`Le llega en el portal y por correo${d.issue ? `, y queda copiado en el issue #${d.issue.number}` : ''}. El agente no lo lee.`}
+      hint={`Le llega en su pedido y por correo${d.issue ? `, y queda copiado en el issue #${d.issue.number}` : ''}. El agente no lo lee.`}
     />
   );
 }

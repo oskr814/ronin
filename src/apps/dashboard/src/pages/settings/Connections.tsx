@@ -66,7 +66,7 @@ export function Installation({ data }: { data: Data }) {
       {onePerson ? null : (
         <Sec
           title="Avisos"
-          lead="Opcional: el remitente de todos los correos, al equipo y al portal, en todos los workspaces. Sin él, los bloqueos se ven solo en el tablero."
+          lead="Opcional: el remitente de todos los correos, al equipo y a quienes piden, en todos los workspaces. Sin él, los bloqueos se ven solo en el tablero."
         >
           <Row
             label="Gmail"
@@ -100,13 +100,6 @@ export function Installation({ data }: { data: Data }) {
           // One person's is made on the first start, and kept with the data.
           src={onePerson ? undefined : <Source name="DASHBOARD_SESSION_SECRET" />}
         />
-        {onePerson ? null : (
-          <Row
-            label="Firma del portal"
-            ctl={st(c.sessions.portal, 'Configurado', 'Falta: el portal está apagado')}
-            src={<Source name="PORTAL_SESSION_SECRET" />}
-          />
-        )}
       </Sec>
     </>
   );

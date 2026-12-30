@@ -1,5 +1,5 @@
-// A message of a conversation with ronin (#841), as the tablero and the
-// portal show it: the spec's, a request's, a meeting's, a presentation's
+// A message of a conversation with ronin (#841), as the web apps
+// show it: the spec's, a request's, a meeting's, a presentation's
 // questions. Each conversation maps its own messages to this one.
 
 export type MessageStatus =
@@ -48,7 +48,7 @@ export interface Message {
   author: string;
   // ronin's, on the left; a person's on the right.
   fromAgent: boolean;
-  // Someone of the team writing to the person who asked (the portal, #353):
+  // Someone of the team writing to the person who asked (#353):
   // neither ronin's nor the reader's own, drawn apart.
   team?: boolean;
   at: string;

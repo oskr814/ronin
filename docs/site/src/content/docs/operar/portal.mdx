@@ -1,24 +1,23 @@
 ---
-title: "El portal de pedidos"
-description: "Activar el portal público de pedidos y administrar sus cuentas."
+title: "Los pedidos: activarlos y dar acceso"
+description: "Encender los pedidos en el tablero, elegir en qué aplicaciones se puede pedir y administrar las cuentas de quienes piden."
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-El portal es para que la gente que usa las aplicaciones le pida a ronin ajustes chicos sin GitHub. Corre en el listener público del [servidor](/ronin/operar/servidor/), junto a los webhooks. Cómo se atienden los pedidos: ver [Atender pedidos del portal](/ronin/guias/pedidos-del-portal/). Los pedidos corren con la cuenta de agente del workspace: ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
+Quienes usan las aplicaciones le piden ajustes a ronin desde el [tablero](/ronin/operar/tablero/), con el rol **Pedidos** y sin cuenta de GitHub. Cómo se atienden: ver [Atender pedidos](/ronin/guias/pedidos-del-portal/). Los pedidos corren con la cuenta de agente del workspace: ver [qué cuenta usar](/ronin/operar/que-cuenta-usar/).
 
-## Activarlo
+Antes se pedía en un portal aparte, en una dirección pública. Ya no existe ([#1484](https://github.com/Oskr814/ronin/issues/1484)): si la instalación lo usaba, ver [Si se usaba el portal](#si-se-usaba-el-portal).
+
+## Activarlos
+
+Vienen apagados. Con el ajuste apagado, nadie puede pedir.
 
 <Steps>
 
-1. **En `.env`:**
-   - `PORTAL_URL`: dónde se abre, por ejemplo `https://pedidos.example.com`;
-   - `PORTAL_SESSION_SECRET`: `openssl rand -hex 32`, distinto del del tablero;
-   - opcional: `PORTAL_DATA_DIR` (`portal-data`).
+1. **Abre el acceso por red:** cada persona necesita Tailscale y que la política de la tailnet le abra el puerto del tablero ([Quién lo ve en la red](/ronin/operar/tablero/#quién-lo-ve-en-la-red)).
 
-   La duración de la sesión del portal (30 días), los pedidos por día (5) y las horas del recordatorio (12) y del vencimiento (24) de un pedido que espera a la persona ([si la persona no responde](/ronin/guias/pedidos-del-portal/#cómo-avanza-un-pedido)) se cambian en Ajustes → General, en *Portal de pedidos*.
-
-2. **En la configuración de cada repositorio que se ofrece** (Ajustes → Repositorios, las aplicaciones en el portal), un bloque `portal`:
+2. **Elige en qué aplicaciones se puede pedir,** en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración). Queda en el bloque `portal` de la configuración del repositorio:
 
    ```json
    "portal": {
@@ -27,52 +26,59 @@ El portal es para que la gente que usa las aplicaciones le pida a ronin ajustes 
    }
    ```
 
-   Las claves de `apps` son los nombres de las aplicaciones del [manifiesto](/ronin/referencia/app-json/). El nombre y las aplicaciones también se cambian desde [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración).
+   Las claves de `apps` son los nombres de las aplicaciones del [manifiesto](/ronin/referencia/app-json/).
 
-3. **El proxy** tiene que pasarle al `SERVER_PORT` todas las rutas del dominio del portal, no solo la de los webhooks. También tiene que agregar a `X-Forwarded-For` la IP de quien se conecta (en nginx, `$proxy_add_x_forwarded_for`), porque los intentos de entrar se limitan por IP. Con un túnel o un proxy en la misma máquina o en una red privada no hay que configurar nada. Si llega desde una IP pública, por ejemplo con el proxy de Cloudflare sin túnel, pon sus rangos en `RONIN_TRUSTED_PROXIES`, junto a los de tu red.
-
-4. `pnpm build` y `systemctl --user restart ronin-server`.
+3. **Enciéndelos** en *Ajustes → General → Pedidos → Pedidos en el tablero*. Ahí se cambian también los pedidos por día (5), cuántos se trabajan a la vez (3) y las horas del recordatorio (12) y del vencimiento (24) de un pedido que espera a la persona ([si la persona no responde](/ronin/guias/pedidos-del-portal/#cómo-avanza-un-pedido)).
 
 </Steps>
 
 <Aside type="caution">
-Los pedidos y las cuentas viven en [la base de datos](/ronin/operar/base-de-datos/) si está, y si no en `PORTAL_DATA_DIR`. Las imágenes, siempre en `PORTAL_DATA_DIR`. Todo fuera de git, y es la única copia de las cuentas: respáldalo.
+Los pedidos y las cuentas viven en [la base de datos](/ronin/operar/base-de-datos/), y las imágenes, en `PORTAL_DATA_DIR`. Es la única copia: respáldalas.
 </Aside>
 
 ## Las cuentas
 
-Nadie se registra solo. En **Ajustes → Usuarios** (filtro *Portal*: son las personas con el rol *Usuario*), un administrador:
+Nadie se registra solo. En **Ajustes → Usuarios** (filtro *Pedidos*), un administrador:
 
-- **invita a alguien:** nombre, correo, las aplicaciones que puede pedir y, si quieres, un tope de pedidos por día distinto del general;
+- **invita a alguien:** nombre, correo, las aplicaciones en las que puede pedir y, si hace falta, un tope de pedidos por día distinto del general;
 - **cambia sus aplicaciones,** desactiva la cuenta o le manda otro enlace para la contraseña.
 
 La persona recibe un correo con un enlace para crear su contraseña, que vence a las 24 horas. Si el correo no sale, el tablero muestra el enlace para pasárselo por otro medio.
-
-## Pedidos en el tablero (experimental)
-
-Quien pide también puede hacerlo desde el tablero, con el rol **Pedidos**, en lugar del portal. Cómo se usa: ver [Pedir desde el tablero](/ronin/guias/pedidos-del-portal/#pedir-desde-el-tablero-experimental). Es experimental y viene apagado: **el portal sigue funcionando igual**, esté encendido o no, y se va a quitar cuando esto deje de ser experimental ([#1467](https://github.com/Oskr814/ronin/issues/1467)).
-
-<Steps>
-
-1. **Enciéndelo** en *Ajustes → General → Experimental → Pedidos en el tablero*.
-
-2. **Da el rol Pedidos** en *Ajustes → Usuarios*: al invitar a alguien, o en la página de una cuenta que ya usa el portal. Las aplicaciones en las que puede pedir y su tope por día son los mismos. A quien se invita así, el enlace para crear la contraseña le llega del tablero.
-
-3. **Abre el acceso por red:** la persona necesita Tailscale y que la política de la tailnet le abra el puerto del tablero ([Quién lo ve en la red](/ronin/operar/tablero/#quién-lo-ve-en-la-red)).
-
-</Steps>
 
 | Rol | Qué ve | Se asigna por |
 |---|---|---|
 | **Administrador** | Todo | Instalación |
 | **Miembro** | El tablero, según su nivel en cada workspace | Workspace o repositorio |
-| **Pedidos** | Sus pedidos y Novedades, en el tablero y en el portal | Aplicación |
-| **Usuario** | Sus pedidos y Novedades, solo en el portal | Aplicación |
+| **Pedidos** | Sus pedidos y Novedades | Aplicación |
 
-- **No ve nada del equipo:** ni repositorios, ni issues, ni corridas, ni los pedidos de otras personas.
-- **Los dos conviven:** comparten las cuentas y los pedidos, y el equipo los ve en la misma lista. Cada pedido termina por el camino en que empezó, y sus correos llevan ahí. Con el ajuste apagado, todos llevan al portal.
-- **Para dejar de darlo:** quitarle el rol, desactivar la cuenta o apagar el ajuste cierran su sesión del tablero.
+- **Toda cuenta que no es del equipo tiene el rol Pedidos.** No ve nada del equipo: ni repositorios, ni issues, ni corridas. De los pedidos de otras personas, solo los parecidos al suyo, para leerlos.
+- **Sin ninguna aplicación habilitada no entra.** Por eso, a quien se quita del equipo no le queda este acceso, salvo que tenga alguna.
+- **Para quitar el acceso:** desactivar la cuenta, dejarla sin aplicaciones o apagar el ajuste cierran su sesión.
+
+## Si se usaba el portal
+
+Las cuentas, las contraseñas, los pedidos y las imágenes son los mismos: no hay que migrar nada. Un pedido que empezó en el portal se sigue y se aprueba desde el tablero.
+
+<Steps>
+
+1. **Antes de actualizar,** enciende *Pedidos en el tablero* y comprueba que todas las personas que piden pueden entrar. Al actualizar, el portal deja de responder.
+
+2. **Redirige los enlaces de los correos ya enviados,** en el proxy del dominio del portal. El listener público responde 404 a esas direcciones. En nginx:
+
+   ```nginx
+   location ~ ^/p/(\d+)$ { return 302 https://<host>.<tailnet>.ts.net:8443/pedidos/$1; }
+   location /novedades { return 302 https://<host>.<tailnet>.ts.net:8443$request_uri; }
+   location = / { return 302 https://<host>.<tailnet>.ts.net:8443/; }
+   ```
+
+   Un enlace para crear la contraseña que se mandó desde el portal ya no sirve: se manda otro desde *Ajustes → Usuarios*.
+
+3. **Deja pasar solo los webhooks.** De las rutas del dominio, ronin necesita solo la de [los webhooks](/ronin/operar/servidor/#qué-tiene-que-ser-alcanzable). Si el dominio era también el de los webhooks, no lo quites.
+
+4. **Quita de `.env`** `PORTAL_URL` y `PORTAL_SESSION_SECRET`: ya no se leen, y dejarlas no cambia nada. `PORTAL_DATA_DIR` se sigue usando.
+
+</Steps>
 
 ## Quién del equipo recibe los correos
 
-Cada persona del equipo lo elige en [Ajustes → Notificaciones](/ronin/operar/ajustes/#tu-cuenta): *Pedido para el equipo*, *Pedido para revisar* y *Pedido prioritario*, repositorio por repositorio. El prioritario les llega también a quienes reciben *Pedido para revisar*: el aviso propio es para quien quiere solo esos. Mientras nadie elige, van a `portal.notifyTo` del repositorio en su configuracion` y, si no hay, a `NOTIFY_TO`.
+Cada persona del equipo lo elige en [Ajustes → Notificaciones](/ronin/operar/ajustes/#tu-cuenta): *Pedido para el equipo*, *Pedido para revisar* y *Pedido prioritario*, repositorio por repositorio. El prioritario les llega también a quienes reciben *Pedido para revisar*: el aviso propio es para quien quiere solo esos. Mientras nadie elige, van a `portal.notifyTo` del repositorio en su configuración y, si no hay, a `NOTIFY_TO`.

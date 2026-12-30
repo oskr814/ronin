@@ -106,9 +106,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Without scripts/test.sh: none of these needs a database.
       - if: needs.scope.outputs.frontend == 'all'
-        run: pnpm exec vitest run src/apps/dashboard src/apps/portal src/apps/live src/ui
+        run: pnpm exec vitest run src/apps/dashboard src/apps/live src/ui
       - if: needs.scope.outputs.frontend == 'related'
-        run: pnpm exec vitest run --changed HEAD^1 src/apps/dashboard src/apps/portal src/apps/live src/ui
+        run: pnpm exec vitest run --changed HEAD^1 src/apps/dashboard src/apps/live src/ui
       # The server's too.
       - run: pnpm build
       # The targets of docs/PERFORMANCE.md (#504): what the dashboard weighs

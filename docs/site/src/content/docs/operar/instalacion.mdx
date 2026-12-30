@@ -51,7 +51,7 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 
 ## Opcional
 
-- **Reaccionar al instante y el tablero:** el [servidor de ronin](/ronin/operar/servidor/), con [el tablero](/ronin/operar/tablero/) y el [portal](/ronin/operar/portal/).
+- **Reaccionar al instante y el tablero:** el [servidor de ronin](/ronin/operar/servidor/), con [el tablero](/ronin/operar/tablero/) y [los pedidos](/ronin/operar/portal/).
 - **Previews y prototipos:** el [manifiesto](/ronin/referencia/app-json/) de cada repositorio, y `pnpm browsers:install` una vez. Las previews se encienden en Ajustes → General → Experimental y necesitan además Tailscale en el runner.
 - **Un token de solo lectura para los runners de otra máquina:** una GitHub App de ronin, para no enviarles el token de la cuenta. Si ronin ya trabaja como una GitHub App, no hace falta otra. Ver [abajo](#el-token-de-los-runners-de-otra-máquina).
 - **Memoria entre corridas:** en el repositorio del producto, un `docs/agent-notes/INDEX.md` vacío y una sección en su `CLAUDE.md` que apunte a él. Ahí dejan los agentes lo que aprenden. Sin esto la convención queda inerte, sin error.
@@ -62,7 +62,7 @@ En vez de una cuenta de GitHub con su token, ronin puede trabajar como una GitHu
 
 **Desde el tablero,** con `DASHBOARD_URL` en `.env`: en [Ajustes → Workspaces → GitHub](/ronin/operar/ajustes/#integraciones), **Crear una GitHub App**.
 
-1. Escribe la organización (vacío, tu cuenta), el nombre de la App y la dirección pública de ronin, adonde llegan los webhooks (la del portal, por defecto).
+1. Escribe la organización (vacío, tu cuenta), el nombre de la App y la dirección pública de ronin, adonde llegan los webhooks (con `https://`).
 2. **Crear la App en GitHub** te lleva a GitHub con todo completo: los permisos, los eventos y los webhooks. Confirmas la App.
 3. GitHub vuelve a ronin, que guarda su clave y su secreto cifrados en la base, y te lleva a instalarla. Eliges los repositorios que atiende ronin.
 4. Al volver, si la instalación le da un token, ronin trabaja como la App desde ese momento, con sus webhooks. Los de cada repositorio, si los configuraste, ya no hacen falta.
@@ -91,7 +91,7 @@ Si algo falla en el camino, la página dice qué. Una App creada y sin instalar 
 Volver a una cuenta de servicio es guardar su token: `… | pnpm connections set-github-token`, o en [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), quitando la App y conectando el token.
 
 <Aside type="caution" title="Una App no se puede asignar">
-GitHub no deja asignarle un issue a una App. El trabajo se le da a ronin desde el tablero, con **Delegar**, como con cualquier cuenta. Lo que ronin abre para sí mismo (los pedidos aprobados del portal, un issue que se le pide en un comentario) queda delegado solo. Sus pull requests de spec se aprueban como siempre: los tiene en su base desde que los abre. Un spec escrito por una persona, en cambio, no tiene cómo pasárselo todavía, con ninguna cuenta.
+GitHub no deja asignarle un issue a una App. El trabajo se le da a ronin desde el tablero, con **Delegar**, como con cualquier cuenta. Lo que ronin abre para sí mismo (los pedidos aprobados, un issue que se le pide en un comentario) queda delegado solo. Sus pull requests de spec se aprueban como siempre: los tiene en su base desde que los abre. Un spec escrito por una persona, en cambio, no tiene cómo pasárselo todavía, con ninguna cuenta.
 </Aside>
 
 ## Qué lee un agente de GitHub

@@ -8,10 +8,9 @@ import { log } from '@platform/logger.js';
 import { body, jsonBody } from '@platform/http/middleware.js';
 import type { PersonEnv, PortalApp, PortalConfig, PortalDeps } from './types.js';
 import type { PortalUser } from '@domains/access/types.js';
-import { advancesOf, type Advance } from './advance.js';
+import { advancesOf } from './advance.js';
 import { grantedApps } from './apps.js';
 import { cancelRequest } from './cancel.js';
-import { personOf } from './http.js';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGES, parseImages } from './images.js';
 import { answerInterview, confirmUnderstood, skipInterview } from './interview.js';
 import { launchPortalWorker } from './launch.js';
@@ -29,7 +28,6 @@ import {
   prioritizedToday,
   createRequest,
   getRequest,
-  listRequestsOf,
   listWithTalksOf,
   requestImagePath,
   RequestError,
@@ -40,8 +38,8 @@ import {
   type PortalRequest,
 } from './requests.js';
 
-// A person's requests in the portal (#114), always behind their session and
-// only their own — routes.ts mounts them under /api/portal/requests:
+// A person's requests (#114), always behind their session and
+// only their own — apps/api/asker.ts mounts them under /api/portal/requests:
 //   GET  /                     their requests, newest first
 //   POST /                     { repo, app, text, images? }: a new one; ronin starts reading it
 //   GET  /<n>                  one, with its conversation
@@ -74,7 +72,7 @@ function message(given: z.infer<typeof messageSchema>) {
   return { text: given.text, images };
 }
 
-// Written while ronin is at it, in the dashboard (#1467): each one has it read again.
+// Written while ronin is at it (#1467): each one has it read again.
 const meanwhile = new RateLimit(10, 60_000);
 
 type Vars = { Variables: { user: PortalUser; apps: PortalApp[]; request: PortalRequest } };
@@ -84,8 +82,7 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
   const appOf = (apps: PortalApp[], r: PortalRequest) => apps.find((a) => a.repo === r.repo && a.app === r.app);
 
   const session = createMiddleware<PersonEnv & Vars>(async (c, next) => {
-    const user = await personOf(c.env, config);
-    if (!user) return c.json({ error: 'sin sesión' }, 401);
+    const user = c.env.person;
     c.set('user', user);
     c.set('apps', grantedApps(user.grants, await deps.entries()));
     await next();
@@ -97,9 +94,9 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
     const n = c.req.param('n') ?? '';
     const request = /^\d+$/.test(n) ? await getRequest(Number(n)) : undefined;
     const theirs = request?.userId === c.get('user').id;
-    // Another person's, in the dashboard (#1467): to read it, or to be told when it's there.
+    // Another person's (#1467): to read it, or to be told when it's there.
     const reads = c.req.method === 'GET' || c.req.path.endsWith('/follow');
-    const readable = Boolean(deps.inDashboard && request && reads && readableIn(c.get('apps'), request));
+    const readable = Boolean(request && reads && readableIn(c.get('apps'), request));
     if (!request || !(theirs || readable)) return c.json({ error: 'No existe ese pedido.' }, 404);
     c.set('request', request);
     await next();
@@ -117,8 +114,8 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
     .get('/', async (c) => {
       const apps = c.get('apps');
       // Newest first, the prioritarios still open above (#430).
-      const requests = await (deps.inDashboard ? listWithTalksOf : listRequestsOf)(c.get('user').id);
-      const advances = deps.inDashboard ? await advancesOf(requests) : new Map<number, Advance>();
+      const requests = await listWithTalksOf(c.get('user').id);
+      const advances = await advancesOf(requests);
       const list = requests.map((r) => ({ r, priority: activePriority(r) ?? null, number: r.number })).sort(byPriority);
       return c.json(
         list.map(({ r }) => summaryView(r, appOf(apps, r), advances.get(r.number))),
@@ -138,7 +135,7 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
         const limit = user.dailyLimit ?? config.dailyLimit;
         if ((await startedToday(user.id)) >= limit)
           return c.json({ error: `Llegaste al tope de ${limit} ${limit === 1 ? 'pedido' : 'pedidos'} por hoy. Mañana puedes enviar más.` }, 429);
-        if (deps.inDashboard && (await workingNow(user.id)) >= config.atOnceLimit)
+        if ((await workingNow(user.id)) >= config.atOnceLimit)
           return c.json({ error: 'Se está trabajando en el máximo de pedidos a la vez. Este se puede enviar cuando termine uno.' }, 429);
 
         const request = await createRequest({
@@ -146,7 +143,7 @@ export function requestRoutes(config: PortalConfig, deps: PortalDeps) {
           repo: app.repo,
           app: app.app,
           ...message(given),
-          ...(deps.inDashboard ? { inDashboard: true } : {}),
+          inDashboard: true,
         });
         log.info(`portal: ${user.email} abrió el pedido P-${request.number} en ${app.repo} · ${app.app}`);
         await launch(request.number);

@@ -47,6 +47,19 @@ const QUESTIONS = [
   { id: 'b', kind: 'text', header: 'Quién', text: '¿Quién lo ve?' },
 ];
 
+const change = (tag: string, title: string) => ({
+  repo: 'northwind/shoppingcart',
+  tag,
+  at: '2026-12-20T10:00:00.000Z',
+  app: { app: 'backoffice', name: 'Backoffice', color: '' },
+  title,
+  text: '',
+  fix: false,
+  mine: false,
+  images: [],
+});
+const CHANGES = [change('v1.2.4', 'Lo último'), change('v1.2.3', 'Lo del correo')];
+
 let requests: Array<ReturnType<typeof request>>;
 // What moves on elsewhere, so a send is refused.
 let refuse: (() => void) | null = null;
@@ -97,6 +110,7 @@ beforeEach(() => {
           updates: 0,
           atOnce: 2,
         });
+      if (path === '/updates') return json({ changes: CHANGES, seenAt: '' });
       if (path === '/requests') return json(requests.map((r) => ({ ...r, messages: r.messages.length })));
 
       return json(requests.find((r) => path === `/requests/${r.number}`));
@@ -548,5 +562,28 @@ describe('the requests that already exist', () => {
     fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitemradio', { name: /Una pregunta/ }));
     expect(await screen.findByText('¿Es alguno de estos?')).toBeTruthy();
     expect(location.pathname).toBe('/pedidos');
+  });
+});
+
+describe('Novedades from an email (#1484)', () => {
+  const lit = () => document.querySelector('.mr-change.lit');
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('opens on the release of the link', async () => {
+    open('/novedades/northwind/shoppingcart/v1.2.3');
+
+    expect(await screen.findByText('Lo del correo')).toBeTruthy();
+    expect(lit()?.textContent).toContain('Lo del correo');
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('says so when the release is not in the list anymore', async () => {
+    open('/novedades/northwind/shoppingcart/v1.0.0');
+
+    expect(await screen.findByText(/ya no está en la lista/)).toBeTruthy();
+    expect(lit()).toBeNull();
   });
 });

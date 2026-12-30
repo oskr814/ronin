@@ -182,10 +182,11 @@ export async function sweepAutoMerge(): Promise<boolean> {
   if (turnedOn.length === 0) return false;
   const heads = headIndex(candidates);
   // The slice PRs already open when the internal review arrived don't wait
-  // for it (seedInternalReviews): only new work goes through it.
+  // for it (seedInternalReviews): only new work goes through it. Taking only
+  // what's delegated, none counts as reviewed (startInternalReviews).
   let internal = await getInternalReviews();
-  if (!internal.seeded) {
-    await seedInternalReviews(ours.filter((c) => workBranchOf(c.status.headRefName) !== null).map((c) => c.status));
+  if (!here && !internal.seeded) {
+    await seedInternalReviews(candidates.filter((c) => workBranchOf(c.status.headRefName) !== null).map((c) => c.status));
     internal = await getInternalReviews();
   }
   const own = await getOwnApprovals();

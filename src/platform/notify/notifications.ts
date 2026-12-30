@@ -62,7 +62,7 @@ async function readPeople(): Promise<Record<string, Person>> {
       rows.map((r) => [r.login, { ...(r.email ? { email: r.email } : {}), ...(Object.keys(r.notify).length ? { notify: r.notify as Person['notify'] } : {}) }]),
     );
   } catch (error) {
-    log.error('notificaciones: no se pudo leer el equipo de la base, uso los correos de .env y los del portal de cada repositorio', error);
+    log.error('notificaciones: no se pudo leer el equipo de la base, uso los correos de .env y los de los pedidos de cada repositorio', error);
     return {};
   }
 }

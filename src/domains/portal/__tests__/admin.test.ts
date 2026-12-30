@@ -14,11 +14,9 @@ useTestDb(['portal_users', 'portal_requests', 'settings_log', 'team_members', 't
 
 const send = vi.fn(async () => {});
 const ctx: PortalAdminContext = {
-  url: 'https://ronin-agent.example.com',
-  enabled: true,
   dailyLimit: 5,
   dashboardUrl: 'https://media.example.ts.net:8443',
-  requestsInDashboard: false,
+  requestsInDashboard: true,
   admin: 'oskr814',
   send,
   entries: [
@@ -35,7 +33,7 @@ beforeEach(async () => {
 });
 
 describe('portal admin', () => {
-  it('creates an account and emails the invitation with the link and the apps it can ask in', async () => {
+  it('creates an account and emails the invitation with the link', async () => {
     const out = await runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'MF@example.com', name: 'María', grants: [grant], dailyLimit: 3 });
     expect(out).toMatchObject({
       sent: true,
@@ -43,24 +41,25 @@ describe('portal admin', () => {
     });
     expect(out).not.toHaveProperty('url');
     const [mail, from] = send.mock.calls[0] as unknown as [{ to: string; subject: string; text: string; html: string }, string];
-    expect(mail).toMatchObject({ to: 'mf@example.com', subject: 'Te dieron acceso al portal de pedidos de ajustes' });
-    expect(mail.text).toContain('Northwind · Backoffice');
-    expect(mail.text).toMatch(/https:\/\/ronin-agent\.example\.com\/contrasena#t=[\w-]{40,}/);
-    expect(from).toBe('ronin · Pedidos de ajustes');
+    expect(mail).toMatchObject({ to: 'mf@example.com', subject: 'Tu cuenta en el tablero de ronin' });
+    expect(mail.text).toMatch(/https:\/\/media\.example\.ts\.net:8443\/contrasena\?token=[\w-]{40,}/);
+    expect(from).toBe('ronin');
   });
 
   it('hands the link to the admin when the email fails', async () => {
     send.mockRejectedValue(new Error('SMTP caído'));
     const out = await runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'mf@example.com', name: 'María', grants: [] });
-    expect(out).toMatchObject({ sent: false, url: expect.stringMatching(/\/contrasena#t=/) });
+    expect(out).toMatchObject({ sent: false, url: expect.stringMatching(/\/contrasena\?token=/) });
     expect((await portalAdminView(ctx)).users).toHaveLength(1);
   });
 
   it('only grants apps of the portal', async () => {
     await expect(
       runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'mf@x.com', name: 'María', grants: [{ repo: 'northwind/shoppingcart', app: 'tienda' }] }),
-    ).rejects.toThrow(/no está en el portal/);
-    await expect(runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'mf@x.com', name: 'María', grants: 'todo' })).rejects.toThrow(/no está en el portal/);
+    ).rejects.toThrow(/no está entre las que se pueden pedir/);
+    await expect(runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'mf@x.com', name: 'María', grants: 'todo' })).rejects.toThrow(
+      /no está entre las que se pueden pedir/,
+    );
   });
 
   it('keeps a grant for an app that left the portal while the admin edits the others, without giving it to anyone else', async () => {
@@ -75,7 +74,7 @@ describe('portal admin', () => {
     const other = runPortalAdmin(ctx, '/api/portal-admin/users', { email: 'jp@x.com', name: 'Juan', grants: [tienda] });
 
     expect(edited.user.grants).toEqual([tienda, grant]);
-    await expect(other).rejects.toThrow(/no está en el portal/);
+    await expect(other).rejects.toThrow(/no está entre las que se pueden pedir/);
   });
 
   it('edits and disables an account, and sends a new link: an invitation until it has a password', async () => {
@@ -89,7 +88,7 @@ describe('portal admin', () => {
 
     send.mockClear();
     await runPortalAdmin(ctx, `/api/portal-admin/users/${user.id}/link`, {});
-    expect((send.mock.calls[0] as unknown as [{ subject: string }])[0].subject).toMatch(/Te dieron acceso/);
+    expect((send.mock.calls[0] as unknown as [{ subject: string }])[0].subject).toMatch(/Tu cuenta en el tablero/);
 
     const off = await runPortalAdmin(ctx, `/api/portal-admin/users/${user.id}`, { disabled: true });
     expect(off.user).toMatchObject({ disabled: true });
@@ -138,48 +137,13 @@ describe('portal admin', () => {
       'Usuarios · persona@x.com · cuenta: activa → desactivada',
       'Usuarios · persona@x.com · pedidos por día: el de General → 9',
       'Usuarios · persona@x.com · nombre: María → María José',
-      'Usuarios · persona@x.com: — → invitado al portal',
+      'Usuarios · persona@x.com: — → invitado con el rol Pedidos',
     ]);
   });
 
-  it('refuses to change anything while the portal is not configured', async () => {
-    await expect(runPortalAdmin({ ...ctx, enabled: false }, '/api/portal-admin/users', { email: 'mf@x.com', name: 'María', grants: [] })).rejects.toThrow(
-      /no está configurado/,
-    );
-  });
-
-  describe('the role Pedidos (#1467)', () => {
-    const on = { ...ctx, requestsInDashboard: true };
-    const invited = { email: 'laura@example.com', name: 'Laura', grants: [grant] };
-
-    it('needs the setting on to be given', async () => {
-      const { user } = (await runPortalAdmin(ctx, '/api/portal-admin/users', invited)) as { user: { id: string } };
-
-      const given = runPortalAdmin(ctx, `/api/portal-admin/users/${user.id}`, { asksInDashboard: true });
-
-      await expect(given).rejects.toThrow('está apagado');
-      expect((await getUser(user.id))?.asksInDashboard).toBeUndefined();
-    });
-
-    it('invites to the dashboard, and is taken away with the setting off too', async () => {
-      const out = (await runPortalAdmin(on, '/api/portal-admin/users', { ...invited, asksInDashboard: true })) as { user: { id: string } };
-      const mail = (send.mock.calls as unknown as Array<[{ text: string }]>)[0][0];
-
-      await runPortalAdmin(ctx, `/api/portal-admin/users/${out.user.id}`, { asksInDashboard: false });
-
-      expect(mail.text).toContain('https://media.example.ts.net:8443/contrasena?token=');
-      expect((await getUser(out.user.id))?.asksInDashboard).toBeUndefined();
-    });
-
-    it('is not for an account of the team, and joining the team takes it away for good', async () => {
-      const { user } = (await runPortalAdmin(on, '/api/portal-admin/users', { ...invited, asksInDashboard: true })) as { user: { id: string } };
-
-      await setLogin(user.id, 'laura');
-      const again = runPortalAdmin(on, `/api/portal-admin/users/${user.id}`, { asksInDashboard: true });
-
-      await expect(again).rejects.toThrow('del equipo');
-      await setLogin(user.id, null);
-      expect((await getUser(user.id))?.asksInDashboard).toBeUndefined();
-    });
+  it('refuses to change anything with the requests turned off', async () => {
+    await expect(
+      runPortalAdmin({ ...ctx, requestsInDashboard: false }, '/api/portal-admin/users', { email: 'mf@x.com', name: 'María', grants: [] }),
+    ).rejects.toThrow(/están apagados/);
   });
 });

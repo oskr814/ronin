@@ -1,6 +1,6 @@
 ---
 title: "Métricas"
-description: "Cómo se mueve el trabajo en un workspace, cómo se atienden los pedidos del portal y cuánto se aprovecha cada cuenta de Claude."
+description: "Cómo se mueve el trabajo en un workspace, cómo se atienden los pedidos y cuánto se aprovecha cada cuenta de Claude."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -16,7 +16,7 @@ Viene apagada, también al actualizar una instalación que ya la usaba. Un admin
 **Métricas**, arriba a la izquierda en el tablero, tiene cuatro pestañas y solo la ven los administradores. Todas son del workspace en el que está el tablero, el del menú de arriba a la izquierda: para ver otro, se cambia de workspace ahí.
 
 - **Trabajo** (`/metricas`): cómo se mueve el trabajo en el workspace: cuánto entra y cuánto sale, cuánto tarda, quién lo lleva y dónde se traba.
-- **[Pedidos](#pedidos)** (`/metricas/pedidos`): cómo se atienden los pedidos del portal: cuántos entran y se entregan, cuánto tarda cada tramo y de quién es la espera, quién del equipo los toma y dónde esperan.
+- **[Pedidos](#pedidos)** (`/metricas/pedidos`): cómo se atienden los pedidos: cuántos entran y se entregan, cuánto tarda cada tramo y de quién es la espera, quién del equipo los toma y dónde esperan.
 - **[Autonomía](#autonomía)** (`/metricas/autonomia`): si ronin puede trabajar con menos revisión en cada alcance de cada aplicación, con los casos que lo respaldan.
 - **[Suscripción](#suscripción)** (`/metricas/suscripcion`): cuánto se aprovecha cada cuenta de Claude con la que corre ronin.
 
@@ -125,7 +125,7 @@ Usa el mismo período que *Trabajo*, y se elige uno de los repositorios del work
   - los pedidos grandes que tiene asignados, el más viejo, los que cerró y en cuánto;
   - los mensajes que le escribió a quien pidió;
   - las veces que quitó una prioridad.
-- **Por cuenta del portal:** cuántos pedidos hizo cada cuenta, cuántos se entregaron, cuántos marcó como [prioritarios](/ronin/guias/pedidos-del-portal/#pedidos-prioritarios), a cuántos les quitaron la prioridad y cuántos se cancelaron o vencieron. Una cuenta a la que el equipo le quita la prioridad seguido está marcando de más.
+- **Por persona:** cuántos pedidos hizo cada cuenta, cuántos se entregaron, cuántos marcó como [prioritarios](/ronin/guias/pedidos-del-portal/#pedidos-prioritarios), a cuántos les quitaron la prioridad y cuántos se cancelaron o vencieron. Una cuenta a la que el equipo le quita la prioridad seguido está marcando de más.
 - **Resultados:**
   - **Prioritarios:** cuántos se marcaron y a cuántos se les quitó la prioridad, y cuánto tarda un dev en decidir uno prioritario frente a uno normal.
   - **Calidad:** qué parte de las propuestas no le sirvió a la persona, cuántas propuestas lleva un pedido, qué parte decidió no hacerse un dev, qué parte de los errores se reprodujo y cuántos despliegues fallaron.
@@ -139,7 +139,7 @@ Usa el mismo período que *Trabajo*, y se elige uno de los repositorios del work
 
 ## Autonomía
 
-Si ronin puede trabajar con menos revisión en cada tipo de trabajo, con los casos que lo respaldan (ver [#739](https://github.com/Oskr814/ronin/issues/739)). Aquí solo se lee: el nivel de cada alcance se cambia en [Ajustes → Workspaces → Autonomía](/ronin/operar/ajustes/#autonomía). Se anota un caso por pull request: los de los pedidos del portal, al verlos mergeados, y los de los issues que se le delegaron, al mergearlos ronin. Hace falta la base de datos.
+Si ronin puede trabajar con menos revisión en cada tipo de trabajo, con los casos que lo respaldan (ver [#739](https://github.com/Oskr814/ronin/issues/739)). Aquí solo se lee: el nivel de cada alcance se cambia en [Ajustes → Workspaces → Autonomía](/ronin/operar/ajustes/#autonomía). Se anota un caso por pull request: los de los pedidos, al verlos mergeados, y los de los issues que se le delegaron, al mergearlos ronin. Hace falta la base de datos.
 
 El **alcance** de un cambio es menor, acotado, estructural o del equipo. Sale de reglas sobre los archivos que cambió el diff y las [zonas](/ronin/referencia/lineamientos/#las-zonas) de `ARCHITECTURE.md`. Una migración o una dependencia nueva lo vuelven estructural; una pantalla o un endpoint nuevo, un componente compartido o más de 10 archivos de código, acotado. No cuentan los tests, las stories, los assets, los archivos generados (como el `.xml` de documentación de un proyecto .NET) ni los specs de ronin en `docs/ronin/`.
 
@@ -158,7 +158,7 @@ La página responde tres preguntas:
 
 Cada alcance de cada aplicación tiene su nivel, que se cambia en [Ajustes → Workspaces → Autonomía](/ronin/operar/ajustes/#autonomía):
 
-| Nivel | Qué pasa con un pedido del portal |
+| Nivel | Qué pasa con un pedido |
 | --- | --- |
 | **Con revisión** | Como siempre: un dev decide en la tarjeta del pedido. Es el nivel de partida. |
 | **En sombra** | Igual, pero ronin anota si lo habría hecho solo, y después si el dev decidió lo mismo. |
@@ -173,11 +173,11 @@ Cada alcance de cada aplicación tiene su nivel, que se cambia en [Ajustes → W
 
 Los niveles valen también para los cambios de un trabajo delegado desde el tablero o el tracker, o que viene de un spec, cuando ronin dejó su propuesta técnica antes del código. El alcance y la aplicación salen de esa propuesta, y el nivel se aplica a cada pull request del trabajo:
 
-- **En sombra,** ronin anota en cada head si lo habría dejado seguir. Cuando alguien lo aprueba o pide cambios, o lo mergea sin una review, anota si coincidió. Esos casos cuentan para **Listo para subir** junto a los del portal.
+- **En sombra,** ronin anota en cada head si lo habría dejado seguir. Cuando alguien lo aprueba o pide cambios, o lo mergea sin una review, anota si coincidió. Esos casos cuentan para **Listo para subir** junto a los de los pedidos.
 - **En aprobación tácita o libre,** si el diff pasa los controles, ronin lo aprueba dentro de ronin y el auto-merge del repositorio lo mergea. En tácita, antes comenta en el pull request cuántas horas espera. Si no los pasa, comenta por qué queda para revisión.
 - **Un trabajo sin aplicación** (los archivos de su propuesta no caen en ninguna del manifiesto) sigue pasando por un dev.
 
-Los errores reportados en el portal siguen pasando por un dev.
+Los errores reportados siguen pasando por un dev.
 
 ### Propuestas de mejora
 
@@ -212,7 +212,7 @@ Cada gráfico muestra el valor al pasar el mouse (o al tocarlo en el teléfono) 
 
 ## Descargar los números
 
-Las tablas por persona de **Trabajo** y de **Pedidos**, y la de cuentas del portal, tienen **Descargar CSV**: la tabla entera del período elegido, también las columnas que no caben en el teléfono, para abrirla en una hoja de cálculo. Los tiempos van en horas.
+Las tablas por persona de **Trabajo** y de **Pedidos**, y la de quienes piden, tienen **Descargar CSV**: la tabla entera del período elegido, también las columnas que no caben en el teléfono, para abrirla en una hoja de cálculo. Los tiempos van en horas.
 
 <Aside type="note" title="Cómo se calcula">
 - **El uso de la cuenta** lo informa Anthropic en cada corrida de ronin. Entre una corrida y otra no hay mediciones: lo que otros usen en ese rato aparece en la siguiente, y la página dice de cuándo es la última.

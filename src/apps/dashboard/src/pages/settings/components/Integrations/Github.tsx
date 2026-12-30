@@ -234,12 +234,7 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
                 label="Trabajar como una GitHub App"
                 desc={`En vez de una cuenta con su token: sin ocupar un asiento, con tokens que vencen en una hora y se renuevan solos${x.webhooks === false ? '' : ', y con los webhooks de la App'}. GitHub pide confirmar la App y después elegir los repositorios.`}
                 ctl={
-                  <button
-                    className="btn-s"
-                    data-intappstart
-                    disabled={!x.key}
-                    onClick={() => setAppForm({ owner: '', name: appName, hooks: x.publicUrl ?? '' })}
-                  >
+                  <button className="btn-s" data-intappstart disabled={!x.key} onClick={() => setAppForm({ owner: '', name: appName, hooks: '' })}>
                     Crear una GitHub App
                   </button>
                 }

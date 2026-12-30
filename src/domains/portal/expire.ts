@@ -82,7 +82,7 @@ async function remind(n: number, seen: Expiry, now: Date): Promise<void> {
   if (!reminded) return;
   const user = await getUser(reminded.userId);
   log.info(`portal: recordatorio a la persona del pedido P-${n}`);
-  if (user) await sendPortalMails(reminded, [reminderMail(reminded, user, config.portal.url, expiry(reminded, now)!.expiresAt, config.timezone)]);
+  if (user) await sendPortalMails(reminded, [reminderMail(reminded, user, expiry(reminded, now)!.expiresAt, config.timezone)]);
 }
 
 async function expire(n: number, seen: Expiry, now: Date): Promise<void> {
@@ -100,5 +100,5 @@ async function expire(n: number, seen: Expiry, now: Date): Promise<void> {
   if (!expired) return;
   log.info(`portal: el pedido P-${n} venció ${answered ? 'después de la respuesta de ronin' : 'sin respuesta de la persona'}`);
   const user = await getUser(expired.userId);
-  if (user) await sendPortalMails(expired, [expiredMail(expired, user, config.portal.url, hours, answered)]);
+  if (user) await sendPortalMails(expired, [expiredMail(expired, user, hours, answered)]);
 }

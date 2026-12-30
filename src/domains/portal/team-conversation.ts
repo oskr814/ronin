@@ -76,7 +76,7 @@ export async function writeToPerson(n: number, input: { text: string; images: Im
   });
   log.info(`portal: ${input.by} le escribió a la persona del pedido P-${n}`);
   const user = await getUser(written.userId);
-  if (user) await sendPortalMails(written, [teamWroteMail(written, user, config.portal.url, input.text.trim(), input.images.length)]);
+  if (user) await sendPortalMails(written, [teamWroteMail(written, user, input.text.trim(), input.images.length)]);
   await copyToIssue(written, fromTeam(input.by, input.text, input.images.length, n));
   return written;
 }
@@ -85,7 +85,7 @@ export async function writeToPerson(n: number, input: { text: string; images: Im
 const fromTeam = (by: string | undefined, text: string, images: number, n: number) =>
   issueComment(`Equipo → persona (${by ?? 'el equipo'}, desde el tablero)`, text, images, n);
 const toTeam = (name: string | undefined, text: string, images: number, n: number) =>
-  issueComment(`Persona → equipo (${name ?? 'la persona'}, desde el portal)`, text, images, n);
+  issueComment(`Persona → equipo (${name ?? 'la persona'})`, text, images, n);
 
 // What they wrote while its issue was being opened: `known`, the messages its body has.
 export async function copyMissed(request: PortalRequest, known: Set<number>): Promise<void> {

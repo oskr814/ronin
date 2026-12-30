@@ -63,7 +63,7 @@ function AppRow({
             className="icon-b"
             aria-expanded={open}
             aria-label={`Más de ${name}`}
-            title="Alias, ruta, qué necesita, portal y bitácora"
+            title="Alias, ruta, qué necesita, pedidos y bitácora"
             onClick={() => setOpened(!open)}
           >
             <Chevron open={open} />
@@ -129,7 +129,7 @@ function AppRow({
               />
             ) : null}
           </fieldset>
-          {settings ?? <p className="m mf-later">El portal y la bitácora se configuran después de guardar.</p>}
+          {settings ?? <p className="m mf-later">Los pedidos y la bitácora se configuran después de guardar.</p>}
         </div>
       ) : null}
     </div>

@@ -14,7 +14,7 @@ import { Search } from './components/Requests/Search.js';
 import { Table } from './components/Requests/Table.js';
 import { CLOSED, EVERY_MS, matchesRequest, type Row } from './model.js';
 
-// Pedidos (#132): what people ask through the portal and where
+// Pedidos (#132): what people ask and where
 // each request stands, for anyone who sees its repo. The accounts are in
 // Ajustes → Usuarios (#174), for admins only.
 

@@ -52,7 +52,7 @@ Al terminar, abre `http://localhost:3970` y entra con `persona@gmail.com` y `dem
 - **Levanta previews** de un pull request, para probarlo antes de mergear.
 - **Explora tus aplicaciones** y propone mejoras con capturas del antes y del después.
 - **Propone issues** a partir de las notas de una reunión.
-- **Recibe pedidos** de quienes usan tus aplicaciones, en un portal sin cuenta de GitHub.
+- **Recibe pedidos** de quienes usan tus aplicaciones, en el tablero y sin cuenta de GitHub.
 
 Algunas necesitan la instalación en un servidor: ver [Qué no hace el modo personal](https://oskr814.github.io/ronin/operar/modo-personal/#qué-no-hace).
 

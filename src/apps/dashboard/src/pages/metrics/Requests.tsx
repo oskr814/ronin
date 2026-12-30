@@ -71,7 +71,7 @@ export function RequestMetrics() {
   const head = (
     <Head
       tab="pedidos"
-      lead={`Cómo se atienden los pedidos del portal en ${workspace?.name ?? 'el workspace'}: cuántos entran y se entregan, cuánto tarda cada tramo y de quién es la espera, quién del equipo los toma y dónde esperan.`}
+      lead={`Cómo se atienden los pedidos en ${workspace?.name ?? 'el workspace'}: cuántos entran y se entregan, cuánto tarda cada tramo y de quién es la espera, quién del equipo los toma y dónde esperan.`}
       filters={filters}
     />
   );
@@ -286,7 +286,7 @@ export function RequestMetrics() {
         />
       </section>
 
-      <h2 className="mt-sect">Por cuenta del portal</h2>
+      <h2 className="mt-sect">Por persona</h2>
       <section className="pd-card mt-card">
         <Table
           head={[['Cuenta'], ['Pedidos'], ['Entregados'], ['Prioritarios'], ['Prioridad quitada'], ['Cancelados o vencidos', 'hide-m']]}

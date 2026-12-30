@@ -94,7 +94,7 @@ export function ItemRow({ item, hit }: { item: Item; hit: number | null }) {
         <>
           <NewsTag news={item.news} />
           {pedido ? (
-            <span className="pd-pn" title={`Del pedido P-${pedido.number} del portal`}>
+            <span className="pd-pn" title={`Del pedido P-${pedido.number}`}>
               P-{pedido.number}
             </span>
           ) : null}

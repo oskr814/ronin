@@ -5,8 +5,7 @@
 //
 // Its API lives under /api (api/), GitHub's webhooks included. Two
 // listeners: the public one, the one the domain's proxy reaches, serves only
-// the webhooks and, once configured, the request portal (public.ts,
-// portal.ts); the tailnet one serves the dashboard — the web app and the
+// the webhooks (public.ts); the tailnet one serves the dashboard — the web app and the
 // whole API, behind a GitHub login (tailnet.ts). The second one only starts
 // once the dashboard is configured.
 import { agentUsersOn, NO_AGENT_USERS } from '@platform/agents/agent-user.js';
@@ -17,8 +16,6 @@ import { isOwner } from '@platform/config/reach.js';
 import { log } from '@platform/logger.js';
 import { missingAuthConfig } from './http/auth.js';
 import { issueLoginLink } from './http/local-login.js';
-import { createPortalHandler } from './http/portal.js';
-import { missingPortalConfig } from '@domains/portal/http.js';
 import { createPublicHandler } from './http/public.js';
 import { createTailnetHandler } from './http/tailnet.js';
 import { alignWithAccounts, linkByEmail } from '@domains/access/dashboard-accounts.js';
@@ -47,7 +44,7 @@ import { handWorkersTo } from '@platform/workers/worker-launch.js';
 import { startLocalPublisher } from '@domains/previews/local-publisher.js';
 
 // What the installation reaches (#617): without webhooks (the personal
-// preset) there's no public listener, so no portal either; one person enters
+// preset) there's no public listener; one person enters
 // by a link; previews on this machine go through this process.
 const { install } = config;
 
@@ -130,18 +127,11 @@ function serve(handle: (req: IncomingMessage, res: ServerResponse) => Promise<vo
   });
 }
 
-// The request portal (#114) shares the public listener, only once configured.
 if (!install.webhooks) {
-  log.info(`sin webhooks: ronin trabaja como ${config.githubLogin}, sin portal, y las consultas periódicas le traen los cambios de GitHub`);
+  log.info(`sin webhooks: ronin trabaja como ${config.githubLogin}, y las consultas periódicas le traen los cambios de GitHub`);
 } else {
-  const missingPortal = missingPortalConfig(config.portal);
-  if (missingPortal.length > 0) log.info(`portal de pedidos desactivado: falta ${missingPortal.join(', ')} en .env`);
-  const portal = missingPortal.length === 0 ? createPortalHandler(config.portal) : undefined;
-
-  serve(timedRequests('público', createPublicHandler(undefined, portal))).listen(config.serverPort, () => {
-    log.info(
-      `ronin-server escuchando en :${config.serverPort} (público: los webhooks de GitHub${portal ? ` y el portal de pedidos, ${config.portal.url}` : ''})`,
-    );
+  serve(timedRequests('público', createPublicHandler())).listen(config.serverPort, () => {
+    log.info(`ronin-server escuchando en :${config.serverPort} (público: los webhooks de GitHub)`);
   });
 }
 

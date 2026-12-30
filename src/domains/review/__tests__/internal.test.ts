@@ -66,7 +66,7 @@ vi.mock('../findings/store.js', () => ({
   followUp: (db: unknown, a: { said: { fixed: string[] } }) => followUp(db, a),
 }));
 
-const { internalReviewDue, recordStagedReview, reviewStaged, runInternalReview } = await import('../internal.js');
+const { recordStagedReview, reviewStaged, runInternalReview, startInternalReviews } = await import('../internal.js');
 const { AgentQuotaError } = await import('@platform/agents/errors.js');
 
 // ronin's PR, as the tick has it.
@@ -111,34 +111,15 @@ beforeEach(async () => {
   pinReviewedSha.mockResolvedValue(undefined);
 });
 
-describe('internalReviewDue', () => {
-  it('is due until the head is reviewed, and not again on a head it failed on', async () => {
-    const n = pr.number;
+describe('startInternalReviews (#1635)', () => {
+  it('starts it once, without counting any open pull request as reviewed', async () => {
+    reviews = { reviewed: { [pr.number]: 'head0' }, failed: {}, seeded: false };
 
-    expect(await internalReviewDue(pr)).toBe(true);
-    reviews = { reviewed: { [n]: pr.headRefOid }, failed: {}, seeded: true };
-    expect(await internalReviewDue(pr)).toBe(false);
-    reviews = { reviewed: { [n]: 'head0' }, failed: { [n]: pr.headRefOid }, seeded: true };
-    expect(await internalReviewDue(pr)).toBe(false);
-    reviews = { reviewed: { [n]: 'head0' }, failed: { [n]: 'head0' }, seeded: true };
-    expect(await internalReviewDue(pr)).toBe(true);
-  });
+    await startInternalReviews();
+    await startInternalReviews();
 
-  it("the first time, counts ronin's PRs already open as reviewed on their head", async () => {
-    reviews = { reviewed: {}, failed: {}, seeded: false };
-    const other = await openPr(repo, 'ronin/8/slice-1', { author: repo.code.actor.identity });
-    const person = await openPr(repo, 'feature/x');
-
-    expect(await internalReviewDue(pr)).toBe(false);
-    expect(await internalReviewDue({ number: other.number, headRefOid: 'h41b' })).toBe(true);
-    expect(seedInternalReviews).toHaveBeenCalledTimes(1);
-    expect(seedInternalReviews).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        { number: pr.number, headRefOid: pr.headRefOid },
-        { number: other.number, headRefOid: other.head },
-      ]),
-    );
-    expect(seedInternalReviews.mock.calls[0][0].map((p) => p.number)).not.toContain(person.number);
+    expect(seedInternalReviews.mock.calls).toEqual([[[]]]);
+    expect(reviews).toEqual({ reviewed: { [pr.number]: 'head0' }, failed: {}, seeded: true });
   });
 });
 
@@ -306,7 +287,6 @@ describe('runInternalReview without Claude quota', () => {
     expect(setInternalReview).not.toHaveBeenCalled();
     expect(repo.code.setStatus).not.toHaveBeenCalled();
     expect(gate.posted).toEqual([[pr.number, gate.wait, { sha: pr.headRefOid, context: 'ronin/review' }]]);
-    expect(await internalReviewDue(pr)).toBe(true);
   });
 
   it('cut by the limit, stays due instead of failed, with no green "no corrió"', async () => {

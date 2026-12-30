@@ -1,5 +1,7 @@
 # Arquitectura de ronin
 
+> **El portal ya no existe** (#1484): los pedidos se hacen en el tablero, con el rol Pedidos ([`DESIGN.md`](DESIGN.md), §16). Las etapas marcadas como **Hecho** lo nombran como era entonces.
+
 Este documento describe la arquitectura hacia la que va ronin y cómo llegar a ella sin cortar el servicio. Es la etapa 0 de [#235](https://github.com/Oskr814/ronin/issues/235). [`DESIGN.md`](DESIGN.md) sigue contando cada feature y por qué está hecho así; este documento cuenta cómo se arma el sistema que los corre.
 
 Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la sección de acá dice que ya está hecho.
@@ -18,7 +20,7 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 | Proceso | Qué hace | Cómo arranca |
 |---|---|---|
 | Tick | Concilia todos los flujos de todos los repos (DESIGN §3, §14) | cron cada 30 min, con `flock` y la marca `.tick.pending` |
-| Servidor | Webhooks, portal y tablero: dos listeners, uno público y uno en la tailnet (§15.2) | unidad de systemd del usuario |
+| Servidor | Webhooks y tablero: dos listeners, uno público y uno en la tailnet (§15.2) | unidad de systemd del usuario |
 | Handler por evento | Corre los flujos del scope de un webhook (§14) | lo lanza el servidor, un proceso por evento |
 | Workers | Previews, prototipos, conflictos, portal y reuniones | `launchWorker`, procesos sueltos con su pid en un lock |
 | Agentes | `claude -p`, uno por tarea | `runAgentTask`, dentro de cualquiera de los anteriores |
@@ -58,7 +60,7 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 ## Hacia dónde va
 
 ```
-                 GitHub (webhooks) · portal público · tablero (tailnet)
+                 GitHub (webhooks) · tablero (tailnet)
                                      │
         ┌────────────────────────────▼─────────────────────────────┐
         │                          ronin                           │
@@ -96,7 +98,6 @@ src/
 │   ├── api/           el servidor: main.ts, http/ (listeners, login, estáticos, Hono), routes.ts (monta los dominios), jobs/ (cola), tick/ (el reloj), webhooks/,
 │   │                  dashboard/ (lo que lee el tablero: items/, follows/, runs.ts, events.ts con el SSE, y las rutas que lo cruzan con un dominio)
 │   ├── dashboard/     el tablero, en React: src/shell/ (el marco), src/pages/<dominio>/, y public/ (index.html, app.css, fuentes)
-│   ├── portal/        el portal de pedidos: src/pages/, src/components/
 │   ├── runner/        lo que corre en otra máquina (#1340): se une al nodo central y le dice cómo está; sin base ni .env
 │   └── live/          el chat sobre una preview (#752, #898), sin React: src/main.ts y public/loader.js
 ├── domains/           la lógica de ronin, una carpeta por dominio, con sus rutas (routes.ts), su lógica y su almacenamiento
@@ -104,7 +105,7 @@ src/
 │                      review, develop, previews, runtime, runners
 ├── platform/          lo técnico que usan todos: config/, db/, github/, linear/, git/, claude/, agents/, state/, locks/, workers/, notify/,
 │                      http/, store/, fs/, logger, timing, errors.ts
-└── ui/                React compartido por el tablero y el portal: components/, api-client.ts, time.ts; y attention.ts,
+└── ui/                React compartido por el tablero y el chat de la preview: components/, api-client.ts, time.ts; y attention.ts,
                        sin imports, que también usa el servidor (lo que el chat del workspace ve como Hoy)
 ```
 
@@ -270,7 +271,7 @@ Quedan fuera, a propósito:
 - **Capas:** rutas → servicios (los módulos de dominio actuales: `portal/`, `deploy/`, `meetings/`…) → repositorios. Una ruta no lee archivos ni la base: llama a un servicio.
 - **Errores comunes:** un error de dominio (por ejemplo, `RequestError`) es un 400 con su mensaje. Lo demás es un 500 con un id que también queda en el log.
 - **Contratos:** los tipos de cada endpoint se exportan desde el servidor y el frontend los importa (el cliente de Hono, o tipos compartidos). Un cambio en la API rompe el build del frontend, no la página.
-- **No cambia:** los dos listeners (público y tailnet), la autenticación del tablero con GitHub, la sesión del portal, las cabeceras de seguridad y `X-Portal-Version`.
+- **No cambia:** los dos listeners (público y tailnet), la autenticación del tablero con GitHub y las cabeceras de seguridad.
 - **Migración:** por grupo de rutas (portal, pedidos, despliegues, métricas, ajustes, ítems). Hono se monta en el servidor actual, y las rutas viejas siguen respondiendo hasta que cada grupo pasa.
 - **Carpetas por dominio:** las rutas de un dominio viven con él, junto a su servicio y su repositorio: `domains/portal/routes.ts`, `domains/deploys/routes.ts`… Lo que comparten todas (el cuerpo JSON con su tope, la validación con zod, los errores) está en `platform/http/middleware.ts`, y `apps/api/routes.ts` monta cada dominio.
 
@@ -325,7 +326,7 @@ El compose de una instalación:
 
 | Servicio | Qué es |
 |---|---|
-| `ronin` | La API: los webhooks, el portal y el tablero. Solo encola |
+| `ronin` | La API: los webhooks y el tablero. Solo encola |
 | `runner` | El planificador y el runner local, con la misma imagen (#325) |
 | `procs` | Un contenedor mínimo cuyo espacio de PIDs comparten `ronin` y `runner` |
 | `postgres` | La base, con su volumen |
@@ -346,10 +347,10 @@ El compose de una instalación:
 
 **Los worktrees** viven en `ronin-repos`, montado también en el servicio `docker` en la misma ruta. Los bind mounts de un `docker compose` lanzado desde ronin apuntan a la misma ruta dentro del Docker propio.
 
-**El portal público** sigue detrás del proxy que ya existe; el compose solo publica el puerto del listener público.
+**Los webhooks** siguen detrás del proxy que ya existe; el compose solo publica el puerto del listener público.
 
 **`ronin init`** es un asistente de una vez:
-1. arma el `.env` (secretos generados, la URL del portal, la cuenta de GitHub de ronin);
+1. arma el `.env` (secretos generados, la cuenta de GitHub de ronin);
 2. crea el primer admin;
 3. registra los repos;
 4. pide un `claude login` por cuenta dentro del volumen.

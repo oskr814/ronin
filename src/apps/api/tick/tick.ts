@@ -31,6 +31,7 @@ import { sweepMeetingSessions } from '@domains/meetings/sessions.js';
 import { sweepOldPresentations } from '@domains/review/present/cleanup.js';
 import { sweepAsks } from '@domains/review/asks/read.js';
 import { closeChangesOfClosed, keepWantedChanges } from '@domains/review/companion/launch.js';
+import { startInternalReviews } from '@domains/review/internal.js';
 import { sweepMerges } from '@domains/develop/sweep-merges.js';
 import { concurrencyFor, config } from '@platform/config/config.js';
 import { settleQuotaBlocks } from '@domains/model/quota-blocks.js';
@@ -154,6 +155,8 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
   if (await githubWait()) return;
   // Not cloned yet (#688): its workspace's GitHub came after it was added.
   if (!(await ensureCloned(activeRepo().productRepo, activeRepo().productRepoPath))) return;
+
+  if (personal) await startInternalReviews().catch((error) => log.error('review interna: no se pudo empezar a pedir', error));
 
   let justStarted: TrackingIssue[] = [];
   await repoStep(

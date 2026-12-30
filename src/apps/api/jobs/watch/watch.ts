@@ -11,6 +11,7 @@ import { trackerNumbered } from '@platform/integrations/registry/numbered-issues
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
 import { prResource } from '@platform/locks/locks.js';
 import { log } from '@platform/logger.js';
+import { writeWatch } from '@platform/watch-report.js';
 import { workingIssues } from '@domains/model/ingest.js';
 import { staleProjects } from '@domains/model/projects/store.js';
 import { openChanges, shownChanges } from '@domains/model/watched.js';
@@ -67,6 +68,7 @@ function githubWatch(db: Db): GithubWatch {
     tell: (event: LiveEvent) => publishQuietly(db, event),
     tick: queueTick(db),
     closed: (repo, number) => queueClosed(db, repo, number),
+    measure: writeWatch,
     ...(install().webhooks ? { delivered: (repo: string) => lastQueuedOrStarted(db, 'event', { repo, delivered: true }) } : {}),
   });
 }
@@ -107,6 +109,8 @@ function trackerWatch(db: Db): TrackerWatch {
 async function sayCalls(db: Db, hour: number): Promise<void> {
   const calls = await callsOf(db, hour);
   if (!calls.length) return;
+
+  for (const { integration, calls: count, unchanged } of calls) writeWatch({ kind: 'calls', integration, calls: count, unchanged });
 
   log.info(
     `integraciones: consultas de la última hora: ${calls.map((c) => `${c.integration} ${c.calls}${c.unchanged ? ` (${c.unchanged} sin cambios)` : ''}`).join(', ')}`,

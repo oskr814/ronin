@@ -583,7 +583,7 @@ describe('askReasonForRequest (#739)', () => {
 
     const asked = askReasonForRequest(actions);
 
-    expect(asked[0].text).toMatchObject({ required: true, label: 'Por qué: le llega a quien lo pidió en el portal' });
+    expect(asked[0].text).toMatchObject({ required: true, label: 'Por qué: le llega a quien lo pidió' });
     expect(asked[1].text?.required).toBe(false);
   });
 });

@@ -160,11 +160,10 @@ vi.mock('@domains/review/present/store.js', async (importOriginal) => ({
 vi.mock('@domains/review/code.js', () => ({ setReviewStatus: (...args: unknown[]) => setReviewStatus(...args) }));
 const sweepMerges = vi.fn(async () => false);
 vi.mock('@domains/develop/sweep-merges.js', () => ({ sweepMerges: () => sweepMerges() }));
-// Done for every head unless a test says otherwise (#194).
-const internalReviewDue = vi.fn(async () => false);
 const runInternalReview = vi.fn();
+const startInternalReviews = vi.fn(async () => {});
 vi.mock('@domains/review/internal.js', () => ({
-  internalReviewDue: (...args: unknown[]) => internalReviewDue(...(args as [])),
+  startInternalReviews: () => startInternalReviews(),
   runInternalReview: (...args: unknown[]) => runInternalReview(...args),
 }));
 // ronin's PR still open after its internal review: its presentation is asked for.
