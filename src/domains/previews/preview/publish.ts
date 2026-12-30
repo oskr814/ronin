@@ -43,7 +43,8 @@ export async function tailnetHost(): Promise<string> {
 }
 
 // HTTPS on a port of the preview range (PREVIEW_PORT_RANGE), proxied to the
-// one the app listens on in loopback. The previews node is what a tailnet
+// previews' gate (gate/gate.ts), in ronin's server, which sends it to the
+// app its state says. The previews node is what a tailnet
 // policy opens to someone outside, so they reach previews and nothing else.
 // Tailnet only — never `funnel`.
 //
@@ -51,12 +52,12 @@ export async function tailnetHost(): Promise<string> {
 // the port (local-publisher.ts) once the preview's state names it, and this
 // waits until it does. Taking it down is the state going: the publisher
 // closes the port by itself.
-export async function servePort(publicPort: number, localPort: number): Promise<void> {
+export async function servePort(publicPort: number): Promise<void> {
   if (personal()) {
     await waitForLocalPublish(publicPort);
     return;
   }
-  await tailscale(['serve', '--bg', `--https=${publicPort}`, `http://127.0.0.1:${localPort}`]);
+  await tailscale(['serve', '--bg', `--https=${publicPort}`, `http://127.0.0.1:${config.previewGatePort}`]);
 }
 
 export async function unservePort(port: number): Promise<void> {
