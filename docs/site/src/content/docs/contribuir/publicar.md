@@ -7,30 +7,91 @@ Una versión de ronin es una imagen de Docker en `ghcr.io/oskr814/ronin`, con el
 
 Una instalación nueva descarga la última, y pasa a otra solo cuando se le pide: ver [Docker](/ronin/operar/docker/) y [Modo personal](/ronin/operar/modo-personal/#actualizar).
 
-## Publicarla
+Sale **una por semana, los jueves**, y es la última candidata que se probó. Una fuera de ese día es solo para algo urgente: una vulnerabilidad, una pérdida de datos o algo que impide usar ronin. Lo demás espera al jueves.
+
+## De la candidata a la versión
+
+Una candidata (*release candidate*) es un tag sobre un commit de `main`: lo que se mergea después no entra en ella. Cada tag lleva la fecha del día en que se crea.
+
+| Día | Tag | Commit |
+| --- | --- | --- |
+| Lunes, la candidata | `v2026.12.21-rc.1` | el último de `main` |
+| Martes, con un arreglo | `v2026.12.22-rc.1` | el último de `main`, con el arreglo y lo que se mergeó desde el lunes |
+| Jueves, la versión | `v2026.12.24-1` | el mismo de `v2026.12.22-rc.1` |
+
+### 1. Crear la candidata
 
 La decide quien mantiene el repositorio, desde `main` y con el CI en verde:
 
 ```bash
-git fetch origin
-git tag v2026.12.24-1 origin/main
-git push origin v2026.12.24-1
+git fetch origin --tags
+tag="$(git tag | scripts/next-version.sh "$(date -u +%Y.%m.%d)" rc)"
+git tag "$tag" origin/main && git push origin "$tag"
 ```
 
-El workflow:
+Se publica como *pre-release*: el tablero no la avisa y `--version latest` no la toma. En un día que ya tiene una versión no se crea una candidata, porque quedaría como anterior a ella: va con la fecha del día siguiente.
 
-1. comprueba que el tag tenga ese formato, que esté en `main` y que la versión no se haya publicado antes;
+### 2. Probarla
+
+En una instalación de prueba, por su nombre y después de [respaldar](/ronin/operar/respaldos/). Si trae una migración, volver a la versión anterior pide [restaurar el respaldo](/ronin/operar/docker/#volver-a-una-versión):
+
+```bash
+scripts/deploy.sh --version v2026.12.21-rc.1
+```
+
+Si algo falla, se arregla en `main` y se crea otra. Para probar un cambio suelto no hace falta una candidata: se [construye la imagen](#probar-sin-publicar) desde su rama.
+
+### 3. Publicar la versión
+
+Los jueves, el workflow [`weekly-version.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/weekly-version.yml) crea el tag de la versión en el commit de la última candidata, si su CI está en verde. Sin una candidata más nueva que la última versión, esa semana no sale ninguna. Se puede correr otro día desde **Actions → Weekly version**.
+
+La release queda en borrador y dice de qué candidata salió. **Se publica solo si esa candidata se probó** (ver [Publicar la release](#publicar-la-release)); si no, se borra el borrador y ninguna instalación cambia. Su tag se queda, y la próxima versión sale de una candidata nueva.
+
+#### Crear el tag a mano
+
+Hace falta si GitHub rechaza el del workflow, porque `main` cambió otro workflow después de la candidata. Va en el commit de la candidata que se probó, no en `main`, y con su CI en verde:
+
+```bash
+git fetch origin --tags
+tag="$(git tag | scripts/next-version.sh "$(date -u +%Y.%m.%d)")"
+git tag "$tag" 'v2026.12.22-rc.1^{commit}' && git push origin "$tag"
+```
+
+Lo demás sigue igual: `publish.yml` construye la imagen y deja la release en borrador.
+
+### Qué pasa con las candidatas
+
+Al publicar la versión, el workflow [`candidates.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/candidates.yml) ordena las anteriores a ella:
+
+- **La pre-release** se borra: en la lista quedan solo las versiones.
+- **El tag** se queda: dice qué se probó.
+- **La imagen** se borra a los 60 días, cuando se publica una versión. Hasta entonces la puede necesitar una instalación que la corre o un respaldo.
+
+Una instalación que corre una candidata recibe el aviso de la versión y pasa a ella como a cualquier otra.
+
+### Algo urgente
+
+Si `main` no tiene nada sin probar, se crea una candidata, se prueba y se corre **Weekly version** en el momento. Si lo tiene, el arreglo sale en una rama temporal `release/…` desde la última versión:
+
+1. El arreglo se mergea en `main`, como siempre.
+2. Se lleva a la rama: `git switch -c release/v2026.12.24 v2026.12.24-1`, `git cherry-pick <commit>` y `git push -u origin HEAD`.
+3. Con el CI de la rama en verde, la candidata se crea en su último commit en vez de en `origin/main`, se prueba y se corre **Weekly version**.
+4. Publicada la versión, se borra la rama. Una candidata de antes no tiene el arreglo y ya no se publica: hace falta otra desde `main`.
+
+## Qué hace el workflow
+
+Con el tag de una candidata o de una versión, `publish.yml`:
+
+1. comprueba que tenga ese formato, que esté en `main` o en una rama `release/…`, y que no se haya publicado antes;
 2. construye la imagen en una máquina Intel y en una ARM, y corre en cada una `scripts/check-image.sh`: sus herramientas, la descarga de Claude Code y Codex, el navegador y las licencias;
 3. si las dos pasan, las publica con un solo tag y firma de dónde salieron;
-4. deja la release en borrador, con el instalador (`install.sh`) adjunto y firmado.
+4. crea la release, con el instalador (`install.sh`) adjunto y firmado: la de una versión, en borrador; la de una candidata, publicada como *pre-release*.
 
-Las instalaciones ven la versión cuando se publica esa release: es la que miran para saber cuál es la última.
+La imagen de la versión se construye otra vez desde el commit de la candidata, y pasa las mismas pruebas.
+
+Las instalaciones ven la versión cuando se publica su release: es la que miran para saber cuál es la última.
 
 Una versión no cambia después de publicada: para corregir algo, se publica otra. No hay `latest`, así que ninguna instalación cambia de versión sin pedirlo.
-
-### Una por semana, sin acordarse
-
-Los jueves, el workflow [`weekly-version.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/weekly-version.yml) crea el tag solo, si `main` tiene algo que no está en la última versión y su CI está en verde. Los cambios que son solo de documentación o de los workflows no cuentan. La release queda en borrador, como siempre: falta publicarla. Se puede correr otro día desde **Actions → Weekly version**.
 
 ### Lo que no cambió no se descarga otra vez
 
@@ -67,11 +128,19 @@ El workflow [`audit.yml`](https://github.com/Oskr814/ronin/blob/main/.github/wor
 
 ## Publicar la release
 
-El borrador está en [Releases](https://github.com/Oskr814/ronin/releases), con su texto listo: la lista de pull requests desde la versión anterior, que genera GitHub. No se le agrega nada a mano. Se revisa que esté el instalador, y *Publish release*.
+El borrador está en [Releases](https://github.com/Oskr814/ronin/releases), con su texto listo: la lista de pull requests desde la versión anterior, que genera GitHub. No hace falta agregarle nada a mano. Se revisa que esté el instalador, y *Publish release*.
 
 Cada línea es el título de un pull request, y por eso los títulos siguen [una regla](https://github.com/Oskr814/ronin/blob/main/CONTRIBUTING.md#el-título). Uno con `!` (`feat!: …`) pide hacer algo al actualizar, y sus pasos están en ese pull request.
 
 El instalador tiene que estar adjunto antes de publicarla. Si falta, el comando de instalación deja de funcionar, porque lo toma de la última release.
+
+### Las versiones anteriores se quedan
+
+No se borran, aunque tengan errores ya corregidos: hacen falta para volver atrás, y quien corre una necesita saber qué se arregló después.
+
+- **Con una vulnerabilidad:** se publica un aviso en [Security → Advisories](https://github.com/Oskr814/ronin/security/advisories), con las versiones afectadas y la que la corrige.
+- **Con un error grave,** como una pérdida de datos: su texto empieza con «No usar: corregido en v…».
+- **Se borra solo** la que publicó un secreto o datos privados, y también su imagen en GHCR. El secreto, además, se cambia.
 
 ### Que no se pueda cambiar después
 

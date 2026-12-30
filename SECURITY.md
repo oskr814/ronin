@@ -14,7 +14,7 @@ No incluyas tokens, contraseñas ni datos de otras personas, tampoco en una capt
 
 ## Qué esperar
 
-ronin lo mantiene una persona, sin un plazo de respuesta garantizado. El reporte se contesta en el mismo formulario. Si se confirma, el arreglo se publica en `main` junto con un aviso, con crédito para quien lo encontró, si lo quiere. Hasta entonces, se pide no contarlo en público.
+ronin lo mantiene una persona, sin un plazo de respuesta garantizado. El reporte se contesta en el mismo formulario. Si se confirma, el arreglo sale en una versión nueva junto con un aviso, con crédito para quien lo encontró, si lo quiere. Hasta entonces, se pide no contarlo en público.
 
 No hay recompensas.
 
@@ -28,7 +28,7 @@ Si encuentras una guía o una copia que se hace pasar por ronin, repórtala por 
 
 ## Versiones con soporte
 
-Solo `main`. Los arreglos no se llevan a versiones anteriores.
+Solo la [última publicada](https://github.com/Oskr814/ronin/releases/latest). Los arreglos no se llevan a las anteriores: hay que actualizar. Una candidata (`-rc.N`) es para probar y no tiene soporte.
 
 ## Qué cuenta como vulnerabilidad
 

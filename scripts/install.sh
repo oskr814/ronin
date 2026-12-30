@@ -35,7 +35,7 @@ main() {
     url="$(curl -fsSL --max-time 20 -o /dev/null -w '%{url_effective}' "$releases/latest")" || fail "no se pudo ver cuál es la última versión en $releases."
     version="${url##*/}"
   fi
-  [[ "$version" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]] || fail "«$version» no es una versión: van como v2026.12.24-1. Están en $releases"
+  [[ "$version" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-(rc\.)?[0-9]+$ ]] || fail "«$version» no es una versión: van como v2026.12.24-1. Están en $releases"
 
   if ! docker image inspect "$registry:$version" >/dev/null 2>&1; then
     echo "ronin: descargando la versión $version"

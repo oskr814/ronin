@@ -1,9 +1,10 @@
 name: Weekly version
 
-# Every Thursday, the tag of a new version (#1490) when main has something
-# that isn't in the last one: publish.yml builds it and leaves its release as
-# a draft, which a person publishes. What's merged doesn't wait for someone
-# to remember. By hand, from Actions, any other day.
+# Every Thursday, the tag of a new version (#1490) on the commit of the last
+# candidate (v2026.12.21-rc.1), not on what main has by then: publish.yml
+# builds it and leaves its release as a draft, which a person publishes if the
+# candidate was tested. Without a candidate newer than the last version there's
+# nothing to publish. By hand, from Actions, any other day.
 # The tag is the GitHub App's (agents.yml): with GITHUB_TOKEN, publish.yml
 # wouldn't start.
 on:
@@ -35,20 +36,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          last="$(git describe --tags --abbrev=0 --match 'v20*' HEAD)"
-          # The documentation has its own site, and the workflows aren't in the image.
-          if git diff --quiet "$last" HEAD -- . ':(exclude)docs' ':(exclude).github' ':(exclude,glob)*.md'; then
-            echo "No hay nada nuevo desde $last." | tee -a "$GITHUB_STEP_SUMMARY"
+          candidate="$(git tag | bash scripts/candidates.sh pending)"
+          if [ -z "$candidate" ]; then
+            echo "No hay una candidata más nueva que la última versión." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          ci="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=test&filter=latest" -q '.check_runs[0].conclusion // "pendiente"')"
+          sha="$(git rev-parse "$candidate^{commit}")"
+          ci="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs?check_name=test&filter=latest" -q '.check_runs[0].conclusion // "pendiente"')"
           if [ "$ci" != success ]; then
-            echo "::error::El CI de main no está en verde ($ci): no se publica una versión. Se puede volver a correr cuando pase."
+            echo "::error::El CI de $candidate no está en verde ($ci): no se publica una versión. Se puede volver a correr cuando pase."
             exit 1
           fi
 
-          echo "tag=$(git tag | bash scripts/next-version.sh "$(date -u +%Y.%m.%d)")" >> "$GITHUB_OUTPUT"
+          {
+            echo "candidate=$candidate"
+            echo "sha=$sha"
+            echo "tag=$(git tag | bash scripts/next-version.sh "$(date -u +%Y.%m.%d)")"
+          } >> "$GITHUB_OUTPUT"
       - id: app
         if: steps.version.outputs.tag
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
@@ -61,6 +66,13 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.version.outputs.sha }}
+          CANDIDATE: ${{ steps.version.outputs.candidate }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" > /dev/null
-          echo "$TAG: cuando termine Publish, falta publicar su release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" | tee -a "$GITHUB_STEP_SUMMARY"
+          # GitHub can refuse it when main changed a workflow since the candidate:
+          # the App isn't allowed to write those.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" > /dev/null || {
+            echo "::error::No se pudo crear el tag. A mano: git fetch origin --tags && git tag $TAG $CANDIDATE^{commit} && git push origin $TAG"
+            exit 1
+          }
+          echo "$TAG, el commit de $CANDIDATE: cuando termine Publish, falta publicar su release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" | tee -a "$GITHUB_STEP_SUMMARY"

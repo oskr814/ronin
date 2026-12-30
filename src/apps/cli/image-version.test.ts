@@ -183,6 +183,16 @@ describe('an installation that builds its own', () => {
     expect(done.env()).toBe(ENV);
   });
 
+  it('goes to a candidate only when asked for by its name', () => {
+    const run = install('.env', ENV);
+
+    const done = run('deploy.sh', ['--version', 'v2026.12.21-rc.1']);
+
+    expect(done.code).toBe(0);
+    expect(done.docker).toContain('pull ghcr.io/oskr814/ronin:v2026.12.21-rc.1');
+    expect(done.env()).toBe(`${ENV}RONIN_VERSION=v2026.12.21-rc.1\n`);
+  });
+
   it('goes to a published version, and back', () => {
     const run = install('.env', ENV);
 
