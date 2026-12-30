@@ -23,6 +23,9 @@ export interface ActionPerson {
   ronin: IdentityRef | null;
   // What's approved in ronin is merged over the base's rules (the repo's mergeAsAdmin).
   overRules?: boolean;
+  // Whether the account ronin writes with leaves room for auto-merge
+  // (develop/sweep-merges.ts); without it, what the installation says.
+  autoMerge?: boolean;
 }
 
 const isOwn = (pr: Discussion, person: ActionPerson) => sameIdentity(pr.authorRef ?? null, person.identity);
@@ -127,7 +130,7 @@ const ORDER: DecideId[] = [
   'reply-comment',
 ];
 
-// Approving asks ronin for the merge too, but for one that can't be merged or is another person's.
+// Approving asks ronin for the merge too, but for one that can't be merged, is another person's or has no auto-merge.
 function helpOf(id: DecideId, pr: Discussion, merges: boolean): string {
   const { help } = WRITTEN[id];
 
@@ -138,13 +141,16 @@ function helpOf(id: DecideId, pr: Discussion, merges: boolean): string {
 export function decideActions(pr: Discussion | undefined, person: ActionPerson, merge: MergeReadiness | null = null): ListedAction[] {
   if (!pr) return [];
 
-  const merges = !isSomeoneElses(pr, person);
+  const theirs = isSomeoneElses(pr, person);
+  // One's own is approved in ronin, which merges it; the rest, by auto-merge.
+  const merges = !theirs && (person.autoMerge !== false || (isOwn(pr, person) && approvesHere(person)));
 
   return ORDER.filter((id) => refusalOf(id, pr, person, merge) === null).map((id) => ({
     id,
     ...WRITTEN[id],
     help: helpOf(id, pr, merges),
     ...(id === 'approve' && merges ? { merges } : {}),
+    ...(id === 'approve' && !merges && !theirs ? { mergeByHand: true } : {}),
     target: pr.number,
     preview: '',
   }));

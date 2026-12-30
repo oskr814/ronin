@@ -31,7 +31,7 @@ import { sweepMeetingSessions } from '@domains/meetings/sessions.js';
 import { sweepOldPresentations } from '@domains/review/present/cleanup.js';
 import { sweepAsks } from '@domains/review/asks/read.js';
 import { closeChangesOfClosed, keepWantedChanges } from '@domains/review/companion/launch.js';
-import { sweepAutoMerge, sweepOwnApproved } from '@domains/develop/auto-merge.js';
+import { sweepMerges } from '@domains/develop/sweep-merges.js';
 import { concurrencyFor, config } from '@platform/config/config.js';
 import { settleQuotaBlocks } from '@domains/model/quota-blocks.js';
 import { activeRepo, withActiveRepo } from '@platform/agents/repo-context.js';
@@ -239,20 +239,14 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
     steps,
   );
   // Before the flows, so a merge doesn't wait behind a long review run. In
-  // personal mode (#503) the PRs are the dev's: only the ones they approved
-  // in ronin (#658), never the ones with auto-merge on.
+  // personal mode, by the account each workspace works with (sweep-merges.ts).
   await repoStep(
     scope,
     'auto-merge',
     async () => {
       // One that failed may have merged something before.
-      const merged = await (personal ? sweepOwnApproved() : sweepAutoMerge()).catch((error) => {
-        log.error(
-          personal
-            ? 'aprobado en ronin: no se pudieron revisar los pull requests aprobados'
-            : 'auto-merge: no se pudieron revisar los pull requests con auto-merge',
-          error,
-        );
+      const merged = await sweepMerges().catch((error) => {
+        log.error('auto-merge: no se pudieron revisar los pull requests por mergear', error);
         return true;
       });
       if (merged) swept = null;

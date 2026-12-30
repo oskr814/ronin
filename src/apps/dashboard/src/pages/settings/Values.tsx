@@ -125,7 +125,7 @@ export function General({ d }: { d: Page }) {
         {row('preview.enabled')}
         {row('metrics.enabled')}
         {row('reviews.enabled')}
-        {onePerson ? null : row('requests.inDashboard')}
+        {onePerson ? row('autoMerge.personal') : row('requests.inDashboard')}
       </Sec>
     </>
   );

@@ -115,10 +115,11 @@ Se pueden cancelar las corridas del trabajo de un issue: el plan, las partes, lo
 
 ## En modo personal
 
-Con `RONIN_PRESET=personal` ([el entorno](/ronin/referencia/entorno/#en-modo-personal)) la cuenta de ronin es la tuya:
+Con `RONIN_PRESET=personal` ([el entorno](/ronin/referencia/entorno/#en-modo-personal)) ronin trabaja solo para ti, con tu cuenta o con la suya:
 
 - **Delegar** no asigna el issue: el trabajo queda en ronin. Asignártelo en GitHub no se lo pasa a ronin.
-- **No aparecen** *Pedir un spec*, *Prototipar* ni el auto-merge. *Prototipar* necesita un servidor, un spec sigue su conversación en comentarios, y el auto-merge espera una aprobación que GitHub no te deja dar en un pull request tuyo. En su lugar, **Aprobar** deja la aprobación en ronin, que mergea cuando pasan los checks y su review interna ([Cómo trabaja](/ronin/operar/modo-personal/#cómo-trabaja)).
+- **No aparecen** *Pedir un spec* ni *Prototipar*. *Prototipar* necesita un servidor, y un spec sigue su conversación en comentarios.
+- **El auto-merge** es experimental y viene apagado: se enciende en *Ajustes → General → Experimental*. Encendido, aparece si el workspace trabaja con una GitHub App o con una cuenta de ronin; apagado, esos pull requests se aprueban y después se mergean con **Mergear**. Con un token tuyo no, porque espera una aprobación que GitHub no te deja dar en un pull request tuyo. En su lugar, **Aprobar** deja la aprobación en ronin, que mergea cuando pasan los checks y su review interna ([Cómo trabaja](/ronin/operar/modo-personal/#cómo-trabaja)).
 - **Las previews** se levantan en tu máquina, en `http://preview.localhost:<puerto>`, hasta 2 arriba por workspace y 4 en total (en Ajustes → Previews): ver [Previews en modo personal](/ronin/operar/modo-personal/#previews).
 - **Nuevo issue** (el **+** de cada repositorio) ofrece *Delegar*, que lo crea y se lo delega en el mismo paso, o *Solo crearlo*, que lo deja en la barra lateral, en **Sin delegar en GitHub**. No ofrece el spike ni el spec: el spike se pide después, desde **Acciones** del issue.
 
@@ -212,6 +213,8 @@ Si en un ajuste le pides abrir un issue, ronin lo abre en el tracker del workspa
 Lo activa en ronin y responde qué falta. Apenas el pull request está aprobado, en verde y mergeable, lo mergea: con la aprobación, al terminar el CI, al terminar la review interna o, si no, en el próximo tick. Un pull request de una parte espera además a la [review interna](/ronin/como-funciona/review/#los-pull-requests-de-ronin) de su último commit. Los hallazgos que queden no lo frenan. Si la review interna no pudo correr, espera a que se repita o a que alguien apruebe después de la falla.
 
 **Una aprobación vale para el código que se vio.** Si después llegan cambios, el auto-merge espera «que alguien apruebe los commits nuevos», aunque GitHub todavía muestre el pull request como aprobado. Si lo único que pasó es que la rama se puso al día con su base y el código es el mismo, la aprobación sigue valiendo.
+
+En una instalación de equipo, la aprobación cuenta cuando la rama base exige reviews. En [modo personal](#en-modo-personal) cuenta también si no las exige.
 
 Desactivarlo desde el tablero lo cancela.
 

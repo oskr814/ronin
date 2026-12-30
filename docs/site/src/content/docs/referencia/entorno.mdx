@@ -34,7 +34,7 @@ Cada preajuste completa estos ajustes. Cada uno se puede cambiar en `.env` sin c
 | Variable | `personal` | `team` | Qué cambia |
 |---|---|---|---|
 | `RONIN_PEOPLE` | `one` | `many` | Quién lo usa: una persona, que entra con el enlace de `local.sh open`, o un equipo, cada uno con su login. |
-| `RONIN_OWN_ACCOUNT` | `true` | `false` | Si la cuenta de ronin en GitHub es la de una persona (un token suyo): lo que escribe sale a su nombre, ella es la responsable de cada trabajo y no hay auto-merge. |
+| `RONIN_OWN_ACCOUNT` | `true` | `false` | Si la cuenta de ronin en GitHub puede ser la de una persona (un token suyo): lo que escribe sale a su nombre, ella es la responsable de cada trabajo y no hay auto-merge. En un workspace con una GitHub App o una cuenta de ronin puede haberlo, si se enciende en *Ajustes → General → Experimental*. |
 | `RONIN_TAKES` | `delegated` | `everything` | Qué toma: solo lo delegado desde el tablero, o también lo que se le da en GitHub (órdenes en comentarios, reviews de pull requests de otros, specs, portal, despliegues). |
 | `RONIN_WEBHOOKS` | `false` | `true` | Si recibe webhooks, en un listener público (que también sirve el portal). |
 | `RONIN_PROBE` | `true` | `true` | Si pregunta a GitHub cada 1 a 10 minutos qué cambió en cada repositorio. Con webhooks es una red de seguridad: un webhook que GitHub no entregó espera 10 minutos como mucho, no hasta la pasada siguiente. Un cambio que ya trajo un webhook no pide otra pasada. |

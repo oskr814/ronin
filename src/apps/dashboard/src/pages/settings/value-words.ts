@@ -61,6 +61,11 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Quien pide puede entrar al tablero con el rol Pedidos, que se da en Usuarios: solo ve lo suyo. El portal sigue igual. Apagado, ese rol no se puede dar ni entra al tablero.',
     '',
   ],
+  'autoMerge.personal': [
+    'Auto-merge',
+    `Cada ${words.change.one} del agente se mergea solo cuando lo apruebas y pasan los checks. Vale en los workspaces que trabajan con una GitHub App o con una cuenta que no es la tuya. Apagado, se mergea a mano después de aprobarlo.`,
+    '',
+  ],
   // Its key is from when the nightly exploration had the only use of it.
   'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: el portal, los despliegues, las reuniones y los avisos.', ''],
   'preview.prepareData': ['Preparar datos para probar', `Un agente lee ${words.change.the} y deja los datos para probarlo, además de los seeds.`, ''],

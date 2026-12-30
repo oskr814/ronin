@@ -333,7 +333,7 @@ export interface Repo {
   apps: RepoApp[];
   linear: { projects: string[] } | null;
   deploy: { prerelease: boolean; selective: boolean; auto: string | null } | null;
-  autoMerge: boolean;
+  autoMerge: boolean | null;
   mergeAsAdmin: boolean;
   knowledgeCode: boolean;
   concurrency: number | null;
