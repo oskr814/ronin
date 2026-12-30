@@ -215,6 +215,22 @@ describe('GithubIssues', () => {
     expect(inProject.map((w) => w.key)).toEqual([there.id]);
   });
 
+  it('tells an issue with sub-issues from the rest, and finds it by its link (#1615)', async () => {
+    // Arrange
+    const s = await setup();
+    const parent = s.open('Checkout en un paso');
+    const child = s.open('Validar el stock');
+    s.sim.repo(REPO).items.get(numberOf(parent))!.subIssues.push(numberOf(child));
+
+    // Act
+    const works = await s.issues.openWorks({ project: { repo: REPO } });
+    const [byLink] = await s.issues.search(`https://github.com/${REPO}/issues/${numberOf(parent)}`);
+
+    // Assert
+    expect(Object.fromEntries(works.map((w) => [w.title, w.type?.id]))).toEqual({ 'Checkout en un paso': 'parent', 'Validar el stock': 'issue' });
+    expect(byLink?.key).toBe(parent.id);
+  });
+
   it('lists nothing assigned to an app, which GitHub never assigns', async () => {
     const s = await setup();
     s.open('De beto', { assignees: ['beto'] });

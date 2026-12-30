@@ -132,6 +132,33 @@ describe.skipIf(!TEST_DATABASE_URL)("the sidebar's search in the tracker", () =>
     expect(kept).toEqual([{ external_id: project.id, repo: REPO }]);
   });
 
+  it('a type not shown is found only by its key or its link (#1615)', async () => {
+    // Arrange
+    const conn = (await db.selectFrom('connections').select('id').executeTakeFirstOrThrow()).id;
+    linear.issues = new LinearIssues({
+      connectionId: conn,
+      client: new LinearClient(sim.transport),
+      profile: 'personal',
+      identity: null,
+      teamId: team,
+      settings: async () => ({ types: { issue: 'hidden', project: 'hidden' } }),
+    });
+    const project = { id: randomUUID(), teamId: team, name: 'El total del pedido', description: '', content: '', statusId: null, leadId: null };
+    sim.projects.set(project.id, project);
+    sim.createIssue(team, { title: 'El total' });
+
+    // Act
+    const [byText] = await searchTrackers([entry], 'total');
+    const [byKey] = await searchTrackers([entry], 'ENG-1');
+    const [byLink] = await searchTrackers([entry], 'https://linear.app/northwind/issue/ENG-1/el-total');
+
+    // Assert
+    expect(byText).toMatchObject({ hits: [], projects: [], more: false });
+    expect(byKey!.hits.map((h) => h.key)).toEqual(['ENG-1']);
+    expect(byLink!.hits.map((h) => h.key)).toEqual(['ENG-1']);
+    expect(await db.selectFrom('tracker_projects').select('id').execute()).toEqual([]);
+  });
+
   it('shows five, says there are more, and asks nothing for one letter', async () => {
     // Arrange
     for (let i = 0; i < 7; i++) sim.createIssue(team, { title: `Caja ${i}` });

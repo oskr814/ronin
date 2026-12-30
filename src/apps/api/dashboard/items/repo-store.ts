@@ -1,6 +1,6 @@
 import type { Db } from '@platform/db/db.js';
 import type { GithubRead } from './github.js';
-import type { GithubState, OpenPr } from './types.js';
+import type { GithubState, OpenIssue, OpenPr } from './types.js';
 
 // What the dashboard lists of a repository, in the base (#1293, 0113): what
 // github.ts read of it, there after a restart, before anyone asks GitHub.
@@ -25,7 +25,9 @@ export async function loadRepoRead(db: Db, repo: string): Promise<RepoRead | nul
   return {
     repo,
     fetchedAt: new Date(read.read_at).toISOString(),
-    openIssues: issues.filter((i) => i.state === 'open').map((i) => ({ number: i.number, title: i.title, url: i.url })),
+    openIssues: issues
+      .filter((i) => i.state === 'open')
+      .map((i) => ({ number: i.number, title: i.title, url: i.url, ...(i.shown ? { shown: i.shown as OpenIssue['shown'] } : {}) })),
     prs: open.map((c) => c.shown as unknown as OpenPr),
     closing: Object.fromEntries(open.map((c) => [c.number, c.closes])),
     closed: Object.fromEntries(closed.map((c) => [c.number, c.state as Closed])),
@@ -54,10 +56,10 @@ export async function saveRepoRead(db: Db, read: RepoRead): Promise<void> {
       .map((n) => ({ number: n, state: closed[n]!, title: closedTitles[n] ?? '', shown: null, closes: JSON.stringify([]) })),
   ];
   const issues = [
-    ...read.openIssues.map((i) => ({ number: i.number, state: 'open', title: i.title, url: i.url, closed_by: null })),
+    ...read.openIssues.map((i) => ({ number: i.number, state: 'open', title: i.title, url: i.url, closed_by: null, shown: i.shown ?? null })),
     ...ended
       .filter((n) => isIssueState(closed[n]))
-      .map((n) => ({ number: n, state: closed[n]!, title: closedTitles[n] ?? '', url: '', closed_by: closedBy[n] ?? null })),
+      .map((n) => ({ number: n, state: closed[n]!, title: closedTitles[n] ?? '', url: '', closed_by: closedBy[n] ?? null, shown: null })),
   ];
   const at = new Date(read.fetchedAt || Date.now()).toISOString();
 

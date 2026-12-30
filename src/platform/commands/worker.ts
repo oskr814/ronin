@@ -12,7 +12,7 @@ const HOST = hostname();
 const BEAT_MS = 60_000;
 // Well over a database outage: a worker that couldn't say it's there is still working.
 const SILENT_MINUTES = 15;
-// One under way without its process is from before it was kept (0142).
+// One under way without its process is from before it was kept (0144).
 const UNKNOWN_HOURS = 24;
 
 export interface CommandWorker {

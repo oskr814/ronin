@@ -19,10 +19,12 @@ import {
 import { placeJiraSpec, reflectJiraSubWorks, type JiraSubWorksCore } from './sub-works.js';
 import type { SubWorkRef } from '../contract/sub-works.js';
 import type { TrackerStatuses } from '../contract/states.js';
+import { workShownAs, type TrackerType, type TypeChoices } from '../contract/shown.js';
 import type { ProjectsRead } from '../contract/projects.js';
 import { adfToMarkdown, markdownToAdf } from './adf.js';
 import { assignablePerson, findAssignable } from './people.js';
 import { teamPeople } from './teams.js';
+import { trackerTypeOf } from './issue-types.js';
 import { JiraProjects } from './projects.js';
 import { siteOf, type JiraClient } from './client.js';
 import { decodeCursor, encodeCursor, jqlMinute, nextPage, quoted, searchIssues, searchWords } from './search.js';
@@ -66,7 +68,7 @@ export interface JiraIssuesOptions {
   settings?: () => Promise<JiraSettings>;
 }
 
-const ISSUE_KEY = /^[a-z][a-z0-9_]*-\d+$/i;
+const ISSUE_KEY = /^(?:https?:\/\/\S+\/browse\/)?([a-z][a-z0-9_]*-\d+)(?:[/?#]\S*)?$/i;
 // How far back create looks for one it made with the key.
 const CREATED_LOOKBACK = 100;
 // The most a read of a list brings.
@@ -323,28 +325,27 @@ export class JiraIssues implements IssuesIntegration {
   }
 
   // An API token is a person's: its assigned are the token owner's. An epic,
-  // or a type above it, groups issues and isn't one: it's left out by its
-  // level, which each issue brings, since a site names its types as it likes.
-  // And so is one discarded in another category. Filtered after reading, it
-  // reads more than it gives.
+  // or a type above it, groups issues and isn't one, and a type can be
+  // hidden (#1615): each issue brings its own. And one discarded in another
+  // category is left out too. Filtered after reading, it reads more than it gives.
   async assigned({ first = this.pageSize }: { first?: number } = {}): Promise<ExternalWork[]> {
     const jql = `project = ${quoted(this.project)} AND assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`;
-    const [page] = await Promise.all([searchIssues(this.client, jql, { max: MAX_PAGE, fields: `${FIELDS},issuetype` }), this.workflow.settings()]);
+    const [page, choices] = await Promise.all([searchIssues(this.client, jql, { max: MAX_PAGE }), this.typeChoices()]);
 
     return page.issues
-      .filter((n) => (n.fields.issuetype?.hierarchyLevel ?? 0) < 1)
       .map((n) => this.toWork(n))
-      .filter((w) => w.status === 'open')
+      .filter((w) => w.status === 'open' && workShownAs(w, choices) === 'issue')
       .slice(0, first);
   }
 
-  // A key (APP-12) is read as is, if it's the project's; other text goes to
+  // A key (APP-12), or its link, is read as is, if it's the project's; other text goes to
   // JIRA's text search, in the project.
   async search(query: string, opts: { first?: number } = {}): Promise<ExternalWork[]> {
     const q = query.trim();
-    if (ISSUE_KEY.test(q)) {
+    const key = ISSUE_KEY.exec(q)?.[1];
+    if (key) {
       await this.workflow.settings();
-      const node = await this.node(q.toUpperCase()).catch((error: unknown) => {
+      const node = await this.node(key.toUpperCase()).catch((error: unknown) => {
         if (error instanceof IntegrationError && error.code === 'not_found') return null;
         throw error;
       });
@@ -431,6 +432,14 @@ export class JiraIssues implements IssuesIntegration {
     return this.workflow.statuses();
   }
 
+  types(): Promise<TrackerType[]> {
+    return this.workflow.types();
+  }
+
+  async typeChoices(): Promise<TypeChoices> {
+    return (await this.workflow.settings()).types ?? {};
+  }
+
   private toWork(n: JiraIssueNode): ExternalWork {
     const { status, labels } = n.fields;
     const closed = this.workflow.isClosed(status);
@@ -454,6 +463,7 @@ export class JiraIssues implements IssuesIntegration {
       blocked: labels.includes(this.blockedLabel),
       url,
       updatedAt: new Date(n.fields.updated),
+      ...(n.fields.issuetype ? { type: trackerTypeOf(n.fields.issuetype) } : {}),
     };
   }
 }

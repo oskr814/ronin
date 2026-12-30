@@ -1,6 +1,7 @@
 import type { IdentityRef } from '@platform/integrations/contract/common.js';
 import type { ProjectRef } from '@platform/integrations/contract/code.js';
 import type { ClosedWork, ExternalWork } from '@platform/integrations/contract/issues.js';
+import { workShownAs, type TypeChoices } from '@platform/integrations/contract/shown.js';
 import type { GithubClient } from '../client.js';
 import type { Repo, RestIssue } from '../shared.js';
 
@@ -13,6 +14,7 @@ export interface GithubListsCore {
   readonly actor: { profile: string; identity: IdentityRef | null };
   reposFor(project?: ProjectRef): Repo[];
   view(repo: Repo, issue: RestIssue): ExternalWork;
+  typeChoices(): Promise<TypeChoices>;
 }
 
 const DEFAULT_FIRST = 50;
@@ -61,7 +63,9 @@ export async function assigned(core: GithubListsCore, client: GithubClient, opts
   const login = core.actor.profile === 'app' ? null : core.actor.identity?.login;
   if (!login) return [];
 
-  return listed(core, client, `state=open&assignee=${encodeURIComponent(login)}`, opts);
+  const [works, choices] = await Promise.all([listed(core, client, `state=open&assignee=${encodeURIComponent(login)}`, opts), core.typeChoices()]);
+
+  return works.filter((work) => workShownAs(work, choices) === 'issue');
 }
 
 // The pull request whose merge closed it: its ClosedEvent's closer, or else

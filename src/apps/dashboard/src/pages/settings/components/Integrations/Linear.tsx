@@ -6,6 +6,7 @@ import type { Integrations as IntegrationsData } from '@apps/dashboard/src/pages
 import { Row, Sec, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
 import { keyOf, queryOf, works } from './query.js';
 import { TourTip } from '@apps/dashboard/src/pages/settings/components/Tour/TourTip.js';
+import { ShownTypes } from './ShownTypes.js';
 import { TrackerStates } from './TrackerStates.js';
 import { TokenField } from '@apps/dashboard/src/pages/settings/TokenField.js';
 
@@ -163,6 +164,7 @@ export function Linear({ x }: { x: IntegrationsData }) {
           />
         </Sec>
       ) : null}
+      <ShownTypes x={x} tracker="linear" />
       {linear.scope && linear.states ? (
         <TrackerStates tracker="linear" connection={linear.scope.connectionId} states={linear.states} types={[]} label={null} />
       ) : null}

@@ -7,6 +7,8 @@ import type { Check, ExternalChange, ReviewDecision } from '@platform/integratio
 import { inLane, laneNow } from '@platform/integrations/github/lanes.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 import type { ListedChange } from '@platform/integrations/contract/code-content.js';
+import type { ExternalWork } from '@platform/integrations/contract/issues.js';
+import { workShownAs, type TypeChoices } from '@platform/integrations/contract/shown.js';
 import { roninBranchOf } from '@platform/git/ronin-branch.js';
 import { workNumber } from './issue-doc.js';
 import { trackerNumbered } from '@platform/integrations/registry/numbered-issues.js';
@@ -177,12 +179,21 @@ async function readOpenIssues(repo: string): Promise<OpenIssue[]> {
   const numbered = await trackerNumbered(repo);
   if (!numbered) return [];
 
-  const works = await numbered.issues.openWorks({ first: OPEN_ISSUES_LIMIT, project: numbered.project });
+  const [works, choices] = await Promise.all([
+    numbered.issues.openWorks({ first: OPEN_ISSUES_LIMIT, project: numbered.project }),
+    numbered.issues.typeChoices?.() ?? {},
+  ]);
 
   return works.flatMap((work) => {
     const number = workNumber(numbered, work);
-    return number === null ? [] : [{ number, title: work.title, url: work.url }];
+    return number === null ? [] : [openIssueOf(number, work, choices)];
   });
+}
+
+export function openIssueOf(number: number, work: ExternalWork, choices: TypeChoices): OpenIssue {
+  const shown = workShownAs(work, choices);
+
+  return { number, title: work.title, url: work.url, ...(shown === 'issue' ? {} : { shown }) };
 }
 
 async function recentlyClosed(repo: string): Promise<RecentlyClosed> {

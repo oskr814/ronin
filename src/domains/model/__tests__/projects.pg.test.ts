@@ -147,6 +147,37 @@ describe.skipIf(!TEST_DATABASE_URL)("the trackers' projects", () => {
     expect(tracker.asked.filter((a) => a.startsWith('of'))).toEqual(['of 22']);
   });
 
+  it("isn't listed when its type isn't shown as a project; hidden, only to who follows it (#1615)", async () => {
+    // Arrange
+    await adopt('22');
+    tracker.epic = { ...tracker.epic!, type: '10' };
+    await followProjects(db, resolve, REPO);
+    const { id } = await db.selectFrom('tracker_projects').select('id').executeTakeFirstOrThrow();
+    await db
+      .insertInto('follows')
+      .values({ login: 'beto', item: `project:${id}`, kind: 'project', repo: REPO, title: '' })
+      .execute();
+    const choose = (types: object) =>
+      db
+        .updateTable('connections')
+        .set({ config: JSON.stringify({ issues: { types } }) })
+        .execute();
+    const listed = async () => Promise.all(['ana', 'beto'].map(async (login) => (await listedProjects(db, [REPO], login)).length));
+
+    // Act
+    const shown = await listed();
+    await choose({ 10: 'hidden' });
+    const hidden = await listed();
+    await db.updateTable('tracker_projects').set({ kind: 'parent', type: null }).execute();
+    await choose({});
+    const asIssue = await listed();
+    await choose({ parent: 'project' });
+    const asProject = await listed();
+
+    // Assert
+    expect({ shown, hidden, asIssue, asProject }).toEqual({ shown: [1, 1], hidden: [0, 1], asIssue: [0, 0], asProject: [1, 1] });
+  });
+
   it('reads it again on each tick, with what the tracker says now', async () => {
     // Arrange
     await adopt('22');

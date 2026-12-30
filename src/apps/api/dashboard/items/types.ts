@@ -269,6 +269,8 @@ export interface OpenIssue {
   number: number;
   title: string;
   url: string;
+  // Its type isn't shown as an issue (#1615): it isn't listed, and opens by its number.
+  shown?: 'project' | 'hidden';
 }
 
 // How an issue or PR stands (#129): open (a PR maybe a draft), an issue

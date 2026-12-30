@@ -1,9 +1,11 @@
 import type { WorkState } from '@platform/db/schema.js';
 import { IntegrationError } from '../contract/errors.js';
 import type { WorkType } from '../contract/issues.js';
+import type { TrackerType, TypeChoices } from '../contract/shown.js';
 import { mappedMove, WORK_STATES, type StateMap, type TrackerStatus, type TrackerStatuses } from '../contract/states.js';
 import { Fresh } from '../contract/fresh.js';
 import type { JiraClient } from './client.js';
+import { trackerTypesOf, type JiraIssueType as IssueType } from './issue-types.js';
 import { fits, isCanceled, isReview, nextTransition, transitionFor } from './states.js';
 import type { JiraIssueNode, JiraStatus, JiraTransition } from './types.js';
 
@@ -18,6 +20,8 @@ export interface JiraSettings {
   defaultType?: string;
   // Ajustes' mapping of ronin's states to the project's statuses, by id.
   states?: StateMap;
+  // How Ajustes lists its types (#1615), by id.
+  types?: TypeChoices;
 }
 
 // Where a work ended up: its status, and whether that one says it's
@@ -230,16 +234,17 @@ export class JiraWorkflow {
     );
   }
 
+  // Every type of the project (#1615), also the ones the token can't create,
+  // which createmeta leaves out.
+  async types(): Promise<TrackerType[]> {
+    const project = await this.client.request<{ issueTypes?: IssueType[] }>('GET', `/rest/api/3/project/${encodeURIComponent(this.project)}`);
+
+    return trackerTypesOf(project.issueTypes ?? []);
+  }
+
   private readStatuses(): Promise<TypeStatuses[]> {
     return this.client.request<TypeStatuses[]>('GET', `/rest/api/3/project/${encodeURIComponent(this.project)}/statuses`);
   }
-}
-
-interface IssueType {
-  id: string;
-  name: string;
-  subtask?: boolean;
-  hierarchyLevel?: number;
 }
 
 // GET /project/{key}/statuses: each issue type with its workflow's statuses.
