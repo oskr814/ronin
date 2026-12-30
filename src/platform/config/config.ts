@@ -228,6 +228,10 @@ export const config = {
   // browser's cookies for it. Empty, the machine's own node, the dashboard's
   // (a runner installed by hand): it works, but it's the less safe setup.
   previewsTailscaleSocket: process.env.TAILSCALE_PREVIEWS_SOCKET ?? '',
+  // Where every preview comes in from the tailnet, in ronin's server
+  // (domains/previews/gate/), on 127.0.0.1. The runner needs it too: it's
+  // where it points what it publishes.
+  previewGatePort: Number(process.env.PREVIEW_GATE_PORT || 3941),
   // Previews up at once in a workspace (#898, part 4); past it, the oldest
   // up is paused.
   previewMaxPerWorkspace: 2 as number,

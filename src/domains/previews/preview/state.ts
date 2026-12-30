@@ -8,7 +8,6 @@ import { log } from '@platform/logger.js';
 import { appStateDir } from '@domains/runtime/app.js';
 import { PreviewReservations } from '../reservations.js';
 import { previewWorkerBusy } from './dirs.js';
-import { personal, servePort, unservePort } from './publish.js';
 import type { DataLoad } from './load.js';
 import { timingsLine } from './timings.js';
 import type { PreviewState, PreviewData, PreviewPublication, PreviewTimings } from '../types.js';
@@ -147,19 +146,14 @@ export async function publishedPreviewPorts(): Promise<PreviewPublication[]> {
 
 // The preview's chat (#752, #898) puts its proxy in front of the preview's
 // app, and takes it away when it ends (null): the first public port, the app's own
-// URL, points at the proxy; the rest stay as they are. On the tailnet,
-// `tailscale serve` is pointed again; in personal mode the local publisher
-// follows the state.
+// URL, points at the proxy; the rest stay as they are. The previews' gate
+// (gate/) follows the state and, in personal mode, the local publisher.
 export async function pointPreviewAt(prNumber: number, proxyPort: number | null): Promise<void> {
   const state = await readPreviewOf(prNumber);
   const main = state?.published?.[0];
   if (!state || state.status !== 'up' || !main) throw new Error(`la preview del pull request #${prNumber} no está publicada`);
 
   await patchPreview(prNumber, proxyPort ? { liveProxy: proxyPort } : {}, proxyPort ? [] : ['liveProxy']);
-  if (personal()) return;
-
-  await unservePort(main.public);
-  await servePort(main.public, proxyPort ?? main.local);
 }
 
 // The time a live session was open doesn't count toward the preview's TTL.

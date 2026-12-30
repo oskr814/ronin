@@ -168,7 +168,7 @@ export async function resumePreview(prNumber: number, pr: PreviewChange): Promis
     ['pausedAt', 'pausedBy', 'crashed'],
   );
   try {
-    for (const p of state.published ?? []) await servePort(p.public, p.local);
+    for (const p of state.published ?? []) await servePort(p.public);
   } catch (error) {
     await pausePreview(prNumber, state.pausedBy ?? 'ttl');
     throw error;

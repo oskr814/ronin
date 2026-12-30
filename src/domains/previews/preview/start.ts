@@ -214,7 +214,7 @@ export async function startPreview(
     };
     await writePreview(state);
     await host().fs.writeFile(await previewManifestPath(dir), up.manifest);
-    for (const p of published) await servePort(p.public, p.local);
+    for (const p of published) await servePort(p.public);
     log.info(`preview pull request #${prNumber}: ${chosen.join(', ')} arriba en ${url}`);
     result = {
       appName,

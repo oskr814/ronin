@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:net';
 
-const config = { githubLogin: 'ronin-agent', previewsTailscaleSocket: '', mode: 'team' };
+const config = { githubLogin: 'ronin-agent', previewsTailscaleSocket: '', previewGatePort: 3941, mode: 'team' };
 const info = vi.fn();
 const exec = vi.fn(async (..._args: unknown[]) => ({ stdout: JSON.stringify({ Self: { DNSName: 'ronin-previews.example.ts.net.' } }), stderr: '' }));
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: (...a: unknown[]) => info(...a) } }));
@@ -17,17 +17,17 @@ beforeEach(() => {
 });
 
 describe("the previews' Tailscale node", () => {
-  it('reads the host and publishes through the previews node when it is configured', async () => {
+  it('reads the host and publishes the gate through the previews node when it is configured', async () => {
     config.previewsTailscaleSocket = SOCKET;
 
     const name = await tailnetHost();
-    await servePort(20001, 41234);
+    await servePort(20001);
     await unservePort(20001);
 
     expect(name).toBe('ronin-previews.example.ts.net');
     expect(exec.mock.calls.map((c) => c.slice(0, 2))).toEqual([
       ['tailscale', [`--socket=${SOCKET}`, 'status', '--json']],
-      ['tailscale', [`--socket=${SOCKET}`, 'serve', '--bg', '--https=20001', 'http://127.0.0.1:41234']],
+      ['tailscale', [`--socket=${SOCKET}`, 'serve', '--bg', '--https=20001', 'http://127.0.0.1:3941']],
       ['tailscale', [`--socket=${SOCKET}`, 'serve', '--https=20001', 'off']],
     ]);
   });
@@ -37,11 +37,11 @@ describe("the previews' Tailscale node", () => {
     info.mockClear();
 
     await tailnetHost();
-    await servePort(20002, 41235);
+    await servePort(20002);
 
     expect(exec.mock.calls.map((c) => c.slice(0, 2))).toEqual([
       ['tailscale', ['status', '--json']],
-      ['tailscale', ['serve', '--bg', '--https=20002', 'http://127.0.0.1:41235']],
+      ['tailscale', ['serve', '--bg', '--https=20002', 'http://127.0.0.1:3941']],
     ]);
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0][0]).toContain('menos segura');
@@ -55,7 +55,7 @@ describe('personal mode (#596)', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as { port: number };
 
-    await servePort(port, 41234);
+    await servePort(port);
     await unservePort(port);
 
     expect(exec).not.toHaveBeenCalled();

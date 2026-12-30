@@ -41,6 +41,7 @@ import { startRunner, type WorkerJob } from './jobs/runner.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { drainOnSignals } from './jobs/stop.js';
 import { handWorkersTo } from '@platform/workers/worker-launch.js';
+import { startPreviewGate } from '@domains/previews/gate/index.js';
 import { startLocalPublisher } from '@domains/previews/local-publisher.js';
 
 // What the installation reaches (#617): without webhooks (the personal
@@ -89,6 +90,10 @@ watchReleases();
 // Started as `api` (RONIN_ROLE, #325), the runner is a container of its own
 // (apps/api/jobs/main.ts): this one only queues, workers included, so
 // redeploying it doesn't cut anything.
+// The previews' way in from the tailnet: here, also with the runner apart,
+// because it needs who sees what, and both share the network.
+if (install.previews === 'tailnet')
+  await startPreviewGate().catch((error) => log.error('previews: no se pudo abrir su puerta de entrada, así que no se van a poder abrir', error));
 if (process.env.RONIN_ROLE === 'api') {
   handWorkersTo((name, request) => {
     const job: WorkerJob = { name, request };
