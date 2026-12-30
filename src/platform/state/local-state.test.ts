@@ -14,6 +14,8 @@ const {
   getLastReviewedSha,
   setLastReviewedSha,
   pruneLastReviewedSha,
+  getExternalReviewFailure,
+  setExternalReviewFailure,
   getProcessedComments,
   recordProcessedComment,
   getBlocks,
@@ -141,6 +143,20 @@ describe('pruneLastReviewedSha', () => {
     });
   });
 
+  it('drops the failed reviews too, and a review that ends clears its own (#1627)', async () => {
+    await withRepo('owner/repo-a', async () => {
+      const failure = { sha: 'abc123', attempts: 1, until: null };
+      for (const n of [305, 306, 307]) await setExternalReviewFailure(n, failure);
+
+      await setLastReviewedSha(306, 'abc123');
+      await pruneLastReviewedSha([306, 307]);
+
+      expect(await getExternalReviewFailure(305)).toBeUndefined();
+      expect(await getExternalReviewFailure(306)).toBeUndefined();
+      expect(await getExternalReviewFailure(307)).toEqual(failure);
+    });
+  });
+
   it('leaves checksPendingCounts untouched', async () => {
     await withRepo('owner/repo-a', async () => {
       await incrementChecksPendingCount(229);
@@ -256,6 +272,7 @@ describe('toEntries / fromEntries', () => {
       claimedIssues: [4, 12],
       checksPendingCounts: { 30: 2 },
       lastReviewedSha: { 31: 'abc' },
+      externalReviewFailed: { 31: { sha: 'abc', attempts: 1, until: null } },
       internalReviewedSha: { 32: 'def' },
       internalReviewFailedAt: { 33: '2026-11-02T00:00:00.000Z' },
       internalReviewFailed: { 33: 'fed' },

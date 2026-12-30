@@ -72,7 +72,7 @@ async function fromReadApp(repo: string): Promise<string | null> {
   const jwt = appJwt(config.githubApp.appId, await readFile(config.githubApp.privateKeyPath, 'utf8'));
   const installation = await json<{ id: number }>(
     await githubFetch(`/repos/${owner}/${name}/installation`, { token: jwt }),
-    `la GitHub App no está instalada en ${repo}`,
+    `no se pudo leer la instalación de la GitHub App en ${repo}`,
   );
   const minted = await json<{ token: string }>(
     await githubFetch(`/app/installations/${installation.id}/access_tokens`, {

@@ -22,8 +22,10 @@ vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn(), me
 
 const getLastReviewedSha = vi.fn();
 const pruneLastReviewedSha = vi.fn();
+const getExternalReviewFailure = vi.fn();
 vi.mock('@platform/state/local-state.js', () => ({
   getLastReviewedSha: (...args: unknown[]) => getLastReviewedSha(...args),
+  getExternalReviewFailure: (...args: unknown[]) => getExternalReviewFailure(...args),
   pruneLastReviewedSha: (...args: unknown[]) => pruneLastReviewedSha(...args),
 }));
 
@@ -48,6 +50,7 @@ beforeEach(() => {
   pruneReviewedPins.mockReset().mockResolvedValue(undefined);
   getLastReviewedSha.mockReset().mockResolvedValue(undefined);
   pruneLastReviewedSha.mockReset().mockResolvedValue(undefined);
+  getExternalReviewFailure.mockReset().mockResolvedValue(undefined);
   tableroMentions.mockReset().mockResolvedValue([]);
   refuseTableroMention.mockReset().mockResolvedValue(undefined);
 });
@@ -213,6 +216,17 @@ describe('findPrsNeedingReview — reviewCandidates (read-only path, unchanged b
 
     expect(pruneReviewedPins).toHaveBeenCalledWith([x.number]);
     expect(pruneLastReviewedSha).toHaveBeenCalledWith([x.number]);
+  });
+
+  it('leaves out one whose review failed on this commit, and takes it again with a new one (#1627)', async () => {
+    const failed = await openPr(repo, 'feature/x');
+    const pushed = await openPr(repo, 'feature/y');
+    const shas: Record<number, string> = { [failed.number]: failed.head, [pushed.number]: 'otro' };
+    getExternalReviewFailure.mockImplementation(async (n: number) => ({ sha: shas[n], attempts: 4, until: null }));
+
+    const { reviewCandidates } = await findPrsNeedingReview();
+
+    expect(reviewCandidates.map((c) => c.prNumber)).toEqual([pushed.number]);
   });
 
   it('only looks at the PRs it was asked about, without pruning', async () => {

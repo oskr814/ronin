@@ -114,11 +114,14 @@ const incrementChecksPendingCount = vi.fn();
 const resetChecksPendingCount = vi.fn();
 const setLastReviewedSha = vi.fn();
 const pruneInternalReviewedSha = vi.fn();
+const setExternalReviewFailure = vi.fn();
 vi.mock('@platform/state/local-state.js', () => ({
   incrementChecksPendingCount: (...args: unknown[]) => incrementChecksPendingCount(...args),
   resetChecksPendingCount: (...args: unknown[]) => resetChecksPendingCount(...args),
   setLastReviewedSha: (...args: unknown[]) => setLastReviewedSha(...args),
   pruneInternalReviewedSha: async (...args: unknown[]) => pruneInternalReviewedSha(...args),
+  getExternalReviewFailure: async () => undefined,
+  setExternalReviewFailure: async (...args: unknown[]) => setExternalReviewFailure(...args),
   getOwnApprovals: async () => ({}),
   labelsImported: async () => true,
   markLabelsImported: vi.fn(),
@@ -686,12 +689,13 @@ describe('processExternalReviewCandidate', () => {
     expect(setLastReviewedSha).toHaveBeenCalledWith(305, 'abc123');
   });
 
-  it('does not record the SHA when the review throws', async () => {
+  it('does not record the SHA when the review throws, and notes the failure to wait before the next try (#1627)', async () => {
     runExternalReview.mockRejectedValue(new Error('claude -p timed out'));
 
     await expect(processExternalReviewCandidate(candidate)).resolves.toBeUndefined();
 
     expect(setLastReviewedSha).not.toHaveBeenCalled();
+    expect(setExternalReviewFailure).toHaveBeenCalledWith(305, { sha: 'abc123', attempts: 1, until: expect.any(String) });
   });
 
   it('swallows the error instead of propagating it', async () => {

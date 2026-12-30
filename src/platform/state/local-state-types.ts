@@ -18,6 +18,9 @@ export interface LocalState {
   // for — see docs/superpowers/specs/2026-08-20-external-pr-review-design.md.
   // A PR with no entry (or a stale one) is due for a fresh review next tick.
   lastReviewedSha: Record<string, string>;
+  // PR number -> the review of someone else's PR that failed on its head
+  // (#1627): not tried again before `until`, nor on that commit once it's null.
+  externalReviewFailed: Record<string, ReviewFailure>;
   // PR number -> last head SHA of one of ronin's own PRs the internal review
   // (#194, domains/review/internal.ts) is done with, its fixes included:
   // auto-merge waits until it's the head's.
@@ -69,6 +72,13 @@ export interface LocalState {
 }
 
 export type LabelsImported = 'auto-merge' | 'spec' | 'proposals';
+
+export interface ReviewFailure {
+  sha: string;
+  // The ones that count toward the limit.
+  attempts: number;
+  until: string | null;
+}
 
 export interface OwnApproval {
   sha: string;

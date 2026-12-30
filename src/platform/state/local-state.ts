@@ -3,10 +3,10 @@ import { activeRepo, currentRepo } from '../agents/repo-context.js';
 import { getDb } from '../db/db.js';
 import { release, tryTake } from '../locks/locks-db.js';
 import { readStateDb, writeStateDb } from './local-state-db.js';
-import type { AutoDeployState, BlockRecord, LabelsImported, LocalState, OwnApproval } from './local-state-types.js';
+import type { AutoDeployState, BlockRecord, LabelsImported, LocalState, OwnApproval, ReviewFailure } from './local-state-types.js';
 
 // The state's shape is in local-state-types.ts.
-export type { AutoDeployState, BlockCheck, BlockRecord, LabelsImported, LocalState, OwnApproval } from './local-state-types.js';
+export type { AutoDeployState, BlockCheck, BlockRecord, LabelsImported, LocalState, OwnApproval, ReviewFailure } from './local-state-types.js';
 
 // Serializes the read-modify-write span of a repo's state: tick() runs
 // several issues' pipelines concurrently (see concurrency.ts), and the event
@@ -81,8 +81,8 @@ export async function pruneLastReviewedSha(openPrNumbers: number[]): Promise<voi
   return withLocalStateLock(async () => {
     const state = await readLocalState();
     const keep = new Set(openPrNumbers.map(String));
-    for (const key of Object.keys(state.lastReviewedSha)) {
-      if (!keep.has(key)) delete state.lastReviewedSha[key];
+    for (const record of [state.lastReviewedSha, state.externalReviewFailed]) {
+      for (const key of Object.keys(record)) if (!keep.has(key)) delete record[key];
     }
     await writeLocalState(state);
   });
@@ -92,6 +92,19 @@ export async function setLastReviewedSha(prNumber: number, sha: string): Promise
   return withLocalStateLock(async () => {
     const state = await readLocalState();
     state.lastReviewedSha[prNumber] = sha;
+    delete state.externalReviewFailed[prNumber];
+    await writeLocalState(state);
+  });
+}
+
+export async function getExternalReviewFailure(prNumber: number): Promise<ReviewFailure | undefined> {
+  return (await readLocalState()).externalReviewFailed[prNumber];
+}
+
+export async function setExternalReviewFailure(prNumber: number, failure: ReviewFailure): Promise<void> {
+  return withLocalStateLock(async () => {
+    const state = await readLocalState();
+    state.externalReviewFailed[prNumber] = failure;
     await writeLocalState(state);
   });
 }
