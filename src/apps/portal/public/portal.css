@@ -1265,6 +1265,7 @@ a {
   color: var(--muted);
 }
 .spin {
+  display: inline-block;
   width: 18px;
   height: 18px;
   border-radius: 50%;
