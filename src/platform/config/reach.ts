@@ -19,3 +19,10 @@ export function isOwner(login: string | null | undefined): boolean {
 
   return !config.ownerLogin || (login ?? '').toLowerCase() === config.ownerLogin.toLowerCase();
 }
+
+// Whether the installation has auto-merge at all: a team's does; a personal
+// one, once it's turned on (Ajustes → General → Experimental, #1393). Which
+// workspaces then have it depends on their account (develop/sweep-merges.ts).
+export function autoMergeOn(): boolean {
+  return !install().ownAccount || config.personalAutoMerge === true;
+}

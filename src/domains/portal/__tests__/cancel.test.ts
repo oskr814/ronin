@@ -94,7 +94,7 @@ describe('cancelling a portal request', () => {
 
     await vi.waitFor(async () => expect((await legacyState(61))?.status).toBe('closed'));
     expect(await legacyState(61)).toEqual({
-      comments: [expect.stringContaining(`La persona canceló el pedido P-${free} desde el portal de pedidos.`)],
+      comments: [expect.stringContaining(`La persona canceló el pedido P-${free}.`)],
       status: 'closed',
       reason: 'not_planned',
     });

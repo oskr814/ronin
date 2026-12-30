@@ -182,7 +182,7 @@ export function Notifications({ d }: { d: Page }) {
             <i className="aj-sq" style={{ background: repoColor(n.repo) }} />
             {n.repo}
           </h2>
-          {n.chosen ? null : <p className="aj-d">Todavía no elegiste: es lo que te llegaba antes (los correos del portal del repositorio y NOTIFY_TO).</p>}
+          {n.chosen ? null : <p className="aj-d">Todavía no elegiste: es lo que te llegaba antes (los correos de los pedidos del repositorio y NOTIFY_TO).</p>}
           <div className="aj-card">
             {events(wordsOf(n.repo)).map(([id, name, desc]) => (
               <Row

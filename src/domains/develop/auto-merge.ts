@@ -18,6 +18,9 @@ import { publishQuietly } from '@platform/events/bus.js';
 import { log } from '@platform/logger.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
+import { install } from '@platform/config/reach.js';
+import { sameLogin } from '@platform/integrations/contract/login.js';
+import { openChangeNumbers } from '../model/open-changes.js';
 import { workBranchOf } from '../model/stack.js';
 import { autoMergePrs, importAutoMerge, setAutoMergeFlag } from '../model/pr-flags.js';
 import type { AutoMergeAction } from './types.js';
@@ -122,22 +125,67 @@ export function headIndex(candidates: AutoMergeCandidate[]): Map<string, number>
   return new Map(candidates.map((c) => [c.status.headRefName, c.status.number]));
 }
 
+// Where the base has no rule about reviews the host gives no decision: the
+// approval is in the reviews.
+export function withStandingReviews(candidate: AutoMergeCandidate): AutoMergeCandidate {
+  if (candidate.status.reviewDecision !== '') return candidate;
+
+  return { ...candidate, status: { ...candidate.status, reviewDecision: candidate.status.standing ?? '' } };
+}
+
+// With one person (#1393) their approval is enough, also where the base asks
+// for none, as in most repos of one's own. With a team, the base's rule says
+// what an approval is worth (docs/DESIGN.md §13).
+const countsStanding = () => install().people === 'one';
+
+async function openCandidates(): Promise<AutoMergeCandidate[]> {
+  const open = await openPrs();
+
+  return countsStanding() ? open.map(withStandingReviews) : open;
+}
+
+// Which open PRs are this installation's to turn on by default. Taking only
+// what's delegated, the repo may be a team ronin's too (#592), with branches
+// named the same: only the ones the model has, opened by ronin's account.
+// Null: every one of ronin's branches.
+async function openedHere(): Promise<{ some: boolean; has: (c: AutoMergeCandidate) => boolean } | null> {
+  if (install().takes !== 'delegated') return null;
+
+  const repo = activeRepo().productRepo;
+  const numbers = new Set(await openChangeNumbers(repo));
+  const login = (await codeOf(repo)).code.actor.identity?.login ?? config.githubLogin;
+
+  return { some: numbers.size > 0, has: ({ status }) => numbers.has(status.number) && sameLogin(status.author, login) };
+}
+
 // Merges every PR with auto-merge on that's ready, and turns it off on the
 // ones that can't be merged anymore. Costs one `gh pr list` per tick. Only
 // a merge or a turn-off is said on the PR; waiting is just logged, every
 // tick, so the PR doesn't fill up with "still waiting".
 export async function sweepAutoMerge(): Promise<boolean> {
-  await importLabels();
-  const candidates = await openPrs();
+  const here = await openedHere();
+  // The labels in a repo a team ronin also works on may be that one's.
+  if (!here) await importLabels();
   const on = await autoMergePrs(getDb(), activeRepo().productRepo);
-  if (activeRepo().autoMerge !== false) await autoMergeNewSlicePrs(candidates, on);
+  const byDefault = activeRepo().autoMerge !== false;
+  if (here && !here.some && on.size === 0) {
+    // Nothing to merge, without asking GitHub; the next one opened is new.
+    if (byDefault) await autoMergeNewSlicePrs([], on);
+
+    return false;
+  }
+
+  const candidates = await openCandidates();
+  const ours = here ? candidates.filter(here.has) : candidates;
+  if (byDefault) await autoMergeNewSlicePrs(ours, on);
   const turnedOn = candidates.filter((c) => on.has(c.status.number));
   if (turnedOn.length === 0) return false;
   const heads = headIndex(candidates);
   // The slice PRs already open when the internal review arrived don't wait
-  // for it (seedInternalReviews): only new work goes through it.
+  // for it (seedInternalReviews): only new work goes through it. Taking only
+  // what's delegated, none counts as reviewed (startInternalReviews).
   let internal = await getInternalReviews();
-  if (!internal.seeded) {
+  if (!here && !internal.seeded) {
     await seedInternalReviews(candidates.filter((c) => workBranchOf(c.status.headRefName) !== null).map((c) => c.status));
     internal = await getInternalReviews();
   }
@@ -158,6 +206,7 @@ export async function sweepAutoMerge(): Promise<boolean> {
     try {
       // Approved in ronin (#658): the merge counts it on its head, as admin if the repo says so.
       if (own[prNumber]) await mergeApprovedPr(prNumber, { here: own[prNumber], admin: activeRepo().mergeAsAdmin === true });
+      else if (countsStanding()) await mergeApprovedPr(prNumber, { standing: true });
       else await mergeApprovedPr(prNumber);
       log.info(`auto-merge pull request #${prNumber}: mergeado`);
       tellMerged(prNumber);
@@ -181,8 +230,7 @@ export async function sweepAutoMerge(): Promise<boolean> {
 // The dashboard shows it merged at once, without waiting for the tick that notes it (#1171).
 const tellMerged = (prNumber: number) => publishQuietly(getDb(), { type: 'github', repo: activeRepo().productRepo, numbers: [prNumber], merged: true });
 
-// Personal mode (#658): no auto-merge sweep, as the repo's PRs may be a team
-// ronin's too (#592); only the PRs the dev approved in ronin, which is how
+// With the dev's own account (#658) there's no auto-merge sweep; only the PRs the dev approved in ronin, which is how
 // they asked for the merge. Merged once ready, on the head approved; the
 // approval of one closed or merged by hand is forgotten. Without anything
 // approved there, not a single call to GitHub.
@@ -299,7 +347,7 @@ export async function setAutoMerge(prNumber: number, action: AutoMergeAction, by
     await turnOffAutoMerge(prNumber);
     return { reply: renderAutoMergeOff(), refused: false };
   }
-  const candidates = await openPrs();
+  const candidates = await openCandidates();
   const candidate = candidates.find((c) => c.status.number === prNumber);
   const blockers = candidate ? autoMergeBlockers(candidate, headIndex(candidates)) : { disable: 'ya no está abierto', waits: [] };
   if (!blockers.disable) await turnOnAutoMerge(prNumber, by);

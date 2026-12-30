@@ -54,7 +54,7 @@ export interface Data {
   portal?: Portal;
   portalError?: string;
   // Usuarios' filter (todos, equipo, portal): the one the shell was asked for
-  // (Pedidos del portal asks for the portal's), or the last one chosen.
+  // (Pedidos asks for the ones who ask), or the last one chosen.
   filter: string;
   chooseFilter(filter: string): void;
 }
@@ -169,7 +169,7 @@ export function Settings() {
     enabled: ready && sec === 'usuarios' && !login && !account,
     queryFn: () => ok(client.api.settings.users.$get()) as Promise<unknown> as Promise<Team>,
   });
-  // The portal's accounts (role Usuario), when the portal is set up.
+  // The accounts of whoever asks (role Pedidos).
   const portal = useQuery({
     queryKey: ['portal-admin'],
     enabled: ready && sec === 'usuarios' && !login && portalAdmin,

@@ -180,7 +180,7 @@ describe('the chat of a conversation', () => {
     expect(after).toBe('24px');
   });
 
-  it('sends with Ctrl+Enter in the tablero and with Enter in the portal, never while ronin answers', () => {
+  it('sends with Ctrl+Enter in the tablero and with Enter in a preview, never while ronin answers', () => {
     const sent = vi.fn();
     function Box({ sendKey, disabled }: { sendKey: 'enter' | 'ctrl-enter'; disabled?: boolean }) {
       const [text, setText] = useState('Hola');
@@ -205,12 +205,12 @@ describe('the chat of a conversation', () => {
         <Box sendKey="enter" disabled />
       </>,
     );
-    const [tablero, portal, busy] = screen.getAllByRole('textbox');
+    const [tablero, live, busy] = screen.getAllByRole('textbox');
 
     fireEvent.keyDown(tablero!, { key: 'Enter' });
     fireEvent.keyDown(tablero!, { key: 'Enter', ctrlKey: true });
-    fireEvent.keyDown(portal!, { key: 'Enter', shiftKey: true });
-    fireEvent.keyDown(portal!, { key: 'Enter' });
+    fireEvent.keyDown(live!, { key: 'Enter', shiftKey: true });
+    fireEvent.keyDown(live!, { key: 'Enter' });
     fireEvent.keyDown(busy!, { key: 'Enter' });
 
     expect(sent).toHaveBeenCalledTimes(2);

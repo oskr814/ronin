@@ -1,6 +1,6 @@
 ---
 title: "Problemas comunes"
-description: "Qué revisar cuando algo del runner, el tablero, el portal o los despliegues no anda."
+description: "Qué revisar cuando algo del runner, el tablero, los pedidos o los despliegues no anda."
 ---
 
 Si no está aquí y parece un error de ronin, se puede [reportar desde el tablero](/ronin/empezar/el-tablero/#reportar-un-error).
@@ -31,11 +31,12 @@ Si no está aquí y parece un error de ronin, se puede [reportar desde el tabler
 - **El reporte de un error no trae los pasos completados:** el agente no tenía cuota, tardó más de un minuto o el servidor no pudo leer en GitHub el código de la versión instalada. El motivo está en el log del día.
 - **No hay uso de una cuenta de Claude:** se mide en cada corrida de esa cuenta. Hasta la primera, no hay dato.
 
-## El portal
+## Los pedidos
 
 - **Un pedido parece trabado:** en su ficha, *Ahora* dice a quién espera. Si espera a ronin y lo último fue una falla, el error está ahí, y el tick lanza otro worker en su próxima vuelta.
 - **La persona dice que no le llegó un correo:** la actividad del pedido muestra cada correo y si salió.
-- **No aparecen las cuentas del portal en Ajustes → Usuarios:** son solo para administradores, y con `PORTAL_URL` y `PORTAL_SESSION_SECRET` configurados.
+- **Quien pide no puede entrar:** *Pedidos en el tablero* tiene que estar encendido (Ajustes → General), y su cuenta, activa y con alguna aplicación. Si la página no abre, le falta acceso por la tailnet ([Los pedidos](/ronin/operar/portal/#activarlos)).
+- **Un enlace de un correo viejo no abre:** llevaba al portal, que ya no existe. Se redirige en el proxy ([Si se usaba el portal](/ronin/operar/portal/#si-se-usaba-el-portal)).
 
 ## Despliegues
 

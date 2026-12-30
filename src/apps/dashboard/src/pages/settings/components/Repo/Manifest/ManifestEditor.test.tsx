@@ -183,7 +183,7 @@ describe('ManifestEditor', () => {
     fill(screen.getAllByLabelText('URL')[0]!, 'http://localhost:4100');
 
     fireEvent.click(button('Más de Tienda'));
-    fireEvent.click(screen.getByRole('switch', { name: 'Tienda en el portal' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Tienda en Pedidos' }));
 
     await waitFor(() => expect(shell.toast).toHaveBeenCalledWith('Guardado.'));
     expect(posts).toEqual([{ app: { id: 'Tienda', portal: true } }]);

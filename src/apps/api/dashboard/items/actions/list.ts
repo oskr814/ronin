@@ -49,13 +49,15 @@ const isDirect = (id: ActionId) => DIRECT.has(id) && getDb() !== null;
 
 // What personal mode (#503) doesn't offer: what needs a server
 // (prototypes), a spec, which goes on in comments and by
-// assignment, and auto-merge, which waits for an approval the dev can't give
-// their own PR. Previews it does offer since #596, on the dev's 127.0.0.1.
+// assignment, and, where ronin works with the dev's own account, auto-merge,
+// which waits for an approval they can't give their own PR. Previews it does offer since #596, on the dev's 127.0.0.1.
 const ONLY_EVERYTHING: ReadonlySet<ActionId> = new Set(['spec', 'prototype']);
-const NOT_OWN_ACCOUNT: ReadonlySet<ActionId> = new Set(['auto-merge-on', 'auto-merge-off']);
+const AUTO_MERGE: ReadonlySet<ActionId> = new Set(['auto-merge-on', 'auto-merge-off']);
 // What the installation doesn't offer (#617): taking only what's delegated,
-// a spec or a prototype; with the dev's own account, auto-merge.
-const offered = (id: ActionId) => !(install().takes === 'delegated' && ONLY_EVERYTHING.has(id)) && !(install().ownAccount && NOT_OWN_ACCOUNT.has(id));
+// a spec or a prototype; with the dev's own account, which each workspace
+// chooses (#1393), auto-merge.
+const offered = (id: ActionId, person: ActionPerson) =>
+  !(install().takes === 'delegated' && ONLY_EVERYTHING.has(id)) && !(AUTO_MERGE.has(id) && !(person.autoMerge ?? !install().ownAccount));
 
 // What an item's list is made from. Only actionsOf (service/detail.ts) puts
 // it together: what the page shows and what runs an action are one list (#1081).
@@ -277,7 +279,7 @@ export function specInsteadOfFix(work: Pick<IssueView, 'status' | 'prs' | 'slice
   return work.status === 'blocked' && pr === undefined && !work.prs?.length && work.slices.every((s) => s.prNumber === null || s.prNumber === undefined);
 }
 
-function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], running = [] }: ListContext): ListedAction[] {
+function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, running = [] }: ListContext): ListedAction[] {
   const apps = Object.keys(paths);
   const actions: Array<ActionDraft> = [];
   const prNumber = ref.kind === 'pr' ? ref.number : ref.pr;
@@ -347,12 +349,13 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], running =
     ]);
     const link = (w: { linked?: Array<{ number: number; state: string }> } | undefined) => linkActions(w, ref.pr, detail, gh?.prs ?? [], taken);
     // Closed and not ronin's: there's only importing it, in its head (#1292).
-    if (ref.pending?.closed) return finished([]);
-    if (ref.pending) return finished([...pendingActions(ref.pending.repos, detail?.work?.tracker ?? 'el tracker', apps, ref.pending.repo), ...link(undefined)]);
+    if (ref.pending?.closed) return finished([], person);
+    if (ref.pending)
+      return finished([...pendingActions(ref.pending.repos, detail?.work?.tracker ?? 'el tracker', apps, ref.pending.repo), ...link(undefined)], person);
     const work = gh?.issues.find((i) => i.id === ref.id);
     const tracker = detail?.work?.tracker ?? 'el tracker';
     // Ended, and open again in its tracker (#1423).
-    if (!work) return finished([...(detail?.work?.status === 'open' ? resumeActions(detail.ended, tracker) : []), ...actions]);
+    if (!work) return finished([...(detail?.work?.status === 'open' ? resumeActions(detail.ended, tracker) : []), ...actions], person);
     // Nobody delegated it yet: as one the model doesn't have (#699), in its repo.
     if (work.undelegated && ref.pr === undefined) actions.push(...pendingActions([], tracker, apps));
     actions.push(...link(work));
@@ -367,7 +370,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], running =
     else actions.push(...pause);
     actions.push(...cancelActions(running, undefined));
     actions.push(...closeWorkActions(work, undefined, tracker, ref.pr, openSpecOf(ref, gh)));
-    return finished(actions);
+    return finished(actions, person);
   }
   const issue = ref.kind === 'issue' ? gh?.issues.find((i) => i.number === ref.number) : undefined;
   const open = ref.kind === 'issue' ? gh?.openIssues.find((i) => i.number === ref.number) : undefined;
@@ -452,12 +455,12 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], running =
       },
     });
   }
-  return finished(actions);
+  return finished(actions, person);
 }
 
-function finished(actions: ActionDraft[]): ListedAction[] {
+function finished(actions: ActionDraft[], person: ActionPerson): ListedAction[] {
   return actions
-    .filter((a) => offered(a.id))
+    .filter((a) => offered(a.id, person))
     .map((a) => ({
       ...a,
       preview: actionComment(a, a.text ? '…' : undefined, a.apps ? '{app}' : undefined),

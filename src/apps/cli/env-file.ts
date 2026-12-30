@@ -61,7 +61,7 @@ export function generateSecret(bytes = 32): string {
 }
 
 // The secrets init fills in on its own when they're missing.
-export const GENERATED_SECRETS = ['WEBHOOK_SECRET', 'DASHBOARD_SESSION_SECRET', 'PORTAL_SESSION_SECRET', 'RONIN_PG_PASSWORD', 'RONIN_CONNECTIONS_KEY'] as const;
+export const GENERATED_SECRETS = ['WEBHOOK_SECRET', 'DASHBOARD_SESSION_SECRET', 'RONIN_PG_PASSWORD', 'RONIN_CONNECTIONS_KEY'] as const;
 
 export interface Question {
   key: string;
@@ -89,7 +89,6 @@ export const QUESTIONS: Question[] = [
   { key: 'DASHBOARD_URL', prompt: 'URL del tablero (https://<host>.<tailnet>.ts.net:8443)' },
   { key: 'DASHBOARD_ADMINS', prompt: 'Primer administrador del tablero (su usuario en ronin; para quien entraba con GitHub, su usuario de GitHub)' },
   { key: 'DASHBOARD_ADMIN_EMAIL', prompt: 'Correo de ese administrador, para crear su cuenta al arrancar (vacío: se crea a mano)', optional: true },
-  { key: 'PORTAL_URL', prompt: 'URL pública del portal de pedidos (vacío: sin portal)', optional: true },
 ];
 
 // The answers still missing from `current`.

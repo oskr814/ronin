@@ -45,7 +45,7 @@ La configuración de cada repositorio se guarda como un objeto JSON, con estos c
 | `agent` | `reviewWorkerModel`: el modelo de los agentes que revisan cada dimensión de una review (sonnet de entrada). El modelo y el esfuerzo de cada tarea ya no van aquí: salen de los niveles de la cuenta de su agente, en [Agente y modelos](/ronin/operar/ajustes/#agente-y-modelos). Al actualizar, los `model`, `effort`, `models` y `efforts` que tenía pasan ahí. |
 | `linear` | `apiKeyEnv`: solo para una configuración anterior, el nombre de la variable de `.env` con la key, que pasa una vez a la conexión del workspace. Ver [Linear](/ronin/operar/linear/). |
 | `portal` | El repositorio en el [portal de pedidos](/ronin/operar/portal/): `name` (como lo ve la gente), `apps` (las claves son los nombres de las aplicaciones del [manifiesto](/ronin/referencia/app-json/), con `name` y `description`) y `notifyTo` (correos de respaldo del equipo). |
-| `deploy` | Que se pueda [desplegar](/ronin/guias/desplegar/) desde el tablero: `prerelease`, `selective` y `auto` (los pedidos del portal se despliegan solos, con el patrón de su tag: `{ "tag": "v{major}.{minor}.{patch+1}" }`). |
+| `deploy` | Que se pueda [desplegar](/ronin/guias/desplegar/) desde el tablero: `prerelease`, `selective` y `auto` (los pedidos se despliegan solos, con el patrón de su tag: `{ "tag": "v{major}.{minor}.{patch+1}" }`). |
 | `appManifest` | El [manifiesto](/ronin/referencia/app-json/) guardado en ronin, que se usa cuando el repositorio no trae un `ronin.app.json`: `text` (el manifiesto), `by` (quién lo guardó), `at` (cuándo), `why` (por qué, en una línea) y `history` (las 20 versiones anteriores, con los mismos campos). Se edita en Ajustes, en la página del repositorio. |
 | `model` | El [modelo propio de ronin](https://github.com/Oskr814/ronin/blob/main/docs/INTEGRATIONS.md) ([#501](https://github.com/Oskr814/ronin/issues/501)): la escritura del modelo, el planificador y su reflejo en el tracker van siempre (`import`, `write`, `decide`, `reflect` y `commentOrders` ya no hacen nada). Ver [El modelo propio](#el-modelo-propio). Todavía no se cambia desde Ajustes. |
 
@@ -63,7 +63,7 @@ Una configuración que todavía lo tiene carga igual: ronin lo ignora y avisa un
 
 ronin decide con un modelo suyo, en su base de datos ([#501](https://github.com/Oskr814/ronin/issues/501)), y no con los labels de GitHub. En cada repositorio:
 
-- **Entra al modelo al crearse:** un issue que ronin abre para sí (un pedido del portal, un spec) y uno que alguien le delega desde el tablero. Lo que no entra así, ronin no lo trabaja.
+- **Entra al modelo al crearse:** un issue que ronin abre para sí (un pedido, un spec) y uno que alguien le delega desde el tablero. Lo que no entra así, ronin no lo trabaja.
 - **El tick escribe el modelo** a medida que decide, y solo el modelo.
 - **Decide el planificador:** el camino viejo del tick, que decidía con los labels, ya no existe.
 - **El tracker es el reflejo del modelo:** en GitHub, el issue abierto o cerrado; en Linear y JIRA, también su estado y su bloqueo. ronin no usa los labels de GitHub ([Labels](/ronin/referencia/labels/)).

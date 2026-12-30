@@ -6,7 +6,6 @@ import { dirname, extname } from 'node:path';
 import { runOnApp } from '@domains/runtime/app-run.js';
 import type { AppRun, TeamNotes } from '@domains/runtime/types.js';
 import { stagedConversation } from './requests.js';
-import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { portalTask } from './prompts.js';
 import { insideDir } from '@platform/fs/inside-dir.js';
@@ -298,7 +297,7 @@ export async function reproduceRequest(n: number): Promise<void> {
       log.info(`portal: reproducción ${round} del pedido P-${n} → ${done.status}`);
       const user = await getUser(done.userId);
       if (done.status === 'big') await handOverMail(done, user);
-      else if (user) await sendPortalMails(done, [replyMail(done, user, config.portal.url)]);
+      else if (user) await sendPortalMails(done, [replyMail(done, user)]);
       if (done.status === 'awaiting-dev') await awaitingDevMail(done, user);
       return;
     } catch (error) {

@@ -129,7 +129,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
       <Sec title="General">
         {r.portal ? (
           <Row
-            label="Nombre en el portal"
+            label="Nombre en Pedidos"
             desc="Con el que lo ve quien pide."
             ctl={
               <input
@@ -137,7 +137,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
                 maxLength={80}
                 data-ajr="portalName"
                 defaultValue={r.portal.name}
-                aria-label="Nombre en el portal"
+                aria-label="Nombre en Pedidos"
                 ref={field('portalName')}
               />
             }
@@ -202,7 +202,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
       </section>
       {r.portal?.notifyTo.length ? (
         <Sec
-          title="Correos del portal"
+          title="Correos de los pedidos"
           lead={
             <>
               Lo que <code>portal.notifyTo</code> manda todavía a quien no eligió en Notificaciones. Cuando cada uno tenga su correo en el perfil, se puede
@@ -268,18 +268,20 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
         />
       </Sec>
       <Sec title="Merge">
-        <Row
-          label={`Auto-merge en los ${w.change.many} del agente`}
-          desc={`Los ${w.change.many} que el agente abre para un issue salen con el auto-merge activado y se mergean apenas un dev los aprueba y CI está en verde. Desactivarlo en uno desde el tablero lo deja para mergear a mano. Apagado: solo los que alguien active desde el tablero.`}
-          ctl={
-            <Switch
-              on={r.autoMerge}
-              data-ajautomerge=""
-              label={`Auto-merge en los ${w.change.many} del agente`}
-              onToggle={() => void save({ autoMerge: !r.autoMerge })}
-            />
-          }
-        />
+        {r.autoMerge === null ? null : (
+          <Row
+            label={`Auto-merge en los ${w.change.many} del agente`}
+            desc={`Los ${w.change.many} que el agente abre para un issue salen con el auto-merge activado y se mergean apenas un dev los aprueba y CI está en verde. Desactivarlo en uno desde el tablero lo deja para mergear a mano. Apagado: solo los que alguien active desde el tablero.`}
+            ctl={
+              <Switch
+                on={r.autoMerge}
+                data-ajautomerge=""
+                label={`Auto-merge en los ${w.change.many} del agente`}
+                onToggle={() => void save({ autoMerge: !r.autoMerge })}
+              />
+            }
+          />
+        )}
         <Row
           label="Mergear como administrador lo aprobado en el tablero"
           desc={`En el modo personal, un ${w.change.one} tuyo se aprueba en el tablero, porque GitHub no deja aprobar el propio. Si el repositorio exige una aprobación en GitHub para mergear, se mergea como administrador. Solo funciona si tu cuenta administra el repositorio; si no, el merge queda frenado y el tablero dice por qué.`}

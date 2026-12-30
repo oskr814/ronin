@@ -158,13 +158,12 @@ vi.mock('@domains/review/present/store.js', async (importOriginal) => ({
 }));
 // The review's statuses go through the code integration (#970, domains/review/code.ts).
 vi.mock('@domains/review/code.js', () => ({ setReviewStatus: (...args: unknown[]) => setReviewStatus(...args) }));
-const sweepAutoMerge = vi.fn(async () => false);
-vi.mock('@domains/develop/auto-merge.js', async (importOriginal) => ({ ...(await importOriginal<object>()), sweepAutoMerge: () => sweepAutoMerge() }));
-// Done for every head unless a test says otherwise (#194).
-const internalReviewDue = vi.fn(async () => false);
+const sweepMerges = vi.fn(async () => false);
+vi.mock('@domains/develop/sweep-merges.js', () => ({ sweepMerges: () => sweepMerges() }));
 const runInternalReview = vi.fn();
+const startInternalReviews = vi.fn(async () => {});
 vi.mock('@domains/review/internal.js', () => ({
-  internalReviewDue: (...args: unknown[]) => internalReviewDue(...(args as [])),
+  startInternalReviews: () => startInternalReviews(),
   runInternalReview: (...args: unknown[]) => runInternalReview(...args),
 }));
 // ronin's PR still open after its internal review: its presentation is asked for.
@@ -1218,7 +1217,7 @@ describe("the sweeps' read of ronin's pull requests, in the discovery", () => {
     findPrsNeedingReview.mockResolvedValue({ reviewCandidates: [], trustedFixCandidates: [] });
     openRoninPrs.mockReset().mockResolvedValue([]);
     openChangeNumbers.mockReset().mockResolvedValue([229]);
-    sweepAutoMerge.mockReset().mockResolvedValue(false);
+    sweepMerges.mockReset().mockResolvedValue(false);
   });
 
   it('is used again when nothing changed in between', async () => {
@@ -1239,7 +1238,7 @@ describe("the sweeps' read of ronin's pull requests, in the discovery", () => {
     ['merged one', async () => true],
     ['failed halfway', async () => Promise.reject(new Error('GitHub'))],
   ])('is read again when auto-merge %s', async (_what, sweep) => {
-    sweepAutoMerge.mockImplementation(sweep);
+    sweepMerges.mockImplementation(sweep);
 
     await run();
 
@@ -1460,23 +1459,13 @@ describe('planIssue — the planner deciding and acting (#501, decide: true)', (
     expect(runAgentTask).toHaveBeenCalledWith(expect.objectContaining({ type: 'fix-findings', generalComments: [general] }));
   });
 
-  it('sweeps the auto-merge after the internal review, but not in personal mode, where the dev merges (#592)', async () => {
-    const { config } = (await import('@platform/config/config.js')) as unknown as { config: { mode?: string } };
+  it('sweeps what can be merged after the internal review', async () => {
     planWork.mockResolvedValue(planned([{ kind: 'internal_review', change: KEY }]));
-    const prs = [pr({ number: 230, sliceIndex: 0, headRefName: 'ronin/228/slice-1', baseRefName: 'main' })];
 
-    await planIssue(issue(), prs);
-    const team = sweepAutoMerge.mock.calls.length;
-    config.mode = 'personal';
-    try {
-      await planIssue(issue(), prs);
-    } finally {
-      delete config.mode;
-    }
+    await planIssue(issue(), [pr({ number: 230, sliceIndex: 0, headRefName: 'ronin/228/slice-1', baseRefName: 'main' })]);
 
-    expect(team).toBe(1);
-    expect(sweepAutoMerge).toHaveBeenCalledTimes(1);
-    expect(runInternalReview).toHaveBeenCalledTimes(2);
+    expect(runInternalReview).toHaveBeenCalledTimes(1);
+    expect(sweepMerges).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the presentation of the PR after its internal review, only while it stays open', async () => {

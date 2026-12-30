@@ -14,7 +14,7 @@ import type { DeployRecord } from '@domains/deploys/types.js';
 import { getUpdate, MAX_ATTEMPTS } from './store.js';
 import type { UpdateEntry } from './types.js';
 
-// Tells the people of the portal an update is live (#462): everyone with
+// Tells whoever asks that an update is live (#462): everyone with
 // access to an app it touches, if they keep «Cuando sale una actualización»
 // on — the same email for all. Waits a little for its entry in Novedades;
 // past that, or if it couldn't be written, it goes with the requests it
@@ -50,10 +50,10 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
   const apps = Object.keys(portal.apps).filter((app) => (ready ? ready.items.some((i) => i.app === app) : carried.some((r) => r.app === app)));
   if (!(await claimNotice(record))) return;
   if (!apps.length) {
-    log.info(`novedades: ${record.tag} de ${record.repo} no trae nada que se note en el portal; nadie recibe correo`);
+    log.info(`novedades: ${record.tag} de ${record.repo} no trae nada que se note en las aplicaciones; nadie recibe correo`);
     return;
   }
-  const url = updateUrl(config.portal.url, record.repo, record.tag);
+  const url = updateUrl(config.dashboard.url, record.repo, record.tag);
   let sent = 0;
   // The whole update, as on its page: every app it touches.
   const update = {
@@ -64,7 +64,7 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
   for (const user of await listUsers()) {
     if (!apps.some((app) => canSee(user, record.repo, app)) || !mailPrefs(user).deployed) continue;
 
-    const ok = await sendMail(updateMail(user, update, url, config.portal.url), PORTAL_FROM_NAME).then(
+    const ok = await sendMail(updateMail(user, update, url, config.dashboard.url), PORTAL_FROM_NAME).then(
       () => true,
       (error) => {
         log.error(`novedades: no se pudo avisar ${record.tag} a ${user.email}`, error);

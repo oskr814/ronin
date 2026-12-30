@@ -22,7 +22,7 @@ export function Empty({
   return (
     <p className="note">
       {!loaded.length ? (
-        'Todavía nadie pidió nada por el portal.'
+        'Todavía nadie pidió nada.'
       ) : !list.length ? (
         <>
           Ningún pedido coincide con «{q.trim()}».{' '}

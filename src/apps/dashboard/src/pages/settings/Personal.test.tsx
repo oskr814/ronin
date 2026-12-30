@@ -18,9 +18,11 @@ const PAGE = {
   notificaciones: [{ repo: 'acme/web', events: [], chosen: false }],
   linear: [],
   jira: [],
-  valores: ['portal.dailyLimit', 'tick.concurrency'].map((key) => ({ key, type: 'int', value: 3, source: 'defecto', base: 3, min: 0, max: 100 })),
+  valores: [
+    ...['portal.dailyLimit', 'tick.concurrency'].map((key) => ({ key, type: 'int', value: 3, source: 'defecto', base: 3, min: 0, max: 100 })),
+    { key: 'autoMerge.personal', type: 'bool', value: false, source: 'defecto', base: false },
+  ],
   fixed: { previewPortRange: '20000-20009', runnerId: 'runner-1', githubLogin: 'ana-dev' },
-  portal: { url: '' },
   dashboard: { url: 'http://ronin.localhost:3940' },
 };
 const WORKSPACE = { slug: 'mios', name: 'Mis proyectos', repos: ['acme/web'], agents: [], ready: true, missing: [], aliases: [], worked: false };
@@ -32,7 +34,7 @@ beforeEach(() => {
     if (path === '/api/settings') return json(PAGE);
     if (path === '/api/settings/my-accounts') return json({ cuentas: [] });
     if (path === '/api/settings/workspaces') return json({ db: true, workspaces: [WORKSPACE], agents: [], reposDir: '/repos' });
-    if (path === '/api/settings/connections') return json({ webhookSecret: false, connectionsKey: true, sessions: { dashboard: true, portal: false } });
+    if (path === '/api/settings/connections') return json({ webhookSecret: false, connectionsKey: true, sessions: { dashboard: true } });
 
     return json({});
   });
@@ -91,7 +93,7 @@ describe('Ajustes in personal mode', () => {
     expect(team).toMatch(/\.envDASHBOARD_URL· se cambia en el servidor.*\.envRUNNER_ID/);
   });
 
-  it('misses neither the webhooks nor the portal in Instalación, which a team does', async () => {
+  it('asks for the webhooks in Instalación only for a team', async () => {
     show('instalacion', PERSONAL);
     await screen.findByText('Firma del tablero');
     const one = text();
@@ -100,8 +102,8 @@ describe('Ajustes in personal mode', () => {
     await screen.findByText('Firma del tablero');
     const team = text();
 
-    expect(one).not.toMatch(/webhooks|portal|Gmail|Falta/);
-    expect(team).toMatch(/Secreto de los webhooks.*Firma del portal/);
+    expect(one).not.toMatch(/webhooks|Gmail|Falta/);
+    expect(team).toMatch(/Secreto de los webhooks/);
   });
 
   it('says that the previews open on this machine', async () => {
@@ -116,5 +118,19 @@ describe('Ajustes in personal mode', () => {
 
     await waitFor(() => expect(document.querySelector('[data-ajwstab]')).not.toBeNull());
     expect([...document.querySelectorAll('[data-ajwstab]')].map((b) => b.textContent)).toEqual(['General', 'Agente y modelos', 'Skills', 'Autonomía']);
+  });
+
+  it('has auto-merge among what is experimental, off, and only for one person', async () => {
+    // Act
+    show('general', PERSONAL);
+    const auto = await screen.findByRole('switch', { name: 'Auto-merge' });
+    const [checked, section] = [auto.getAttribute('aria-checked'), auto.closest('section')?.querySelector('h2')?.textContent];
+    cleanup();
+    show('general', TEAM);
+    await screen.findByRole('heading', { name: 'Experimental' });
+
+    // Assert
+    expect([checked, section]).toEqual(['false', 'Experimental']);
+    expect(screen.queryByRole('switch', { name: 'Auto-merge' })).toBeNull();
   });
 });

@@ -245,6 +245,18 @@ describe('an item’s page', () => {
     expect(screen.queryByRole('button', { name: 'Aprobar y mergear' })).toBeNull();
   });
 
+  it('says it is merged by hand where there is no auto-merge', () => {
+    // Arrange
+    const { merges: _, ...approve } = headAction('approve');
+    show({ detail: detail({ actions: [{ ...approve, mergeByHand: true }] }) });
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: /^Aprobar/ }));
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Aprobar' }).querySelector('.dt')?.textContent).toContain('Cuando esté listo, se mergea con Mergear.');
+  });
+
   describe("an issue's questions (#661)", () => {
     const issueQuestions = [
       { text: '¿Cuentan los pacientes?', options: ['Sí', 'No, solo el personal'] },

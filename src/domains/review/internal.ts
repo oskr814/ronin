@@ -8,7 +8,6 @@ import { reviewPr } from './publish.js';
 import { isCancelled, isRunCut } from '@platform/agents/errors.js';
 import { isQuotaWait, postQuotaWait, quotaWait } from '@platform/quotas/gate.js';
 import { reviewCode, setReviewStatus } from './code.js';
-import { isRoninBranch } from '@platform/git/ronin-branch.js';
 import { getDb } from '@platform/db/db.js';
 import { markStagedReview, stagedById, type StagedChange } from '@domains/model/staged.js';
 import type { ReviewFinding } from './types.js';
@@ -48,24 +47,13 @@ export interface ReviewedPr {
   baseRefName: string;
 }
 
-// How many of ronin's open PRs the first seeding records.
-const OPEN_PR_LIMIT = 300;
-
-// ronin's open PRs (its branches, `ronin/…`, also under the name the repository's rules gave them, #991) and the commit each one is at.
-async function openRoninHeads(): Promise<Array<{ number: number; headRefOid: string }>> {
-  const repo = await reviewCode();
-  const open = await repo.code.listChanges(repo.project, { state: 'open', branchMatch: isRoninBranch, first: OPEN_PR_LIMIT });
-
-  return open.map((pr) => ({ number: pr.number, headRefOid: pr.headSha }));
-}
-
-// Whether the PR's head still needs its internal review: not done yet, and
-// not already failed on that same commit. The first time, the PRs already
-// open are recorded as reviewed (seedInternalReviews) before deciding.
-export async function internalReviewDue(pr: Pick<ReviewedPr, 'number' | 'headRefOid'>): Promise<boolean> {
-  if (!(await getInternalReviews()).seeded) await seedInternalReviews(await openRoninHeads());
-  const { reviewed, failed } = await getInternalReviews();
-  return reviewed[pr.number] !== pr.headRefOid && failed[pr.number] !== pr.headRefOid;
+// Taking only what's delegated (#1635), the internal review starts without
+// counting any open PR as reviewed, unlike a team's first auto-merge sweep
+// (develop/auto-merge.ts): ronin reviews its changes before opening them, so
+// one of its PRs without a review on its head is one that waits for it.
+// Until it's started, the planner asks for none.
+export async function startInternalReviews(): Promise<void> {
+  if (!(await getInternalReviews()).seeded) await seedInternalReviews([]);
 }
 
 // The last reviewed commit, when it's still around: the next round only

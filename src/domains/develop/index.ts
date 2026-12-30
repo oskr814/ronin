@@ -3,7 +3,7 @@
 // an index that loads the whole domain would tie the domains in cycles.
 // test/structure.test.ts fails on an import that this list doesn't have.
 
-export { setAutoMerge, sweepAutoMerge, sweepOwnApproved, turnOnAutoMerge } from './auto-merge.js';
+export { setAutoMerge, sweepOwnApproved, turnOnAutoMerge } from './auto-merge.js';
 export { changeAutonomyStep, goesOnAlone, settleShadowOnMerge } from './autonomy/changes.js';
 export { IMPROVE_EVERY_MS, ProposalError, decideProposal, listProposals, runImprove } from './autonomy/improve.js';
 export { LEVEL_NAME, autonomyDb, goesAlone, levelOf } from './autonomy/levels.js';
@@ -15,6 +15,7 @@ export { followWorkBase } from './base-landing.js';
 export { mergeAsPerson, mergeReadiness } from './merge.js';
 export type { MergeReadiness } from './merge.js';
 export { launchConflictsWorker } from './conflicts.js';
+export { hasAutoMerge, sweepMerges } from './sweep-merges.js';
 export { describeAction } from './planner/decide.js';
 export { execute } from './planner/execute.js';
 export { planWork } from './planner/planner.js';

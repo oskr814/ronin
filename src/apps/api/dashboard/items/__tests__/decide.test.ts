@@ -64,6 +64,17 @@ describe('decideActions', () => {
     expect(ids({ authorRef: PERSON }, PERSONAL)).toEqual(['approve', 'close-pr', 'to-draft', 'edit-pr']);
   });
 
+  it("without auto-merge, approving ronin's leaves the merge by hand, and one's own still merges", () => {
+    // Act
+    const [ronins] = decideActions(pr(), { ...TEAM, autoMerge: false });
+    const [own] = decideActions(pr({ author: 'persona', authorRef: PERSON }), { ...PERSONAL, autoMerge: false });
+
+    // Assert
+    expect([ronins.merges, ronins.mergeByHand]).toEqual([undefined, true]);
+    expect(ronins.help).not.toContain('Se mergea cuando');
+    expect([own.merges, own.mergeByHand]).toEqual([true, undefined]);
+  });
+
   it("doesn't offer approving one's own where the base asks for someone else's, unless ronin merges over the rule", () => {
     const own = { authorRef: PERSON, reviewDecision: 'REVIEW_REQUIRED' as const };
 

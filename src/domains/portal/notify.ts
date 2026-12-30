@@ -48,7 +48,7 @@ export async function teamMail(request: PortalRequest, user: PortalUser | undefi
 // A request the team takes now: the person hears right away; the team, with
 // the link, once its issue is open (issue.ts).
 export async function handOverMail(request: PortalRequest, user: PortalUser | undefined): Promise<void> {
-  if (user) await sendPortalMails(request, [bigRequestMail(request, user, config.portal.url)]);
+  if (user) await sendPortalMails(request, [bigRequestMail(request, user)]);
 }
 
 // A request that waits for a dev's decision (#353): the team hears it as it
@@ -73,7 +73,7 @@ export async function tellFollowers(request: PortalRequest): Promise<void> {
   for (const id of request.followers ?? []) {
     try {
       const user = await getUser(id);
-      if (user) await sendMail(followedMail(request, user, config.portal.url), PORTAL_FROM_NAME);
+      if (user) await sendMail(followedMail(request, user), PORTAL_FROM_NAME);
     } catch (error) {
       log.error(`portal: no se pudo avisar que P-${request.number} está en la aplicación`, error);
     }

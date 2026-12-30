@@ -19,6 +19,7 @@ import { autoMergeDirect } from './actions.js';
 import { isSomeoneElses } from './actions/decide.js';
 import { sweepOwnApproved } from '@domains/develop/auto-merge.js';
 import { mergeAsPerson } from '@domains/develop/merge.js';
+import { hasAutoMerge } from '@domains/develop/sweep-merges.js';
 
 // What's decided about a PR ronin opened, from its page (#195), as whoever
 // is logged in, through the code contract (#970): merge it, ask ronin for
@@ -415,9 +416,9 @@ export async function runDecision(
         // Merged once the checks pass: ronin's auto-merge, unless it's on
         // already or can't merge (conflicts). Straight to ronin (#446): the
         // model and its answer, with what's missing, under the activity.
-        // Another person's is only approved: they merge it.
+        // Another person's is only approved: they merge it. Without auto-merge, whoever approves does.
         const theirs = isSomeoneElses(files, { identity: w!.as, ronin: w!.repo.code.actor.identity });
-        if (theirs || pr.autoMerge || pr.mergeable === 'CONFLICTING') return sent;
+        if (theirs || !hasAutoMerge(w!.repo.code.actor) || pr.autoMerge || pr.mergeable === 'CONFLICTING') return sent;
         return { url: sent.url, command: await autoMergeDirect(entry, prNumber, session.login, true, wake) };
       }
       case 'adjust-line': {

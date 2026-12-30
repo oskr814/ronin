@@ -8,7 +8,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Cuánto dura una sesión del tablero antes de volver a entrar. Las que ya están abiertas no cambian.',
     'días',
   ],
-  'portal.dailyLimit': ['Pedidos por día', 'Los que puede empezar cada persona del portal por día, salvo que su cuenta tenga otro tope.', 'pedidos'],
+  'portal.dailyLimit': ['Pedidos por día', 'Los que puede empezar cada persona con el rol Pedidos por día, salvo que su cuenta tenga otro tope.', 'pedidos'],
   'portal.atOnceLimit': [
     'Pedidos a la vez',
     'En cuántos pedidos de una persona con el rol Pedidos se trabaja a la vez antes de que pueda empezar otro. No cuentan los que esperan su respuesta o al equipo.',
@@ -16,10 +16,9 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'portal.priorityDailyLimit': [
     'Prioritarios por día',
-    'Los pedidos que cada persona del portal puede marcar como prioritarios al aprobarlos, por día. 0 apaga la opción.',
+    'Los pedidos que cada persona con el rol Pedidos puede marcar como prioritarios al aprobarlos, por día. 0 apaga la opción.',
     'pedidos',
   ],
-  'portal.sessionDays': ['Duración de la sesión del portal', 'Las sesiones que ya están abiertas no cambian.', 'días'],
   'portal.remindHours': [
     'Recordatorio de un pedido en espera',
     'Si la persona no responde, le llega un correo a estas horas del último mensaje que recibió. Igual o mayor que el vencimiento: no hay recordatorio.',
@@ -48,7 +47,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'metrics.enabled': [
     'Métricas',
-    'Cómo se mueve el trabajo, los pedidos del portal, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',
+    'Cómo se mueve el trabajo, los pedidos, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',
     '',
   ],
   'reviews.enabled': [
@@ -58,11 +57,16 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'requests.inDashboard': [
     'Pedidos en el tablero',
-    'Quien pide puede entrar al tablero con el rol Pedidos, que se da en Usuarios: solo ve lo suyo. El portal sigue igual. Apagado, ese rol no se puede dar ni entra al tablero.',
+    'Quien tiene el rol Pedidos entra al tablero a pedir, y solo ve lo suyo. Sus correos llevan aquí. Apagado, nadie puede pedir.',
+    '',
+  ],
+  'autoMerge.personal': [
+    'Auto-merge',
+    `Cada ${words.change.one} del agente se mergea solo cuando lo apruebas y pasan los checks. Vale en los workspaces que trabajan con una GitHub App o con una cuenta que no es la tuya. Apagado, se mergea a mano después de aprobarlo.`,
     '',
   ],
   // Its key is from when the nightly exploration had the only use of it.
-  'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: el portal, los despliegues, las reuniones y los avisos.', ''],
+  'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: los pedidos, los despliegues, las reuniones y los avisos.', ''],
   'preview.prepareData': ['Preparar datos para probar', `Un agente lee ${words.change.the} y deja los datos para probarlo, además de los seeds.`, ''],
   'preview.prepareDataAlways': [
     'Preparar datos siempre',

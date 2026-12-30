@@ -218,24 +218,27 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
   }
   // Another person's is only approved: they merge it.
   if (p.kind === 'approve') {
-    const merges = decideAction(v, 'approve')?.merges === true;
+    const { merges = false, mergeByHand = false } = decideAction(v, 'approve') ?? {};
     const label = merges ? 'Aprobar y mergear' : 'Aprobar';
     const checks = checksChip(v.item.pr?.checks);
     const autoMerge = merges && !pr.autoMerge && pr.mergeable !== 'CONFLICTING';
-    const when =
-      !merges && !pr.autoMerge ? (
-        'Lo mergea quien lo abrió.'
-      ) : pr.mergeable === 'CONFLICTING' ? (
-        <>Tiene conflictos con {pr.baseRefName ?? 'la base'}: no se va a mergear hasta que se resuelvan.</>
-      ) : checks?.[0] === 'crit' ? (
-        <>
-          <span className="crit">Un check falla: no se va a mergear hasta que pase.</span>
-        </>
-      ) : checks?.[0] === 'run' ? (
-        'Se mergea apenas pasen los checks.'
-      ) : (
-        'Se mergea en el próximo tick.'
-      );
+    const when = mergeByHand ? (
+      <>
+        Cuando esté listo, se mergea con <b>Mergear</b>.
+      </>
+    ) : !merges && !pr.autoMerge ? (
+      'Lo mergea quien lo abrió.'
+    ) : pr.mergeable === 'CONFLICTING' ? (
+      <>Tiene conflictos con {pr.baseRefName ?? 'la base'}: no se va a mergear hasta que se resuelvan.</>
+    ) : checks?.[0] === 'crit' ? (
+      <>
+        <span className="crit">Un check falla: no se va a mergear hasta que pase.</span>
+      </>
+    ) : checks?.[0] === 'run' ? (
+      'Se mergea apenas pasen los checks.'
+    ) : (
+      'Se mergea en el próximo tick.'
+    );
     // Approving after it failed lets it go (auto-merge.ts, letGo): said before.
     const unreviewed = v.detail?.data?.internalReviewFailed ? (
       <span className="warn">
@@ -276,8 +279,8 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       />
       {d.pedido && issue !== undefined && (
         <p className="help">
-          Es el pedido P-{d.pedido.number} del portal: si también se cierra el issue, este motivo le llega a quien lo pidió, en el portal y por correo. Sin
-          motivo, recibe el aviso de siempre.
+          Es el pedido P-{d.pedido.number}: si también se cierra el issue, este motivo le llega a quien lo pidió, en su pedido y por correo. Sin motivo, recibe
+          el aviso de siempre.
         </p>
       )}
       {issue !== undefined && (

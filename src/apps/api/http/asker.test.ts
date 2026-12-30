@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
@@ -8,6 +10,8 @@ import { createUser, issueLink, redeemLink, setLogin, updateUser } from '@domain
 import { forgetAccount } from '@domains/access/account-cache.js';
 import { hashPassword } from '@domains/access/password.js';
 import type { PortalUser } from '@domains/access/types.js';
+import { addDeploy } from '@domains/deploys/store.js';
+import { saveUpdate, updateMediaDir } from '@domains/deploys/novedades/store.js';
 import { deliverPage } from '@domains/portal/fast-prototype/rounds.js';
 import { createRequest, getRequest, updateRequest } from '@domains/portal/requests.js';
 import { dashboardApp } from '../routes.js';
@@ -18,7 +22,7 @@ import { createTailnetHandler } from './tailnet.js';
 // The role Pedidos in the dashboard (#1467): what it enters to, and that
 // nothing of the team's is reachable with it.
 
-useTestDb(['portal_requests', 'portal_users', 'portal_updates', 'quotas', 'repo_state']);
+useTestDb(['portal_requests', 'portal_users', 'portal_updates', 'deploys', 'quotas', 'repo_state']);
 
 const REPO = 'northwind/shoppingcart';
 vi.mock('@platform/config/repos.js', () => ({
@@ -63,13 +67,12 @@ const call = (method: string, path: string, opts: { cookie?: string; body?: unkn
     ...(method === 'GET' ? {} : { body: JSON.stringify(opts.body ?? {}) }),
   });
 
-async function account(email: string, opts: { asks?: boolean } = {}): Promise<PortalUser> {
+async function account(email: string, grants = [{ repo: REPO, app: 'backoffice' }]): Promise<PortalUser> {
   const user = await createUser({
     email,
     name: 'Laura',
-    grants: [{ repo: REPO, app: 'backoffice' }],
+    grants,
     createdBy: 'oskr814',
-    asksInDashboard: opts.asks ?? true,
   });
   const { token } = await issueLink(user.id, 'invite');
 
@@ -95,6 +98,7 @@ beforeAll(async () => {
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 beforeEach(async () => {
+  await getDb().deleteFrom('deploys').execute();
   await getDb().deleteFrom('portal_users').execute();
   forgetAccount();
   resetAuthLimits();
@@ -116,11 +120,11 @@ describe('entering with the role Pedidos', () => {
     expect(await me.json()).toEqual({ asker: true, name: 'Laura' });
   });
 
-  it('refuses an account without the role, and everyone with the setting off', async () => {
-    await account('portal@example.com', { asks: false });
+  it('refuses an account without any application, and everyone with the setting off', async () => {
+    await account('sin-apps@example.com', []);
     await account('laura@example.com');
 
-    const without = await login('portal@example.com');
+    const without = await login('sin-apps@example.com');
     Object.assign(config, { requestsInDashboard: false });
     const off = await login('laura@example.com');
 
@@ -130,7 +134,7 @@ describe('entering with the role Pedidos', () => {
 
   it.each([
     ['the setting is turned off', async () => void Object.assign(config, { requestsInDashboard: false })],
-    ['the role is taken away', async (user: PortalUser) => void (await updateUser(user.id, { asksInDashboard: false }))],
+    ['its last application is taken away', async (user: PortalUser) => void (await updateUser(user.id, { grants: [] }))],
     ['the account is disabled', async (user: PortalUser) => void (await updateUser(user.id, { disabled: true }))],
     ['the account joins the team', async (user: PortalUser) => void (await setLogin(user.id, 'laura'))],
   ])('ends the open session when %s', async (_why, change) => {
@@ -143,7 +147,7 @@ describe('entering with the role Pedidos', () => {
   });
 
   it('sets the password from a link of the dashboard, and sends one when it was forgotten', async () => {
-    const user = await createUser({ email: 'laura@example.com', name: 'Laura', grants: [], createdBy: 'oskr814', asksInDashboard: true });
+    const user = await createUser({ email: 'laura@example.com', name: 'Laura', grants: [{ repo: REPO, app: 'backoffice' }], createdBy: 'oskr814' });
     const { token } = await issueLink(user.id, 'invite');
 
     const link = await call('POST', '/api/auth/link', { body: { token } });
@@ -337,6 +341,22 @@ describe('the prototype of a request, live', () => {
     expect((await getRequest(number))!.messages.some((m) => m.live)).toBe(false);
   });
 
+  it('is approved in the dashboard when it was asked in the portal', async () => {
+    const { user, cookie } = await entered();
+    const { number } = await createRequest({ userId: user.id, repo: REPO, app: 'backoffice', text: 'Un filtro', images: [] });
+    await updateRequest(number, (r) => {
+      r.status = 'proposed';
+      r.verdict = { kind: 'minor', proposal: 'Un filtro', instruction: 'Un filtro', summary: 'lo técnico', at: '' };
+      r.prototypes = [{ round: 1, summary: '', messageId: 1, at: '' }];
+    });
+
+    const list = await call('GET', '/api/portal/requests', { cookie });
+    const decided = await call('POST', `/api/portal/requests/${number}/decision`, { cookie, body: { decision: 'aprobar' } });
+
+    expect(await list.json()).toMatchObject([{ number, status: 'proposed' }]);
+    expect(await decided.json()).toMatchObject({ number, status: 'awaiting-dev' });
+  });
+
   it('goes on in the dashboard when it is asked there', async () => {
     const { cookie } = await entered();
 
@@ -401,5 +421,81 @@ describe('the chat of a request', () => {
 
     expect([stop.status, withdraw.status]).toEqual([404, 404]);
     expect((await getRequest(n))!.status).toBe('thinking');
+  });
+});
+
+describe('Novedades and the emails', () => {
+  const TAG = 'v1.2.3';
+
+  async function published(at = '2026-10-24T10:00:00Z') {
+    await addDeploy({
+      repo: REPO,
+      tag: TAG,
+      prerelease: false,
+      mode: 'all',
+      base: null,
+      sha: 'abc',
+      url: '',
+      changes: [],
+      pedidos: [],
+      by: 'persona',
+      at,
+      endedAt: at,
+      state: 'deployed',
+    });
+    await saveUpdate({
+      repo: REPO,
+      tag: TAG,
+      state: 'ready',
+      attempts: 1,
+      createdAt: '',
+      title: 'Algo nuevo',
+      items: [{ title: 'Algo', text: 'x', app: 'backoffice', pr: null, images: ['1-1.png'] }],
+      prIssues: {},
+    });
+    const dir = updateMediaDir(REPO, TAG);
+    mkdirSync(dir, { recursive: true });
+    for (const file of ['1-1.png', 'otro.png']) writeFileSync(join(dir, file), 'png');
+  }
+
+  it("serves an update's screenshots only to who can see it, and only the ones it has (#462)", async () => {
+    await published();
+    const { cookie } = await entered();
+    await account('otra@example.com', [{ repo: REPO, app: 'webapp' }]);
+    const other = cookieOf(await login('otra@example.com'));
+    const image = (file: string, as?: string) => call('GET', `/api/portal/updates/${REPO}/${TAG}/images/${file}`, as ? { cookie: as } : {});
+
+    const list = (await (await call('GET', '/api/portal/updates', { cookie })).json()) as { changes: Array<{ images: string[] }> };
+    const ok = await image('1-1.png', cookie);
+    const refused = await Promise.all([image('otro.png', cookie), image('..%2F..%2Fupdates.json', cookie), image('1-1.png', other), image('1-1.png')]);
+
+    expect(list.changes[0]!.images).toEqual([`/api/portal/updates/${REPO}/${TAG}/images/1-1.png`]);
+    expect(ok.headers.get('content-type')).toBe('image/png');
+    expect(await ok.text()).toBe('png');
+    expect(refused.map((r) => r.status)).toEqual([404, 404, 404, 401]);
+  });
+
+  it('counts nothing new as soon as Novedades was opened (#1484)', async () => {
+    const { cookie } = await entered();
+    await published(new Date().toISOString());
+    const count = async () => ((await (await call('GET', '/api/portal/me', { cookie })).json()) as { updates: number }).updates;
+
+    const before = await count();
+    await call('POST', '/api/portal/updates/seen', { cookie });
+    const after = await count();
+
+    expect([before, after]).toEqual([1, 0]);
+  });
+
+  it('keeps the emails the person chose, one switch at a time (#461)', async () => {
+    const { cookie } = await entered();
+    const choose = (body: unknown) => call('POST', '/api/portal/mails', { cookie, body });
+
+    const off = await choose({ deployed: false });
+    const refused = await Promise.all([choose({ updates: 'sí' }), choose({ otro: true })]);
+
+    expect(await off.json()).toMatchObject({ mails: { answer: true, updates: false, deployed: false } });
+    expect(await (await call('GET', '/api/portal/me', { cookie })).json()).toMatchObject({ mails: { answer: true, updates: false, deployed: false } });
+    expect(refused.map((r) => r.status)).toEqual([400, 400]);
   });
 });

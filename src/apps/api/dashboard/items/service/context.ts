@@ -1,3 +1,4 @@
+import { autoMergeOn } from '@platform/config/reach.js';
 import { approvedHere, getInternalReviews, getOwnApprovals, type OwnApproval } from '@platform/state/local-state.js';
 import { log } from '@platform/logger.js';
 import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
@@ -140,7 +141,7 @@ export async function itemContext(access: Access, id: string) {
     previewOn(ctx),
     stuckWritesOn(ctx),
     ownApprovalOn(ctx),
-    autoMergeOn(ctx),
+    hasItOn(ctx),
     importStateOf(ctx.entry.productRepo, ctx.ref, ctx.gh),
   ]);
   const pr = read.pr && { ...(own ? approvedIn(read.pr, own) : read.pr), autoMerge };
@@ -258,9 +259,9 @@ async function ownApprovalOn(ctx: { entry: RepoEntry; ref: ItemRef; gh?: RepoGit
 }
 
 // Whether the item's PR has auto-merge on: the model's (#970), not its label.
-async function autoMergeOn(ctx: { entry: RepoEntry; ref: ItemRef }): Promise<boolean> {
+async function hasItOn(ctx: { entry: RepoEntry; ref: ItemRef }): Promise<boolean> {
   const prNumber = ctx.ref.kind === 'pr' ? ctx.ref.number : ctx.ref.pr;
-  if (prNumber === undefined) return false;
+  if (prNumber === undefined || !autoMergeOn()) return false;
 
   try {
     return await autoMergeOf(getDb(), ctx.entry.productRepo, prNumber);

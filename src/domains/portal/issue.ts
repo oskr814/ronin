@@ -77,7 +77,7 @@ export type IssueShots = { prototype: IssueShot[]; attached: IssueShot[]; reprod
 // Why the team has it, in a line.
 function teamReason(request: PortalRequest): string {
   if (request.decision?.kind === 'rejected') return 'La persona vio el prototipo y no lo aprobó (lo que dijo está en la conversación).';
-  return request.verdict?.reason ?? 'Es más grande que un ajuste del portal.';
+  return request.verdict?.reason ?? 'Es más grande que un ajuste.';
 }
 
 // How the issue shows an image and a section folded away: GitHub's HTML,
@@ -114,14 +114,14 @@ export function interviewSection(request: PortalRequest, m: IssueMarkup = GITHUB
   const record = interviewRecord(request);
   if (!record) return '';
   if (record.ended === 'skipped' && !record.rounds.length)
-    return '## Lo que definió la persona\n\nEl portal le dejó preguntas, pero la persona prefirió enviarlo sin responderlas.';
+    return '## Lo que definió la persona\n\nSe le dejaron preguntas, pero la persona prefirió enviarlo sin responderlas.';
   const rounds = record.rounds.length;
   const intro =
     record.ended === 'confirmed'
-      ? `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas y la persona confirmó este resumen antes de enviarlo.`
+      ? `Se le hicieron ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas y la persona confirmó este resumen antes de enviarlo.`
       : record.unconfirmed
-        ? `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas. La persona **no confirmó** este resumen: lo envió sin confirmarlo.`
-        : `El portal le hizo ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas; ${record.understood ? 'este es el resumen de lo que respondió' : 'estas son sus respuestas'}.`;
+        ? `Se le hicieron ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas. La persona **no confirmó** este resumen: lo envió sin confirmarlo.`
+        : `Se le hicieron ${rounds === 1 ? 'una ronda' : `${rounds} rondas`} de preguntas; ${record.understood ? 'este es el resumen de lo que respondió' : 'estas son sus respuestas'}.`;
   const u = record.understood;
   const table = u
     ? ['| Tema | Decisión |', '|---|---|', ...u.decisions.map((d) => `| ${cell(d.topic)} | ${cell(d.decision)} |`)].join('\n')
@@ -233,7 +233,7 @@ export function portalIssueBody(
     .join('\n\n');
   const image = m.image;
   const truncated = patch !== undefined && patch.length > MAX_PATCH;
-  const where = `Pedido **P-${request.number}** del portal de pedidos, de ${who}, en **${appName ?? request.app}** (\`${request.app}\`).`;
+  const where = `Pedido **P-${request.number}**, de ${who}, en **${appName ?? request.app}** (\`${request.app}\`).`;
   const bug = request.bug;
   const repro = bug?.reproductions.at(-1);
   const diffOf = bug
@@ -275,7 +275,7 @@ export function portalIssueBody(
     v?.summary ? `**Análisis del pedido:**\n\n${v.summary}` : '',
     last?.summary ? `**Lo que cambia el prototipo:**\n\n${last.summary}` : '',
     approved && !patch && !worded && !last?.html ? 'El prototipo no dejó diff: el después es una maqueta. Hacer el cambio que muestran las imágenes.' : diff,
-    m.fold('La conversación en el portal', `${conversation}${shots.attached.length ? `\n\n${shots.attached.map(image).join('\n')}` : ''}`),
+    m.fold('La conversación', `${conversation}${shots.attached.length ? `\n\n${shots.attached.map(image).join('\n')}` : ''}`),
     approved
       ? ''
       : '_Cuando se cierre este issue, le llega un aviso a la persona por correo: como completado, que quedó resuelto; como no planeado, que el equipo decidió no hacerlo por ahora._',
@@ -304,7 +304,7 @@ function fixIssueBody(
     .join('\n\n');
   const image = m.image;
   const truncated = patch !== undefined && patch.length > MAX_FIX_PATCH;
-  const where = `Pedido **P-${request.number}** del portal de pedidos, de ${who}, en **${appName ?? request.app}** (\`${request.app}\`).`;
+  const where = `Pedido **P-${request.number}**, de ${who}, en **${appName ?? request.app}** (\`${request.app}\`).`;
   return [
     issueMarker(request.number),
     `${where} Es un **reporte de error**: se reprodujo con un test que falla y el arreglo es pequeño. Este issue es para hacer ese arreglo.`,
@@ -318,7 +318,7 @@ function fixIssueBody(
     patch
       ? `${m.fold('Diff de la reproducción (el test y el arreglo de prueba)', `\`\`\`diff\n${truncated ? `${patch.slice(0, MAX_FIX_PATCH)}\n… (recortado)` : patch}\n\`\`\``)}${truncated && patchFile ? `\n\nEl diff completo está en el runner: \`${patchFile}\`.` : ''}`
       : '',
-    m.fold('La conversación en el portal', `${conversation}${shots.attached.length ? `\n\n${shots.attached.map(image).join('\n')}` : ''}`),
+    m.fold('La conversación', `${conversation}${shots.attached.length ? `\n\n${shots.attached.map(image).join('\n')}` : ''}`),
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -373,7 +373,7 @@ async function publishShots(request: PortalRequest, tracker?: IssuesIntegration)
 
   const prefix = `portal/P-${request.number}-${Date.now()}`;
   const files = items.map((item) => ({ src: requestImagePath(request.number, item.file), path: `${prefix}/${item.name}` }));
-  const sha = await publishEvidence(activeRepo().productRepoPath, files, `pedido P-${request.number} del portal`);
+  const sha = await publishEvidence(activeRepo().productRepoPath, files, `pedido P-${request.number}`);
   items.forEach((item, i) => result[item.kind].push({ url: evidenceUrl(sha, files[i].path), caption: item.caption }));
   return result;
 }
@@ -395,7 +395,7 @@ async function publishPage(request: PortalRequest): Promise<PublishedPage | null
 
 const IMAGE_TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
 
-export const cancelComment = (n: number) => `La persona canceló el pedido P-${n} desde el portal de pedidos.`;
+export const cancelComment = (n: number) => `La persona canceló el pedido P-${n}.`;
 
 // Whether a request still needs its issue: ronin's, or the team's.
 export const needsIssue = (r: PortalRequest) => (RONINS.includes(r.status) || r.status === 'big') && !hasIssue(r);

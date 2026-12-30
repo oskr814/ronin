@@ -40,7 +40,6 @@ export interface Page {
   fixed: { previewPortRange: string; runnerId: string; githubLogin: string };
   // The models and efforts a run can take, and a workspace's defaults for its deep level (#840).
   agente: { models: string[]; efforts: string[]; model: string; effort: string };
-  portal: { url: string };
   dashboard: { url: string };
 }
 
@@ -56,7 +55,7 @@ export interface LogEntry {
 export interface Connections {
   webhookSecret: boolean;
   connectionsKey: boolean;
-  sessions: { dashboard: boolean; portal: boolean };
+  sessions: { dashboard: boolean };
   // The installation's mail (#501): one sender for every workspace.
   mail?: { user: string; password: boolean };
 }
@@ -98,8 +97,6 @@ export interface Integrations {
     // It still goes with the default workspace's GitHub (#688).
     shared?: boolean;
   } | null;
-  // ronin's public address (the portal's): where a GitHub App's webhooks go.
-  publicUrl?: string;
   issues: { name: string; integration: string; sameAsCode: boolean; repos: string[] } | null;
   // Linear (#501): its connections, whether each answers, and the workspace's team.
   linear?: LinearIntegration;
@@ -333,7 +330,7 @@ export interface Repo {
   apps: RepoApp[];
   linear: { projects: string[] } | null;
   deploy: { prerelease: boolean; selective: boolean; auto: string | null } | null;
-  autoMerge: boolean;
+  autoMerge: boolean | null;
   mergeAsAdmin: boolean;
   knowledgeCode: boolean;
   concurrency: number | null;
@@ -357,7 +354,7 @@ export interface Repos {
   repos: Repo[];
 }
 
-// The portal's accounts (#114): role Usuario in Usuarios.
+// The accounts of whoever asks (#114): role Pedidos in Usuarios.
 export interface Grant {
   repo: string;
   app: string;
@@ -373,8 +370,6 @@ export interface PortalUser {
   email: string;
   // The dashboard login it enters as, if it's someone of the team's (#617).
   login?: string;
-  // With the role Pedidos (#1467): it enters the dashboard too, only to ask.
-  asksInDashboard?: boolean;
   grants: Grant[];
   dailyLimit?: number | null;
   disabled: boolean;
@@ -386,7 +381,7 @@ export interface PortalUser {
 }
 export interface Portal {
   dailyLimit: number;
-  // Whether the role Pedidos can be given (Ajustes → General → Experimental).
+  // Whether they ask in the dashboard (Ajustes → General → Pedidos).
   requestsInDashboard: boolean;
   apps: PortalApp[];
   users: PortalUser[];
@@ -400,7 +395,7 @@ export interface PortalChange {
 
 export const events = (words: Words) =>
   [
-    ['pedido-equipo', 'Pedido para el equipo', `Un pedido o un error del portal que pasa al equipo, con su ${words.issue.one}.`],
+    ['pedido-equipo', 'Pedido para el equipo', `Un pedido o un error reportado que pasa al equipo, con su ${words.issue.one}.`],
     ['pedido-revisar', 'Pedido para revisar', `${capital(words.change.the)} que el agente abrió para un pedido espera la aprobación de alguien.`],
     [
       'pedido-prioritario',
@@ -434,7 +429,7 @@ export const since = (iso: string | undefined) => (iso ? ago(iso) : 'nunca');
 export const appKey = (a: Grant) => `${a.repo}:${a.app}`;
 export const appLabel = (apps: PortalApp[] | undefined, grant: Grant) => {
   const app = apps?.find((a) => appKey(a) === appKey(grant));
-  return app ? `${app.org} · ${app.name}` : `${grant.repo} · ${grant.app} (ya no está en el portal)`;
+  return app ? `${app.org} · ${app.name}` : `${grant.repo} · ${grant.app} (ya no se puede pedir ahí)`;
 };
 export function portalStatus(u: PortalUser): [string, string] {
   if (u.disabled) return ['idle', 'desactivada'];

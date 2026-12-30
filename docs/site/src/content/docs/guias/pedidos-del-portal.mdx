@@ -1,24 +1,24 @@
 ---
-title: "Atender pedidos del portal"
+title: "Atender pedidos"
 description: "Cómo la gente que usa las aplicaciones le pide ajustes a ronin sin GitHub, y cómo el equipo los sigue desde el tablero."
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-El portal, en la URL pública que se configura con `PORTAL_URL`, es para que la gente que usa las aplicaciones le pida a ronin ajustes chicos sin cuenta de GitHub. El equipo sigue cada pedido desde el tablero. Para activarlo y dar cuentas, ver [El portal de pedidos](/ronin/operar/portal/). También se puede [pedir desde el tablero](#pedir-desde-el-tablero-experimental), que está en prueba.
+Quienes usan las aplicaciones le piden a ronin ajustes chicos desde el tablero, sin cuenta de GitHub, y el equipo sigue cada pedido en el mismo tablero. Para activarlos y dar cuentas, ver [Los pedidos](/ronin/operar/portal/).
 
 ## Cómo avanza un pedido
 
 <Steps>
 
-1. **La persona entra** con correo y contraseña, elige la aplicación y le cuenta a ronin qué necesita, con texto y capturas. Es una conversación como la de un agente web: lo que ronin responde, como texto; lo que escribe la persona, en un globo a la derecha, y la caja para escribir, al pie.
+1. **La persona entra** con correo y contraseña y le cuenta a ronin qué necesita, con texto y capturas. Es una conversación como la de un agente web: lo que ronin responde, como texto; lo que escribe la persona, en un globo a la derecha, y la caja para escribir, al pie.
 
 2. **ronin lo lee y revisa el código.** Puede preguntarle algo (hasta 3 veces), responderle si no hay nada que cambiar, o decidir si es un ajuste chico o algo para el equipo. Ante la duda, lo pasa al equipo.
 
-3. **Si es chico, se lo propone:** con un prototipo cuando una imagen ayuda a decidir (algo que cambia en una pantalla), o solo en palabras cuando la propuesta basta (una regla, un filtro, un cálculo, un texto exacto, qué opciones salen en una lista). El prototipo son capturas del antes y el después, con la aplicación levantada y un cambio borrador: un par por cada cosa que cambia, sin pares donde nada cambia ni el mismo cambio repetido en varias pantallas. La persona aprueba la propuesta, pide un ajuste (hasta 3 propuestas en total, con o sin prototipo) o elige *No me sirve*.
+3. **Si es chico, se lo propone:** con un prototipo cuando una imagen ayuda a decidir (algo que cambia en una pantalla), o solo en palabras cuando la propuesta basta (una regla, un filtro, un cálculo, un texto exacto, qué opciones salen en una lista). El prototipo es [una página](#pedir-desde-el-tablero) que muestra cómo quedaría la pantalla. La persona aprueba la propuesta, pide un ajuste (hasta 3 propuestas en total, con o sin prototipo) o elige *Pasarlo al equipo*.
 
 4. **Aprobado por la persona, lo decide un dev.** ronin todavía no hace el cambio: en la lista, el pedido dice **Decidir si se hace** (o **Decidir el arreglo**), en ámbar para quien puede decidirlo, y al equipo del repositorio le llega un correo. En la ficha, *Ahora* muestra solo lo que hace falta para decidir:
-   - **qué cambia,** en palabras simples, con las capturas del antes y el después en miniatura. Un clic las abre para [compararlas](#comparar-el-antes-y-el-después). Si la persona aprobó la propuesta sin prototipo, no hay capturas ni diff: el diff aparece en el pull request;
+   - **qué cambia,** en palabras simples, con **Ver el prototipo** si lo hay. Si el pedido es un error, están las capturas del antes y el después, que se abren para [compararlas](#comparar-el-antes-y-el-después);
    - **antes de aprobar:** lo que el dev tiene que decidir, si ronin dejó algo, con un campo para responder cada punto. Es opcional: al aprobar, las respuestas van en el issue y ronin las sigue al hacer el cambio, aunque no coincidan con el borrador. Lo que quede sin responder, lo hace como propuso;
    - **una línea de alcance y pruebas:** las áreas, cuántos archivos, las líneas agregadas y quitadas, cuántas pruebas pasaron y cuántas no se corrieron o fallaron;
    - **Si el alcance de esa aplicación tiene otro nivel** ([Métricas → Autonomía](/ronin/guias/metricas/#cuánta-revisión-necesita-cada-alcance)), con aprobación tácita o libre la tarjeta no aparece: ronin lo hace solo y la actividad del pedido lo dice. En sombra, la tarjeta aparece igual y ronin anota si lo habría hecho solo.
@@ -44,9 +44,9 @@ El portal, en la URL pública que se configura con `PORTAL_URL`, es para que la 
 
 </Steps>
 
-### Pedir desde el tablero (experimental)
+### Pedir desde el tablero
 
-Con el rol [Pedidos](/ronin/operar/portal/#pedidos-en-el-tablero-experimental), la persona entra al tablero y pide ahí. El recorrido es el de arriba; esto es lo que cambia para ella:
+Lo que ve quien tiene el rol [Pedidos](/ronin/operar/portal/#las-cuentas):
 
 - **Pedir algo** es escribirlo en el chat junto a la lista; en el teléfono, en la caja al pie. La aplicación sale de lo que escribe y, si no queda claro, se le pregunta. Si solo era una pregunta, se responde ahí mismo y no se abre un pedido: queda en el reloj del chat, y no aparece en su lista ni en la del equipo, ni cuenta en el tope del día.
 - **Si ya se pidió algo parecido,** la respuesta es una lista con esos pedidos, propios y de otras personas, con su estado y un enlace a cada uno. **No es ninguno** sigue con el pedido; **Ya está pedido** termina ahí, sin abrir otro. También se puede preguntar («¿ya hay algún pedido de las facturas?»). Solo salen los de las aplicaciones en las que esa persona puede pedir.
@@ -71,7 +71,7 @@ Con el rol [Pedidos](/ronin/operar/portal/#pedidos-en-el-tablero-experimental), 
 
   Si el repositorio no registra despliegues, el pedido termina en **Listo** al aprobarse el cambio.
 - **El prototipo** es una página que muestra cómo quedaría la pantalla, hecha en HTML y CSS sin levantar la aplicación. Sale al final de la conversación, en una tarjeta con **Editar en vivo**: se abre en otra pestaña con el chat encima, y ahí se piden ajustes, señalando la parte de la página si hace falta. Son hasta 20 por pedido, y quedan en la conversación. Un cambio más grande se pide en el chat del pedido, y sale otro prototipo.
-- **Decidir** es **Aprobar** o **Pasarlo al equipo**, que es el *No me sirve* del portal.
+- **Decidir** es **Aprobar** o **Pasarlo al equipo**.
 - **Lo que va contra el `DESIGN.md` de la aplicación no se hace:** la respuesta explica por qué y ofrece lo que sí encaja, y el prototipo queda como estaba. Si la aplicación no tiene un `DESIGN.md`, se compara con sus componentes y su CSS, y solo se rechaza lo que claramente rompe con ellos.
 - **Correos,** el tema y **Salir** están al pie del menú.
 
@@ -82,20 +82,20 @@ Y para el equipo, en la ficha del pedido:
 - **Ver el prototipo** abre la misma página que vio la persona. No hay capturas ni diff: el issue lleva la página, y el cambio se hace siguiéndola.
 - **Antes de aprobar** suma lo que la persona dejó sin responder y lo que pidió contra el diseño. Con algún punto ahí, el pedido espera a un dev aunque la autonomía permita seguir solo.
 
-Los errores reportados y los pedidos grandes siguen igual que en el portal.
+Un pedido que empezó en el portal que había antes tiene, en lugar de la página, capturas del antes y el después y el diff del borrador. Se sigue y se aprueba igual.
 
 ### Pedidos prioritarios
 
 Al aprobar la propuesta, la persona puede marcar **Es prioritario**. Para eso tiene que elegir por qué no puede esperar (*detiene el trabajo*, *afecta a clientes* o *tiene fecha límite*, con la fecha) y escribir qué pasa si no llega a tiempo. Los errores reportados y los pedidos grandes no pasan por *Aprobar*, así que no tienen la opción.
 
 - **Un tope por día.** Cada persona puede marcar como prioritario un pedido por día, o los que diga *Prioritarios por día* en [Ajustes → General](/ronin/operar/ajustes/). Cuentan aunque después el equipo les quite la prioridad, y además gastan la cuota normal de pedidos por día. Con el tope usado, la casilla aparece apagada hasta el día siguiente. Con 0, no aparece.
-- **Va primero.** En la lista de Pedidos del tablero, los prioritarios abiertos van arriba, con la etiqueta **Prioritario** y el motivo, y tienen su propio filtro, *Prioritarios*. Entre ellos, primero la fecha límite más cercana y después el más viejo. En el portal van arriba de *Mis pedidos*. Cuando el pedido se mergea o se cierra, deja de ir primero.
+- **Va primero.** En la lista de Pedidos del tablero, los prioritarios abiertos van arriba, con la etiqueta **Prioritario** y el motivo, y tienen su propio filtro, *Prioritarios*. Entre ellos, primero la fecha límite más cercana y después el más viejo. En la lista de la persona también van arriba. Cuando el pedido se mergea o se cierra, deja de ir primero.
 - **El correo** al equipo sale como *Prioritario · Pedido P-n para decidir*, con el motivo. Les llega a quienes reciben *Pedido para revisar* y también a quienes eligieron *Pedido prioritario* en [Ajustes → Notificaciones](/ronin/operar/ajustes/#tu-cuenta).
 - **Quitar la prioridad.** En la ficha, arriba de *Ahora*, está el motivo de la persona y, con el permiso para las acciones del repositorio, **Quitar la prioridad**. Se escribe por qué no lo es, y a la persona le llega con esas palabras, firmado por el equipo, en la conversación y por correo. El pedido sigue como uno normal y el prioritario del día no se devuelve.
 
 ### Comparar el antes y el después
 
-Las capturas de un prototipo, o de una reproducción, van en pares: el antes y el después de la misma pantalla. En la ficha se ven chicas, en *Ahora*, en la actividad y en la conversación. Con un clic se abren a pantalla completa, lado a lado y con lo que muestra cada una. También se puede ver solo el antes o solo el después, pasar al par siguiente con ← → y cerrar con Esc. En el portal, la persona las compara igual tocando cualquiera de las dos.
+Las capturas de una reproducción, o del prototipo de un pedido que empezó en el portal, van en pares: el antes y el después de la misma pantalla. En la ficha se ven chicas, en *Ahora*, en la actividad y en la conversación. Con un clic se abren a pantalla completa, lado a lado y con lo que muestra cada una. También se puede ver solo el antes o solo el después, pasar al par siguiente con ← → y cerrar con Esc. La persona las compara igual.
 
 **Si cierras el pull request de un pedido desde el tablero** (*Cerrar*, con *Cerrar también el issue*), o su issue con **Acciones → Descartar** o **Marcar como hecho**, el motivo que escribas le llega a la persona con esas mismas palabras, en la conversación y en el correo. Para cerrarlo como no planeado (**Cerrar el issue** o **Descartar**), el motivo es obligatorio: además de llegarle a la persona, es lo que ronin consulta para no volver a proponer lo mismo. Al marcarlo como hecho sigue siendo opcional y, sin motivo, la persona recibe el aviso de siempre. Lo que se comente en GitHub fuera de ese diálogo no le llega.
 
@@ -119,13 +119,6 @@ La ficha de un pedido tiene su chat en la columna derecha, como la de un issue. 
 Cuando el pedido tiene issue, su chat y el del issue son la misma conversación. Para decidir o escribirle a la persona hace falta el permiso para las acciones del repositorio.
 
 **Desde el chat del workspace,** el de *Hoy* y las páginas sin ficha, también se decide un pedido, por su número: «tomemos P-12 con ese enfoque», «rehaz la propuesta de P-12 con…», «no hagamos P-12 porque…». Lo que se acordó en esa conversación va con la decisión, y queda una tarjeta con el enlace al pedido.
-
-**La lista de la persona.** En el portal, arriba de *Mis pedidos*, la persona tiene cinco filtros con cuántos pedidos hay en cada uno. Un clic muestra solo esos y otro clic vuelve a mostrar todos:
-- **Esperando tu respuesta:** ronin le preguntó algo, espera las respuestas de la entrevista, o espera que apruebe la propuesta. Su número va en ámbar;
-- **En curso:** ronin lo está leyendo, armando el prototipo o reproduciendo el error;
-- **Con el equipo:** espera la decisión de un dev, es grande, o está aprobado y en desarrollo o en corrección;
-- **Listos:** salió, el equipo lo resolvió, o ronin respondió y no había nada que cambiar;
-- **Cancelados:** la persona lo canceló, o se cerró sin hacerse.
 
 **Cancelar:** la persona puede cancelar un pedido mientras nadie lo tomó. Si ya tenía un issue del equipo sin asignar, ese issue se cierra como no planeado.
 
@@ -155,7 +148,7 @@ ronin guarda una bitácora por repositorio y aplicación, con lo que aprendieron
 - **Las trampas:** lo que costó la vez anterior, como un dato que el seed no trae o un flag que hay que prender.
 - **Los pedidos resueltos:** de qué se trataba cada uno, en una línea, y qué archivos tocó su pull request. Se anota solo, al mergearse.
 
-Los agentes reciben un índice corto y abren el detalle cuando lo necesitan. Se apaga por aplicación en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/) (*Bitácora*, debajo de la aplicación en el portal). Las [previews](/ronin/guias/probar-con-preview/) también la pueden usar, si se prende *Bitácora en las previews*. Cada entrada guarda el commit en el que se basa. Si sus archivos cambiaron desde entonces, el agente la ve como *a verificar* y la confirma antes de usarla. Lo que nadie usa en 30 días se borra solo.
+Los agentes reciben un índice corto y abren el detalle cuando lo necesitan. Se apaga por aplicación en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/) (*Bitácora*, debajo de la aplicación). Las [previews](/ronin/guias/probar-con-preview/) también la pueden usar, si se prende *Bitácora en las previews*. Cada entrada guarda el commit en el que se basa. Si sus archivos cambiaron desde entonces, el agente la ve como *a verificar* y la confirma antes de usarla. Lo que nadie usa en 30 días se borra solo.
 
 ### En las corridas que cambian código
 
@@ -166,7 +159,7 @@ Con *Bitácora en las corridas que cambian código* prendido en [Ajustes → Wor
 - **Las zonas del código:** además de pantallas y trampas, guardan las partes del código (un módulo, un servicio, un paquete): qué hacen, sus archivos de entrada, con qué se conectan y cómo se prueban.
 - **La bitácora del repositorio:** lo que no es de una aplicación (una API, un paquete compartido, los hooks o cómo correr los tests) va en una bitácora del repositorio, junto a las de sus aplicaciones. Las pantallas siguen siendo de cada aplicación.
 
-Lo que aprende una corrida de código les sirve también al portal y a las previews de esa aplicación, y al revés. Lo que escribe se basa en el commit del pull request: lo que el pull request cambió queda *a verificar* hasta que se mergea.
+Lo que aprende una corrida de código les sirve también a los pedidos y a las previews de esa aplicación, y al revés. Lo que escribe se basa en el commit del pull request: lo que el pull request cambió queda *a verificar* hasta que se mergea.
 
 ### Qué guarda y dónde
 
@@ -183,7 +176,7 @@ docker compose exec runner rm /data/knowledge/<repo>/bitacora.json   # la del re
 
 ## Los correos
 
-- **A la persona:** lo que eligió en **Correos** (el sobre, junto a «Salir»), en tres grupos. La invitación y el cambio de contraseña llegan siempre.
+- **A la persona:** lo que eligió en **Correos**, al pie del menú, en tres grupos. La invitación y el cambio de contraseña llegan siempre.
 
   | Grupo | Qué trae | Por defecto |
   |---|---|---|
@@ -191,12 +184,12 @@ docker compose exec runner rm /data/knowledge/<repo>/bitacora.json   # la del re
   | **Novedades de tus pedidos** | Una respuesta de ronin sin pregunta, el paso al equipo, el merge («sale en la próxima actualización») y el cierre. | Apagado |
   | **Cuando sale una actualización** | *Nueva actualización*, cuando termina bien el despliegue de una actualización que trae algo a una de sus aplicaciones, aunque no haya pedido nada: el resumen y el enlace a [Novedades](#novedades). | Prendido |
 
-  El primer grupo está prendido para quien no lo haya apagado, también en las cuentas de antes. Quien lo apaga y no entra al portal (o al tablero, si pide ahí) no se entera de que ronin le preguntó algo, y el pedido se cancela solo si nadie responde. Un correo apagado no sale: en la actividad del pedido figura como *Sin correo: lo tiene apagado*.
+  El primer grupo está prendido para quien no lo haya apagado, también en las cuentas de antes. Quien lo apaga y no entra al tablero no se entera de que ronin le preguntó algo, y el pedido se cancela solo si nadie responde. Un correo apagado no sale: en la actividad del pedido figura como *Sin correo: lo tiene apagado*.
 - **Al equipo del repositorio:** el pedido que espera su decisión (marcado si es [prioritario](#pedidos-prioritarios)), el issue de un pedido que es suyo, el pull request que espera aprobación y las respuestas de la persona al equipo. Le llega a quien eligió esos avisos en [Ajustes → Notificaciones](/ronin/operar/ajustes/#tu-cuenta).
 
 ## Novedades
 
-**Novedades**, en la barra lateral del portal, muestra lo que cambió en las aplicaciones de la persona, desde que ya está en la aplicación. A su lado, un número dice cuántos cambios salieron desde la última vez que la abrió. Se cuenta por cuenta, en cualquier dispositivo, y se borra al abrirla.
+**Novedades**, en la barra lateral de quien pide, muestra lo que cambió en las aplicaciones de la persona, desde que ya está en la aplicación. A su lado, un número dice cuántos cambios salieron desde la última vez que la abrió. Se cuenta por cuenta, en cualquier dispositivo, y se borra al abrirla.
 
 - **Una sola lista:** los cambios de las últimas dos semanas, del más nuevo al más viejo y agrupados por día, sin números de versión. Si en esas dos semanas salieron menos de 15, muestra los últimos 15. Lo más viejo deja de aparecer solo.
 - **Cada cambio** lleva la etiqueta de color de su aplicación, **Corrección** si arregla un error, su título, una o dos oraciones y sus capturas, que se amplían con un clic.
@@ -204,7 +197,7 @@ docker compose exec runner rm /data/knowledge/<repo>/bitacora.json   # la del re
 - **Filtros:** por aplicación (si la persona ve más de una) y **Solo mis pedidos**.
 - **Quién la ve:** una actualización entera, con todas sus aplicaciones, la ve quien tiene acceso a al menos una de ellas. Lo que pidió esa persona lleva la etiqueta **Tu pedido**, sea un pedido chico o uno grande que hizo el equipo.
 - **Quién la escribe:** al publicarse un release, ronin lee sus pull requests y escribe la novedad para las personas, en el tono del changelog: en infinitivo o impersonal y sin tecnicismos. Lo que no se nota al usar la aplicación (refactors, tests, dependencias) queda afuera. Si una actualización no trae nada que se note, no aparece.
-- **Las capturas** son las que muestra cada pull request, sin el «antes» de un hallazgo. ronin las baja de GitHub y el portal las muestra a quien inició sesión.
+- **Las capturas** son las que muestra cada pull request, sin el «antes» de un hallazgo. ronin las baja de GitHub y se le muestran a quien inició sesión.
 - **El correo:** cuando el despliegue termina bien, a todas las personas con acceso a una aplicación que la actualización toca, si tienen prendido *Cuando sale una actualización*. Es el mismo correo para todos: el título y la descripción de la actualización, y un enlace que abre Novedades en sus cambios, resaltados. Si la actualización ya salió de las dos semanas, la lista lo dice.
 - **Si la novedad no está escrita:** el correo la espera hasta 15 minutos. Si falló, espera el segundo intento, hasta 2 horas, y al equipo le llega un aviso. Si tampoco sale, el correo se manda igual, con los pedidos que trae la actualización, y la lista muestra esos pedidos.
 - **Releases de antes:** Novedades empieza con el primer release después de prenderse; los de antes no aparecen, aunque hayan llevado pedidos. Un pre-release (QA) no aparece.
@@ -235,6 +228,5 @@ Los pedidos anteriores al 17 de octubre de 2026 no guardaban su historial de eve
 
 - **Un pedido parece trabado:** en su ficha, *Ahora* dice a quién espera. Si espera a ronin y lo último fue una falla, el error está ahí, y el tick lanza otro worker en su próxima vuelta.
 - **Un pedido grande no se cerró al cerrar su issue:** los pedidos cuyo issue se abrió en GitHub antes de que ronin siguiera cada pedido por su trabajo (diciembre de 2026) ya no se cierran solos. Ciérralo desde su ficha, con **No hacerlo** o **Cerrar pedido**.
-- **La persona tenía el portal abierto durante un despliegue:** la página se recarga sola en cuanto le pregunta algo al servidor. Si estaba escribiendo, le muestra *Hay una versión nueva del portal* con un botón para recargar.
 - **La persona dice que no le llegó un correo:** la actividad y la columna de la derecha muestran cada correo y si salió. Los que fallan quedan también en el log del tick.
 - **No aparece *Pedidos* en la barra lateral:** solo aparece si hay pedidos en algún repositorio que ves, o si eres administrador.

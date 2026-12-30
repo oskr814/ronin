@@ -16,7 +16,7 @@ import { presentOwnPr } from '@domains/review/present/own.js';
 import { isCancelled } from '@platform/agents/errors.js';
 import { isQuotaWait, logQuotaWait, quotaWait } from '@platform/quotas/gate.js';
 import { incrementChecksPendingCount, resetChecksPendingCount } from '@platform/state/local-state.js';
-import { sweepAutoMerge, sweepOwnApproved } from '@domains/develop/auto-merge.js';
+import { sweepMerges } from '@domains/develop/sweep-merges.js';
 import { config } from '@platform/config/config.js';
 import { modelWrites } from '@domains/model/writes.js';
 import { plannerDeps } from '../planner-deps.js';
@@ -25,7 +25,6 @@ import type { BlockReason, Effects } from '@domains/develop/planner/types.js';
 import { execute } from '@domains/develop/planner/execute.js';
 import { planWork } from '@domains/develop/planner/planner.js';
 import { log } from '@platform/logger.js';
-import { install } from '@platform/config/reach.js';
 import { targetOf, branchOf, nameOf, keyOf, taskIssueOf, prUrl, setState, finish, countAttempt, getSlices, rootBranchName } from '../work.js';
 import { followWorkBase } from '@domains/develop/base-landing.js';
 import { runPlan, specPathsOf } from './specs.js';
@@ -189,14 +188,7 @@ export async function planIssue(issue: TrackingIssue, openPrs: PullRequestStatus
         } else if (!isCancelled(error)) log.error(`review interna del pull request #${pr.number}: falló`, error);
         return;
       }
-      // With the dev's own account there's no auto-merge (#592, #617): the
-      // sweep would go over every PR of the repo, a team ronin's too. Only
-      // what the dev approved in ronin (#658).
-      if (!install().ownAccount) {
-        await sweepAutoMerge().catch((error) => log.error(`auto-merge: no se pudo revisar después de la review interna de #${pr.number}`, error));
-      } else {
-        await sweepOwnApproved().catch((error) => log.error(`aprobado en ronin: no se pudo revisar después de la review interna de #${pr.number}`, error));
-      }
+      await sweepMerges().catch((error) => log.error(`auto-merge: no se pudo revisar después de la review interna de #${pr.number}`, error));
       // Still open, it waits for a person: its presentation, ready for them.
       const now = await readPrStatus(pr.number).catch(() => null);
       if (now?.state === 'OPEN')

@@ -26,7 +26,7 @@ export { findPrsNeedingReview } from './external.js';
 export { afterFailure, failureStatus } from './retry.js';
 export { ownPrGeneralComments } from './general.js';
 export { assignReviewer } from './assign.js';
-export { recordStagedReview, REVIEWING_STAGED, reviewStaged, runInternalReview } from './internal.js';
+export { recordStagedReview, REVIEWING_STAGED, reviewStaged, runInternalReview, startInternalReviews } from './internal.js';
 export { followUp, getFinding, hasUnfixed, listFindings, markPublished, reanchor, reopenFinding, resolveFinding } from './findings/store.js';
 export type { NewFinding } from './findings/store.js';
 export { lineTextIn } from './findings/anchor.js';

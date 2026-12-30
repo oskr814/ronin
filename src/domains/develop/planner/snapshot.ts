@@ -39,7 +39,7 @@ export async function readSnapshot(deps: SnapshotDeps, target: WorkTarget): Prom
     .innerJoin('external_refs', (join) =>
       join.onRef('external_refs.entity_id', '=', 'changes.id').on('external_refs.entity_type', '=', 'change').on('external_refs.kind', '=', 'change'),
     )
-    .select(['changes.id', 'changes.attempts', 'external_refs.external_id', 'external_refs.connection_id', 'external_refs.url'])
+    .select(['changes.id', 'changes.attempts', 'changes.linked_by', 'external_refs.external_id', 'external_refs.connection_id', 'external_refs.url'])
     .where('changes.work_id', '=', work.id)
     .where('changes.state', '=', 'open')
     .execute();
@@ -63,7 +63,9 @@ export async function readSnapshot(deps: SnapshotDeps, target: WorkTarget): Prom
     const requests = deps.requests ? await deps.requests(number) : 0;
     // Asked only of a change without checks: one with them is in a repo that runs CI.
     const ci = ciChecks(external).length > 0 || (await runsCi(await deps.code(row.connection_id), external));
-    changes.push({ ...viewOf(external, row.external_id, position, row.attempts, number, counters, ci), requests });
+    const view = viewOf(external, row.external_id, position, row.attempts, number, counters, ci);
+    const skipped = deps.skipLinked === true && row.linked_by !== null;
+    changes.push({ ...view, internalReviewDue: view.internalReviewDue && !skipped, requests });
   }
   changes.sort((a, b) => a.position - b.position);
 
@@ -202,7 +204,8 @@ export function checksOf(change: Pick<ExternalChange, 'checks'>, runsCi = true):
 
 // The internal review (#194) is due on a head it neither finished nor
 // failed. Before the first seeding every open PR counts as reviewed
-// (domains/review/internal.ts), so nothing is due.
+// (develop/auto-merge.ts), so nothing is due; taking only what's delegated,
+// it starts with none (startInternalReviews, domains/review/internal.ts).
 function internalReviewDue(counters: Counters, number: number, head: string): boolean {
   if (!counters.internalReviewSeeded) return false;
 

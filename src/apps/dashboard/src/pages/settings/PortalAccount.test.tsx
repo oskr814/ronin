@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { S } from '@apps/dashboard/src/shell/state.js';
 import { resetShell, showPage, testSnapshot } from '@apps/dashboard/src/test-shell.js';
 import type { Portal, PortalUser } from './model.js';
 import { Settings } from './Settings.js';
 
-// The role of an account that asks (#1467): Usuario, or Pedidos when the setting is on.
+// The role of an account that asks (#1467): always Pedidos (#1484).
 
 const LAURA: PortalUser = {
   id: 'cuenta-1',
@@ -54,31 +54,24 @@ const show = () => {
 };
 
 describe('the role of an account that asks', () => {
-  it('gives the role Pedidos', async () => {
+  it('is Pedidos, with nothing to choose', async () => {
     show();
-    const asks = await screen.findByRole('button', { name: 'Pedidos' });
 
-    fireEvent.click(asks);
-
-    await waitFor(() => expect(calls).toEqual([{ path: '/api/portal-admin/users/cuenta-1', body: { asksInDashboard: true } }]));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Pedidos' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(await screen.findByText('Pedidos', { selector: '.aj-pill' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Usuario' })).toBeNull();
   });
 
-  it('offers nothing to choose with the setting off', async () => {
+  it('says it does not enter yet without an application', async () => {
+    show();
+
+    expect(await screen.findByText(/cuando tenga al menos una aplicación/)).toBeTruthy();
+  });
+
+  it('says nobody enters with the setting off', async () => {
     portal.requestsInDashboard = false;
 
     show();
 
-    expect(await screen.findByText('Usuario')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Pedidos' })).toBeNull();
-  });
-
-  it('with the setting off, a role given before can still be taken away', async () => {
-    portal = { ...portal, requestsInDashboard: false, users: [{ ...LAURA, asksInDashboard: true }] };
-    show();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Usuario' }));
-
-    await waitFor(() => expect(calls[0]?.body).toEqual({ asksInDashboard: false }));
+    expect(await screen.findByText(/Pedidos en el tablero está apagado/)).toBeTruthy();
   });
 });

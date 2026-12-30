@@ -126,7 +126,7 @@ describe('the team and the person write to each other (#353)', () => {
       text: expect.stringContaining('Por sucursal.'),
     });
     expect(commentsOn(31)).toHaveLength(2);
-    expect(commentsOn(31)[1]).toContain('**Persona → equipo (Ana Pérez, desde el portal)**');
+    expect(commentsOn(31)[1]).toContain('**Persona → equipo (Ana Pérez)**');
     // Opened from the tablero, or answered: it's seen.
     await seenByTeam(n);
     expect((await getRequest(n))?.personReplied).toBeUndefined();

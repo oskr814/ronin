@@ -19,7 +19,7 @@ import { Updates } from './components/Updates.js';
 
 const TITLE = { list: 'Pedidos', updates: 'Novedades' };
 
-// The dashboard of whoever has the role Pedidos (#1467), experimental: the
+// The dashboard of whoever has the role Pedidos (#1467): the
 // same shell, with only their requests and Novedades, and the conversation
 // in the right column. It asks nothing of the team's: its API doesn't exist
 // for them (apps/api/asker.ts).
@@ -127,7 +127,7 @@ export function MyRequests() {
             {turns && <TurnDot says={turns} />}
           </button>
           {place.page === 'updates' ? (
-            <Updates />
+            <Updates release={place.release} />
           ) : place.page === 'list' ? (
             <List rows={asked} open={open} />
           ) : d && !d.talk ? (

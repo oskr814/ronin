@@ -44,7 +44,6 @@ export const SETTINGS: SettingDef[] = [
   int('portal.dailyLimit', ['portal', 'dailyLimit'], 5, 0, 100),
   int('portal.atOnceLimit', ['portal', 'atOnceLimit'], 3, 1, 20),
   int('portal.priorityDailyLimit', ['portal', 'priorityDailyLimit'], 1, 0, 100),
-  int('portal.sessionDays', ['portal', 'sessionDays'], 30, 1, 365),
   int('portal.remindHours', ['portal', 'remindHours'], 12, 1, 168),
   int('portal.expireHours', ['portal', 'expireHours'], 24, 1, 720),
   int('tick.intervalMinutes', ['tickIntervalMinutes'], 30, 5, 240),
@@ -55,6 +54,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'metrics.enabled', path: ['metricsEnabled'], type: 'bool', default: false },
   { key: 'reviews.enabled', path: ['reviewsEnabled'], type: 'bool', default: false },
   { key: 'requests.inDashboard', path: ['requestsInDashboard'], type: 'bool', default: false },
+  { key: 'autoMerge.personal', path: ['personalAutoMerge'], type: 'bool', default: false },
   // The team's clock; its key is from when only the explorations used it (#961).
   { key: 'explore.timezone', path: ['timezone'], type: 'text', default: 'America/Tegucigalpa', check: validTimezone },
   // Previews: past its time or the limits, one is paused, not taken down (#898)

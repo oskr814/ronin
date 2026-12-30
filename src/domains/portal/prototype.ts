@@ -6,7 +6,6 @@ import { dirname, extname } from 'node:path';
 import { distinctPairs, makePrototype, PrototypeDeclined } from '@domains/runtime/prototype.js';
 import type { PrototypeDraft } from '@domains/runtime/types.js';
 import { stagedConversation } from './requests.js';
-import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { host } from '@platform/host/host.js';
 import { portalTask } from './prompts.js';
@@ -171,7 +170,7 @@ export async function prototypeRequest(n: number): Promise<void> {
       const made = shown.prototypes?.at(-1)?.round === round;
       log.info(made ? `portal: prototipo ${round} del pedido P-${n} listo` : `portal: el ajuste del pedido P-${n} no se hizo: va contra el diseño`);
       const user = await getUser(shown.userId);
-      if (user) await sendPortalMails(shown, [(made ? prototypeMail : replyMail)(shown, user, config.portal.url)]);
+      if (user) await sendPortalMails(shown, [(made ? prototypeMail : replyMail)(shown, user)]);
       return;
     } catch (error) {
       if (superseded()) return;

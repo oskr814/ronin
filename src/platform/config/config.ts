@@ -247,9 +247,12 @@ export const config = {
   // Reviews, experimental: off, the dashboard has no page of the reviews asked
   // of each person, and Hoy doesn't show them.
   reviewsEnabled: false as boolean,
-  // The portal's requests in the dashboard (#1467), experimental: off, the role
-  // Pedidos can't be given and whoever has it doesn't enter.
+  // The requests in the dashboard (#1467): off, nobody enters with the role
+  // Pedidos, so nobody can ask.
   requestsInDashboard: false as boolean,
+  // Auto-merge in a personal installation (#1393), experimental: off, only what
+  // the person approves in ronin merges on its own. A team's doesn't depend on it.
+  personalAutoMerge: false as boolean,
   // A preview nobody took down is paused this long after it came up
   // (sweepPreviews). 0 = only on /preview stop or when the PR merges/closes.
   previewTtlMinutes: 60 as number,
@@ -329,17 +332,9 @@ export const config = {
     // Sonar ones are always on; this only adds. Comma-separated hostnames.
     mdImageHosts: logins(process.env.DASHBOARD_MD_IMAGE_HOSTS),
   },
-  // The request portal (#114): people without GitHub ask for small changes,
-  // with their email and a password, on the public listener. Off unless its
-  // URL and session secret are set: without them the public listener serves
-  // only the webhooks, as before.
+  // The requests of people without GitHub (#114), asked in the dashboard
+  // with the role Pedidos (#1467).
   portal: {
-    // Where people open it, e.g. https://pedidos.example.com — the
-    // links in its emails are built from it, and a POST from any other
-    // origin is refused.
-    url: (process.env.PORTAL_URL ?? '').replace(/\/+$/, ''),
-    sessionSecret: process.env.PORTAL_SESSION_SECRET ?? '',
-    sessionDays: 30 as number,
     // Its accounts and its requests: the source of truth for them, unlike
     // the local state, so it lives apart and is never pruned. Absolute, from
     // where ronin runs: its paths go to agents and to git commands that run

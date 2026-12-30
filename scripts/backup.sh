@@ -6,7 +6,7 @@
 # Nothing of it is written unencrypted, not even for a moment.
 #   ronin.dump.age      the database (pg_dump, custom format)
 #   files.tar.gz.age    the data volume (ronin-files): repos.json, the
-#                       portal's images, the meetings' notes, the runs'
+#                       requests' images, the meetings' notes, the runs'
 #                       transcripts, logs…
 #   env.age             the .env, with its secrets
 #   manifest            when, and which version of ronin

@@ -1,5 +1,6 @@
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { config } from '@platform/config/config.js';
+import { install } from '@platform/config/reach.js';
 import { getDb } from '@platform/db/db.js';
 import { lastRunOf } from '@platform/agents/runs.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
@@ -30,6 +31,7 @@ export function plannerDeps(hasSpec: () => Promise<boolean>, opts: { requests?: 
     rootBranch: (activeRepo().worktreeBaseRef ?? config.worktreeBaseRef).replace(/^origin\//, ''),
     code: (connectionId) => registry.resolve(connectionId, 'code'),
     counters: readLocalState,
+    skipLinked: install().takes === 'delegated',
     hasSpec: async () => hasSpec(),
     planRun: (work) => lastRunOf(db, { repo, taskType: 'plan', workId: work.id, issueNumber: work.issueNumber }),
     quota: async () => !(await quotaWait()),

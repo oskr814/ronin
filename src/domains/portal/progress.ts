@@ -1,7 +1,6 @@
 import { turnOnAutoMerge } from '../develop/auto-merge.js';
 import { noteMergedChange } from '../develop/autonomy/outcomes.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
-import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
@@ -63,7 +62,7 @@ async function close(request: PortalRequest, status: 'done' | 'resolved' | 'decl
 
   log.info(`portal: el pedido P-${request.number} quedó ${status} (issue ${issueName(request)})`);
   const user = await getUser(closed.userId);
-  if (user) await sendPortalMails(closed, [status === 'done' ? doneMail(closed, user, config.portal.url) : closedMail(closed, user, config.portal.url)]);
+  if (user) await sendPortalMails(closed, [status === 'done' ? doneMail(closed, user) : closedMail(closed, user)]);
 }
 
 // The paths a request's PR touched, through the repo's code integration.

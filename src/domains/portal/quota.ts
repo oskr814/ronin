@@ -1,4 +1,3 @@
-import { config } from '@platform/config/config.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import type { AgentQuotaError } from '@platform/agents/errors.js';
 import { log } from '@platform/logger.js';
@@ -30,5 +29,5 @@ export async function waitForQuota(n: number, error: AgentQuotaError, now = new 
   if (!updated || !tell) return;
 
   const user = await getUser(updated.userId);
-  if (user) await sendPortalMails(updated, [replyMail(updated, user, config.portal.url)]);
+  if (user) await sendPortalMails(updated, [replyMail(updated, user)]);
 }

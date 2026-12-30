@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 // nor what isn't drawn, marked with `// icon: keep` and why in the line before.
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
-const PLACES = ['src/apps/dashboard', 'src/apps/portal', 'src/apps/live', 'src/ui'];
+const PLACES = ['src/apps/dashboard', 'src/apps/live', 'src/ui'];
 const GLYPH = /[▾▴▸▹►▼▲✓✔✕✖✗✎⋯⋮★☆⚠↗]/gu;
 
 // Without its comments, and without the line after a keep.
