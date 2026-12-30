@@ -24,6 +24,7 @@ import { checkGithub, checkIntegrations, lastGithubCheck, type CheckedIntegratio
 import { setJiraTeam } from './jira-team.js';
 import { jiraTypes, setJiraType } from './jira-settings.js';
 import { rereadTrackerStates, setTrackerStates, trackerStates, type Tracker } from './tracker-states.js';
+import { setTrackerType, trackerTypes, type TypedTracker } from './tracker-types.js';
 import { record, SettingsError } from './settings.js';
 import { install, isOwner } from '@platform/config/reach.js';
 import { readTeam } from '../access/team.js';
@@ -153,6 +154,12 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
       app: app ? { slug: app.slug, appId: app.appId, installationId: app.installationId, url: githubWeb(`apps/${app.slug}`) } : null,
       pendingApp: pending?.slug ? { slug: pending.slug, install: githubWeb(`apps/${pending.slug}/installations/new`) } : null,
     },
+    // How each type of its trackers is listed (#1615).
+    shown: workspace && {
+      github: await trackerTypes(db, 'github', workspace),
+      linear: await trackerTypes(db, 'linear', workspace),
+      jira: await trackerTypes(db, 'jira', workspace, { known: true }),
+    },
     issues: issues && { name: issues.name, integration: issues.integration, sameAsCode: issues.id === code?.id, repos },
     // What can be chosen for issues now: GitHub Issues, on the code
     // connection when it's GitHub. Linear and JIRA have their own pages.
@@ -232,6 +239,11 @@ export async function jiraType(login: string, body: Record<string, unknown>, slu
 export async function trackerStatesSave(login: string, tracker: Tracker, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
   await setTrackerStates(login, tracker, body, slug);
   return checkedView(tracker, slug);
+}
+
+export async function trackerTypeSave(login: string, tracker: TypedTracker, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {
+  await setTrackerType(login, tracker, body, slug);
+  return integrationsView(slug);
 }
 
 export async function trackerStatesRead(tracker: Tracker, body: Record<string, unknown>, slug?: string | null): Promise<unknown> {

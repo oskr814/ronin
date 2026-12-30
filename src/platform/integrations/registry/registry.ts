@@ -29,10 +29,9 @@ import {
 } from '@platform/integrations/github/app.js';
 import { fetchTransport, LinearClient, type LinearTransport } from '@platform/integrations/linear/client.js';
 import { LinearIssues } from '@platform/integrations/linear/issues.js';
-import { stateMapOf } from '@platform/integrations/contract/states.js';
 import type { JiraTransport } from '@platform/integrations/jira/client.js';
 import { jiraRole } from './jira.js';
-import { booleanOf, objectOf, stringOf, stringsOf } from './row-config.js';
+import { booleanOf, listSettingsOf, objectOf, stringOf, stringsOf } from './row-config.js';
 import { scopeOf } from './scope.js';
 import { connectedTokens, dbConnectionStore, type ConnectionRow, type ConnectionStore, type PersonTokens } from './store.js';
 
@@ -316,6 +315,7 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
         writable,
         ...(webhooks !== undefined ? { webhooks } : {}),
         clientFor: (as) => clientFor(row, github, as),
+        typeChoices: async () => (await settingsOf(row.id)).types ?? {},
       });
     }
 
@@ -340,6 +340,8 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
     throw new IntegrationError('unsupported', `${row.name}: GitHub no tiene el rol ${role}`);
   }
 
+  const settingsOf = async (id: string) => listSettingsOf((await opts.store.connection(id))?.config.issues);
+
   // Linear's issues, for the team of the workspaces that use the
   // connection: one team per connection (a Linear organization with two
   // teams has two connections, or chooses one team for both workspaces).
@@ -361,10 +363,7 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
       teamId: teams[0],
       ...(blockedLabel ? { blockedLabel } : {}),
       // Read again as Ajustes changes them (#1022): the connection outlives its settings.
-      settings: async () => {
-        const states = stateMapOf(objectOf((await opts.store.connection(row.id))?.config.issues).states);
-        return states ? { states } : {};
-      },
+      settings: () => settingsOf(row.id),
     });
   }
 

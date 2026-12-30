@@ -4,9 +4,11 @@ import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import type { GithubClient } from '../client.js';
 import type { Repo, RestIssue } from '../shared.js';
 
-// GithubIssues' search (issues.ts): a number (#12, or owner/repo#12) is
+// GithubIssues' search (issues.ts): a number (#12, or owner/repo#12), or its link, is
 // read in each repo; other text goes to GitHub's issue search, in the
 // connection's repos. Pull requests left out.
+
+const ISSUE_LINK = /^https?:\/\/[^/\s]+\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)(?:[/?#]\S*)?$/i;
 
 export interface GithubSearchCore {
   reposFor(project?: ProjectRef): Repo[];
@@ -20,7 +22,7 @@ export async function searchIssues(
   query: string,
   opts: { first?: number; project?: ProjectRef },
 ): Promise<ExternalWork[]> {
-  const q = query.trim();
+  const q = query.trim().replace(ISSUE_LINK, '$1#$2');
   if (!q) return [];
 
   const first = opts.first ?? 50;

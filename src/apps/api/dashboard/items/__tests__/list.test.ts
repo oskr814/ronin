@@ -499,4 +499,14 @@ describe('buildItems — a spec under way (#772)', () => {
       [406, 'waiting', 'spec · borrador', { id: 'sp2', working: false }, true],
     ]);
   });
+
+  it("doesn't list an open issue whose type isn't shown as one, unless ronin has something of it (#1615)", () => {
+    const issue = (number: number, shown?: 'project' | 'hidden') => ({ number, title: `Issue ${number}`, url: 'u', ...(shown ? { shown } : {}) });
+
+    const specs = [{ id: 'sp1', issue: '4', requestedBy: 'ana-dev', working: false, prNumber: null, prState: null, drafted: true, local: false }];
+
+    const items = buildItems([REPO], [], [github({ openIssues: [issue(1), issue(2, 'project'), issue(3, 'hidden'), issue(4, 'hidden')], specs })]);
+
+    expect(items.map((i) => i.id).sort()).toEqual([`${REPO}#1`, `${REPO}#4`]);
+  });
 });

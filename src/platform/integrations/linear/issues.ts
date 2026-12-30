@@ -35,7 +35,9 @@ import { Q, type LinearCommentNode, type LinearIssueNode, type LinearPlanningNod
 import { Fresh } from '../contract/fresh.js';
 import { decode, encode, type LinearCursor } from './cursor.js';
 import type { StateMap, TrackerStatuses } from '../contract/states.js';
+import { shownAs, type TypeChoices } from '../contract/shown.js';
 import { mappedState, statusesOf } from './states.js';
+import { ISSUE } from './types.js';
 
 // The issues role on Linear (#501, the plan of 16 Nov, PR 2;
 // docs/INTEGRATIONS.md §4, §6). A connection covers the issues of one team
@@ -81,9 +83,12 @@ export interface LinearIssuesOptions {
 export interface LinearSettings {
   // ronin's states mapped to the team's, by id.
   states?: StateMap;
+  // How its types are listed (#1615), by id.
+  types?: TypeChoices;
 }
 
 const SETTINGS_TTL_MS = 30_000;
+const ISSUE_LINK = /^https?:\/\/linear\.app\/[^/\s]+\/issue\/([a-z][a-z0-9]*-\d+)(?:[/?#]\S*)?$/i;
 
 const CLOSED: ReadonlySet<LinearStateType> = new Set(['completed', 'canceled', 'duplicate']);
 
@@ -266,6 +271,8 @@ export class LinearIssues implements IssuesIntegration {
 
   // A Linear key is a person's: its assigned are the key's owner's.
   async assigned(opts: { first?: number } = {}): Promise<ExternalWork[]> {
+    if (shownAs(ISSUE, await this.typeChoices()) !== 'issue') return [];
+
     const data = await this.client.request<{ issues: { nodes: LinearIssueNode[] } }>('RoninAssigned', Q.assigned, {
       team: this.teamId,
       first: opts.first ?? this.pageSize,
@@ -273,10 +280,10 @@ export class LinearIssues implements IssuesIntegration {
     return data.issues.nodes.map((n) => this.toWork(n));
   }
 
-  // An identifier (ENG-12) is read as is; other text goes to Linear's
+  // An identifier (ENG-12), or its link, is read as is; other text goes to Linear's
   // search, in the team. Linear orders by relevance: here, the last changed first.
   async search(query: string, opts: { first?: number } = {}): Promise<ExternalWork[]> {
-    const term = query.trim();
+    const term = query.trim().replace(ISSUE_LINK, '$1');
     if (!term) return [];
 
     const first = opts.first ?? this.pageSize;
@@ -434,7 +441,12 @@ export class LinearIssues implements IssuesIntegration {
       blocked: n.labels.nodes.some((l) => l.name === this.blockedLabel),
       url: n.url,
       updatedAt: new Date(n.updatedAt),
+      type: ISSUE,
     };
+  }
+
+  async typeChoices(): Promise<TypeChoices> {
+    return (await this.settingsRead.get(this.readSettings)).types ?? {};
   }
 
   // The team's states, for Ajustes to map ronin's to.

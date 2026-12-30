@@ -110,6 +110,8 @@ export interface RestIssue {
   created_at?: string;
   updated_at: string;
   pull_request?: unknown;
+  // How many sub-issues it has.
+  sub_issues_summary?: { total: number } | null;
 }
 
 // Where a read of a repo's issues list stopped: the last `updated_at` it

@@ -3,7 +3,7 @@ import { expireFiles, expireReviewsOf } from './files.js';
 import { expireCommits } from './commits.js';
 import { distrustGithub, expireGithub, forgetGithub, mergedOnGithub } from './github.js';
 import { rereadGithub } from './github-moved.js';
-import { expireOpen } from './tracker.js';
+import { expireOpen, forgetOpen } from './tracker.js';
 import { forgetReadiness } from './service/snapshot.js';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { onChange } from '@platform/events/changes.js';
@@ -138,7 +138,9 @@ export function applyLiveEvent(event: LiveEvent): void {
 // What another domain changed, on the caches of the tablero (#832): the
 // workspaces, on what the installation is ready for; a repo, on its sidebar.
 onChange((change) => {
-  if (change.type === 'workspaces') forgetReadiness();
-  else if (change.forget) forgetGithub(change.repo);
+  if (change.type === 'workspaces') {
+    forgetReadiness();
+    forgetOpen();
+  } else if (change.forget) forgetGithub(change.repo);
   else expireGithub(change.repo, { wait: change.wait });
 });

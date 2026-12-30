@@ -16,12 +16,14 @@ import type {
 } from '../contract/issues.js';
 import type { ActivityRead, WorkActivity } from '../contract/activity.js';
 import type { ProjectsRead } from '../contract/projects.js';
+import type { TypeChoices } from '../contract/shown.js';
 import { GithubProjects } from './projects.js';
 import { repoWorkActivity } from './activity.js';
 import { withChecklist } from './checklist.js';
 import type { GithubClient } from './client.js';
 import { close, commentAs, createAs, editAs, type GithubIssuesCore } from './issues/person.js';
 import { searchIssues } from './issues/search.js';
+import { ISSUE, PARENT_ISSUE } from './types.js';
 import { reflectSubIssues } from './issues/sub-works.js';
 import { hasSubWorks, type SubWorkRef } from '../contract/sub-works.js';
 import { assigned, closedWorks, openWorks } from './issues/lists.js';
@@ -99,6 +101,8 @@ export interface GithubIssuesOptions {
   // commentAs, close). Throws unauthorized when there's none. Without it,
   // those go with the connection's (capabilities.personWrites).
   clientFor?: (as: IdentityRef) => Promise<GithubClient>;
+  // How Ajustes lists its types (#1615), read each time: the connection outlives a change.
+  typeChoices?: () => Promise<TypeChoices>;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -124,6 +128,7 @@ export class GithubIssues implements IssuesIntegration, GithubIssuesCore {
   private readonly pageSize: number;
   // Its parent issues and milestones (#954).
   readonly projects: ProjectsRead;
+  readonly typeChoices: () => Promise<TypeChoices>;
 
   constructor(opts: GithubIssuesOptions) {
     this.connectionId = opts.connectionId;
@@ -146,11 +151,13 @@ export class GithubIssues implements IssuesIntegration, GithubIssuesCore {
       ...(opts.writable ?? []).map(repoOf).filter((r) => !this.repos.some((own) => own.fullName.toLowerCase() === r.fullName.toLowerCase())),
     ];
     this.pageSize = opts.pageSize ?? DEFAULT_PAGE_SIZE;
+    this.typeChoices = opts.typeChoices ?? (async () => ({}));
     this.projects = new GithubProjects({
       connectionId: this.connectionId,
       client: this.client,
       repos: this.repos,
       toWork: (repo, issue) => this.view(repo, issue),
+      typeChoices: this.typeChoices,
     });
   }
 
@@ -427,6 +434,7 @@ export class GithubIssues implements IssuesIntegration, GithubIssuesCore {
       createdAt: new Date(issue.created_at ?? issue.updated_at),
       url: issue.html_url,
       updatedAt: new Date(issue.updated_at),
+      type: issue.sub_issues_summary?.total ? PARENT_ISSUE : ISSUE,
     };
   }
 

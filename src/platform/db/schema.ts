@@ -1278,6 +1278,8 @@ export interface TrackerProjectsTable {
   completed_at: ColumnType<Date | null, string | null | undefined, string | null>;
   // How its tracker closed it: 'completed' or 'not_planned' (0141, #1617).
   closed_reason: ColumnType<string | null, string | null | undefined, string | null>;
+  // Its type there, when there are several of its kind (0143, #1615).
+  type: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 // Issues delegated together (0129, #1146), and what each one waits for.
@@ -1384,6 +1386,8 @@ export interface RepoIssuesTable {
   title: string;
   url: ColumnType<string, string | undefined, string>;
   closed_by: number | null;
+  // How an open one is listed, when it isn't as an issue (0143, #1615).
+  shown: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 // What ronin decides about a pull request outside the code contract (#970,

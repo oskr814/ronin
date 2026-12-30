@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IntegrationError } from '../contract/errors.js';
+import type { TypeChoices } from '../contract/shown.js';
 import { GithubProjects, PROJECTS_Q } from './projects.js';
 import { repoOf } from './shared.js';
 
@@ -28,7 +29,7 @@ const KIDS = [
   kid(23, 'Correo de confirmación', 'CLOSED', 'NOT_PLANNED'),
 ];
 
-function setup(parent: { state: string; stateReason?: string } = { state: 'OPEN' }) {
+function setup(parent: { state: string; stateReason?: string } = { state: 'OPEN' }, choices: TypeChoices = { parent: 'project' }) {
   const graphql = async <T>(query: string, vars: Record<string, unknown> = {}): Promise<T> => {
     const answer = (data: unknown) => data as T;
     if (query === PROJECTS_Q.parent) {
@@ -83,7 +84,13 @@ function setup(parent: { state: string; stateReason?: string } = { state: 'OPEN'
         : [];
   const toWork = (repo: { fullName: string }, issue: { number: number }) => ({ key: `${repo.fullName}#${issue.number}` }) as never;
 
-  return new GithubProjects({ connectionId: 'conn-gh', client: { graphql, paginate } as never, repos: [repoOf(REPO)], toWork });
+  return new GithubProjects({
+    connectionId: 'conn-gh',
+    client: { graphql, paginate } as never,
+    repos: [repoOf(REPO)],
+    toWork,
+    typeChoices: async () => choices,
+  });
 }
 
 describe('GitHub projects', () => {
@@ -151,6 +158,19 @@ describe('GitHub projects', () => {
     expect(both?.id).toBe(`${REPO}#20`);
     expect(milestone?.id).toBe(`${REPO}/milestone/3`);
     expect(none).toBeNull();
+  });
+
+  it('an issue is in its milestone while a parent issue is shown as an issue, or not at all (#1615)', async () => {
+    // Arrange
+    const work = { connectionId: 'conn-gh', kind: 'work', id: `${REPO}#21` } as const;
+
+    // Act
+    const byDefault = await setup(undefined, {}).of(work);
+    const hidden = await setup(undefined, { parent: 'hidden' }).of(work);
+
+    // Assert
+    expect(byDefault?.id).toBe(`${REPO}/milestone/3`);
+    expect(hidden?.id).toBe(`${REPO}/milestone/3`);
   });
 
   it('says which others block each one, of a parent issue and of a milestone', async () => {

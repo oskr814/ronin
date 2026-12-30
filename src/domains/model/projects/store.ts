@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { Db } from '@platform/db/db.js';
 import type { ClosedReason } from '@platform/integrations/contract/issues.js';
 import type { ExternalProject, ProjectChild, ProjectKind } from '@platform/integrations/contract/projects.js';
+import { projectShownAs, typeChoicesOf } from '@platform/integrations/contract/shown.js';
 import { linkChildren } from './links.js';
 
 // The projects ronin knows (#954, tracker_projects): an epic, a Linear
@@ -15,6 +16,8 @@ export interface StoredProject {
   connectionId: string;
   externalId: string;
   kind: ProjectKind;
+  // Its type there, when there are several of its kind (#1615).
+  type: string | null;
   key: string | null;
   title: string;
   body: string;
@@ -43,6 +46,7 @@ type Row = {
   connection_id: string;
   external_id: string;
   kind: string;
+  type: string | null;
   key: string | null;
   title: string;
   body: string;
@@ -64,6 +68,7 @@ const stored = (r: Row): StoredProject => ({
   connectionId: String(r.connection_id),
   externalId: r.external_id,
   kind: r.kind as ProjectKind,
+  type: r.type,
   key: r.key,
   title: r.title,
   body: r.body,
@@ -84,6 +89,7 @@ const stored = (r: Row): StoredProject => ({
 export async function saveProject(db: Db, where: { workspaceId: string; repo: string }, project: ExternalProject): Promise<StoredProject> {
   const values = {
     kind: project.kind,
+    type: project.type ?? null,
     key: project.key,
     title: project.title,
     body: project.body,
@@ -178,19 +184,33 @@ const followedByAnyone = sql<boolean>`exists (select 1 from follows f where f.it
 // What the sidebar shows to `login` in `repos`: what they follow, and the
 // ones going on with an issue delegated to ronin. One finished (#1352) is
 // only among what they follow. One discarded isn't shown (#1617): followed,
-// it's given for the page to know it. The oldest known first.
+// it's given for the page to know it. Nor one whose type isn't shown as a
+// project (#1615): hidden, only to who follows it; as an issue, to nobody.
+// The oldest known first.
 export async function listedProjects(db: Db, repos: string[], login: string): Promise<Array<StoredProject & { followed: boolean; finished: boolean }>> {
   if (!repos.length) return [];
   const rows = await db
     .selectFrom('tracker_projects')
-    .selectAll()
-    .select([followedBy(login).as('followed'), sql<boolean>`not (${goingOn} and (${pending} or ${empty}))`.as('finished')])
-    .where('repo', 'in', repos)
+    .innerJoin('connections', 'connections.id', 'tracker_projects.connection_id')
+    .selectAll('tracker_projects')
+    .select([
+      sql<unknown>`connections.config->'issues'->'types'`.as('choices'),
+      followedBy(login).as('followed'),
+      sql<boolean>`not (${goingOn} and (${pending} or ${empty}))`.as('finished'),
+    ])
+    .where('tracker_projects.repo', 'in', repos)
     .where((eb) => eb.or([followedBy(login), eb.and([goingOn, sql<boolean>`not ${discarded}`, hasRoninWork, pending])]))
-    .orderBy('id')
+    .orderBy('tracker_projects.id')
     .execute();
 
-  return rows.map((r) => ({ ...stored(r), followed: Boolean(r.followed), finished: Boolean(r.finished) }));
+  return rows
+    .map((r) => ({ project: { ...stored(r), followed: Boolean(r.followed), finished: Boolean(r.finished) }, choices: typeChoicesOf(r.choices) }))
+    .filter(({ project, choices }) => {
+      const shown = projectShownAs(project, choices);
+
+      return shown === 'project' || (shown === 'hidden' && project.followed);
+    })
+    .map(({ project }) => project);
 }
 
 // The closed issues of the finished projects of `repos`, by their key and

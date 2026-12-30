@@ -2,6 +2,7 @@ import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { getDb } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
 import type { ClosedReason, ExternalWork, IssuesIntegration } from '@platform/integrations/contract/issues.js';
+import { workShownAs } from '@platform/integrations/contract/shown.js';
 import { connectionRegistry } from '@platform/integrations/registry/registry.js';
 import type { ProjectKind } from '@platform/integrations/contract/projects.js';
 import { INTEGRATION_NAMES, PROJECT_TERMS, type Term } from '@platform/integrations/registry/vocabulary.js';
@@ -71,6 +72,10 @@ const PROJECTS_SHOWN = 3;
 
 const NAMES = INTEGRATION_NAMES;
 
+// One asked for by its key (#20, owner/repo#20, SAN-20) or its link: it's
+// found also when its type isn't shown (#1615).
+const asksForOne = (q: string) => /^(?:https?:\/\/\S+|(?:[\w.-]+\/[\w.-]+)?#?\d+|[a-z][a-z0-9_]*-\d+)$/i.test(q);
+
 interface Scope {
   workspace: string;
   workspaceId: string;
@@ -100,10 +105,13 @@ async function searchOne(scope: Scope, repo: string, q: string, byRepo: boolean)
   const label = byRepo ? `${tracker} · ${repo.split('/')[1]}` : scope.label;
   try {
     const issues: IssuesIntegration = await connectionRegistry().resolve(scope.connectionId, 'issues');
-    const [found, projects] = await Promise.all([
+    const one = asksForOne(q);
+    const [all, choices, projects] = await Promise.all([
       issues.search(q, { first: SHOWN + 1, ...(byRepo ? { project: { repo } } : {}) }),
-      projectsFor(scope, repo, q, byRepo, label),
+      issues.typeChoices?.() ?? {},
+      projectsFor(scope, repo, q, byRepo, label, one),
     ]);
+    const found = one ? all : all.filter((w) => workShownAs(w, choices) === 'issue');
     const known = await knownWorks(
       scope.connectionId,
       found.map((w) => w.ref.id),
@@ -114,7 +122,7 @@ async function searchOne(scope: Scope, repo: string, q: string, byRepo: boolean)
       .slice(0, SHOWN)
       .map((w) => hitOf(w, byRepo ? `${repo}#${w.key.replace(/^.*#/, '')}` : `${scope.workspace}/${w.key}`, known.has(w.ref.id)));
 
-    return { label, tracker, repo, hits, projects, more: found.length > SHOWN };
+    return { label, tracker, repo, hits, projects, more: all.length > SHOWN };
   } catch (error) {
     log.error(`tablero: no se pudo buscar en ${label}`, error);
     return { label, tracker, repo, hits: [], projects: [], more: false, failed: true };
@@ -122,13 +130,14 @@ async function searchOne(scope: Scope, repo: string, q: string, byRepo: boolean)
 }
 
 // Its projects that match: a failure leaves only the issues.
-async function projectsFor(scope: Scope, repo: string, q: string, byRepo: boolean, label: string): Promise<ProjectHit[]> {
+async function projectsFor(scope: Scope, repo: string, q: string, byRepo: boolean, label: string, hidden: boolean): Promise<ProjectHit[]> {
   const found = await searchProjects(
     getDb(),
     (id) => connectionRegistry().resolve(id, 'issues'),
     { workspaceId: scope.workspaceId, connectionId: scope.connectionId, repo, byRepo },
     q,
     PROJECTS_SHOWN,
+    { hidden },
   ).catch((error: unknown) => {
     log.error(`tablero: no se pudieron buscar los proyectos de ${label}`, error);
     return [];
