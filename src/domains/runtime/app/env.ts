@@ -36,37 +36,6 @@ export function appProjectName(appName: string, instance?: string): string {
   return `ronin-app-${slug}`;
 }
 
-// The resolved config with only the services the manifest asks for
-// (`compose.services`, #1565) and what they depend on, as `docker compose up
-// <services>` would. The others aren't in the file ronin runs: they aren't
-// built, started or watched.
-export function onlyServices(config: any, wanted: string[] | undefined): any {
-  if (!wanted) return config;
-
-  const all: Record<string, any> = config.services ?? {};
-  const kept = new Set<string>();
-  const keep = (name: string) => {
-    if (kept.has(name) || !all[name]) return;
-    kept.add(name);
-    needs(all[name]).forEach(keep);
-  };
-  for (const name of wanted) {
-    if (!all[name]) throw new Error(`compose.services: el compose de la aplicación no tiene el servicio "${name}"; tiene: ${Object.keys(all).join(', ')}`);
-    keep(name);
-  }
-
-  return { ...config, services: Object.fromEntries(Object.entries(all).filter(([name]) => kept.has(name))) };
-}
-
-// What a service can't run without. Compose writes its links, volumes_from
-// and shared namespaces among its depends_on; an image built from another
-// service's isn't there.
-function needs(service: any): string[] {
-  const contexts: string[] = Object.values(service.build?.additional_contexts ?? {});
-
-  return [...Object.keys(service.depends_on ?? {}), ...contexts.flatMap((from) => (from.startsWith('service:') ? [from.slice('service:'.length)] : []))];
-}
-
 // How long a service is looked at closely while it starts, and how often.
 const START_PERIOD = '30s';
 const START_INTERVAL = '500ms';

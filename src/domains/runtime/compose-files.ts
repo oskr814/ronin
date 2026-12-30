@@ -18,10 +18,24 @@ const MAX_BUFFER = 10 * 1024 * 1024;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function dependsOn(raw: unknown): string[] {
-  if (Array.isArray(raw)) return raw.filter((name): name is string => typeof name === 'string');
+const strings = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string') : []);
 
-  return isObject(raw) ? Object.keys(raw) : [];
+const profilesOf = (service: unknown): string[] => (isObject(service) ? strings(service.profiles) : []);
+
+// What Docker brings up with a service. One it can do without (`required:
+// false`) comes only if it has no profile or shares one with it.
+function dependsOn(service: Record<string, unknown>, all: Record<string, unknown>): string[] {
+  const raw = service.depends_on;
+  if (!isObject(raw)) return strings(raw);
+
+  const mine = profilesOf(service);
+
+  return Object.entries(raw).flatMap(([name, how]) => {
+    const theirs = profilesOf(all[name]);
+    const comes = !isObject(how) || how.required !== false || theirs.length === 0 || theirs.some((profile) => mine.includes(profile));
+
+    return comes ? [name] : [];
+  });
 }
 
 function checkOf(service: Record<string, unknown>, image: string): string | null {
@@ -41,13 +55,16 @@ export function servicesIn(text: string): FoundService[] | null {
   }
   if (!isObject(parsed) || !isObject(parsed.services)) return null;
 
-  return Object.entries(parsed.services).flatMap(([name, service]): FoundService[] => {
+  const all = parsed.services;
+
+  return Object.entries(all).flatMap(([name, service]): FoundService[] => {
     if (!isObject(service)) return [];
 
     const image = typeof service.image === 'string' ? service.image : '';
-    const needs = dependsOn(service.depends_on);
+    const needs = dependsOn(service, all);
+    const profiles = profilesOf(service);
 
-    return [{ name, image, check: checkOf(service, image), ...(needs.length ? { dependsOn: needs } : {}) }];
+    return [{ name, image, check: checkOf(service, image), ...(needs.length ? { dependsOn: needs } : {}), ...(profiles.length ? { profiles } : {}) }];
   });
 }
 

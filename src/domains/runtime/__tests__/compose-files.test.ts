@@ -69,6 +69,27 @@ describe('servicesIn', () => {
     ]);
   });
 
+  it('tells the ones with a profile, and leaves out what Docker would not bring up with one', () => {
+    const services = servicesIn(`
+services:
+  web:
+    image: web
+    depends_on: { db: {}, mail: { required: false }, cache: { required: false } }
+  db: { image: "postgres:16", profiles: [minimal], depends_on: { admin: { required: false } } }
+  admin: { image: admin, profiles: [minimal, tools] }
+  mail: { image: mail, profiles: [tools] }
+  cache: { image: cache, profiles: [] }
+`);
+
+    expect(services?.map(({ name, dependsOn, profiles }) => [name, dependsOn, profiles])).toEqual([
+      ['web', ['db', 'cache'], undefined],
+      ['db', ['admin'], ['minimal']],
+      ['admin', undefined, ['minimal', 'tools']],
+      ['mail', undefined, ['tools']],
+      ['cache', undefined, undefined],
+    ]);
+  });
+
   it('is null for what is not a compose', () => {
     const read = ['services: [', 'hola', 'version: 3'].map(servicesIn);
 

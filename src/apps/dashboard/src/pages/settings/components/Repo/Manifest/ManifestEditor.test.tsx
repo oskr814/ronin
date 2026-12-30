@@ -111,6 +111,21 @@ describe('ManifestEditor', () => {
     });
   });
 
+  it('starts with the services that have a profile unticked, and does not add them by unticking another (#1636)', async () => {
+    const found = ['db', 'cache', 'mail'].map((name) => ({ name, image: name, check: null, ...(name === 'mail' ? { profiles: ['tools'] } : {}) }));
+    const file = { ...FILE, compose: { file: 'docker-compose.dev.yml' } };
+    showPage(<ManifestEditor r={repo({ composeFiles: { 'docker-compose.dev.yml': found }, stored: { ...STORED, text: JSON.stringify(file) } })} />);
+    const tick = (name: string) => screen.getByRole('checkbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+
+    const before = ['db', 'cache', 'mail'].map((name) => tick(name).checked);
+    fireEvent.click(tick('cache'));
+    fireEvent.click(button('Guardar'));
+
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(before).toEqual([true, true, false]);
+    expect(sent().compose).toEqual({ file: 'docker-compose.dev.yml', services: [{ name: 'db' }] });
+  });
+
   it('says where an app is and what it needs, and follows the change of a name', async () => {
     showPage(<ManifestEditor r={repo({ stored: STORED })} />);
     for (const name of ['npm run api', 'Tienda']) fireEvent.click(button(`Más de ${name}`));

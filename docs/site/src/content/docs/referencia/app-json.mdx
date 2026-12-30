@@ -37,7 +37,7 @@ Son los mismos comandos que alguien corre en su máquina, siempre desde la raíz
 |---|---|
 | `compose` | Opcional. Los servicios de los que dependen las aplicaciones, como la base. Sin él, no se levanta ninguno. |
 | `compose.file` | Opcional. El archivo. Sin él, el que Docker encuentra solo, como `docker-compose.yml`. |
-| `compose.services` | Opcional. Los que hacen falta, por nombre. Van también los que esos piden en `depends_on`. Sin esto, van todos. |
+| `compose.services` | Opcional. Los que hacen falta, por nombre, tengan o no un perfil (`profiles`). Van también los que esos piden en `depends_on`; si uno de ellos tiene otro perfil, hay que nombrarlo. Sin esto, van los que no tienen perfil. |
 | `compose.services[].ready` | Opcional. Un comando que corre dentro del contenedor del servicio: cuando termina bien, el servicio está listo. Sin él se usa el `healthcheck` del compose y, en una base de datos conocida, su comprobación (`pg_isready` en PostgreSQL). |
 | `install` | Opcional. Los comandos que instalan las dependencias. Corren mientras levantan los servicios. |
 | `commands` | Opcional. Lo que corre una vez antes de las aplicaciones, con los servicios listos: migraciones, seeds, un build. |
@@ -102,7 +102,7 @@ Los dev servers toman solos los cambios en el código. Si cambia el archivo del 
 
 ## El formulario
 
-- **El archivo del compose** se elige de los que hay en el repositorio, y al elegirlo aparecen sus servicios.
+- **El archivo del compose** se elige de los que hay en el repositorio, y al elegirlo aparecen sus servicios. Los que tienen un perfil empiezan sin marcar.
 - **El icono de la base de datos,** junto a un comando, dice que carga datos. **El del eslabón** lo hace correr a la vez que el anterior.
 - **El alias, los pedidos y la bitácora** de cada aplicación están en su desplegable.
 - **JSON** muestra lo mismo como texto, para copiarlo o pegarlo. Lo que se cambia en uno se ve en el otro.
