@@ -103,7 +103,7 @@ describe('databaseIn', () => {
     expect(databaseIn(services)?.service).toBe(expected);
   });
 
-  it.each([[{ db: { image: 'mysql:8' } }], [{ a: { image: 'postgres:17' }, b: { image: 'postgres:17' } }], [{ ui: { image: 'postgres-exporter:1' } }]])(
+  it.each([[{ db: { image: 'mongo:8' } }], [{ a: { image: 'postgres:17' }, b: { image: 'postgres:17' } }], [{ ui: { image: 'postgres-exporter:1' } }]])(
     'has none in %o',
     (services) => {
       expect(databaseIn(services)).toBeNull();

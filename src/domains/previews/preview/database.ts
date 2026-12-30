@@ -1,18 +1,23 @@
 import { host } from '@platform/host/host.js';
 import { appComposeFile } from '@domains/runtime/app.js';
 import { stackQuery } from '@domains/runtime/services.js';
+import { MYSQL_PIECE, MYSQL_ROWS, mysqlChangedNothing, mysqlError, mysqlPiece } from './mysql.js';
 
-// The Postgres of a preview's stack (#1586): ronin reads its shape (sheet.ts)
-// and runs the data's SQL in it (write.ts), with no agent in between. An app
-// with another database, or with more than one, has none here: its data goes
-// the long way, through an agent (data.ts).
+// The database of a preview's stack (#1586), a Postgres or a MySQL: ronin
+// reads its shape (sheet.ts) and runs the data's SQL in it (write.ts), with
+// no agent in between. An app with another one, or with more than one, has
+// none here: its data goes the long way, through an agent (data.ts).
+
+// MariaDB is a `mysql`: what differs between them is in mysql.ts and sheet-mysql.ts.
+export type DatabaseEngine = 'postgres' | 'mysql';
 
 export interface PreviewDatabase {
   service: string;
-  command: string;
+  engine: DatabaseEngine;
 }
 
-const IMAGE = /(^|\/)(postgres|postgis|pgvector|timescaledb|timescaledb-ha|supabase\/postgres)(:|@|$)/;
+const MYSQL_IMAGE = /(^|\/)(mysql|mysql-server|mariadb)(:|@|$)/;
+const POSTGRES_IMAGE = /(^|\/)(postgres|postgis|pgvector|timescaledb|timescaledb-ha|supabase\/postgres)(:|@|$)/;
 
 // As its own image takes them. Run by the container's sh, which has them.
 const PSQL = 'psql -X -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}"';
@@ -23,9 +28,19 @@ interface ComposeService {
 }
 
 export function databaseIn(services: Record<string, ComposeService>): PreviewDatabase | null {
-  const found = Object.entries(services).filter(([, s]) => IMAGE.test(s.image ?? '') || (!s.image && s.environment && 'POSTGRES_PASSWORD' in s.environment));
+  const like = (image: RegExp, ...vars: string[]) =>
+    Object.keys(services).filter((name) => {
+      const { image: its, environment = {} } = services[name]!;
 
-  return found.length === 1 ? { service: found[0]![0], command: PSQL } : null;
+      return its ? image.test(its) : vars.some((v) => v in environment);
+    });
+  const postgres = like(POSTGRES_IMAGE, 'POSTGRES_PASSWORD');
+  const mysql = like(MYSQL_IMAGE, 'MYSQL_ROOT_PASSWORD', 'MARIADB_ROOT_PASSWORD');
+
+  // With one of each, the data goes in the Postgres.
+  if (postgres.length === 1) return { service: postgres[0]!, engine: 'postgres' };
+
+  return postgres.length === 0 && mysql.length === 1 ? { service: mysql[0]!, engine: 'mysql' } : null;
 }
 
 export async function previewDatabase(dir: string): Promise<PreviewDatabase | null> {
@@ -39,8 +54,8 @@ export async function previewDatabase(dir: string): Promise<PreviewDatabase | nu
 
 // A query, each row of what it returns a JSON value.
 export async function queryRows<T>(dir: string, db: PreviewDatabase, sql: string): Promise<T[]> {
-  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -q -At`, sql);
-  if (exitCode !== 0) throw new Error(`no se pudo leer la base: ${output.slice(-500)}`);
+  const { exitCode, output } = await stackQuery(dir, db.service, db.engine === 'mysql' ? MYSQL_ROWS : `${PSQL} -q -At`, sql);
+  if (exitCode !== 0) throw new Error(`no se pudo leer la base: ${(db.engine === 'mysql' ? mysqlError(output) : output).slice(-500)}`);
 
   return output
     .split('\n')
@@ -49,15 +64,23 @@ export async function queryRows<T>(dir: string, db: PreviewDatabase, sql: string
 }
 
 // One piece of data, whole or not at all.
+const NOTHING_CHANGED = { ok: false as const, error: 'corrió, pero no cambió ninguna fila: lo que busca no está' };
 const TIMEOUT = "SET LOCAL statement_timeout = '60s';\n";
 
 // `n`: which one it is, of a piece that runs several times (`:n` in its SQL).
 export async function runPiece(dir: string, db: PreviewDatabase, sql: string, n?: number): Promise<{ ok: true } | { ok: false; error: string }> {
-  const { exitCode, output } = await stackQuery(dir, db.service, `${db.command} -1`, `${n === undefined ? '' : `\\set n ${n}\n`}${TIMEOUT}${sql}\n`);
+  if (db.engine === 'mysql') {
+    const { exitCode, output } = await stackQuery(dir, db.service, MYSQL_PIECE, mysqlPiece(sql, n));
+    if (exitCode !== 0) return { ok: false, error: mysqlError(output).slice(0, 800) };
+
+    return mysqlChangedNothing(sql, output) ? NOTHING_CHANGED : { ok: true };
+  }
+
+  const { exitCode, output } = await stackQuery(dir, db.service, `${PSQL} -1`, `${n === undefined ? '' : `\\set n ${n}\n`}${TIMEOUT}${sql}\n`);
 
   if (exitCode !== 0) return { ok: false, error: output.trim().slice(-800) };
 
-  return changedNothing(sql, output) ? { ok: false, error: 'corrió, pero no cambió ninguna fila: lo que busca no está' } : { ok: true };
+  return changedNothing(sql, output) ? NOTHING_CHANGED : { ok: true };
 }
 
 // Every INSERT, UPDATE and DELETE of it touched no row: what it looked up

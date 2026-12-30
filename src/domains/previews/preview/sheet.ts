@@ -1,4 +1,5 @@
 import { queryRows, type PreviewDatabase } from './database.js';
+import { mysqlRows, mysqlStructure } from './sheet-mysql.js';
 
 // What an agent needs of a preview's database to write its data (#1586):
 // tables, columns, constraints, enums and a couple of rows of each. Read
@@ -8,12 +9,14 @@ import { queryRows, type PreviewDatabase } from './database.js';
 type Columns = [schema: string, table: string, column: string, type: string, notNull: boolean, byDefault: string | null];
 type Rules = [schema: string, table: string, rule: string];
 type Enums = [schema: string, name: string, values: string[]];
-type Rows = [schema: string, table: string, count: number, rows: Array<Record<string, unknown>> | null];
+export type Rows = [schema: string, table: string, count: number, rows: Array<Record<string, unknown>> | null];
 
 export interface Structure {
   columns: Columns[];
   rules: Rules[];
   enums: Enums[];
+  // Its name and version, when how the SQL is written depends on them.
+  server?: string;
 }
 
 // The app's own: not Postgres's, nor an extension's.
@@ -93,7 +96,7 @@ const short = (value: unknown): unknown => {
 
 export function renderSheet(structure: Structure, groups: string[][], rows: Rows[], samples = true): string {
   const rowsOf = new Map(rows.map(([schema, table, count, sample]) => [`${schema}.${table}`, { count, sample: sample ?? [] }]));
-  const out: string[] = [];
+  const out: string[] = structure.server ? [structure.server, ''] : [];
   for (const [schema, ...same] of groups) {
     out.push(`# esquema ${quoted(schema!)}${same.length ? ` (la misma forma en: ${same.join(', ')})` : ''}`);
     for (const [s, name, values] of structure.enums) if (s === schema) out.push(`enum ${name}: ${values.join(' | ')}`);
@@ -117,13 +120,23 @@ export function renderSheet(structure: Structure, groups: string[][], rows: Rows
 
 // Null when the database has no tables, or too many to hand over.
 export async function databaseSheet(dir: string, db: PreviewDatabase, mentioned = ''): Promise<string | null> {
-  const [structure] = await queryRows<Structure>(dir, db, STRUCTURE);
+  const structure = db.engine === 'mysql' ? await mysqlStructure(dir, db) : (await queryRows<Structure>(dir, db, STRUCTURE))[0];
   if (!structure?.columns.length) return null;
 
   const groups = schemaGroups(structure, mentioned);
   const told = new Set(groups.map(([schema]) => schema));
   const tables = [...new Map(structure.columns.filter(([s]) => told.has(s)).map(([s, t]) => [`${s}.${t}`, [s, t] as const])).values()];
-  const rows = await queryRows<Rows>(
+  const rows = db.engine === 'mysql' ? await mysqlRows(dir, db, structure, tables, SAMPLES) : await postgresRows(dir, db, tables);
+
+  const whole = renderSheet(structure, groups, rows);
+  if (whole.length <= SHEET_MAX) return whole;
+
+  const bare = renderSheet(structure, groups, rows, false);
+  return bare.length <= SHEET_MAX ? bare : null;
+}
+
+const postgresRows = (dir: string, db: PreviewDatabase, tables: Array<readonly [string, string]>) =>
+  queryRows<Rows>(
     dir,
     db,
     tables
@@ -133,10 +146,3 @@ export async function databaseSheet(dir: string, db: PreviewDatabase, mentioned 
       })
       .join('\n'),
   );
-
-  const whole = renderSheet(structure, groups, rows);
-  if (whole.length <= SHEET_MAX) return whole;
-
-  const bare = renderSheet(structure, groups, rows, false);
-  return bare.length <= SHEET_MAX ? bare : null;
-}

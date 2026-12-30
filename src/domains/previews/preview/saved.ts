@@ -119,7 +119,7 @@ export async function dropSavedData(prNumbers: number[]): Promise<void> {
 
 const CLIENT = /\b(psql|mysql|mariadb|sqlite3)\b/;
 const WRITES =
-  /\b(insert\s+into|update\s+[^;]*?\bset\b|delete\s+from|merge\s+into|truncate|alter\s+\w+|create\s+\w+|drop\s+\w+|copy\s+[^;]*?\bfrom\b|setval\s*\(|nextval\s*\(|call\s+\w|do\s+\$)/i;
+  /\b(insert\s+(?:ignore\s+)?into|replace\s+into|update\s+[^;]*?\bset\b|delete\s+from|merge\s+into|truncate|alter\s+\w+|create\s+\w+|drop\s+\w+|copy\s+[^;]*?\bfrom\b|setval\s*\(|nextval\s*\(|call\s+\w|do\s+\$)/i;
 
 // The SQL of a command run in the stack, when it changed something.
 export function writtenBy(input: { service: string; command: string; oneOff: boolean; stdin?: string }): SavedEntry | null {

@@ -234,6 +234,7 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     title: 'fix: mostrar todos los catálogos',
     body: '## Cómo probar\n\n**Datos:**\n- un cliente con 12 catálogos',
     settings: ['VITE_TENANT=demo'],
+    engine: 'postgres' as const,
     sheet: '# esquema "public"\n\n## clientes (3 filas)',
     code: '### estados.ts\nenum Estado { Vencido }',
   };
@@ -252,6 +253,18 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     expect(prepared.prompt).toContain('VITE_TENANT=demo');
     expect(prepared.prompt).not.toContain('REQUEST_START');
     expect(prepared.prompt).not.toContain('FAILED_START');
+  });
+
+  it('says how to write it for a MySQL', async () => {
+    // Act
+    const postgres = await buildTask(task);
+    const mysql = await buildTask({ ...task, engine: 'mysql' });
+
+    // Assert
+    expect(postgres.prompt).toContain('la base PostgreSQL ya está arriba');
+    expect(postgres.prompt).not.toContain('LAST_INSERT_ID');
+    expect(mysql.prompt).toContain('LAST_INSERT_ID');
+    expect(mysql.prompt).not.toContain('la base PostgreSQL');
   });
 
   it('asks again only for what failed, with its error', async () => {
