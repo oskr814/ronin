@@ -47,7 +47,17 @@ Los jueves, el workflow [`weekly-version.yml`](https://github.com/Oskr814/ronin/
 
 La release queda en borrador y dice de qué candidata salió. **Se publica solo si esa candidata se probó** (ver [Publicar la release](#publicar-la-release)); si no, se borra el borrador y ninguna instalación cambia. Su tag se queda, y la próxima versión sale de una candidata nueva.
 
-Si GitHub rechaza el tag, porque `main` cambió un workflow después de la candidata, el error trae el comando para crearlo a mano.
+#### Crear el tag a mano
+
+Hace falta si GitHub rechaza el del workflow, porque `main` cambió otro workflow después de la candidata. Va en el commit de la candidata que se probó, no en `main`, y con su CI en verde:
+
+```bash
+git fetch origin --tags
+tag="$(git tag | scripts/next-version.sh "$(date -u +%Y.%m.%d)")"
+git tag "$tag" 'v2026.12.22-rc.1^{commit}' && git push origin "$tag"
+```
+
+Lo demás sigue igual: `publish.yml` construye la imagen y deja la release en borrador.
 
 ### Qué pasa con las candidatas
 
