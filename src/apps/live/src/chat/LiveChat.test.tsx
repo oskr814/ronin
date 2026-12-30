@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatActionView, ChatMessageView, LiveChatView } from './api.js';
 import { LiveChat } from './LiveChat.js';
@@ -301,18 +301,17 @@ describe('the chat of a live preview', () => {
     expect(screen.queryByRole('button', { name: 'Descartar' })).toBeNull();
   });
 
-  it('sends the changes not sent, as Archivos does', async () => {
+  it('only counts the changes not sent: they are sent or discarded in Archivos', async () => {
     // Arrange
-    const sent = serve(chatView({}, { unsent: { count: 2, by: 'ana-dev' } }));
-    render(<LiveChat />);
-    await screen.findByText('2 cambios sin enviar');
+    serve(chatView({}, { unsent: { count: 2, by: 'ana-dev' } }));
 
     // Act
-    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar' }).find((b) => b.classList.contains('btn-s'))!);
-    await waitFor(() => expect(sent).toHaveLength(1));
+    render(<LiveChat />);
+    const bar = (await screen.findByText('2 cambios sin enviar')).closest<HTMLElement>('.cv-unsent')!;
 
     // Assert
-    expect(sent[0]!.url).toBe('/__ronin/api/changes/send');
+    expect(within(bar).getByRole('link', { name: 'Ver' })).toBeTruthy();
+    expect(within(bar).queryAllByRole('button')).toEqual([]);
   });
 
   it('takes to Archivos in the dashboard on the unsent ones, and on the commit of each change', async () => {

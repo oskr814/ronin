@@ -4,16 +4,13 @@ import { config } from '@platform/config/config.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
 import { body, jsonBody, onError, onlyJson } from '@platform/http/middleware.js';
-import { can } from '@domains/access/team.js';
-import { PERM_REFUSAL } from '@domains/access/visible.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 import { getChatAction } from '@domains/chat/actions/store.js';
 import { specIssueOf } from '@domains/chat/spec.js';
 import { markRead } from '@domains/chat/store.js';
 import { previewOwner } from '@domains/previews/live-edit/launch.js';
 import type { LiveSession } from '@domains/previews/live-edit/types.js';
-import { ensureCompanion } from '@domains/review/companion/launch.js';
-import { askChangeAction, ChangeRefused, changeRefusal, pendingChanges } from '@domains/review/companion/changes-store.js';
+import { changeRefusal, pendingChanges } from '@domains/review/companion/changes-store.js';
 import { lastSessionOf, type SpecSession } from '@domains/spec/store.js';
 import type { Wake } from './items/types.js';
 import { limited, readForm } from './form.js';
@@ -37,7 +34,7 @@ import { joined } from './spec/thread.js';
 //   POST /chat/<id>/stop | read        as in /api/chat, only in its conversation
 //   POST /chat/actions/<id>/confirm | cancel  a card of the preview's (PREVIEW_CARDS); the rest, in the dashboard
 //   POST /chat/data/<row>/retry        one of the preview's data that failed, again; only who brought it up
-//   POST /changes/<send|discard>       the changes not sent, as Archivos does
+// The changes not sent are only counted: Archivos, in the dashboard, sends or discards them.
 
 export type LiveRelayEnv = { Bindings: DashboardEnv['Bindings'] & { live: LiveSession } };
 
@@ -198,20 +195,5 @@ export function liveRelayRoutes({ wake }: { wake?: Wake } = {}) {
 
         return c.json({ ok: true }, 200);
       },
-    )
-    .post('/changes/:action{send|discard}', onlyJson, async (c) => {
-      const { repo, prNumber } = c.env.live;
-      if (!can(c.env.access, repo, 'acciones')) return c.json({ error: PERM_REFUSAL.acciones }, 403);
-
-      const action = c.req.param('action') as 'send' | 'discard';
-      try {
-        await askChangeAction(getDb(), repo, prNumber, action, c.env.session.login, action === 'send' ? { how: { each: true } } : {});
-      } catch (error) {
-        if (error instanceof ChangeRefused) return c.json({ error: `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.` }, 409);
-        throw error;
-      }
-      await ensureCompanion(getDb(), { repo, pr: prNumber });
-
-      return c.json({ ok: true }, 202);
-    });
+    );
 }

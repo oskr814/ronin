@@ -588,7 +588,7 @@ textarea::placeholder {
   min-height: 32px;
   color: var(--ink);
 }
-.lc .btn-s:hover:not(:disabled) {
+.lc .btn-s:hover:not(:disabled, .primary) {
   background: var(--hover);
 }
 .lc .btn-s.primary {
