@@ -28,22 +28,27 @@ interface Asked<T> {
 // The reads under way, and until when the failed ones wait.
 const reading = new Map<string, Promise<unknown[]>>();
 const retryAt = new Map<string, number>();
+// How many reads of each list were kept, to notice one that ended in between.
+const kepts = new Map<string, number>();
 
 export function forgetReviewerReads(): void {
   reading.clear();
   retryAt.clear();
+  kepts.clear();
 }
 
 async function kept<T>({ repo, kind, name = '', read }: Asked<T>): Promise<T[]> {
   const db = getDb();
   const key = JSON.stringify([repo, kind, name]);
-  const row = await db
-    .selectFrom('reviewer_lists')
-    .select(['list', 'read_at'])
-    .where('repo', '=', repo)
-    .where('kind', '=', kind)
-    .where('name', '=', name)
-    .executeTakeFirst();
+  const find = () =>
+    db.selectFrom('reviewer_lists').select(['list', 'read_at']).where('repo', '=', repo).where('kind', '=', kind).where('name', '=', name).executeTakeFirst();
+
+  const before = kepts.get(key);
+  let row = await find();
+
+  // A read that was kept meanwhile isn't under way anymore, and this row may
+  // be the one from before it: it would be read again for nothing.
+  if (kepts.get(key) !== before) row = await find();
 
   const readNow = (): Promise<T[]> => {
     const under = reading.get(key) as Promise<T[]> | undefined;
@@ -57,6 +62,7 @@ async function kept<T>({ repo, kind, name = '', read }: Asked<T>): Promise<T[]> 
         .values({ repo, kind, name, ...values })
         .onConflict((oc) => oc.columns(['repo', 'kind', 'name']).doUpdateSet(values))
         .execute();
+      kepts.set(key, (kepts.get(key) ?? 0) + 1);
 
       return list;
     })().finally(() => reading.delete(key));
