@@ -13988,8 +13988,7 @@ html.ws-change .bar-s {
    column of about 760 px, ronin's answers as text without bubble or avatar,
    a person's message in a rounded bubble on the right, the steps folded,
    the cards rounded with their buttons at the foot, and the box fixed at
-   the bottom. ui/components/conversation/ draws it; the portal has the same
-   rules in portal.css. */
+   the bottom. ui/components/conversation/ draws it. */
 .cv {
   display: flex;
   flex-direction: column;
@@ -17647,7 +17646,7 @@ table.fdiff tr.inctx.flash td {
   color: var(--muted);
   font-size: 12.5px;
 }
-/* Approving, that it can't wait (#430); the portal has its own. */
+/* Approving, that it can't wait (#430). */
 .prio-opt,
 .prio-why,
 .prio-why .opts {

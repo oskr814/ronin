@@ -1,5 +1,5 @@
 import { getUser } from '@domains/access/accounts.js';
-import { advancesOf, type Advance } from './advance.js';
+import { advancesOf } from './advance.js';
 import { getRequest } from './requests.js';
 import { otherView, personView, type SimilarView } from './person-view.js';
 import { readableIn } from './similar.js';
@@ -30,10 +30,9 @@ async function similarIn(r: PortalRequest, reader: string, apps: PortalApp[]): P
   );
 }
 
-export async function viewFor(r: PortalRequest, reader: string, apps: PortalApp[], deps: Pick<PortalDeps, 'doing' | 'inDashboard'>) {
+export async function viewFor(r: PortalRequest, reader: string, apps: PortalApp[], deps: Pick<PortalDeps, 'doing'>) {
   const app = apps.find((a) => a.repo === r.repo && a.app === r.app);
-  // The portal shows neither (#1467).
-  const [similar, advances] = deps.inDashboard ? await Promise.all([similarIn(r, reader, apps), advancesOf([r])]) : [[], new Map<number, Advance>()];
+  const [similar, advances] = await Promise.all([similarIn(r, reader, apps), advancesOf([r])]);
   const seen = { similar, advance: advances.get(r.number) ?? null };
 
   return r.userId === reader

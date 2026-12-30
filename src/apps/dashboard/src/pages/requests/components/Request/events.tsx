@@ -157,7 +157,7 @@ export function shownEvent(d: Detail, e: RequestEvent, w: Words): Shown {
       return ['', 'person', `${e.by} le quitó la prioridad`, null, true];
     case 'decided':
       return e.decision === 'approved' ? ['ok', 'ok', `${who} aprobó el prototipo`, null] : ['warn', 'person', `${who} no aprobó el prototipo`, null];
-    // Turned off by the person in the portal (#461): not a failure.
+    // Turned off by the person (#461): not a failure.
     case 'mail':
       return e.muted
         ? ['', 'mail', `Sin correo a ${mailTo(d, e.to)}: lo tiene apagado`, <span className="m">{e.subject}</span>, true]

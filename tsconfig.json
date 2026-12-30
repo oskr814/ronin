@@ -17,5 +17,5 @@
     }
   },
   "include": ["src"],
-  "exclude": ["src/apps/dashboard", "src/apps/live", "src/apps/portal", "src/ui"]
+  "exclude": ["src/apps/dashboard", "src/apps/live", "src/ui"]
 }

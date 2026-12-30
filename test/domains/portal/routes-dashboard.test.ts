@@ -4,10 +4,10 @@ import { rm } from 'node:fs/promises';
 vi.mock('@platform/logger.js', () => ({ log: { info: vi.fn(), error: vi.fn() } }));
 const sendMail = vi.fn(async () => {});
 vi.mock('@platform/notify/notifier.js', () => ({ sendMail: (...args: unknown[]) => sendMail(...(args as [])) }));
-// The portal configured, as on the server.
+// The requests turned on.
 vi.mock('@platform/config/config.js', async (importOriginal) => {
   const { config } = await importOriginal<typeof import('@platform/config/config.js')>();
-  return { config: { ...config, portal: { ...config.portal, url: 'https://ronin-agent.example.com', sessionSecret: 's'.repeat(40) } } };
+  return { config: { ...config, requestsInDashboard: true } };
 });
 vi.mock('@platform/config/repos.js', () => ({
   loadRepos: async () => [{ productRepo: 'acme/tienda', productRepoPath: '/x', portal: { name: 'Acme', apps: { backoffice: { name: 'Backoffice' } } } }],
@@ -57,7 +57,7 @@ describe('the portal from the dashboard, in Hono', () => {
     expect((await post('/api/portal-admin/users/nadie/link', {})).status).toBe(404);
     const edited = await post(`/api/portal-admin/users/${user.id}`, { name: 'Ana Pérez' });
     expect(await edited.json()).toMatchObject({ user: { name: 'Ana Pérez' } });
-    expect(await (await call('/api/portal-admin')).json()).toMatchObject({ enabled: true, users: [{ name: 'Ana Pérez', today: { used: 0 } }] });
+    expect(await (await call('/api/portal-admin')).json()).toMatchObject({ requestsInDashboard: true, users: [{ name: 'Ana Pérez', today: { used: 0 } }] });
   });
 
   it('says what is for whoever looks to decide, and nothing to who only reads', async () => {

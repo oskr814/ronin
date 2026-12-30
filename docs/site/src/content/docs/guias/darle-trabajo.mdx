@@ -60,7 +60,7 @@ En JIRA y Linear, un issue delegado queda asignado a la persona responsable: qui
 - **Si lo usan varias,** cada una dice una vez quién es allá, en [*Perfil*](/ronin/operar/ajustes/#quién-eres-en-linear-o-jira). Mientras no lo diga, el trabajo empieza igual, el issue queda sin asignar y su página lo avisa.
 - **Si el issue ya tenía a alguien asignado,** se conserva.
 - **Si JIRA o Linear no acepta a la persona,** el trabajo sigue y la página del issue lo dice.
-- **Lo que ronin se delega solo** (una ficha aprobada, un pedido del portal) se asigna a quien lo aprobó o lo pidió. Si no hubo nadie, queda sin asignar.
+- **Lo que ronin se delega solo** (una ficha aprobada, un pedido) se asigna a quien lo aprobó o lo pidió. Si no hubo nadie, queda sin asignar.
 - **Las partes de un spec** se asignan a la misma persona.
 
 En GitHub Issues el issue se asigna a la cuenta de ronin, si tiene una propia.
@@ -73,7 +73,7 @@ Reabrir el issue en su tracker no empieza nada solo. Con el issue abierto otra v
 - **Si el pull request se mergeó o se cerró,** ronin empieza otro, en una rama nueva.
 - **Si el issue se dividió en partes,** sigue con las que faltan. Lo mergeado se queda, y una parte cuyo pull request se cerró sin mergear se hace de nuevo con otro número. Con todas las partes mergeadas no se puede retomar: lo que falta va en un issue nuevo.
 
-Las corridas y los pull requests de antes quedan en su historial. Si vino de un pedido del portal que ya se cerró, el pedido no se vuelve a abrir.
+Las corridas y los pull requests de antes quedan en su historial. Si vino de un pedido que ya se cerró, el pedido no se vuelve a abrir.
 
 ### Delegar lo que se conversó
 
@@ -231,7 +231,7 @@ En Linear, un issue que ya está en un proyecto del equipo se queda ahí, y roni
 
 Los títulos que escribe ronin (el del spec, los de sus partes, los de los issues y los de los cambios) tienen también ese máximo.
 
-Después, ronin arma el plan leyendo el spec del repositorio de specs, crea una por parte en el tracker, con su detalle, y abre un pull request por parte. Cada parte y su review interna reciben el `spec.md`, que no está en el repositorio del producto. Al mergearse la última, cierra el issue como completado. Si es el de un pedido del portal, recién ahí le llega a la persona que está resuelto. Sin cuota de Claude, el spec queda aprobado y el trabajo empieza cuando vuelve.
+Después, ronin arma el plan leyendo el spec del repositorio de specs, crea una por parte en el tracker, con su detalle, y abre un pull request por parte. Cada parte y su review interna reciben el `spec.md`, que no está en el repositorio del producto. Al mergearse la última, cierra el issue como completado. Si es el de un pedido, recién ahí le llega a la persona que está resuelto. Sin cuota de Claude, el spec queda aprobado y el trabajo empieza cuando vuelve.
 
 Si el trabajo no pudo empezar (por ejemplo, porque el tracker rechazó el proyecto), el encabezado del issue ofrece **Volver a intentar**, con el motivo: usa el mismo spec, y sirve cuando lo que falló ya se resolvió. También se puede pedir en el chat del issue. Para cambiar un spec aprobado que todavía no tiene partes, pide el cambio en ese chat («que el título sea más corto»): ronin empieza un spec nuevo a partir del aprobado, y hay que aprobarlo.
 

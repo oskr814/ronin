@@ -59,7 +59,7 @@ export function Priority({ d }: { d: Detail }) {
       )}
       {can && open && (
         <div className="pd-dd">
-          <p>El pedido sigue igual, como uno normal. A {who} le llega tu motivo en el portal y por correo.</p>
+          <p>El pedido sigue igual, como uno normal. A {who} le llega tu motivo en su pedido y por correo.</p>
           <label className="field">
             <span>Por qué no es prioritario. Le llega a {who} con estas palabras.</span>
             <textarea

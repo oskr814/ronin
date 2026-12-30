@@ -64,7 +64,7 @@ export function TeamClose({ d }: { d: Detail }) {
     <div className="pd-close pd-dd">
       <label className="field">
         <span>
-          Por qué se cierra. Le llega a {who} con estas palabras, en el portal y por correo.
+          Por qué se cierra. Le llega a {who} con estas palabras, en su pedido y por correo.
           {d.status === 'thinking' ? ' Si se está leyendo, termina y no le cambia nada.' : ''}
           {big ? closesIssue : ''}
         </span>

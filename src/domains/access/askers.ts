@@ -20,7 +20,3 @@ export const asksHere = (user: PortalUser): boolean => config.requestsInDashboar
 // Whether it enters: only with an application to ask in. Someone taken off
 // the team keeps their account, and doesn't come back in through here.
 export const entersToAsk = (user: PortalUser): boolean => asksHere(user) && user.grants.length > 0;
-
-// Where whoever asks goes on, which is what their emails link to: the
-// dashboard, or the portal while the setting is off.
-export const askingUrl = (): string => (config.requestsInDashboard ? config.dashboard.url : config.portal.url);

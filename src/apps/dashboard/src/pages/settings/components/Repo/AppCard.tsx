@@ -11,14 +11,16 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
   return (
     <>
       <Row
-        label="En el portal"
-        desc={lastInPortal ? 'Es la única aplicación del portal en este repositorio: el portal necesita al menos una.' : 'Quien pide ajustes puede elegirla.'}
+        label="En Pedidos"
+        desc={
+          lastInPortal ? 'Es la única aplicación en la que se puede pedir en este repositorio: hace falta al menos una.' : 'Quien pide ajustes puede elegirla.'
+        }
         ctl={
           <Switch
             on={a.portal}
             data-ajapp={a.id}
             data-f="portal"
-            label={`${a.id} en el portal`}
+            label={`${a.id} en Pedidos`}
             disabled={lastInPortal || (!a.inManifest && !a.portal)}
             onToggle={() => void toggle('portal', a.portal)}
           />
@@ -27,7 +29,7 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
       {a.portal ? (
         <>
           <Row
-            label="Nombre en el portal"
+            label="Nombre en Pedidos"
             desc="Con el que la ve quien pide."
             ctl={
               <input
@@ -37,7 +39,7 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
                 data-f="name"
                 defaultValue={a.name ?? ''}
                 placeholder={alias ?? a.id}
-                aria-label={`Nombre de ${a.id} en el portal`}
+                aria-label={`Nombre de ${a.id} en Pedidos`}
                 ref={text('name')}
               />
             }
@@ -67,7 +69,7 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
                 on={a.knowledgePortal}
                 data-ajapp={a.id}
                 data-f="knowledgePortal"
-                label={`Bitácora de ${a.id} en el portal`}
+                label={`Bitácora de ${a.id} en los pedidos`}
                 onToggle={() => void toggle('knowledgePortal', a.knowledgePortal)}
               />
             }

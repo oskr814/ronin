@@ -29,7 +29,7 @@ export function Chat({ d }: { d: Detail }) {
       label="Conversación del pedido"
       head={
         <p className="m pd-note">
-          Lo mismo que ve {firstName(d.person)} en el portal
+          Lo mismo que ve {firstName(d.person)} en su pedido
           {d.messages.some((m) => m.from === 'team') ? ', donde los mensajes del equipo van firmados «Equipo de desarrollo»' : ''}.
         </p>
       }

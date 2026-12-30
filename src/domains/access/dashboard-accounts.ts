@@ -154,7 +154,7 @@ export async function resendAccountLink(login: string, opts: { dashboardUrl?: st
   return { account: accountView((await findUserByLogin(login)) ?? user), sent, url };
 }
 
-// The account no longer enters as that person (it stays for the portal).
+// The account no longer enters as that person (it stays, to ask).
 export async function takeAccount(login: string): Promise<void> {
   const user = await findUserByLogin(login);
   if (!user) return;
@@ -164,7 +164,7 @@ export async function takeAccount(login: string): Promise<void> {
 
 // When the server starts: each person of the team with a known email and
 // no account yet gets the account with that email, when there's one
-// without a login (the portal's). The rest an admin gives by hand.
+// without a login (of whoever asks). The rest an admin gives by hand.
 export async function linkByEmail(): Promise<string[]> {
   const team = await readTeam();
   const users = await listUsers();

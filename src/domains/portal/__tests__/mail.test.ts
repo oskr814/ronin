@@ -1,6 +1,6 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { config } from '@platform/config/config.js';
-import { bigRequestMail, closedMail, doneMail, interviewMail, linkMail, prototypeMail, replyMail, teamPrMail, teamRequestMail } from '../mail.js';
+import { bigRequestMail, closedMail, doneMail, interviewMail, prototypeMail, replyMail, teamPrMail, teamRequestMail } from '../mail.js';
 import type { PortalUser } from '@domains/access/types.js';
 import type { PortalRequest } from '../requests.js';
 
@@ -30,15 +30,15 @@ const request = (over: Partial<PortalRequest> = {}): PortalRequest => ({
   updatedAt: '',
   ...over,
 });
-const URL = 'https://ronin-agent.example.com';
+const LINK = `${config.dashboard.url}/pedidos/31`;
 
 describe('portal mails', () => {
   it("a question carries ronin's reply and the link to answer it", () => {
-    const mail = replyMail(request(), user, URL);
+    const mail = replyMail(request(), user);
     expect(mail).toMatchObject({ to: 'mf@x.com', subject: 'ronin te hizo una pregunta: Abrir la ficha del cliente' });
     expect(mail.text).toContain('¿En las tres pantallas?');
-    expect(mail.text).toContain(`${URL}/p/31`);
-    expect(replyMail(request({ status: 'minor' }), user, URL).subject).toMatch(/^ronin te respondió/);
+    expect(mail.text).toContain(LINK);
+    expect(replyMail(request({ status: 'minor' }), user).subject).toMatch(/^ronin te respondió/);
   });
 
   it('an interview says how many questions ronin left and links to the form (#225)', () => {
@@ -59,16 +59,16 @@ describe('portal mails', () => {
         },
       ],
     });
-    const mail = interviewMail(asked, user, URL);
+    const mail = interviewMail(asked, user);
     expect(mail.subject).toBe('ronin te dejó unas preguntas: Abrir la ficha del cliente');
     expect(mail.text).toContain('ronin te dejó 2 preguntas sobre tu pedido P-31');
     expect(mail.text).toContain('Es más que un ajuste.');
-    expect(mail.text).toContain(`${URL}/p/31`);
+    expect(mail.text).toContain(LINK);
     expect(mail.html).toContain('Responder las preguntas');
   });
 
   it('a big one tells the person the team has it', () => {
-    const mail = bigRequestMail(request({ status: 'big' }), user, URL);
+    const mail = bigRequestMail(request({ status: 'big' }), user);
     expect(mail.subject).toBe('Recibimos tu pedido: Abrir la ficha del cliente');
     expect(mail.text).toMatch(/equipo de desarrollo/);
   });
@@ -80,7 +80,7 @@ describe('portal mails', () => {
       'team@x.com',
       '/data/requests/31/img',
     );
-    expect(mail).toMatchObject({ to: 'team@x.com', subject: '[ronin] Pedido P-31 del portal (ajuste chico): Abrir la ficha del cliente' });
+    expect(mail).toMatchObject({ to: 'team@x.com', subject: '[ronin] Pedido P-31 (ajuste chico): Abrir la ficha del cliente' });
     for (const part of ['María Fernández <mf@x.com>', 'Propuesta: Un enlace', 'ClientInfoPanel.tsx', '¿En las tres pantallas?', '/data/requests/31/img'])
       expect(mail.text).toContain(part);
   });
@@ -120,10 +120,10 @@ describe('portal mails', () => {
     expect(mail.text).toContain('Lo que definió la persona:\n- Quién decide: Gerencia');
   });
 
-  it('the prototype mail sends the person to the portal, where the images are', () => {
-    const mail = prototypeMail(request({ status: 'proposed' }), user, URL);
+  it('the prototype mail sends the person to their request, where the images are', () => {
+    const mail = prototypeMail(request({ status: 'proposed' }), user);
     expect(mail.subject).toBe('Tu prototipo está listo: Abrir la ficha del cliente');
-    expect(mail.text).toContain(`${URL}/p/31`);
+    expect(mail.text).toContain(LINK);
     expect(mail.html).not.toContain('<img');
   });
 
@@ -137,7 +137,7 @@ describe('portal mails', () => {
       '/data/requests/31',
       '+<Link>',
     );
-    expect(approved.subject).toBe('[ronin] Pedido P-31 del portal (prototipo aprobado): Abrir la ficha del cliente');
+    expect(approved.subject).toBe('[ronin] Pedido P-31 (prototipo aprobado): Abrir la ficha del cliente');
     for (const part of [
       'La persona vio el prototipo: prototipo aprobado.',
       'El prototipo 1:\nHace un Link',
@@ -158,13 +158,11 @@ describe('portal mails', () => {
       '/data/requests/31',
     );
     expect(rejected.subject).toContain('(prototipo no aprobado)');
-    expect(bigRequestMail(request({ status: 'big', decision: { kind: 'rejected', at: '' } }), user, URL).text).toContain(
-      'lo que conversamos sobre el prototipo',
-    );
+    expect(bigRequestMail(request({ status: 'big', decision: { kind: 'rejected', at: '' } }), user).text).toContain('lo que conversamos sobre el prototipo');
   });
 
   it('tells the person when it merged, and the team when its PR waits for them', () => {
-    expect(doneMail(request({ status: 'done' }), user, URL)).toMatchObject({
+    expect(doneMail(request({ status: 'done' }), user)).toMatchObject({
       to: 'mf@x.com',
       subject: 'Listo, sale en la próxima actualización: Abrir la ficha del cliente',
     });
@@ -174,53 +172,39 @@ describe('portal mails', () => {
       'team@x.com',
       'https://github.com/x/y/pull/10',
     );
-    expect(team.subject).toBe('[ronin] Pull request para aprobar: pedido P-31 del portal (Abrir la ficha del cliente)');
+    expect(team.subject).toBe('[ronin] Pull request para aprobar: pedido P-31 (Abrir la ficha del cliente)');
     for (const part of ['https://github.com/x/y/pull/10', 'Tiene el auto-merge activado', 'https://github.com/x/y/issues/9']) expect(team.text).toContain(part);
   });
 
   it('tells the person when the team closed its issue, solved or not for now', () => {
-    expect(closedMail(request({ status: 'resolved' }), user, URL)).toMatchObject({
+    expect(closedMail(request({ status: 'resolved' }), user)).toMatchObject({
       subject: 'Resuelto: Abrir la ficha del cliente',
       text: expect.stringContaining('resolvió tu pedido P-31'),
     });
-    expect(closedMail(request({ status: 'declined' }), user, URL)).toMatchObject({
+    expect(closedMail(request({ status: 'declined' }), user)).toMatchObject({
       subject: 'Revisamos tu pedido: Abrir la ficha del cliente',
       text: expect.stringContaining('decidió no hacerlo por ahora'),
     });
   });
 
   it('escapes what people wrote in the HTML', () => {
-    expect(linkMail({ ...user, name: '<script>x</script>' }, 'invite', `${URL}/contrasena#t=abc`, URL, []).html).not.toContain('<script>');
-    expect(
-      replyMail(request({ messages: [{ id: 2, from: 'ronin', text: '<img src=x onerror=alert(1)>', images: [], at: '' }] }), user, URL).html,
-    ).not.toContain('<img');
+    expect(replyMail(request({ messages: [{ id: 2, from: 'ronin', text: '<img src=x onerror=alert(1)>', images: [], at: '' }] }), user).html).not.toContain(
+      '<img',
+    );
   });
 });
 
-describe('the mails of a request with the requests in the dashboard (#1467)', () => {
-  afterEach(() => void Object.assign(config, { requestsInDashboard: false }));
+describe('where the mails of a request take the person (#1484)', () => {
+  it('to the dashboard, wherever they asked it', () => {
+    const inPortal = doneMail(request({ status: 'done' }), user);
+    const inDashboard = prototypeMail(
+      request({ inDashboard: true, prototypes: [{ round: 1, summary: '', html: '1.html', version: 1, messageId: 2, at: '' }] }),
+      user,
+    );
 
-  it('take the person there, and to the portal once the setting is off', () => {
-    const r = request({ inDashboard: true, prototypes: [{ round: 1, summary: '', html: '1.html', version: 1, messageId: 2, at: '' }] });
-
-    Object.assign(config, { requestsInDashboard: true });
-    const on = prototypeMail(r, user, URL);
-    Object.assign(config, { requestsInDashboard: false });
-    const off = prototypeMail(r, user, URL);
-
-    expect(on.text).toContain(`${config.dashboard.url}/pedidos/31`);
-    expect(on.text).toContain('Míralo en el tablero');
-    expect(on.text).not.toContain('imágenes');
-    expect(on.html).not.toContain(URL);
-    expect(off.text).toContain(`${URL}/p/31`);
-  });
-
-  it('take the person there too when they asked in the portal (#1484)', () => {
-    Object.assign(config, { requestsInDashboard: true });
-
-    const mail = doneMail(request({ status: 'done' }), user, URL);
-
-    expect(mail.text).toContain(`${config.dashboard.url}/pedidos/31`);
-    expect(mail.html).not.toContain(URL);
+    expect(inPortal.text).toContain(`${config.dashboard.url}/pedidos/31`);
+    expect(inDashboard.text).toContain(`${config.dashboard.url}/pedidos/31`);
+    expect(inDashboard.text).toContain('Míralo en el tablero');
+    expect(inDashboard.text).not.toContain('imágenes');
   });
 });

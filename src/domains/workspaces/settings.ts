@@ -52,7 +52,6 @@ export async function settingsPageView(login: string, admin: boolean, entries: R
           valores: settingsView(await currentSettings()),
           fixed: { previewPortRange: config.previewPortRange, runnerId: config.runnerId, githubLogin: config.githubLogin },
           agente: { models: MODELS, efforts: EFFORTS, model: claudeModel(config.agentModel), effort: config.agentEffort },
-          portal: { url: config.portal.url },
           dashboard: { url: config.dashboard.url },
         }
       : {}),
@@ -115,8 +114,8 @@ export async function connectionsView(): Promise<unknown> {
   return {
     webhookSecret: set(config.webhookSecret),
     connectionsKey: set(config.connectionsKey),
-    sessions: { dashboard: set(config.dashboard.sessionSecret), portal: set(config.portal.sessionSecret) },
-    urls: { dashboard: config.dashboard.url, portal: config.portal.url },
+    sessions: { dashboard: set(config.dashboard.sessionSecret) },
+    urls: { dashboard: config.dashboard.url },
     // The installation's mail (#501): one sender for every workspace.
     mail: { user: config.gmailUser, password: set(config.gmailAppPassword) },
   };

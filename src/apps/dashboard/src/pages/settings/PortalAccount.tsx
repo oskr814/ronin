@@ -106,7 +106,7 @@ export function Account({ data, id }: { data: Data; id: string }) {
           label="Rol"
           desc={
             !portal.requestsInDashboard
-              ? 'Pedidos en el tablero está apagado, en General: por ahora entra solo al portal.'
+              ? 'No entra: Pedidos en el tablero está apagado, en General.'
               : u.grants.length
                 ? 'Entra al tablero con su correo y contraseña, y solo ve sus pedidos y Novedades.'
                 : 'Entra al tablero cuando tenga al menos una aplicación.'

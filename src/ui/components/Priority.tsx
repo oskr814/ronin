@@ -1,7 +1,7 @@
 // Approving, the person may mark it prioritario (#430): it goes first for
 // the team, who also gets an email. Why it can't wait is required. Up to
 // the day's limit; without one left, the box is off and says when it comes back.
-// The portal's and the dashboard's (#1467): the page's CSS styles .prio-opt.
+// The page's CSS styles .prio-opt.
 
 export type Impact = 'blocks' | 'customers' | 'deadline';
 export interface PriorityDraft {

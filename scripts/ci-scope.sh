@@ -30,7 +30,7 @@ while IFS= read -r file || [ -n "$file" ]; do
     package.json | pnpm-lock.yaml | tsconfig*.json | vitest.config.ts | eslint.config.js | .prettier* | \
       .github/workflows/ci.yml | scripts/ci-scope.sh | scripts/test.sh | test/global-*.ts | test/setup-*.ts)
       backend=true frontend=true ;;
-    src/apps/dashboard/* | src/apps/portal/* | src/apps/live/* | src/ui/* | scripts/perf*) frontend=true ;;
+    src/apps/dashboard/* | src/apps/live/* | src/ui/* | scripts/perf*) frontend=true ;;
     docs/* | .github/* | LICENSE) ;;
     # At the root only: the ones in prompts/, plugin/ and templates/ are the
     # agents', and there are tests about them.

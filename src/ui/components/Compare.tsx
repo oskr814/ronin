@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 // A prototype's shots, or a reproduction's (#407): each before goes with
 // the after of the same number (p1-antes-2 with p1-despues-2, r1-error-1
-// with r1-arreglo-1). The tablero and the portal show them in pairs, and a
+// with r1-arreglo-1). The tablero shows them in pairs, and a
 // click opens them to compare at full size, with what each one shows. The
 // page's CSS styles .cmp.
 

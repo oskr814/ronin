@@ -299,15 +299,10 @@ export interface PortalRequest extends RequestRecord {
   updatedAt: string;
 }
 
-// Who asks, when the listener already knows: the dashboard's, by its own
-// session (#1467). Without it, by the portal's cookie (http.ts).
-export type PersonEnv = { Bindings: HttpBindings & { person?: PortalUser } };
+// Who asks, by the dashboard's session (#1467).
+export type PersonEnv = { Bindings: HttpBindings & { person: PortalUser } };
 
 export interface PortalAdminContext {
-  // PORTAL_URL; empty while the portal isn't configured.
-  url: string;
-  // Whether there's anywhere to ask: the dashboard or the portal.
-  enabled: boolean;
   dailyLimit: number;
   // The dashboard's address, and whether people ask in it (#1467).
   dashboardUrl: string;
@@ -327,9 +322,6 @@ export interface PortalApp {
 }
 
 export interface PortalConfig {
-  url: string;
-  sessionSecret: string;
-  sessionDays: number;
   // Requests per person per day, unless their account sets its own.
   dailyLimit: number;
   // Of those, the ones they may approve as prioritario per day.
@@ -339,8 +331,6 @@ export interface PortalConfig {
 }
 
 export interface PortalDeps {
-  // Whose requests are asked in the dashboard (#1467).
-  inDashboard?: true;
   // What ronin is doing with one now, for its page (doing.ts).
   doing?: (n: number) => string[];
   entries: () => Promise<RepoEntry[]>;

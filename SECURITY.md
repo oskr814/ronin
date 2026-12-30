@@ -6,7 +6,7 @@
 
 Ayuda que el reporte diga:
 
-- qué se puede hacer y qué hace falta para lograrlo: una cuenta del tablero, una del portal, escribir en un issue, estar en la red;
+- qué se puede hacer y qué hace falta para lograrlo: una cuenta del tablero, una con el rol Pedidos, escribir en un issue, estar en la red;
 - los pasos para reproducirlo, si se puede en [la demo](https://oskr814.github.io/ronin/contribuir/demo/), que no usa credenciales reales;
 - el commit o la versión donde lo viste, y cómo está instalado ronin.
 
@@ -34,9 +34,9 @@ Solo `main`. Los arreglos no se llevan a versiones anteriores.
 
 El [modelo de amenazas](docs/SECURITY-MODEL.md) dice qué se protege, quién está del otro lado y qué riesgos se aceptan a sabiendas. Interesa sobre todo:
 
-- que un texto de afuera (un issue, un comentario, un pedido del portal) haga que un agente haga algo que nadie pidió;
+- que un texto de afuera (un issue, un comentario, un pedido) haga que un agente haga algo que nadie pidió;
 - que una corrida lea credenciales, u otra corrida o repositorio que no le toca;
-- que alguien vea o haga en el tablero, el portal o una preview algo que su cuenta no permite;
+- que alguien vea o haga en el tablero o una preview algo que su cuenta no permite;
 - que un secreto termine en un log, un prompt o un pull request.
 
 Una vulnerabilidad de Claude Code, Codex, GitHub u otra herramienta que usa ronin se reporta a quien la mantiene. Si ronin la vuelve peor, también interesa aquí.

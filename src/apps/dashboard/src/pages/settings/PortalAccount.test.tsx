@@ -67,11 +67,11 @@ describe('the role of an account that asks', () => {
     expect(await screen.findByText(/cuando tenga al menos una aplicación/)).toBeTruthy();
   });
 
-  it('says it enters only the portal with the setting off', async () => {
+  it('says nobody enters with the setting off', async () => {
     portal.requestsInDashboard = false;
 
     show();
 
-    expect(await screen.findByText(/entra solo al portal/)).toBeTruthy();
+    expect(await screen.findByText(/Pedidos en el tablero está apagado/)).toBeTruthy();
   });
 });

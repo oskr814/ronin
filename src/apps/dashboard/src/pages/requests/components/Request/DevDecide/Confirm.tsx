@@ -85,7 +85,7 @@ export function Confirm({ kind, d, f, dec }: { kind: Kind; d: Detail; f: Facts; 
       <div className="pd-dd">
         <label className="field">
           <span>
-            Por qué no se hace. Le llega a {who} con estas palabras, en el portal y por correo.
+            Por qué no se hace. Le llega a {who} con estas palabras, en su pedido y por correo.
             {big ? ` El issue ${issue} se cierra como no planeado, con este motivo en un comentario.` : ''}
           </span>
           <textarea

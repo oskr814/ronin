@@ -109,7 +109,7 @@ async function codeConnectionOf(db: Querier, workspace: string | null) {
 
 // The form to post to GitHub: where (an organization's, or the person's own
 // account), and the manifest. `hooks`: ronin's public address, where
-// GitHub's webhooks reach it (the portal's, by default). An installation
+// GitHub's webhooks reach it. An installation
 // that takes no webhooks (#1393) has none: the App is made without them.
 export async function appManifest(by: string, body: Record<string, unknown>, workspace: string | null): Promise<{ action: string; manifest: string }> {
   if (!config.connectionsKey) throw new SettingsError('falta RONIN_CONNECTIONS_KEY en .env: sin ella no se puede guardar', { status: 409 });

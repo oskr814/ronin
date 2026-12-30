@@ -153,8 +153,8 @@ export function Autonomy() {
         <>
           <h2 className="mt-sect">¿Se estima bien el tamaño?</h2>
           <p className="mt-sub mt-sect-lead">
-            Antes de escribir el código, el agente estima el alcance de cada pedido del portal. Aquí se compara con lo que salió en el diff, en el período. Lo
-            que importa es lo que salió más grande: ahí se habría revisado menos de lo necesario.
+            Antes de escribir el código, el agente estima el alcance de cada pedido. Aquí se compara con lo que salió en el diff, en el período. Lo que importa
+            es lo que salió más grande: ahí se habría revisado menos de lo necesario.
           </p>
           <div className="mt-g2">
             {estimated.map((a) => (

@@ -1,4 +1,3 @@
-import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { getDb } from '@platform/db/db.js';
 import { branchIdOf } from '@domains/model/stack.js';
@@ -153,7 +152,7 @@ export async function devDecide(n: number, input: DevDecisionInput, launch = lau
   log.info(`portal: ${input.by} decidió ${input.decision} el pedido P-${n}`);
   if (decided.status === 'declined') {
     const user = await getUser(decided.userId);
-    if (user) await sendPortalMails(decided, [closedMail(decided, user, config.portal.url)]);
+    if (user) await sendPortalMails(decided, [closedMail(decided, user)]);
   } else await launch(n);
   return decided;
 }

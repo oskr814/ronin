@@ -71,7 +71,7 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
     const sc = (await file())[0];
     expect(sc).toMatchObject({ worktreeBaseRef: 'origin/develop', extra: 'se queda', claudeConfigDir: '/c', portal: { name: 'Northwind HN' } });
     expect((await readSettingsLog()).map((e) => `${e.what}: ${e.from} → ${e.to}`)).toEqual([
-      `Repositorios · ${SC} · nombre en el portal: Northwind → Northwind HN`,
+      `Repositorios · ${SC} · nombre en Pedidos: Northwind → Northwind HN`,
       `Repositorios · ${SC} · rama base: la de .env (origin/main) → origin/develop`,
     ]);
   });

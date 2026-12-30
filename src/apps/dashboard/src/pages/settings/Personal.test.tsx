@@ -20,7 +20,6 @@ const PAGE = {
   jira: [],
   valores: ['portal.dailyLimit', 'tick.concurrency'].map((key) => ({ key, type: 'int', value: 3, source: 'defecto', base: 3, min: 0, max: 100 })),
   fixed: { previewPortRange: '20000-20009', runnerId: 'runner-1', githubLogin: 'ana-dev' },
-  portal: { url: '' },
   dashboard: { url: 'http://ronin.localhost:3940' },
 };
 const WORKSPACE = { slug: 'mios', name: 'Mis proyectos', repos: ['acme/web'], agents: [], ready: true, missing: [], aliases: [], worked: false };
@@ -32,7 +31,7 @@ beforeEach(() => {
     if (path === '/api/settings') return json(PAGE);
     if (path === '/api/settings/my-accounts') return json({ cuentas: [] });
     if (path === '/api/settings/workspaces') return json({ db: true, workspaces: [WORKSPACE], agents: [], reposDir: '/repos' });
-    if (path === '/api/settings/connections') return json({ webhookSecret: false, connectionsKey: true, sessions: { dashboard: true, portal: false } });
+    if (path === '/api/settings/connections') return json({ webhookSecret: false, connectionsKey: true, sessions: { dashboard: true } });
 
     return json({});
   });
@@ -91,7 +90,7 @@ describe('Ajustes in personal mode', () => {
     expect(team).toMatch(/\.envDASHBOARD_URL· se cambia en el servidor.*\.envRUNNER_ID/);
   });
 
-  it('misses neither the webhooks nor the portal in Instalación, which a team does', async () => {
+  it('asks for the webhooks in Instalación only for a team', async () => {
     show('instalacion', PERSONAL);
     await screen.findByText('Firma del tablero');
     const one = text();
@@ -100,8 +99,8 @@ describe('Ajustes in personal mode', () => {
     await screen.findByText('Firma del tablero');
     const team = text();
 
-    expect(one).not.toMatch(/webhooks|portal|Gmail|Falta/);
-    expect(team).toMatch(/Secreto de los webhooks.*Firma del portal/);
+    expect(one).not.toMatch(/webhooks|Gmail|Falta/);
+    expect(team).toMatch(/Secreto de los webhooks/);
   });
 
   it('says that the previews open on this machine', async () => {

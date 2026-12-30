@@ -129,10 +129,10 @@ describe('what the check finds', () => {
     ]);
   });
 
-  it('finds «pull request» written by hand only in the dashboard and the portal, which take it from the integration', () => {
+  it('finds «pull request» written by hand only in the dashboard, which takes it from the integration', () => {
     const text = `const a = <p>Se abre el pull request con el cambio.</p>;`;
 
-    expect(scan('src/apps/portal/src/z.tsx', text)).toEqual([{ kind: 'pull request', word: 'pull request' }]);
+    expect(scan('src/apps/dashboard/src/z.tsx', text)).toEqual([{ kind: 'pull request', word: 'pull request' }]);
     expect(scan('src/domains/x/z.tsx', text)).toEqual([]);
   });
 

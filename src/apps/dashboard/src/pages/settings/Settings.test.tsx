@@ -38,13 +38,11 @@ const PAGE = {
       { key: 'reviews.enabled', type: 'bool', value: false, base: false, source: 'defecto' },
       setting('portal.atOnceLimit', 3),
       setting('portal.priorityDailyLimit', 1),
-      setting('portal.sessionDays', 30),
       setting('portal.remindHours', 12),
       setting('portal.expireHours', 24),
     ],
     fixed: { previewPortRange: '20000-20999', runnerId: 'runner-1', githubLogin: 'ronin-bot' },
     agente: { models: ['opus', 'sonnet', 'haiku'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'], model: 'opus', effort: 'high' },
-    portal: { url: 'https://portal.example.com' },
     dashboard: { url: '' },
   },
   member: { me: { login: 'beto-qa', admin: false }, perfil: {}, notificaciones, linear: [], jira: [] },
@@ -169,7 +167,7 @@ const SKILLS = {
   flows: [
     {
       flow: 'Pedidos del portal',
-      skills: [{ name: 'read-request', description: 'Lee un pedido del portal.', body: '# Un pedido del portal', tasks: ['portal-request'], versions: [] }],
+      skills: [{ name: 'read-request', description: 'Lee un pedido.', body: '# Un pedido del portal', tasks: ['portal-request'], versions: [] }],
     },
   ],
 };
@@ -236,7 +234,7 @@ beforeEach(() => {
       if (path === '/api/settings/integrations/issues/github') return json(CHOSEN);
       if (path === '/api/settings/integrations/issues/remove') return json(INTEGRATIONS);
       if (path === '/api/settings/integrations/code/token') return json(INTEGRATIONS);
-      if (path === '/api/settings/connections') return json({ webhookSecret: true, connectionsKey: false, sessions: { dashboard: true, portal: false } });
+      if (path === '/api/settings/connections') return json({ webhookSecret: true, connectionsKey: false, sessions: { dashboard: true } });
       if (path === '/api/settings/accounts/acme/token') return json({ cuenta: { ...ACCOUNTS.cuentas[0], tokenSet: true } });
       if (path === '/api/settings/accounts/acme/token/remove') return json({ cuenta: { ...ACCOUNTS.cuentas[0], tokenSet: false } });
       return json({ ok: true });

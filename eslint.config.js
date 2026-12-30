@@ -3,7 +3,7 @@
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
-const uiFiles = ['src/apps/dashboard/**/*.{ts,tsx}', 'src/apps/portal/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}'];
+const uiFiles = ['src/apps/dashboard/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}'];
 
 export default tseslint.config(
   {
@@ -18,8 +18,8 @@ export default tseslint.config(
       parser: tseslint.parser,
       parserOptions: {
         // Los tsconfig de cada parte, en vez del más cercano a cada archivo:
-        // src/ui/ no tiene uno propio, y lo cubren los del tablero y el portal.
-        project: ['./tsconfig.test.json', './src/apps/dashboard/tsconfig.json', './src/apps/portal/tsconfig.json', './src/apps/live/tsconfig.json'],
+        // src/ui/ no tiene uno propio, y lo cubren los del tablero.
+        project: ['./tsconfig.test.json', './src/apps/dashboard/tsconfig.json', './src/apps/live/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },

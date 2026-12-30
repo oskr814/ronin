@@ -14,13 +14,13 @@ Lo único de ronin que no se reconstruye solo es **la base y la carpeta de datos
 | Archivo | Qué es |
 |---|---|
 | `ronin.dump.age` | La base (`pg_dump`), menos los valores de las [variables de las previews](/ronin/guias/probar-con-preview/#variables-de-entorno). |
-| `files.tar.gz.age` | El volumen `ronin-files`: las imágenes del portal, las notas de reuniones, las transcripciones de las corridas, los logs y `specs/`, el repositorio git de los specs de cada workspace, con su historial. |
+| `files.tar.gz.age` | El volumen `ronin-files`: las imágenes de los pedidos, las notas de reuniones, las transcripciones de las corridas, los logs y `specs/`, el repositorio git de los specs de cada workspace, con su historial. |
 | `env.age` | El `.env`, con sus secretos. |
 | `manifest` | Cuándo se hizo y con qué versión de ronin. |
 
 **No guarda** los clones (`ronin-repos`), el Docker propio (`docker-data`), el estado de Tailscale ni las cuentas de Claude (`ronin-claude`): cada instalación hace su `claude login`. Los tokens de las cuentas sí viajan, cifrados, en la base o en `ronin-files`; se abren con el `DASHBOARD_SESSION_SECRET` del `env` respaldado.
 
-Se cifra con [age](https://age-encryption.org/) para una clave pública, y solo se abre con su clave privada, que **no vive en la máquina de ronin**. Un respaldo lleva el token de GitHub de ronin, los secretos de las sesiones y los datos del portal y las reuniones: sin cifrar, quien lo tuviera tendría todo eso. Nada se escribe sin cifrar, ni por un momento.
+Se cifra con [age](https://age-encryption.org/) para una clave pública, y solo se abre con su clave privada, que **no vive en la máquina de ronin**. Un respaldo lleva el token de GitHub de ronin, los secretos de las sesiones y los datos de los pedidos y las reuniones: sin cifrar, quien lo tuviera tendría todo eso. Nada se escribe sin cifrar, ni por un momento.
 
 ## La clave
 

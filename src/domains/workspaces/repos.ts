@@ -174,9 +174,9 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
 
   if (body.portalName !== undefined) {
     const name = str(body.portalName);
-    if (!portal) throw new SettingsError('Este repositorio no está en el portal: hace falta al menos una aplicación en el portal.');
-    if (!name) throw new SettingsError('El nombre en el portal no puede quedar vacío.');
-    if (portal.name !== name) changes.push({ what: 'nombre en el portal', from: portal.name, to: name });
+    if (!portal) throw new SettingsError('En este repositorio no se puede pedir: hace falta al menos una aplicación en Pedidos.');
+    if (!name) throw new SettingsError('El nombre en Pedidos no puede quedar vacío.');
+    if (portal.name !== name) changes.push({ what: 'nombre en Pedidos', from: portal.name, to: name });
     portal.name = name;
   }
 
@@ -190,32 +190,31 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
       const on = app.portal === true;
       const was = Boolean(portal?.apps[id]);
       if (on && !was) {
-        if (!manifest.includes(id)) throw new SettingsError(`${id} ya no está en el ronin.app.json del repositorio: no se puede agregar al portal.`);
+        if (!manifest.includes(id)) throw new SettingsError(`${id} ya no está en el ronin.app.json del repositorio: no se puede agregar a Pedidos.`);
         if (!portal) raw.portal = { name: raw.productRepo.split('/')[1], apps: { [id]: { name: id } } };
         else portal.apps[id] = { name: id };
       } else if (!on && was) {
         if (Object.keys(portal!.apps).length === 1)
-          throw new SettingsError('Es la única aplicación del portal en este repositorio: el portal necesita al menos una.');
+          throw new SettingsError('Es la única aplicación en la que se puede pedir en este repositorio: hace falta al menos una.');
         delete portal!.apps[id];
       }
-      if (on !== was) changes.push({ what: `${id} · en el portal`, from: yesNo(was), to: yesNo(on) });
+      if (on !== was) changes.push({ what: `${id} · en Pedidos`, from: yesNo(was), to: yesNo(on) });
     }
     const portalApp = (raw.portal as typeof portal)?.apps[id];
     for (const field of ['name', 'description'] as const) {
       if (app[field] === undefined) continue;
-      if (!portalApp) throw new SettingsError(`${id} no está en el portal.`);
+      if (!portalApp) throw new SettingsError(`${id} no está en Pedidos.`);
       const value = str(app[field]) ?? '';
-      if (field === 'name' && !value) throw new SettingsError('El nombre de la aplicación en el portal no puede quedar vacío.');
+      if (field === 'name' && !value) throw new SettingsError('El nombre de la aplicación en Pedidos no puede quedar vacío.');
       const before = portalApp[field] ?? '';
       if (value) portalApp[field] = value;
       else delete portalApp[field];
-      if (before !== value)
-        changes.push({ what: `${id} · ${field === 'name' ? 'nombre en el portal' : 'descripción'}`, from: before || '—', to: value || '—' });
+      if (before !== value) changes.push({ what: `${id} · ${field === 'name' ? 'nombre en Pedidos' : 'descripción'}`, from: before || '—', to: value || '—' });
     }
     // The app's bitácora (#437): its portal runs use it unless turned off,
     // its previews only once turned on.
     for (const [field, key, what] of [
-      ['knowledgePortal', 'portalOff', 'bitácora en el portal'],
+      ['knowledgePortal', 'portalOff', 'bitácora en los pedidos'],
       ['knowledgePreviews', 'previews', 'bitácora en las previews'],
     ] as const) {
       if (app[field] === undefined) continue;
@@ -316,7 +315,7 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
   }
 
   if (body.notifyTo !== undefined) {
-    if (!portal) throw new SettingsError('Este repositorio no está en el portal.');
+    if (!portal) throw new SettingsError('En este repositorio no se puede pedir.');
     if (!Array.isArray(body.notifyTo) || body.notifyTo.some((a) => typeof a !== 'string')) throw new SettingsError('notifyTo es una lista de correos.');
     const keep = (body.notifyTo as string[]).map((a) => a.trim()).filter(Boolean);
     // Only taking addresses off: who gets what is chosen in Notificaciones now.

@@ -89,7 +89,7 @@ Un diálogo te deja escribir lo que lleva la acción. `Ctrl ↵` la pide: el di�
 - **Reintentar** vuelve a mandar ya lo que no salió, y después lo que esperaba detrás: mientras una escritura sobre un issue no sale, las que vienen después sobre el mismo issue esperan, y ronin no lo atiende. Sirve cuando lo que falló ya se arregló (un permiso, un token). **Descartar** no la manda: GitHub (o el tracker) queda como está y sale lo que esperaba. Las dos quedan en las Corridas del ítem a tu nombre. Una escritura que no salió en un día también aparece aquí.
 - **Marcar como hecho** y **Descartar** dejan el motivo, si escribiste uno, como un comentario común. Después ronin deja de trabajarlo en ese momento, y el issue se cierra con la cuenta de ronin, como completado o como no planeado. Sus pull requests abiertos quedan abiertos, salvo el de su spec en curso. Si una corrida estaba en curso, termina, pero no vuelve a abrir el trabajo. Un issue que todavía no empezó solo se puede descartar.
 - **Con un spec en curso,** **Marcar como hecho**, **Descartar** y **Cerrar el issue** primero lo detienen: se borra el borrador. La conversación queda en el chat del issue. Si el spec no se puede detener (por ejemplo, porque GitHub no responde), el issue no se cierra y el motivo no se publica: el diálogo dice por qué, y se puede volver a intentar.
-- **Cerrar el issue**, en uno que ronin no gestiona, deja el motivo, si escribiste uno, como un comentario común, y después lo cierra como no planeado. Si es el issue de un pedido del portal, el motivo también le llega a quien lo pidió, en la conversación y por correo. Si el issue tiene un pull request abierto que no es el de su spec en curso, el pull request queda abierto: para cerrar los dos, usa **Cerrar** en el pull request con *Cerrar también el issue* (ver [Decidir un pull request](/ronin/guias/decidir-un-pr/)). Si alguien cierra en GitHub un issue que ronin estaba trabajando, ronin da su trabajo por terminado en el próximo tick, salvo que siga abierto el pull request de una de sus partes.
+- **Cerrar el issue**, en uno que ronin no gestiona, deja el motivo, si escribiste uno, como un comentario común, y después lo cierra como no planeado. Si es el issue de un pedido, el motivo también le llega a quien lo pidió, en la conversación y por correo. Si el issue tiene un pull request abierto que no es el de su spec en curso, el pull request queda abierto: para cerrar los dos, usa **Cerrar** en el pull request con *Cerrar también el issue* (ver [Decidir un pull request](/ronin/guias/decidir-un-pr/)). Si alguien cierra en GitHub un issue que ronin estaba trabajando, ronin da su trabajo por terminado en el próximo tick, salvo que siga abierto el pull request de una de sus partes.
 
 ## Pausar un trabajo
 
@@ -111,7 +111,7 @@ Un diálogo te deja escribir lo que lleva la acción. `Ctrl ↵` la pide: el di�
 - **Lo que la corrida ya subió queda** en su rama y en su pull request.
 - **Lo que no subió se pierde.** La corrida dice cuánto era: «Quedó sin subir: 2 commits y 1 archivo con cambios».
 
-Se pueden cancelar las corridas del trabajo de un issue: el plan, las partes, los arreglos y la review interna. Las de una preview, un pedido del portal o la review del pull request de otra persona no se pueden cancelar todavía.
+Se pueden cancelar las corridas del trabajo de un issue: el plan, las partes, los arreglos y la review interna. Las de una preview, un pedido o la review del pull request de otra persona no se pueden cancelar todavía.
 
 ## En modo personal
 
@@ -220,7 +220,7 @@ Desactivarlo desde el tablero lo cancela.
 - La cabecera del issue o del pull request dice «auto-merge activo» mientras lo tiene, también en la página de una parte.
 - Los pull requests de sus partes nacen con el auto-merge activado, una sola vez. Si lo desactivas, no vuelve a activarlo. Los pull requests de un spec no lo llevan: tienen su propio merge.
 - Se ve en el tablero, no en GitHub: ronin no le pone un label ([#970](https://github.com/Oskr814/ronin/issues/970)). Los pull requests que tenían `ronin:auto-merge` cuando se actualizó ronin quedaron con el auto-merge activado.
-- Se apaga por repositorio en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración) (`"autoMerge": false` en su [configuración del repositorio](/ronin/referencia/repositorio/)). Apagado, solo lo llevan los pull requests en que alguien lo activa y los de un pedido del portal.
+- Se apaga por repositorio en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración) (`"autoMerge": false` en su [configuración del repositorio](/ronin/referencia/repositorio/)). Apagado, solo lo llevan los pull requests en que alguien lo activa y los de un pedido.
 
 ### Resolver conflictos
 
