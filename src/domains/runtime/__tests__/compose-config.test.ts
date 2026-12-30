@@ -28,11 +28,17 @@ services:
     command: "send \${MODE:-x}"
     secrets: [host]
     volumes: ["shared:/shared"]
-  api: { build: { context: ., additional_contexts: { base: "service:base" } } }
-  base: { profiles: [images], build: { context: ., additional_contexts: { root: "service:root" } } }
-  root: { profiles: [other], build: . }
 volumes: { data: {}, shared: { external: true } }
 secrets: { host: { file: /etc/hosts } }
+`;
+// Without profiles: some versions of Compose refuse the file when an image is
+// built from a service whose profile is off.
+const IMAGES = `
+services:
+  api: { build: { context: ., additional_contexts: { base: "service:base" } } }
+  base: { build: { context: ., additional_contexts: { root: "service:root" } } }
+  root: { build: . }
+  mail: { image: busybox }
 `;
 const BROKEN = `
 services:
@@ -44,6 +50,7 @@ let dir: string;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ronin-compose-config-'));
   await writeFile(join(dir, 'compose.yml'), COMPOSE);
+  await writeFile(join(dir, 'images.yml'), IMAGES);
   await writeFile(join(dir, 'broken.yml'), BROKEN);
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -75,7 +82,7 @@ describe.skipIf(!hasCompose)('resolveCompose', () => {
   });
 
   it('brings the services an image is built from, at any depth', async () => {
-    const config = await resolve(['api']);
+    const config = await resolve(['api'], 'images.yml');
 
     expect(names(config)).toEqual(['api', 'base', 'root']);
   });
@@ -83,12 +90,12 @@ describe.skipIf(!hasCompose)('resolveCompose', () => {
   it('gives the ones without a profile when nobody names any, and none for an empty list', async () => {
     const [all, none] = await Promise.all([resolve(), resolve([])]);
 
-    expect(names(all)).toEqual(['api', 'cache', 'web']);
+    expect(names(all)).toEqual(['cache', 'web']);
     expect(names(none)).toEqual([]);
   });
 
   it('says which one is missing', async () => {
-    await expect(resolve(['web', 'cola'])).rejects.toThrow(/no tiene el servicio "cola"; tiene: api, base, cache, db, mail/);
+    await expect(resolve(['web', 'cola'])).rejects.toThrow(/no tiene el servicio "cola"; tiene: cache, db, mail/);
     await expect(resolve(['report'])).rejects.toThrow(/falta nombrar el servicio "setup".*\(report\).*otro perfil/);
     await expect(resolve(['db'], 'broken.yml')).rejects.toThrow(/falta el servicio "db", del que depende "app"/);
     expect(names(await resolve(['report', 'setup']))).toEqual(['report', 'setup']);
