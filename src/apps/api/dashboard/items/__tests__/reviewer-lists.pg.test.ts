@@ -58,6 +58,35 @@ describe.skipIf(!TEST_DATABASE_URL)('whom a review can be asked of, kept', () =>
     expect(teamMembers).toHaveBeenCalledTimes(2);
   });
 
+  it('is not read again by a request that found the old one while it was being kept', async () => {
+    await membersOf(REPO, code, 'pagos');
+    await age(25);
+    teamMembers.mockResolvedValue([{ id: '2', login: 'eva' }]);
+    let markFound = () => {};
+    let release = () => {};
+    const found = new Promise<void>((done) => (markFound = done));
+    const released = new Promise<void>((done) => (release = done));
+    base.db = db.withPlugin({
+      transformQuery: ({ node }) => node,
+      transformResult: async ({ result }) => {
+        markFound();
+        await released;
+
+        return result;
+      },
+    });
+    const late = membersOf(REPO, code, 'pagos');
+    base.db = db;
+    await found;
+
+    await vi.waitFor(async () => expect(await membersOf(REPO, code, 'pagos')).toEqual(['eva']));
+    await new Promise((done) => setTimeout(done, 10));
+    release();
+
+    expect(await late).toEqual(['eva']);
+    expect(teamMembers).toHaveBeenCalledTimes(2);
+  });
+
   it('stays when it cannot be read again, without asking on every request', async () => {
     await membersOf(REPO, code, 'pagos');
     await age(25);
