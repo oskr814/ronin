@@ -1,5 +1,5 @@
 // An icon that goes in a line of text: as tall as its letters and in their
-// color, in the dashboard, the portal and the chat of a preview. It has its
+// color, in the dashboard and the chat of a preview. It has its
 // measures on it, so none of them needs a style for it.
 
 const PATHS = {

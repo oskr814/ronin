@@ -6,11 +6,11 @@
 
 No pongas en nada que vaya a GitHub:
 
-- **Correos de personas:** del equipo, de clientes o de quien use el portal. En ejemplos y en la documentación, usa marcadores como `persona@gmail.com`.
+- **Correos de personas:** del equipo, de clientes o de quienes piden. En ejemplos y en la documentación, usa marcadores como `persona@gmail.com`.
 - **Direcciones internas:** IPs de la red local, nombres de máquinas o de la tailnet, puertos de servicios internos. Usa marcadores como `https://<host>.<tailnet>.ts.net:8443`.
 - **Secretos:** API keys, tokens, contraseñas, el contenido de `.env`. Ni siquiera recortados.
-- **Las empresas y sus dominios:** el nombre de las organizaciones de los repositorios de producto, de las empresas para las que se trabaja (aunque un repositorio se llame igual) y sus dominios, también el del portal. En ejemplos, usa `northwind/shoppingcart`, `contoso/contoso` y `pedidos.example.com`.
-- **Datos de los productos y sus clientes:** nombres de clientes o de personas, pedidos, montos, el texto de un pedido del portal o de las notas de una reunión, capturas con datos reales. Si un issue o un pull request lo necesita como ejemplo, inventa uno.
+- **Las empresas y sus dominios:** el nombre de las organizaciones de los repositorios de producto, de las empresas para las que se trabaja (aunque un repositorio se llame igual) y sus dominios. En ejemplos, usa `northwind/shoppingcart`, `contoso/contoso` y `pedidos.example.com`.
+- **Datos de los productos y sus clientes:** nombres de clientes o de personas, pedidos, montos, el texto de un pedido o de las notas de una reunión, capturas con datos reales. Si un issue o un pull request lo necesita como ejemplo, inventa uno.
 - **Código de los repositorios de producto:** citas de archivos o diffs de un repositorio privado.
 
 Los nombres de los repositorios de producto que no nombran a una empresa (sin su organización) y las cuentas de GitHub de ronin ya están en la documentación y pueden seguir apareciendo.
@@ -41,19 +41,19 @@ Lo que ya está guardado se queda como está: las tablas y columnas, los nombres
 
 ## El tono
 
-Todo lo que lee una persona sigue la misma regla: la UI del tablero y del portal, los correos, los mensajes de error de la API, los logs, lo que ronin escribe en GitHub, lo que imprimen los scripts de `scripts/`, este archivo y el sitio de documentación. Los prompts de los agentes quedan fuera, porque le hablan a Claude, pero lo que los agentes escriben en GitHub sí la sigue.
+Todo lo que lee una persona sigue la misma regla: la UI del tablero, los correos, los mensajes de error de la API, los logs, lo que ronin escribe en GitHub, lo que imprimen los scripts de `scripts/`, este archivo y el sitio de documentación. Los prompts de los agentes quedan fuera, porque le hablan a Claude, pero lo que los agentes escriben en GitHub sí la sigue.
 
 - **Primero, lo impersonal:** «Falta el texto», «No se pudo guardar. Se puede volver a intentar».
 - **Botones, menús y títulos,** en infinitivo o con un sustantivo: «Guardar», «Volver a intentar», «Nuevo workspace».
 <!-- tone: keep, «acá» is quoted as what not to write. -->
 - **Cuando hace falta dirigirse a la persona, «tú»,** sin voseo ni regionalismos: «Selecciona», «Vuelve a intentarlo», «Inicia sesión», «aquí» (no «acá»).
 - **Las palabras completas:** «repositorio», «aplicación», «administrador», «configuración», «documentación», «información». «Issue» se queda. Los nombres propios de un producto, un archivo o un comando quedan como son (`ronin.app.json`, `/preview`).
-- **Lo que nombra una cosa de una integración lo dice la integración:** «pull request» en GitHub, «merge request» en GitLab. En el tablero y el portal no se escribe a mano: sale del vocabulario de la integración. Donde no hay contexto, «cambio».
+- **Lo que nombra una cosa de una integración lo dice la integración:** «pull request» en GitHub, «merge request» en GitLab. En el tablero no se escribe a mano: sale del vocabulario de la integración. Donde no hay contexto, «cambio».
 - **Cada pull request en que se divide un spec es una «parte»:** «Parte 2 de 3», «Parte 2». `slice` es su nombre en el código, la base, las ramas y los prompts (#1208).
-- **El tablero no nombra a ronin** (#1347, #1357): lo dice en tercera persona o en impersonal, también cuando se trata del producto. «Actualización disponible», no «Hay una versión nueva de ronin»; «Se mergea cuando pasen los checks», no «ronin lo mergea»; «Esta instalación sigue en v2026.12.8-1». Si hace falta un sujeto, es la cosa: la instalación, el tablero, la corrida, el agente. Quedan el nombre como autor de un mensaje o de un commit, para distinguirlo de los demás, y lo que se llama así (`ronin.app.json`, un comando). `test/tone/names.test.ts` lo prueba en el tablero y en los mensajes de su API. El portal sigue nombrándolo.
+- **El tablero no nombra a ronin** (#1347, #1357): lo dice en tercera persona o en impersonal, también cuando se trata del producto. «Actualización disponible», no «Hay una versión nueva de ronin»; «Se mergea cuando pasen los checks», no «ronin lo mergea»; «Esta instalación sigue en v2026.12.8-1». Si hace falta un sujeto, es la cosa: la instalación, el tablero, la corrida, el agente. Quedan el nombre como autor de un mensaje o de un commit, para distinguirlo de los demás, y lo que se llama así (`ronin.app.json`, un comando). `test/tone/names.test.ts` lo prueba en el tablero y en los mensajes de su API.
 - **Lo que ronin escribe en un repositorio o en un tracker no lo nombra** ni manda al tablero (#1347): dice qué pasó o de dónde salió. Lo que necesita para reconocer lo suyo va en una marca oculta, `<!-- ronin:… -->`. `test/tone/names.test.ts` lo prueba en los archivos que arman esos textos: uno nuevo se agrega a su lista.
 
-El test `test/tone/tone.test.ts` busca el voseo, las abreviaturas, `slice` y «pull request» escrito a mano en el tablero y el portal, y hace fallar el CI si encuentra algo. `pnpm tone <archivo o carpeta>` muestra qué encontró. Un texto que no lee una persona (un prompt, una respuesta a un agente), o una palabra citada como lo que no se escribe, lleva en la línea de antes un comentario con el motivo: `// tone: keep` en TypeScript, `# tone: keep` en un script de shell y `<!-- tone: keep -->` en una página. `test/tone/baseline.json` quedó vacío al terminar la pasada de #611 y no se vuelve a llenar.
+El test `test/tone/tone.test.ts` busca el voseo, las abreviaturas, `slice` y «pull request» escrito a mano en el tablero, y hace fallar el CI si encuentra algo. `pnpm tone <archivo o carpeta>` muestra qué encontró. Un texto que no lee una persona (un prompt, una respuesta a un agente), o una palabra citada como lo que no se escribe, lleva en la línea de antes un comentario con el motivo: `// tone: keep` en TypeScript, `# tone: keep` en un script de shell y `<!-- tone: keep -->` en una página. `test/tone/baseline.json` quedó vacío al terminar la pasada de #611 y no se vuelve a llenar.
 
 ## El formato lo pone Prettier
 
@@ -63,11 +63,11 @@ Prettier no separa el código en pasos, y eso lo pones tú. Va una línea en bla
 
 ## Un archivo, una cosa
 
-Un `.tsx` llega hasta 400 líneas y un `.ts` hasta 500: lo que crece se parte en una carpeta con su mismo nombre. Las partes de una página del tablero o del portal van junto a ella, en `pages/<dominio>/components/<Página>/`, una por archivo, y la página solo compone. `test/style/size.test.ts` lo prueba; los archivos que ya se pasaban están en `test/style/size-baseline.json`, no pueden crecer y salen de la lista al partirse. Ver [Ordenar el código](https://oskr814.github.io/ronin/contribuir/codigo/).
+Un `.tsx` llega hasta 400 líneas y un `.ts` hasta 500: lo que crece se parte en una carpeta con su mismo nombre. Las partes de una página del tablero van junto a ella, en `pages/<dominio>/components/<Página>/`, una por archivo, y la página solo compone. `test/style/size.test.ts` lo prueba; los archivos que ya se pasaban están en `test/style/size-baseline.json`, no pueden crecer y salen de la lista al partirse. Ver [Ordenar el código](https://oskr814.github.io/ronin/contribuir/codigo/).
 
 ## Un solo formato en la UI
 
-Lo que ya tiene un formato en el tablero o el portal se reusa; no se inventa otro para algo parecido:
+Lo que ya tiene un formato en el tablero se reusa; no se inventa otro para algo parecido:
 
 - **Una conversación con ronin** (el spec, un pedido, una reunión, la que venga) usa el componente de `src/ui/components/conversation/`, con el estilo de un agente web: una columna central, las respuestas de ronin como texto con sus pasos colapsados, los mensajes de una persona en un globo a la derecha, lo que ronin propone en una tarjeta (`Card`) y la caja (`Composer`) fija al pie, con su botón redondo para enviar o **Detener**. La pantalla solo aporta lo suyo: las tarjetas y el panel de contexto.
 - **Los comentarios sobre el código** (en Archivos y en la review, entre personas, como en GitHub) son un hilo como los de review (`.dthread`): cada mensaje con su autor, y **Responder** al pie. Su caja es la de un comentario (`.dcomp`): el texto, y sus botones abajo a la derecha, con el principal primero.
@@ -104,7 +104,7 @@ Un icono es siempre un SVG, nunca un carácter que se le parece (▾, ▸, ✓, 
 
 ## El loader
 
-Lo que está en curso se muestra con el punto que gira, siempre el mismo: `<Dot cls="live" />` o `RunDot` en el tablero (`src/apps/dashboard/src/lib/runs.tsx`), `.dot.live` en `src/ui` y en el chat de la preview, y `.spin` en el portal. No se dibuja otro para una pantalla.
+Lo que está en curso se muestra con el punto que gira, siempre el mismo: `<Dot cls="live" />` o `RunDot` en el tablero (`src/apps/dashboard/src/lib/runs.tsx`), `.dot.live` en `src/ui` y en el chat de la preview. No se dibuja otro para una pantalla.
 
 - **Se ve entero en cualquier lugar,** también dentro de un texto: un `<span>` sin `display` no toma su ancho ni su alto, y el círculo sale como una raya. Por eso la clase que gira lleva su `display` (`inline-block`) en su propia regla, y no depende de que quien la contiene sea flex.
 - **La pantalla solo ajusta su margen o su tamaño,** nunca su `display`.
@@ -115,7 +115,7 @@ Lo que está en curso se muestra con el punto que gira, siempre el mismo: `<Dot 
 
 ## También en el teléfono
 
-El tablero y el portal se usan también desde un teléfono, y ahí tienen que verse ordenados y poder usarse, no solo caber. Todo cambio de UI, y todo prototipo, se mira también a 360–412 px de ancho:
+El tablero se usa también desde un teléfono, y ahí tiene que verse ordenado y poder usarse, no solo caber. Todo cambio de UI, y todo prototipo, se mira también a 360–412 px de ancho:
 
 - **Sin scroll horizontal** de la página. Lo que no cabe se corta con «…», pasa a la línea siguiente entero o va a un menú; nunca se parte en columnas angostas.
 - **Lo principal, arriba:** el título y lo que se decide se ven sin bajar media pantalla. Los botones de la cabecera no se apilan uno por fila.
@@ -126,7 +126,7 @@ En «Cómo se verificó», el pull request dice cómo se vio en el teléfono, o 
 
 ## La documentación va en el mismo pull request
 
-Si un pull request cambia algo que se ve (un comando, una acción del tablero, la UI, el portal, la configuración, la instalación), actualiza en ese mismo pull request la página que lo cuenta en `docs/site/src/content/docs/`. Si cambia el diseño, actualiza `docs/DESIGN.md`. Si cambia cuándo se bloquea, actualiza `docs/BLOCKING.md`. No dejes la documentación para un pull request aparte: quien hace el cambio es quien mejor sabe qué cambió.
+Si un pull request cambia algo que se ve (un comando, una acción del tablero, la UI, la configuración, la instalación), actualiza en ese mismo pull request la página que lo cuenta en `docs/site/src/content/docs/`. Si cambia el diseño, actualiza `docs/DESIGN.md`. Si cambia cuándo se bloquea, actualiza `docs/BLOCKING.md`. No dejes la documentación para un pull request aparte: quien hace el cambio es quien mejor sabe qué cambió.
 
 Si no cambia nada visible, dilo en la descripción: «Docs: no cambia nada visible».
 

@@ -47,8 +47,8 @@ export function Deploys() {
         <h1>Despliegues</h1>
         <p className="lead">
           Un despliegue es un release de GitHub: se publica con el tag que se escriba y el workflow del repositorio hace el resto. Lleva todo lo mergeado o,
-          donde el repositorio lo permite, solo los {w.change.many} que se elijan. Cuando el workflow termina bien, los pedidos del portal que entraron le
-          avisan a su persona. Donde está prendido, los {w.change.many} de pedidos mergeados salen solos, en un lote por tick.
+          donde el repositorio lo permite, solo los {w.change.many} que se elijan. Cuando el workflow termina bien, los pedidos que entraron le avisan a su
+          persona. Donde está prendido, los {w.change.many} de pedidos mergeados salen solos, en un lote por tick.
         </p>
       </div>
       {first && (

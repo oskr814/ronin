@@ -31,7 +31,7 @@ for script in $(grep -hoE 'scripts/[a-z-]+\.sh' install/scripts/*.sh compose*.ym
 done
 # ronin's license, and those of what the pages bring compiled.
 grep -q 'GNU GENERAL PUBLIC LICENSE' LICENSE
-for page in dashboard portal live; do grep -q 'react-dom' "dist/public/$page/licenses.md"; done
+for page in dashboard live; do grep -q 'react-dom' "dist/public/$page/licenses.md"; done
 EOF
 
 # The full Chromium, as src/domains/runtime/browser.ts opens it.

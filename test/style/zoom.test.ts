@@ -32,16 +32,6 @@ describe('the zoom on a request image', () => {
     expect(img).toContain('max-height: 100%;');
   });
 
-  it('keeps the portal zoom inside the screen', () => {
-    const css = read('portal/public/portal.css');
-
-    const box = rule(css, '.lb');
-    const img = rule(css, '.lb img');
-
-    expect(box).toContain('grid-template: minmax(0, 1fr) / minmax(0, 1fr);');
-    expect(img).toContain('max-height: 100%;');
-  });
-
   it("shows a request's thumbnails whole in the dashboard", () => {
     const css = read('dashboard/public/app.css');
 

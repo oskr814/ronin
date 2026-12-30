@@ -22,7 +22,6 @@ import { hostLoad, readTickInfo } from '@platform/agents/runs.js';
 import { isOpen } from '@domains/portal/board.js';
 import { can } from '@domains/access/team.js';
 import { visibleRepos, visibleRuns } from '@domains/access/visible.js';
-import { requestsEnabled } from '@domains/portal/http.js';
 import { touchViewing } from '@apps/api/jobs/watch/store.js';
 import { repoGithub } from '../github.js';
 import type { RepoGithub } from '../types.js';
@@ -184,7 +183,7 @@ export async function snapshot(access: Access, login: string, { firstWaitMs }: {
     // What the installation reaches and how it works (#617).
     install: install(),
     // Whether it can manage the accounts of whoever asks (#114).
-    portalAdmin: access.admin && requestsEnabled(),
+    portalAdmin: access.admin && config.requestsInDashboard,
     // The portal's requests still going, for the sidebar, and how many there are in all (#132).
     ...(await portalSummary(access, runs, github)),
     // The meetings that wait on someone to review what ronin proposed (#62).

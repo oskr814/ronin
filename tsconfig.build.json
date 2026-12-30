@@ -12,7 +12,6 @@
     "src/platform/integrations/real-agents",
     "src/apps/dashboard",
     "src/apps/live",
-    "src/apps/portal",
     "src/ui"
   ]
 }

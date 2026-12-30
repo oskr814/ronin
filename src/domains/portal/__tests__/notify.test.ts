@@ -46,7 +46,7 @@ describe('the emails a person chose (#461)', () => {
   it('by default sends what waits for them, and notes the rest as turned off, not as failed', async () => {
     const { user, r } = await request();
     const team = { to: 'equipo@example.com', subject: 'Pedido para el equipo', text: '', team: true };
-    await sendPortalMails(r, [reminderMail(r, user, config.portal.url, new Date(), 'UTC'), closedMail(r, user, config.portal.url), team]);
+    await sendPortalMails(r, [reminderMail(r, user, new Date(), 'UTC'), closedMail(r, user), team]);
     expect(sent()).toEqual([`Tu pedido espera tu respuesta: ${r.title}`, 'Pedido para el equipo']);
     expect((await mails(r.number)).map((e) => ({ subject: (e as { subject: string }).subject, muted: (e as { muted?: boolean }).muted ?? false }))).toEqual([
       { subject: `Revisamos tu pedido: ${r.title}`, muted: true },
@@ -58,7 +58,7 @@ describe('the emails a person chose (#461)', () => {
   it('by default says it was cancelled without their answer, not that an answered one closed', async () => {
     const { user, r } = await request();
 
-    await sendPortalMails(r, [expiredMail(r, user, config.portal.url, 24, false), expiredMail(r, user, config.portal.url, 24, true)]);
+    await sendPortalMails(r, [expiredMail(r, user, 24, false), expiredMail(r, user, 24, true)]);
 
     expect(sent()).toEqual([`Cancelamos tu pedido: ${r.title}`]);
   });
@@ -67,7 +67,7 @@ describe('the emails a person chose (#461)', () => {
     const { user, r } = await request();
     await setMailPrefs(user.id, { answer: false, updates: true });
 
-    await sendPortalMails(r, [reminderMail(r, user, config.portal.url, new Date(), 'UTC'), closedMail(r, user, config.portal.url)]);
+    await sendPortalMails(r, [reminderMail(r, user, new Date(), 'UTC'), closedMail(r, user)]);
 
     expect(sent()).toEqual([`Revisamos tu pedido: ${r.title}`]);
   });

@@ -16,7 +16,6 @@ describe('applySettings', () => {
 
     expect(config.portal.dailyLimit).toBe(8);
     expect(config.dashboard.sessionDays).toBe(7);
-    expect(config.portal.sessionDays).toBe(30);
   });
 
   it("goes back to the default once the dashboard's value is gone", () => {
@@ -39,10 +38,11 @@ describe('applySettings', () => {
   it('ignores a key that is no longer a setting', () => {
     const config: Record<string, unknown> = { dashboard: {}, portal: {} };
 
-    applySettings(config, { values: { 'agent.model': 'haiku', 'retry.e2e': 9 } });
+    applySettings(config, { values: { 'agent.model': 'haiku', 'retry.e2e': 9, 'portal.sessionDays': 14 } });
 
     expect(config).not.toHaveProperty('agentModel');
     expect(config).not.toHaveProperty('e2eRetryLimit');
+    expect(config.portal).not.toHaveProperty('sessionDays');
   });
 });
 
@@ -51,7 +51,7 @@ describe('settingsView', () => {
     const view = settingsView({ values: { 'portal.dailyLimit': 8 } });
 
     expect(view.find((s) => s.key === 'portal.dailyLimit')).toMatchObject({ value: 8, source: 'tablero', base: 5 });
-    expect(view.find((s) => s.key === 'portal.sessionDays')).toMatchObject({ value: 30, source: 'defecto', base: 30 });
+    expect(view.find((s) => s.key === 'portal.atOnceLimit')).toMatchObject({ value: 3, source: 'defecto', base: 3 });
   });
 });
 
@@ -73,7 +73,6 @@ describe('values', () => {
       'portal.dailyLimit',
       'portal.atOnceLimit',
       'portal.priorityDailyLimit',
-      'portal.sessionDays',
       'portal.remindHours',
       'portal.expireHours',
       'tick.intervalMinutes',

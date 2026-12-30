@@ -5,7 +5,7 @@ import ts from 'typescript';
 // The tone of what ronin writes (#611, AGENTS.md «El tono»): «tú», never the
 // voseo; whole words, never abbreviated; and what an integration names (a
 // pull request, a merge request) taken from its vocabulary, not written by
-// hand in the dashboard or the portal. And «parte», never «slice», which is
+// hand in the dashboard. And «parte», never «slice», which is
 // the code's name for it (#1208). This finds what breaks it in the text
 // a person reads: the strings and the JSX of src/ (the dashboard, the
 // portal, the API's messages, what ronin writes on GitHub, the logs), what
@@ -75,10 +75,10 @@ const NOT_VOSEO = new Set([
 // The voseo's imperative of -er and -ir verbs ends like the first person of
 // the past (abrí: «abre» and «abrí el pull request»). ronin talks about what
 // it did in the first person, on GitHub and in its logs; the dashboard,
-// the portal, the site, the scripts and AGENTS.md never do. So these count
+// the site, the scripts and AGENTS.md never do. So these count
 // only there.
 const FIRST_PERSON_TOO = /[íé]$/;
-const NO_FIRST_PERSON = /^(src\/apps\/(dashboard|portal)\/|docs\/site\/|scripts\/|AGENTS\.md$)/;
+const NO_FIRST_PERSON = /^(src\/apps\/dashboard\/|docs\/site\/|scripts\/|AGENTS\.md$)/;
 // Words of the first person that also end in -é or -í, wherever they are.
 const FIRST_PERSON = new Set([
   'envié',
@@ -169,12 +169,12 @@ function inClassName(node: ts.Node): boolean {
 // The text of the strings, the templates and the JSX of a TypeScript file.
 function scanCode(file: string, text: string): Finding[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-  // In the dashboard and the portal, a pull request is the integration's word (#611).
-  const ui = /^src\/apps\/(dashboard|portal)\//.test(file);
+  // In the dashboard, a pull request is the integration's word (#611).
+  const ui = /^src\/apps\/dashboard\//.test(file);
   const found: Finding[] = [];
   const lines = text.split('\n');
   const check = (node: ts.Node, value: string) => {
-    // In the dashboard and the portal, every string with a space is for a
+    // In the dashboard, every string with a space is for a
     // person, also a short label without a common word («Presentar PR»);
     // a class name isn't. Their JSX text is always for a person, also a
     // single word (a column's «PRs», #959): a string without a space may be

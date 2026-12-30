@@ -1,6 +1,6 @@
 ---
 title: "Ordenar el código"
-description: "Dónde va cada archivo del tablero, del portal y del servidor, el tamaño máximo de un archivo y lo que revisa el lint."
+description: "Dónde va cada archivo del tablero y del servidor, el tamaño máximo de un archivo y lo que revisa el lint."
 ---
 
 La estructura completa del código, con sus capas (`apps` → `domains` → `platform`), está en `docs/ARCHITECTURE.md`, en «Estructura del código». Esta página cuenta lo que se aplica al escribir un cambio.
@@ -27,7 +27,7 @@ Quedan fuera:
 
 Un icono se dibuja en SVG; no se escribe con un carácter que se le parece (▾, ✓, ✕, ↗). En `src/ui/components/` están `Chevron`, para lo que se despliega, y `Glyph`, para el que va dentro de un texto. `test/style/icons.test.ts` hace fallar el CI si aparece un carácter en su lugar.
 
-## Las páginas del tablero y del portal
+## Las páginas del tablero
 
 **La página solo compone.** Lee los datos, guarda el estado de la vista y arma la pantalla con sus partes. Sus partes van junto a ella, un componente exportado por archivo:
 
@@ -43,7 +43,7 @@ pages/requests/
 
 - Lo que comparten las páginas de un dominio va en `pages/<dominio>/components/`.
 - Lo que comparten varios dominios va en `src/apps/<app>/src/components/`.
-- Lo que comparten el tablero y el portal va en `src/ui/components/`.
+- Lo que comparten el tablero y el chat de la preview va en `src/ui/components/`.
 - Un componente enorme primero reparte su estado en hooks (`useX.ts`) junto a él.
 - La lógica sin React va en `model.ts`, con su test.
 
@@ -91,6 +91,6 @@ pages/requests/
 - **Promesas:** una promesa que no se espera lleva `void` cuando se lanza a propósito (`onClick={() => void save()}`), y una función `async` no se pasa donde se espera una que no devuelve nada (un handler, un `setInterval`) sin ese `void`.
 - **Lo que sobra:** imports, variables y parámetros sin usar. Un parámetro que hace falta por la forma de una interfaz o un callback empieza con `_`.
 - **Los tipos:** lo que solo es un tipo se importa con `import type`. `pnpm lint --fix` lo arregla solo.
-- **Los hooks de React,** en el tablero y el portal: dónde se llaman y sus dependencias. Un efecto que se salta una a propósito lleva `// eslint-disable-next-line react-hooks/exhaustive-deps` con el motivo en la línea de antes.
+- **Los hooks de React,** en el tablero: dónde se llaman y sus dependencias. Un efecto que se salta una a propósito lleva `// eslint-disable-next-line react-hooks/exhaustive-deps` con el motivo en la línea de antes.
 
 Una directiva `eslint-disable` que ya no apaga nada también falla.

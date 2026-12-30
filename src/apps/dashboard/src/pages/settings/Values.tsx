@@ -104,11 +104,9 @@ export function General({ d }: { d: Page }) {
           }
         >
           {row('requests.inDashboard')}
-          <Fixed label="Dirección del portal" value={d.portal.url || '—'} env="PORTAL_URL" />
           {row('portal.dailyLimit')}
           {row('portal.atOnceLimit')}
           {row('portal.priorityDailyLimit')}
-          {row('portal.sessionDays')}
           {row('portal.remindHours')}
           {row('portal.expireHours')}
         </Sec>

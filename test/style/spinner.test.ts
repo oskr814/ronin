@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // is drawn as a sliver.
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const SHEETS = ['src/apps/dashboard/public/app.css', 'src/apps/portal/public/portal.css', 'src/apps/live/src/style.css'];
+const SHEETS = ['src/apps/dashboard/public/app.css', 'src/apps/live/src/style.css'];
 const BOXES = /^(inline-block|block|inline-flex|flex|inline-grid|grid)$/;
 
 // The innermost blocks, those of a media query included, without their comments.

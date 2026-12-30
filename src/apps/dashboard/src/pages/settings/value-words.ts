@@ -19,7 +19,6 @@ export const settings = (words: Words): Record<string, [string, string, string]>
     'Los pedidos que cada persona con el rol Pedidos puede marcar como prioritarios al aprobarlos, por día. 0 apaga la opción.',
     'pedidos',
   ],
-  'portal.sessionDays': ['Duración de la sesión del portal', 'Las sesiones que ya están abiertas no cambian.', 'días'],
   'portal.remindHours': [
     'Recordatorio de un pedido en espera',
     'Si la persona no responde, le llega un correo a estas horas del último mensaje que recibió. Igual o mayor que el vencimiento: no hay recordatorio.',
@@ -48,7 +47,7 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'metrics.enabled': [
     'Métricas',
-    'Cómo se mueve el trabajo, los pedidos del portal, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',
+    'Cómo se mueve el trabajo, los pedidos, la autonomía y el uso de la suscripción. La ven solo los administradores. Apagada, no aparece en el tablero y no corre lo que la alimenta: la revisión de la semana y la clasificación de lo que la review no vio.',
     '',
   ],
   'reviews.enabled': [
@@ -58,11 +57,11 @@ export const settings = (words: Words): Record<string, [string, string, string]>
   ],
   'requests.inDashboard': [
     'Pedidos en el tablero',
-    'Quien tiene el rol Pedidos entra al tablero a pedir, y solo ve lo suyo. Sus correos llevan aquí. Apagado, solo se pide en el portal.',
+    'Quien tiene el rol Pedidos entra al tablero a pedir, y solo ve lo suyo. Sus correos llevan aquí. Apagado, nadie puede pedir.',
     '',
   ],
   // Its key is from when the nightly exploration had the only use of it.
-  'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: el portal, los despliegues, las reuniones y los avisos.', ''],
+  'explore.timezone': ['Zona horaria', 'La de las fechas y los horarios: los pedidos, los despliegues, las reuniones y los avisos.', ''],
   'preview.prepareData': ['Preparar datos para probar', `Un agente lee ${words.change.the} y deja los datos para probarlo, además de los seeds.`, ''],
   'preview.prepareDataAlways': [
     'Preparar datos siempre',

@@ -129,7 +129,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
       <Sec title="General">
         {r.portal ? (
           <Row
-            label="Nombre en el portal"
+            label="Nombre en Pedidos"
             desc="Con el que lo ve quien pide."
             ctl={
               <input
@@ -137,7 +137,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
                 maxLength={80}
                 data-ajr="portalName"
                 defaultValue={r.portal.name}
-                aria-label="Nombre en el portal"
+                aria-label="Nombre en Pedidos"
                 ref={field('portalName')}
               />
             }
@@ -202,7 +202,7 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
       </section>
       {r.portal?.notifyTo.length ? (
         <Sec
-          title="Correos del portal"
+          title="Correos de los pedidos"
           lead={
             <>
               Lo que <code>portal.notifyTo</code> manda todavía a quien no eligió en Notificaciones. Cuando cada uno tenga su correo en el perfil, se puede

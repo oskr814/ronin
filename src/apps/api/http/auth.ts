@@ -16,7 +16,7 @@ import { authLog } from './auth-log.js';
 import { newSessionId, sessionStore, type SessionStore } from './sessions.js';
 
 // The dashboard's login (#617): ronin's own accounts, with an email and a
-// password (domains/access/accounts.ts, the same the portal uses), each
+// password (domains/access/accounts.ts), each
 // entering as its login (domains/access/dashboard-accounts.ts). Nobody signs
 // up: an admin gives the account and the person sets their password from a
 // link by email, which is also how a forgotten one is changed. GitHub is no

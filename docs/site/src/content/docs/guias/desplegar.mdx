@@ -11,7 +11,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 Cada repositorio con `deploy` en su [configuración del repositorio](/ronin/referencia/repositorio/) tiene su tarjeta:
 
-- **Lo mergeado sin desplegar,** un cambio por pull request, con su título (aunque se haya mergeado con un merge commit), las aplicaciones que toca y «del pedido P-n» si salió del portal. Donde el repositorio lo permite, cada pull request tiene **Desplegar solo este**.
+- **Lo mergeado sin desplegar,** un cambio por pull request, con su título (aunque se haya mergeado con un merge commit), las aplicaciones que toca y «del pedido P-n» si salió de uno. Donde el repositorio lo permite, cada pull request tiene **Desplegar solo este**.
 - **Los últimos releases,** por su nombre (o su tag, si no tiene), con *Latest*, *Pre-release*, *Solo elegidos* o *Pedidos, automático*, cuándo se publicaron y quién.
 - **Si los pedidos no se despliegan solos** donde está prendido (abajo), por qué: el último release no encaja con el patrón del tag, por ejemplo. Los que publicó ronin muestran el estado de su workflow (en curso, desplegado, falló), con un enlace a cada run, y qué pedidos llevaron.
 
@@ -33,7 +33,7 @@ Cada repositorio con `deploy` en su [configuración del repositorio](/ronin/refe
 
 **ronin sigue el workflow** apenas publica el release, desde el tablero o en el despliegue automático, hasta que termina.
 
-**Cada pedido del portal que entró en el release** anota en su actividad cuándo se publicó y cómo terminó. Cuando termina bien, el pedido ya está en la aplicación. Un pedido grande, de los que tomó el equipo, cuenta cuando todos sus pull requests mergeados salieron: en el release que lleva el último. La actualización aparece en [Novedades](/ronin/guias/pedidos-del-portal/#novedades) del portal, y les llega un correo, una sola vez, a todas las personas con acceso a una aplicación que toca. Un pre-release solo se anota, sin correo.
+**Cada pedido que entró en el release** anota en su actividad cuándo se publicó y cómo terminó. Cuando termina bien, el pedido ya está en la aplicación. Un pedido grande, de los que tomó el equipo, cuenta cuando todos sus pull requests mergeados salieron: en el release que lleva el último. La actualización aparece en [Novedades](/ronin/guias/pedidos-del-portal/#novedades), y les llega un correo, una sola vez, a todas las personas con acceso a una aplicación que toca. Un pre-release solo se anota, sin correo.
 
 **Un release hecho directo en GitHub** también cuenta. En cada tick, ronin busca los releases de las últimas 24 horas que no publicó él, arma lo que trae cada uno desde el release anterior y lo sigue igual. En la lista figura como publicado por *GitHub*.
 
@@ -41,7 +41,7 @@ Cada repositorio con `deploy` en su [configuración del repositorio](/ronin/refe
 
 ## Los pedidos, solos
 
-Donde se prende, los pull requests de [pedidos del portal](/ronin/guias/pedidos-del-portal/) mergeados se despliegan sin que nadie publique nada. En cada tick (cada 30 minutos), si hay alguno sin desplegar, ronin publica un release **solo con esos pull requests**, como *Solo lo que elijas*, sobre el último release:
+Donde se prende, los pull requests de [pedidos](/ronin/guias/pedidos-del-portal/) mergeados se despliegan sin que nadie publique nada. En cada tick (cada 30 minutos), si hay alguno sin desplegar, ronin publica un release **solo con esos pull requests**, como *Solo lo que elijas*, sobre el último release:
 
 - **Lo que no es de un pedido no entra:** sigue saliendo en los releases que publiques a mano.
 - **Es un release, no un pre-release,** aunque el repositorio use pre-releases: un dev ya aprobó cada pedido.

@@ -7,7 +7,7 @@ import { canReplyToTeam } from './team-conversation.js';
 import { asksIfSame, followable } from './similar.js';
 import type { PortalApp, PortalRequest } from './types.js';
 
-// A request as whoever asked it sees it, in the portal and in the dashboard.
+// A request as whoever asked it sees it.
 
 export interface SimilarView {
   number: number;

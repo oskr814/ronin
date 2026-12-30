@@ -102,7 +102,7 @@ function noteOf(m: AskMessage): string | null {
 
 function Said({ m, asks, open }: { m: AskMessage; asks: boolean; open: (n: number) => void }) {
   if (m.from === 'ronin') {
-    // The portal's button has another name here.
+    // What the engine's texts call «No me sirve» is «Pasarlo al equipo» here.
     const text = m.text.replace('«No me sirve»', '«Pasarlo al equipo»');
 
     return (

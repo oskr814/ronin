@@ -276,8 +276,8 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       />
       {d.pedido && issue !== undefined && (
         <p className="help">
-          Es el pedido P-{d.pedido.number} del portal: si también se cierra el issue, este motivo le llega a quien lo pidió, en el portal y por correo. Sin
-          motivo, recibe el aviso de siempre.
+          Es el pedido P-{d.pedido.number}: si también se cierra el issue, este motivo le llega a quien lo pidió, en su pedido y por correo. Sin motivo, recibe
+          el aviso de siempre.
         </p>
       )}
       {issue !== undefined && (

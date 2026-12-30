@@ -11,7 +11,7 @@ Las prioridades de los huecos siguen el roadmap ([#506](https://github.com/Oskr8
 - Los tokens de GitHub: el de la cuenta de ronin, los de la GitHub App y el de cada persona que entra al tablero.
 - Las cuentas de Claude y las keys de API.
 - El `.env` y los respaldos.
-- El código y los datos de los repos de producto, y lo que los clientes cuentan en el portal o en una reunión.
+- El código y los datos de los repos de producto, y lo que los clientes cuentan en un pedido o en una reunión.
 - Las previews, con sus datos.
 - La base de ronin, que con [`INTEGRATIONS.md`](INTEGRATIONS.md) pasa a ser irremplazable.
 - En modo personal ([#503](https://github.com/Oskr814/ronin/issues/503)), la credencial de GitHub que eligió el dev (un token o una App) y su cuenta de Claude, con las que ronin trabaja.
@@ -21,11 +21,11 @@ Las prioridades de los huecos siguen el roadmap ([#506](https://github.com/Oskr8
 | Actor                                                      | Qué puede hacer, por diseño                                                                                         |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Una persona del equipo                                     | Entra al tablero por la tailnet con su cuenta de GitHub y hace lo que su permiso en el repo y en el equipo le dejan |
-| Quien pide por el portal                                   | Tiene una cuenta que crea un admin. Ve y sigue solo sus pedidos; con el rol Pedidos, lee también los de otras personas en sus aplicaciones                                                     |
+| Quien pide (el rol Pedidos)                                | Entra al tablero por la tailnet con una cuenta que crea un admin. Ve y sigue sus pedidos, y lee los de otras personas en sus aplicaciones                                                     |
 | Quien escribe en un issue o un PR de un repo atendido      | Su texto llega a los agentes como dato                                                                              |
 | El agente                                                  | Corre una tarea en un worktree y pide a ronin lo que quiere escribir                                                |
 | Quien comparte la tailnet                                  | Llega a lo que la política de la tailnet le abre: el equipo, al tablero; un externo, a las previews                 |
-| Quien llega a la URL pública                               | Ve el portal y puede mandar webhooks, que se rechazan sin firma                                                     |
+| Quien llega a la URL pública                               | Solo puede mandar webhooks, que se rechazan sin firma. Todo lo demás es un 404                                                     |
 | El código de un PR                                         | Corre en las previews y en CI                                                                                       |
 | El dev, en modo personal                                   | Corre ronin en su máquina, como él: entra al tablero con un enlace que imprime ronin y le delega issues             |
 | Lo demás que corre en la máquina del dev, en modo personal | Llega a lo que la máquina publica en su `127.0.0.1`                                                                 |
@@ -34,7 +34,7 @@ Las prioridades de los huecos siguen el roadmap ([#506](https://github.com/Oskr8
 
 ### Texto externo → prompt
 
-Cruzan: los issues, los comentarios y las reviews, los pedidos del portal (texto e imágenes), las notas de reunión, lo que llega desde Linear y lo que ronin aprendió en corridas anteriores.
+Cruzan: los issues, los comentarios y las reviews, los pedidos (texto e imágenes), las notas de reunión, lo que llega desde Linear y lo que ronin aprendió en corridas anteriores.
 
 - Los webhooks llevan firma HMAC-SHA256, comparada en tiempo constante, y ronin no arranca sin el secreto.
 - Solo se atienden los repos de `repos.json`, y nunca los comentarios del propio ronin.
@@ -42,7 +42,7 @@ Cruzan: los issues, los comentarios y las reviews, los pedidos del portal (texto
 - Lo que el agente puede escribir está acotado en código, no en el prompt: el esquema y el alcance de cada acción, sin menciones con `@`, solo los hilos que dispararon la corrida, el modo del push revisado del lado de ronin y un tope de issues por corrida.
 - Un PR que viene de un fork no recibe ajustes ni preview. El agente que lo revisa corre sin terminal, sin internet y sin poder escribir archivos: solo lee, y ronin guarda lo que responde.
 - Las instrucciones y la configuración que un agente cargaría solo se quitan de la cabeza de un PR ajeno, en todas sus carpetas.
-- El portal recorta lo que le muestra a la persona y tiene un tope diario de pedidos por cuenta.
+- La API de quien pide recorta lo que le muestra a la persona y tiene un tope diario de pedidos por cuenta.
 
 ### Agente → el mundo
 
@@ -63,36 +63,33 @@ Cruza: el proceso `claude` de cada corrida y todo lo que lance.
 Cruza: lo que escribió un agente, cuando se mergea.
 
 - ronin mergea solo con una aprobación de quien tiene permiso de escritura en el repo, y esa aprobación vale para el código que esa persona vio. Con otro código hay que aprobar de nuevo. Se conserva si ronin solo movió la rama a una base más nueva y el resultado es idéntico; ante la duda, no.
-- Nadie aprueba un pull request antes de que exista su código, tampoco al decidir un pedido del portal.
+- Nadie aprueba un pull request antes de que exista su código, tampoco al decidir un pedido.
 - Si la review interna falla, el auto-merge espera a que se repita o a que una persona apruebe sabiéndolo.
 - El merge va siempre atado al commit que se comprobó: si entra otro en el medio, GitHub lo rechaza.
 - **Límite:** en los alcances que un admin pone en aprobación tácita o libre, ronin aprueba su propio cambio si pasa los controles y la review interna. Es una decisión por aplicación y alcance, y viene apagada.
 
 ### Internet → API pública
 
-Cruzan: GitHub con los webhooks, las personas del portal y cualquiera en Internet.
+Cruzan: GitHub con los webhooks y cualquiera en Internet.
 
-- El listener público solo conoce los webhooks y el portal: ninguna ruta del tablero ni de administración se alcanza desde ahí.
-- El portal no tiene alta abierta: las cuentas las crea un admin.
-- Las contraseñas van con scrypt, con límites de intentos por correo y por IP, y la misma respuesta para un correo que no existe. El intento se cuenta antes de comprobarlo, se comprueban pocas contraseñas a la vez y, con la cola llena, se responde 429. Vale también para el login del tablero.
-- La cantidad de correos e IPs que recuerdan esos límites tiene un tope.
-- La IP de quien entra sale de `X-Forwarded-For` solo si quien se conecta es un proxy de confianza (`RONIN_TRUSTED_PROXIES`), y se toma la que anotó el proxy, no la que mandó el cliente.
+- El listener público solo conoce los webhooks: ninguna ruta del tablero, de los pedidos ni de administración se alcanza desde ahí. Sin webhooks, no se abre.
 - El cuerpo de un webhook tiene un tope de tamaño (25 MB, el de GitHub) y de tiempo, y los que se leen a la vez, un tope en conjunto. Sin una firma con la forma esperada, no se lee.
-- La sesión del portal es una cookie firmada, `HttpOnly`, `Secure` y `SameSite=Lax`, con una versión que se comprueba en cada pedido.
-- El enlace para elegir contraseña es aleatorio, se guarda solo su hash, vence a las 24 horas y sirve una vez.
-- Los POST del portal exigen JSON y un `Origin` propio.
-- Cada persona ve solo sus pedidos y sus imágenes. Las imágenes se aceptan por sus primeros bytes, con tope de tamaño y cantidad, la extensión la pone el servidor y se sirven con `nosniff` y la CSP del portal.
 - Los archivos estáticos no salen de su raíz.
 
 ### Tailnet → tablero y previews
 
 Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previews y el código de los PRs que corre como preview.
 
-- Al tablero se entra con una cuenta de ronin (#617): correo y contraseña (scrypt), las mismas cuentas del portal. Nadie se registra: un admin da la cuenta y la persona crea su contraseña con un enlace de un solo uso por correo. Los intentos fallidos tienen tope por correo y por IP, y un correo sin cuenta responde igual que una contraseña mal.
+- Al tablero se entra con una cuenta de ronin (#617): correo y contraseña (scrypt), también quien solo tiene el rol Pedidos. Nadie se registra: un admin da la cuenta y la persona crea su contraseña con un enlace de un solo uso por correo. Los intentos fallidos tienen tope por correo y por IP, y un correo sin cuenta responde igual que una contraseña mal.
+- Las contraseñas van con scrypt, con límites de intentos por correo y por IP, y la misma respuesta para un correo que no existe. El intento se cuenta antes de comprobarlo, se comprueban pocas contraseñas a la vez y, con la cola llena, se responde 429.
+- La cantidad de correos e IPs que recuerdan esos límites tiene un tope.
+- La IP de quien entra sale de `X-Forwarded-For` solo si quien se conecta es un proxy de confianza (`RONIN_TRUSTED_PROXIES`), y se toma la que anotó el proxy, no la que mandó el cliente.
+- El enlace para elegir contraseña es aleatorio, se guarda solo su hash, vence a las 24 horas y sirve una vez.
+- Quien pide entra a otra API, no a la del tablero, y solo escribe en sus pedidos. Las imágenes se aceptan por sus primeros bytes, con tope de tamaño y cantidad, la extensión la pone el servidor y se sirven con `nosniff` y la CSP del tablero.
 - La cookie del tablero va cifrada con AES-256-GCM, `HttpOnly`, `Secure` y `SameSite=Lax`, con el prefijo `__Host-`: solo la pone el host del tablero, para todo el sitio. En el modo personal y en la demo, que van por `http://` en la propia máquina, no lleva ni el prefijo ni `Secure`, porque Safari la descartaría.
 - La sesión vive también en el servidor, guardada por el hash de su id. Cada pedido comprueba que siga viva y que la cuenta siga activa y con la misma contraseña: salir, cambiar la contraseña, desactivar la cuenta o sacar a la persona de la lista la terminan en el momento, aunque la cookie siga existiendo. La cookie no lleva ningún token.
 - Lo que el tablero hace en GitHub como la persona va con la cuenta de GitHub que ella conectó en «Mis cuentas», sellada en la base con `RONIN_CONNECTIONS_KEY`. Sin conectarla, no se hace.
-- Cada pedido mira qué repos ve la persona: con su cuenta de GitHub conectada, los que GitHub le da; sin ella, los que le dio un admin. Cada escritura pasa por los permisos del equipo. Ajustes, Métricas y las cuentas del portal son solo de admins.
+- Cada pedido mira qué repos ve la persona: con su cuenta de GitHub conectada, los que GitHub le da; sin ella, los que le dio un admin. Cada escritura pasa por los permisos del equipo. Ajustes, Métricas y las cuentas de quienes piden son solo de admins.
 - Quien tiene el rol Pedidos (#1467, apagado por defecto; con el ajuste encendido, toda cuenta que no es del equipo y tiene alguna aplicación) entra al tablero sin ser del equipo: su sesión no lleva un usuario, y la atiende una API aparte, que solo tiene sus pedidos, Novedades y sus preferencias de correo. Las rutas del tablero no existen para esa sesión, y un test las recorre todas. Dejar la cuenta sin aplicaciones, desactivarla o apagar el ajuste termina la sesión. El prototipo de sus pedidos es HTML que escribió un agente, servido en el origen del tablero: su CSP no deja correr ningún script de la página ni alcanzar nada de afuera, y solo lo abre quien lo pidió y el equipo que ve el repositorio. Lo escribe un agente sin terminal, en un checkout de un usuario propio.
 - El cuerpo de un pedido a la API tiene un tope de tamaño que se aplica mientras llega, además del de cada ruta.
 - Lo que no es GET necesita un `Origin` propio, y el tablero sirve una CSP estricta, `frame-ancestors 'none'` y `nosniff`.
@@ -140,7 +137,7 @@ Cruzan: el dev desde su navegador, los agentes que trabajan lo que delega, y lo 
 - **La credencial de GitHub queda en la máquina:** se elige en el tablero, y ronin la guarda cifrada en su base con `RONIN_CONNECTIONS_KEY`, que está en `.env.personal` (solo lo lee el dev, `600`). El token de `gh` del dev no se usa ni entra al contenedor: `local.sh` solo le pregunta a `gh` quién es. La base solo se alcanza desde adentro de su compose.
 - **Las corridas, aisladas como en un servidor.** Cada una corre con un usuario propio dentro del contenedor, con un Docker propio (Docker-in-Docker). El socket de Docker de la máquina nunca se monta, y el agente no ve los archivos del dev ni el directorio de su cuenta de Claude.
 - **Lo de ronin se distingue de lo del dev,** aunque salga de la misma cuenta: ronin anota en su base lo que escribió, y cada commit de un agente lleva la línea `Ronin-Run: <id>`, sin la cual el push se rechaza.
-- **ronin trabaja solo lo que el dev delega desde el tablero.** No lee órdenes en comentarios: con la cuenta del dev, quien lo mencione le estaría dando una orden a ronin. No hace reviews de PRs de otros, despliegues ni el portal.
+- **ronin trabaja solo lo que el dev delega desde el tablero.** No lee órdenes en comentarios: con la cuenta del dev, quien lo mencione le estaría dando una orden a ronin. No hace reviews de PRs de otros, despliegues ni pedidos.
 - **La app de una preview queda en un puerto del `127.0.0.1`** ([#596](https://github.com/Oskr814/ronin/issues/596)), http y sin entrada: ronin la publica con un proxy propio, en el rango `RONIN_PREVIEW_PORTS`, nunca en la red local. Corre el código de un pull request, como en un servidor: dentro del contenedor, con el usuario aislado de la corrida y el Docker propio. Lo que corre en la máquina del dev llega a ella, como a cualquier servidor de desarrollo suyo. Su URL va en `preview.localhost`, otro host que el del tablero: la cookie de la sesión no tiene `Domain`, así que el navegador no se la manda a la app, por cualquiera de sus hosts que el dev haya entrado. Al reiniciar ronin se bajan las que había.
 - **Parar no corta lo que corre.** El servidor espera a las corridas en curso, hasta 30 minutos.
 

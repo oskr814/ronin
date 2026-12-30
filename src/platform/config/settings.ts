@@ -44,7 +44,6 @@ export const SETTINGS: SettingDef[] = [
   int('portal.dailyLimit', ['portal', 'dailyLimit'], 5, 0, 100),
   int('portal.atOnceLimit', ['portal', 'atOnceLimit'], 3, 1, 20),
   int('portal.priorityDailyLimit', ['portal', 'priorityDailyLimit'], 1, 0, 100),
-  int('portal.sessionDays', ['portal', 'sessionDays'], 30, 1, 365),
   int('portal.remindHours', ['portal', 'remindHours'], 12, 1, 168),
   int('portal.expireHours', ['portal', 'expireHours'], 24, 1, 720),
   int('tick.intervalMinutes', ['tickIntervalMinutes'], 30, 5, 240),

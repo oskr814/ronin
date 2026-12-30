@@ -14,7 +14,7 @@ export interface ComposerProps {
   text: string;
   onText: (text: string) => void;
   onSend: () => void;
-  // Ctrl+Enter in the tablero, where Enter is a new line; Enter in the portal.
+  // Ctrl+Enter in the tablero, where Enter is a new line; Enter in the chat of a preview.
   sendKey: 'enter' | 'ctrl-enter';
   placeholder: string;
   label: string;

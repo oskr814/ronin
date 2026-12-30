@@ -1,8 +1,8 @@
 import { activeRepo } from '@platform/agents/repo-context.js';
+import { config } from '@platform/config/config.js';
 import { log } from '@platform/logger.js';
 import { sendMail } from '@platform/notify/notifier.js';
 import { listUsers, mailPrefs } from '@domains/access/accounts.js';
-import { askingUrl } from '@domains/access/askers.js';
 import type { PortalUser } from '@domains/access/types.js';
 import { getDb } from '@platform/db/db.js';
 import { PORTAL_FROM_NAME } from '@platform/notify/portal-mail.js';
@@ -50,10 +50,10 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
   const apps = Object.keys(portal.apps).filter((app) => (ready ? ready.items.some((i) => i.app === app) : carried.some((r) => r.app === app)));
   if (!(await claimNotice(record))) return;
   if (!apps.length) {
-    log.info(`novedades: ${record.tag} de ${record.repo} no trae nada que se note en el portal; nadie recibe correo`);
+    log.info(`novedades: ${record.tag} de ${record.repo} no trae nada que se note en las aplicaciones; nadie recibe correo`);
     return;
   }
-  const url = updateUrl(askingUrl(), record.repo, record.tag);
+  const url = updateUrl(config.dashboard.url, record.repo, record.tag);
   let sent = 0;
   // The whole update, as on its page: every app it touches.
   const update = {
@@ -64,7 +64,7 @@ export async function announceUpdate(record: DeployRecord, now = Date.now()): Pr
   for (const user of await listUsers()) {
     if (!apps.some((app) => canSee(user, record.repo, app)) || !mailPrefs(user).deployed) continue;
 
-    const ok = await sendMail(updateMail(user, update, url, askingUrl()), PORTAL_FROM_NAME).then(
+    const ok = await sendMail(updateMail(user, update, url, config.dashboard.url), PORTAL_FROM_NAME).then(
       () => true,
       (error) => {
         log.error(`novedades: no se pudo avisar ${record.tag} a ${user.email}`, error);

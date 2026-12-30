@@ -7,11 +7,10 @@ import { sendDashboardLink } from '@domains/access/dashboard-accounts.js';
 import type { LinkKind, PortalUser, UserFields } from '@domains/access/types.js';
 import { portalApps, validGrants } from './apps.js';
 import { startedTodayByUser } from './requests.js';
-import { sendPasswordLink } from './send-link.js';
 import { record } from '../workspaces/settings.js';
 import { DomainError } from '@platform/errors.js';
 
-// The request portal's accounts from the dashboard (#114), for its admins
+// The accounts of whoever asks (#114), from the dashboard, for its admins
 // only; since #174 they're shown in Ajustes → Usuarios, with the role
 // Pedidos, and every change goes to the Registro:
 //   GET  /api/portal-admin                   the accounts, and the apps that can be granted
@@ -25,8 +24,6 @@ export class PortalAdminError extends DomainError {}
 export async function portalAdminView(ctx: PortalAdminContext) {
   const [users, used] = await Promise.all([listUsers(), startedTodayByUser()]);
   return {
-    enabled: ctx.enabled,
-    url: ctx.url,
     dailyLimit: ctx.dailyLimit,
     requestsInDashboard: ctx.requestsInDashboard,
     apps: portalApps(ctx.entries),
@@ -48,7 +45,7 @@ function fields(body: Record<string, unknown>, entries: RepoEntry[], before?: Po
   }
   if (creating || body.grants !== undefined) {
     const grants = validGrants(body.grants ?? [], entries, before?.grants);
-    if (!grants) throw new PortalAdminError('Alguna de las aplicaciones no está en el portal (la configuración del repositorio, en Ajustes).');
+    if (!grants) throw new PortalAdminError('Alguna de las aplicaciones no está entre las que se pueden pedir (la configuración del repositorio, en Ajustes).');
     out.grants = grants;
   }
   if (body.dailyLimit !== undefined) {
@@ -79,20 +76,17 @@ function accountChanges(before: PortalUser, after: PortalUser): Array<{ what: st
   return changes;
 }
 
-// The link to set the password opens where the account enters: the
-// dashboard, or the portal while the setting is off.
+// The link to set the password.
 const sendLink = (ctx: PortalAdminContext, user: PortalUser, kind: LinkKind) =>
-  ctx.requestsInDashboard
-    ? sendDashboardLink(user, kind, { dashboardUrl: ctx.dashboardUrl, send: ctx.send })
-    : sendPasswordLink(user, kind, { portalUrl: ctx.url, entries: ctx.entries, send: ctx.send });
+  sendDashboardLink(user, kind, { dashboardUrl: ctx.dashboardUrl, send: ctx.send });
 
 const linkResult = (sent: boolean, url: string) => (sent ? { sent } : { sent, url });
 
-// Every change needs somewhere to ask, the dashboard or the portal, and an
+// Every change needs the setting on, and an
 // account's own errors (a repeated email, a grant that doesn't exist) are
 // the admin's to fix.
 async function change<T>(ctx: PortalAdminContext, fn: () => Promise<T>): Promise<T> {
-  if (!ctx.enabled) throw new PortalAdminError('Los pedidos están apagados: se encienden en Ajustes → General, en Pedidos.', { status: 409 });
+  if (!ctx.requestsInDashboard) throw new PortalAdminError('Los pedidos están apagados: se encienden en Ajustes → General, en Pedidos.', { status: 409 });
   try {
     return await fn();
   } catch (error) {
@@ -111,7 +105,7 @@ export function createAccount(ctx: PortalAdminContext, body: Record<string, unkn
       login: ctx.admin,
       what: `Usuarios · ${user.email}`,
       from: '—',
-      to: ctx.requestsInDashboard ? 'invitado con el rol Pedidos' : 'invitado al portal',
+      to: 'invitado con el rol Pedidos',
     });
     const { sent, url } = await sendLink(ctx, user, 'invite');
     return { user: adminView((await getUser(user.id)) ?? user), ...linkResult(sent, url) };

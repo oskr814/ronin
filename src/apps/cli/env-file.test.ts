@@ -61,7 +61,7 @@ describe('secrets', () => {
 
   it('fills only the missing ones', () => {
     const out = withGeneratedSecrets({ WEBHOOK_SECRET: 'existente' }, () => 'nuevo');
-    expect(out).toMatchObject({ WEBHOOK_SECRET: 'existente', DASHBOARD_SESSION_SECRET: 'nuevo', PORTAL_SESSION_SECRET: 'nuevo', RONIN_PG_PASSWORD: 'nuevo' });
+    expect(out).toMatchObject({ WEBHOOK_SECRET: 'existente', DASHBOARD_SESSION_SECRET: 'nuevo', RONIN_PG_PASSWORD: 'nuevo' });
   });
 });
 
