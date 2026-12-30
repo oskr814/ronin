@@ -233,6 +233,7 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     outputDir: '/tmp/out',
     title: 'fix: mostrar todos los catálogos',
     body: '## Cómo probar\n\n**Datos:**\n- un cliente con 12 catálogos',
+    settings: ['VITE_TENANT=demo'],
     sheet: '# esquema "public"\n\n## clientes (3 filas)',
     code: '### estados.ts\nenum Estado { Vencido }',
   };
@@ -248,6 +249,7 @@ describe('runAgentTask — write-preview-data (#1586)', () => {
     expect(prepared.prompt).toContain('- un cliente con 12 catálogos');
     expect(prepared.prompt).toContain('enum Estado { Vencido }');
     expect(prepared.prompt).toContain('## clientes (3 filas)');
+    expect(prepared.prompt).toContain('VITE_TENANT=demo');
     expect(prepared.prompt).not.toContain('REQUEST_START');
     expect(prepared.prompt).not.toContain('FAILED_START');
   });
