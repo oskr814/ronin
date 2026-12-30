@@ -1,0 +1,54 @@
+name: Candidates
+
+# When a version is published, the candidates it leaves behind
+# (v2026.12.21-rc.1) lose their pre-release, so that the list has only
+# versions. Their tags stay: they say what was tested. Their images go 60 days
+# after they were built: until then an installation may run one, or a backup
+# may need it (scripts/backup.sh keeps about five weeks).
+on:
+  release:
+    types: [released]
+
+concurrency:
+  group: candidates
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Their pre-releases
+        env:
+          VERSION: ${{ github.event.release.tag_name }}
+        run: |
+          set -o pipefail
+          gh release list --limit 200 --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName' > "$RUNNER_TEMP/listed"
+          bash scripts/candidates.sh before "$VERSION" < "$RUNNER_TEMP/listed" > "$RUNNER_TEMP/behind"
+          while IFS= read -r candidate; do
+            gh release delete "$candidate" --yes
+            echo "Se borró la pre-release $candidate. Su tag se queda." | tee -a "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/behind"
+      # By tag, and only what has no other: each architecture's image has its
+      # own, and what's untagged can be part of a version.
+      - name: Their old images
+        env:
+          IMAGES: users/${{ github.repository_owner }}/packages/container/${{ github.event.repository.name }}/versions
+        run: |
+          set -o pipefail
+          gh api --paginate "$IMAGES?per_page=100" | jq -r --arg limit "$(date -u -d '60 days ago' +%Y-%m-%dT%H:%M:%SZ)" -f scripts/old-candidates.jq > "$RUNNER_TEMP/old"
+          while read -r id tags; do
+            gh api -X DELETE "$IMAGES/$id"
+            echo "Se borró la imagen $tags" | tee -a "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/old"

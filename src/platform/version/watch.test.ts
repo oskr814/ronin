@@ -11,6 +11,10 @@ describe('whether there is a newer version', () => {
     expect(versionView('v2026.12.27-1', KNOWN).pending).toEqual([]);
   });
 
+  it('offers a candidate the version that came after it', () => {
+    expect(versionView('v2026.12.26-rc.2', KNOWN).pending.map((r) => r.version)).toEqual(['v2026.12.27-1', 'v2026.12.26-1']);
+  });
+
   it.each([null, 'live-2026-12-24d'])('offers none to an image built on the machine (%s), but says which is the last', (running) => {
     const view = versionView(running, KNOWN);
 

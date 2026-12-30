@@ -86,7 +86,8 @@ latest_version() {
   version_ok "${url##*/}" && echo "${url##*/}"
 }
 
-version_ok() { [[ "$1" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9]+$ ]]; }
+# A version, or one of its candidates (v2026.12.21-rc.1), which is only asked for by name.
+version_ok() { [[ "$1" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}-(rc\.)?[0-9]+$ ]]; }
 
 # The version asked for, or the last one published: downloaded, and its name
 # in WANTED.

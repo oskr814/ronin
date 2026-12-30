@@ -246,7 +246,12 @@ finish() {
 }
 
 # As text, versions compare by their numbers: v2026.12.24-9 before -10.
-in_order() { local v="${1#v}"; printf '%s%06d' "${v%-*}" "$((10#${v##*-}))"; }
+# A day's candidates (-rc.1) go before its versions.
+in_order() {
+  local v="${1#v}" kind=1
+  [[ "$v" != *-rc.* ]] || kind=0
+  printf '%s-%d%06d' "${v%%-*}" "$kind" "$((10#${v##*[-.]}))"
+}
 
 # A copy of the repository brings its compose files and scripts with git:
 # only forward, and never over changes of one's own.

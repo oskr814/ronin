@@ -13,13 +13,19 @@ export interface Release {
   byHand: Array<{ title: string; url: string }>;
 }
 
-const VERSION = /^v(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/;
+// A candidate (v2026.12.21-rc.1) is one too: an installation can run it, but
+// it's never offered.
+const VERSION = /^v(\d{4})\.(\d{2})\.(\d{2})-(rc\.)?(\d+)$/;
 
 export const isVersion = (text: string): boolean => VERSION.test(text);
 
-// By their numbers: -10 comes after -9.
+// By their numbers: -10 comes after -9, and a day's candidates before its versions.
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => (VERSION.exec(v) ?? []).slice(1).map(Number);
+  const parts = (v: string) => {
+    const [, year, month, day, candidate, number] = VERSION.exec(v) ?? [];
+
+    return year ? [year, month, day, candidate ? 0 : 1, number].map(Number) : [];
+  };
   const [x, y] = [parts(a), parts(b)];
 
   return x.map((n, i) => n - (y[i] ?? 0)).find((d) => d !== 0) ?? 0;

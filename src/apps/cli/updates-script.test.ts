@@ -24,7 +24,7 @@ case "$*" in
   "manifest inspect -v "*:${OLD}) [ -z "$NO_OLD" ] || exit 1; printf '{\\n"de": "la instalada"\\n}\\n' ;;
   "manifest inspect"*) printf '{\\n"de": "la nueva"\\n}\\n' ;;
   *"pull-progress.js"*) cat > "$OUT/counted" ;;
-  "inspect -f {{.Config.Image}}"*) echo "ghcr.io/oskr814/ronin:${OLD}" ;;
+  "inspect -f {{.Config.Image}}"*) echo "ghcr.io/oskr814/ronin:\${RUNS:-${OLD}}" ;;
   "inspect -f {{.RestartCount}}"*) if [ "$version" = "$FALLS" ]; then echo x >> "$OUT/falls"; wc -l < "$OUT/falls"; elif [ "$version" = "$BROKEN" ]; then echo 3; else echo 0; fi ;;
   "inspect -f {{.State.Status}} {{"*) echo "running 0" ;;
   "inspect -f {{.State.Status}}"*) echo running ;;
@@ -250,6 +250,19 @@ describe('an update asked for from the dashboard', () => {
 
     expect(done.status).toMatchObject({ state: 'failed', reason: 'older' });
     expect(done.calls).not.toContain('pull');
+  });
+
+  it.each([
+    ['v2026.12.24-rc.10', 'v2026.12.24-1', 'done'],
+    ['v2026.12.24-rc.9', 'v2026.12.24-rc.10', 'done'],
+    ['v2026.12.24-1', 'v2026.12.24-rc.2', 'failed'],
+  ])('from %s to %s: %s', (from, to, state) => {
+    writeFileSync(at('.env'), envOf(from));
+    ask(`${to} ana-dev\n`);
+
+    const done = run('run', { RUNS: from });
+
+    expect(done.status).toMatchObject({ state });
   });
 
   it.each(['latest ana-dev', 'v2026.12.25-1;id ana-dev', '../../x', ''])('ignores what is not a version: «%s»', (text) => {

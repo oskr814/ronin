@@ -9,6 +9,8 @@ name: Publish
 # What didn't change since the version before is taken from it, so that an
 # update only downloads what did: the cache of each architecture is in GHCR
 # too (:cache-amd64), because GitHub's isn't shared between tags.
+# A candidate (v2026.12.21-rc.1) is built and published the same way, as a
+# pre-release: only who asks for it by name gets it.
 # In a pull request, or by hand, it builds and tests both without publishing.
 on:
   push:
@@ -47,14 +49,19 @@ jobs:
         name: The image's name
         # GHCR's are in lowercase.
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
-      - name: The version is a date, from main, and wasn't published
+      - name: The version is a date, from main or a release branch, and wasn't published
         if: env.PUBLISHES == 'true'
         env:
           IMAGE: ${{ steps.image.outputs.image }}
           TOKEN: ${{ github.token }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^v20[0-9]{2}\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])-[1-9][0-9]*$ ]] || { echo "::error::$GITHUB_REF_NAME no es una versión: va como v2026.12.24-1"; exit 1; }
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME no está en main"; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v20[0-9]{2}\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])-(rc\.)?[1-9][0-9]*$ ]] || { echo "::error::$GITHUB_REF_NAME no es una versión: va como v2026.12.24-1, o v2026.12.24-rc.1"; exit 1; }
+          [ -n "$(git branch -r --contains "$GITHUB_SHA" --list origin/main 'origin/release/*')" ] || { echo "::error::$GITHUB_REF_NAME no está en main ni en una rama release/"; exit 1; }
+          # A day's candidates go before its versions: one after them would look older.
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]] && [ -n "$(git tag --list "${GITHUB_REF_NAME%%-*}-[0-9]*")" ]; then
+            echo "::error::Ya hay una versión de ese día: la candidata va con la fecha del siguiente"
+            exit 1
+          fi
           docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
           if docker buildx imagetools inspect "$IMAGE:$GITHUB_REF_NAME" > /dev/null 2>&1; then
             echo "::error::$GITHUB_REF_NAME ya está publicada: hace falta otro número"
@@ -150,6 +157,7 @@ jobs:
   # list of pull requests (CONTRIBUTING.md); whoever keeps the repository
   # publishes it. An installation only sees it then. The installer goes
   # attached before that: with immutable releases, nothing can be added later.
+  # A candidate's goes out right away, as a pre-release.
   release:
     if: github.event_name == 'push'
     needs: publish
@@ -163,12 +171,26 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # With the tags: which candidate this commit was tested as.
+          fetch-depth: 0
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: scripts/install.sh
-      - name: The draft, with the pull requests since the last one
+      - name: Its text, the pull requests since the last version
         run: |
           last="$(gh release view --json tagName -q .tagName 2> /dev/null || true)"
-          gh release create "$GITHUB_REF_NAME" scripts/install.sh --draft --verify-tag --title "$GITHUB_REF_NAME" \
-            --generate-notes ${last:+--notes-start-tag "$last"}
+          create() {
+            gh release create "$GITHUB_REF_NAME" scripts/install.sh --verify-tag --title "$GITHUB_REF_NAME" \
+              --generate-notes ${last:+--notes-start-tag "$last"} "$@"
+          }
+
+          if [[ "$GITHUB_REF_NAME" == *-rc.* ]]; then
+            create --prerelease --notes "Candidata, para probar. No se ofrece a las instalaciones."
+            echo "Para probarla: \`scripts/deploy.sh --version $GITHUB_REF_NAME\`" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          candidate="$(git tag --points-at HEAD --list 'v20*-rc.*' --sort=-v:refname | head -n 1)"
+          create --draft ${candidate:+--notes "Probada como \`$candidate\`."}
           echo "Falta publicar la release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"

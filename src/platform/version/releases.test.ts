@@ -21,6 +21,13 @@ describe('the published versions', () => {
     expect(isVersion('live-2026-12-24')).toBe(false);
   });
 
+  it("puts a day's candidates before its versions, and after the day before", () => {
+    const ordered = ['v2026.12.20-4', 'v2026.12.21-rc.9', 'v2026.12.21-rc.10', 'v2026.12.21-1'];
+
+    expect([...ordered].reverse().sort(compareVersions)).toEqual(ordered);
+    expect(ordered.every(isVersion)).toBe(true);
+  });
+
   it('leaves out drafts, pre-releases and tags that are not a version, the newest first', async () => {
     const fetcher = github([
       release('v2026.12.24-1'),

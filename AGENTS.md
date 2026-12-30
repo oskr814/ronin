@@ -27,11 +27,11 @@ Ningún agente actualiza ni toca la instalación en vivo de ronin, aunque se mer
 
 Lo nuevo se prueba en el entorno de prueba (#507), con su propia base, sus volúmenes y su repositorio de juguete, nunca contra los repositorios de producto.
 
-Se despliega solo si quien mantiene el repositorio lo pide explícitamente en la conversación, y antes se respalda y se etiqueta la imagen que corre, para poder volver atrás (ver [Volver a una versión](https://oskr814.github.io/ronin/operar/docker/#volver-a-una-versión)). Mergear un pull request no es pedir un despliegue. En Git, los tags son solo las versiones publicadas (`v2026.12.24-1`): un despliegue no crea ninguno.
+Se despliega solo si quien mantiene el repositorio lo pide explícitamente en la conversación, y antes se respalda y se etiqueta la imagen que corre, para poder volver atrás (ver [Volver a una versión](https://oskr814.github.io/ronin/operar/docker/#volver-a-una-versión)). Mergear un pull request no es pedir un despliegue. En Git, los tags son solo las versiones publicadas (`v2026.12.24-1`) y sus candidatas (`v2026.12.21-rc.1`): un despliegue no crea ninguno, y un agente tampoco si no se lo piden.
 
 ## Una sola rama
 
-Todo pull request va contra `main`, y cada rama de trabajo sale de ella. La rama `roadmap` (#506) se mergeó en `main` al lanzar y ya no se usa.
+Todo pull request va contra `main`, y cada rama de trabajo sale de ella. Las candidatas a versión son tags, no una rama; la única excepción es una `release/…` temporal para un arreglo urgente (ver [Publicar una versión](https://oskr814.github.io/ronin/contribuir/publicar/#algo-urgente)). La rama `roadmap` (#506) se mergeó en `main` al lanzar y ya no se usa.
 
 ## El código en inglés
 
