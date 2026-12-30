@@ -15,6 +15,7 @@ Desde #1244, la review **no publica nada en GitHub**: ni review, ni comentarios,
 - **Aparecen a medida que se confirman,** sin esperar a que termine la review: cada uno, cuando ya se comprobó contra el código. Si al final la review descarta uno, se retira solo, salvo que alguien ya lo haya resuelto o llevado al chat. Si la review falla a la mitad, los confirmados quedan. En un pull request de un fork llegan todos al terminar.
 - **Lo que ya existía** antes del pull request, y que el pull request no toca, no se muestra: no le toca a ese pull request.
 - **Con cada commit nuevo**, la review lee solo lo que cambió; los hallazgos que ya había siguen a su línea, y quedan desactualizados si su línea cambió.
+- **Si la review falla,** se vuelve a intentar a los 15 minutos, a la hora y a las 4 horas; después, no más en ese commit. El estado del pull request lo dice. Un commit nuevo empieza de cero, y **Analizar este pull request**, en el chat, la pide en el momento. Si lo que falla es una credencial, se intenta una vez por hora hasta que funcione.
 
 Los hallazgos llegan a GitHub solo si alguien lo pide en el chat: cada uno, como un comentario en su línea ([Publicar los hallazgos en GitHub](/ronin/guias/revisar-un-pr/#publicar-los-hallazgos-en-github)).
 

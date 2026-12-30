@@ -16,6 +16,7 @@ interface Entry {
 const RECORDS = {
   checksPendingCounts: 'checks-pending',
   lastReviewedSha: 'reviewed-sha',
+  externalReviewFailed: 'external-review-failed',
   internalReviewedSha: 'internal-reviewed-sha',
   internalReviewFailed: 'internal-review-failed',
   internalReviewFailedAt: 'internal-review-failed-at',
@@ -50,6 +51,7 @@ export function fromEntries(entries: Entry[]): LocalState {
     claimedIssues: [],
     checksPendingCounts: {},
     lastReviewedSha: {},
+    externalReviewFailed: {},
     internalReviewedSha: {},
     internalReviewFailed: {},
     internalReviewFailedAt: {},

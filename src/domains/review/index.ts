@@ -23,6 +23,7 @@ export { sweepAsks } from './asks/read.js';
 export { readAsks, type AsksRead } from './asks/store.js';
 export { setReviewStatus } from './code.js';
 export { findPrsNeedingReview } from './external.js';
+export { afterFailure, failureStatus } from './retry.js';
 export { ownPrGeneralComments } from './general.js';
 export { assignReviewer } from './assign.js';
 export { recordStagedReview, REVIEWING_STAGED, reviewStaged, runInternalReview } from './internal.js';

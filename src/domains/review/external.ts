@@ -1,5 +1,5 @@
 import { isCommitAvailable, fetchCommit, pruneReviewedPins } from '@platform/git/worktree.js';
-import { getLastReviewedSha, pruneLastReviewedSha } from '@platform/state/local-state.js';
+import { getExternalReviewFailure, getLastReviewedSha, pruneLastReviewedSha } from '@platform/state/local-state.js';
 import { refuseTableroMention, tableroMentions } from '@platform/commands/mentions.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { runWithConcurrency } from '@platform/workers/concurrency.js';
@@ -9,6 +9,7 @@ import type { SubmittedReview } from '@platform/integrations/contract/code-revie
 import type { IdentityRef } from '@platform/integrations/contract/common.js';
 import { isRonin, lastMarkedReviewSha, reviewCode, threadsIn } from './code.js';
 import { generalComments } from './general.js';
+import { reviewWaits } from './retry.js';
 import type { ReviewCandidate, TrustedFixCandidate } from './types.js';
 
 // The last reviewed SHA as the PR shows it (ronin's review marker), else the
@@ -117,6 +118,9 @@ export async function findPrsNeedingReview(only?: number[]): Promise<{
           return;
         }
         if (lastSha === pr.headRefOid) return;
+        // It failed on this commit (#1627).
+        if (reviewWaits(await getExternalReviewFailure(pr.number), pr.headRefOid)) return;
+
         const discussion = await repo.code.discussion(repo.change(pr.number));
         const previousSha = await resolvePreviousSha(repo, pr.number, discussion.reviews, lastSha);
         const threadHistory = threadsIn(repo.code, discussion.threads)

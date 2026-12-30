@@ -8,11 +8,12 @@ import { reviewTask } from '@domains/review/prompts.js';
 import { analyzeAsked, reviewExternal } from '@domains/review/analyze.js';
 import { waitingAnalyses } from '@domains/review/present/store.js';
 import { findPrsNeedingReview } from '@domains/review/external.js';
+import { afterFailure, failureStatus } from '@domains/review/retry.js';
 import { setReviewStatus } from '@domains/review/code.js';
 import type { ReviewCandidate, TrustedFixCandidate } from '@domains/review/types.js';
 import { getDb } from '@platform/db/db.js';
 import { isQuotaWait, logQuotaWait, postQuotaWait, quotaWait } from '@platform/quotas/gate.js';
-import { setLastReviewedSha } from '@platform/state/local-state.js';
+import { getExternalReviewFailure, setExternalReviewFailure, setLastReviewedSha } from '@platform/state/local-state.js';
 import { concurrencyFor } from '@platform/config/config.js';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { log } from '@platform/logger.js';
@@ -55,9 +56,11 @@ export async function processExternalReviewCandidate(candidate: ReviewCandidate)
       logQuotaWait(`external-review PR #${candidate.prNumber}`, error);
       return;
     }
-    await setReviewStatus(candidate.prNumber, 'error', 'La review falló — ver logs del tick', { sha: candidate.headSha });
     log.error(`external-review failed for PR #${candidate.prNumber}`, error);
-    // No SHA recorded → the next tick treats this PR as still unreviewed.
+    // Not on every tick (#1627): it waits longer each time, up to a limit on the same commit.
+    const failure = afterFailure(await getExternalReviewFailure(candidate.prNumber), candidate.headSha, error);
+    await setExternalReviewFailure(candidate.prNumber, failure);
+    await setReviewStatus(candidate.prNumber, 'error', failureStatus(failure), { sha: candidate.headSha });
   }
 }
 
