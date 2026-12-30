@@ -288,6 +288,11 @@ export interface CommandsTable {
   run_ids: ColumnType<unknown, string | undefined, string>;
   // What ronin did without an agent for it (0133).
   stages: ColumnType<unknown, string | undefined, string>;
+  // The process that answers it (0142, platform/commands/worker.ts), and when it last said it's there.
+  worker_host: string | null;
+  worker_pid: number | null;
+  worker_mark: string | null;
+  worker_seen_at: MaybeStamp;
   error: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   started_at: MaybeStamp;

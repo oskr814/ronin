@@ -1,6 +1,7 @@
 import { sql } from 'kysely';
 import type { Db } from '@platform/db/db.js';
 import { publishQuietly } from '@platform/events/bus.js';
+import { keepBeating, NO_WORKER, oldSince, silentSince, workerColumns, workerGone } from './worker.js';
 
 // What someone asked ronin for from the tablero (#446), instead of a
 // comment on GitHub: who asked for what on which issue or PR, how it's
@@ -128,8 +129,27 @@ export interface NewCommand {
 }
 
 // Queues one. With a dedupe key already waiting or running, nothing new:
-// `existing` is that one, with who asked for it.
+// `existing` is that one, with who asked for it. One whose process is gone
+// (#1585) is closed and doesn't count.
 export async function createCommand(db: Db, given: NewCommand): Promise<{ command: Command; existing: boolean }> {
+  const command = await insertCommand(db, given);
+  if (command) return { command, existing: false };
+
+  const open = await openWithKey(db, given.dedupeKey);
+  if (open && !(await closeGoneCommands(db, open.id)).length) return { command: open, existing: true };
+
+  // It's over now. If someone else asked again in between, theirs is the one.
+  const again = await insertCommand(db, given);
+  if (again) return { command: again, existing: false };
+
+  const theirs = await openWithKey(db, given.dedupeKey);
+  if (!theirs) throw new Error('El pedido cambió mientras se guardaba. Vuelve a pedirlo.');
+
+  return { command: theirs, existing: true };
+}
+
+// Null when its dedupe key is already waiting or running.
+async function insertCommand(db: Db, given: NewCommand): Promise<Command | null> {
   const inserted = await db
     .insertInto('commands')
     .values({
@@ -145,14 +165,59 @@ export async function createCommand(db: Db, given: NewCommand): Promise<{ comman
     .onConflict((oc) => oc.column('dedupe_key').where('status', 'in', ['queued', 'running']).doNothing())
     .returning(COLUMNS)
     .executeTakeFirst();
-  if (inserted) return { command: told(db, toCommand(inserted)), existing: false };
-  const open = await db
+
+  return inserted ? told(db, toCommand(inserted)) : null;
+}
+
+async function openWithKey(db: Db, dedupeKey: string | undefined): Promise<Command | null> {
+  const row = await db
     .selectFrom('commands')
     .select(COLUMNS)
-    .where('dedupe_key', '=', given.dedupeKey ?? null)
+    .where('dedupe_key', '=', dedupeKey ?? null)
     .where('status', 'in', ['queued', 'running'])
-    .executeTakeFirstOrThrow();
-  return { command: toCommand(open), existing: true };
+    .executeTakeFirst();
+
+  return row ? toCommand(row) : null;
+}
+
+export const INTERRUPTED = 'Se interrumpió. Vuelve a pedirlo.';
+
+// The ones waiting or running whose process is gone (#1585), closed as
+// failed: all of them, or only `id`. Returns the ones it closed.
+export async function closeGoneCommands(db: Db, id?: string): Promise<Command[]> {
+  let open = db
+    .selectFrom('commands')
+    .select(['id', 'status', 'worker_host', 'worker_pid', 'worker_mark', silentSince.as('silent'), oldSince.as('old')])
+    .where('status', 'in', ['queued', 'running']);
+  if (id !== undefined) open = open.where('id', '=', id);
+
+  const closed: Command[] = [];
+  for (const command of (await open.execute()).filter(workerGone)) {
+    const said = JSON.stringify([{ at: new Date().toISOString(), text: INTERRUPTED }]);
+    // Only as it was read: another process may have taken it since.
+    const row = await db
+      .updateTable('commands')
+      .set({ status: 'failed', error: INTERRUPTED, messages: sql<string>`messages || ${said}::jsonb`, finished_at: sql<string>`now()` })
+      .where('id', '=', command.id)
+      .where('status', '=', command.status)
+      .where(sql<boolean>`worker_pid is not distinct from ${command.worker_pid}::integer`)
+      .where(sql<boolean>`worker_host is not distinct from ${command.worker_host}::text`)
+      .where(sql<boolean>`worker_mark is not distinct from ${command.worker_mark}::text`)
+      .returning(COLUMNS)
+      .executeTakeFirst();
+    if (!row) continue;
+
+    // What it was doing ends with it.
+    closed.push((await endStage(db, command.id, INTERRUPTED)) ?? told(db, toCommand(row)));
+  }
+
+  return closed;
+}
+
+// Who answers it from now on: a worker just launched, or this process.
+export async function noteWorker(db: Db, id: string, pid = process.pid): Promise<void> {
+  await db.updateTable('commands').set(workerColumns(pid)).where('id', '=', id).where('status', 'in', ['queued', 'running']).execute();
+  if (pid === process.pid) keepBeating(db);
 }
 
 export async function getCommand(db: Db, id: string): Promise<Command | null> {
@@ -160,14 +225,16 @@ export async function getCommand(db: Db, id: string): Promise<Command | null> {
   return row ? toCommand(row) : null;
 }
 
-// Its worker took it.
+// Its worker took it: this process.
 export async function startCommand(db: Db, id: string): Promise<Command | null> {
   const row = await db
     .updateTable('commands')
-    .set({ status: 'running', started_at: sql<string>`now()` })
+    .set({ status: 'running', started_at: sql<string>`now()`, ...workerColumns() })
     .where('id', '=', id)
     .returning(COLUMNS)
     .executeTakeFirst();
+  keepBeating(db);
+
   return row ? told(db, toCommand(row)) : null;
 }
 
@@ -253,11 +320,13 @@ export async function listCommands(db: Db, repo: string, numbers: number[], limi
 export async function claimCommand(db: Db, id: string): Promise<Command | null> {
   const row = await db
     .updateTable('commands')
-    .set({ status: 'running', started_at: sql<string>`now()` })
+    .set({ status: 'running', started_at: sql<string>`now()`, ...workerColumns() })
     .where('id', '=', id)
     .where('status', '=', 'queued')
     .returning(COLUMNS)
     .executeTakeFirst();
+  if (row) keepBeating(db);
+
   return row ? told(db, toCommand(row)) : null;
 }
 
@@ -266,7 +335,7 @@ export async function requeueCommand(db: Db, id: string, why?: string): Promise<
   if (why) await noteCommand(db, id, why);
   const row = await db
     .updateTable('commands')
-    .set({ status: 'queued', started_at: null })
+    .set({ status: 'queued', started_at: null, ...NO_WORKER })
     .where('id', '=', id)
     .where('status', '=', 'running')
     .returning(COLUMNS)
