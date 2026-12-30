@@ -1,11 +1,13 @@
 // `pnpm timings [días]`: how long the API's routes and the tick's steps
 // took over the last days (7 by default), from logs/timings/ and the tick
-// logs — the baseline of #235. Read only.
+// logs — the baseline of #235 —, and how late the periodic queries saw what
+// changed on GitHub (#1476), from logs/watch/. Read only.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { localDay, logsDir } from '@platform/agents/run-files.js';
 import { timingsPath, type RouteWindow } from '@platform/timing.js';
 import { ms, overBudget, summarizeRoutes, summarizeTicks, tickMetricsOf, TICK_BUDGET } from '@platform/timing-report.js';
+import { summarizeWatch, watchLinesOf, watchPath, type WatchedMove } from '@platform/watch-report.js';
 
 const days = Number(process.argv[2]) || 7;
 const dates = Array.from({ length: days }, (_, i) => localDay(new Date(Date.now() - i * 86_400_000)));
@@ -82,4 +84,22 @@ for (const t of summaries) {
     for (const o of t.githubOps.slice(0, 15)) console.log(`      ${pad(o.name, 36)} ${lpad(ms(o.ms), 8)} ${lpad(o.calls.toFixed(1), 6)}`);
   }
 }
+
+const watched = summarizeWatch(dates.flatMap((day) => (existsSync(watchPath(day)) ? watchLinesOf(readFileSync(watchPath(day), 'utf8')) : [])));
+const MOVES: Record<WatchedMove, string> = {
+  pull: 'cambio en un pull request propio',
+  checks: 'final de los checks',
+  opened: 'pull request nuevo de otra persona',
+};
+
+console.log(`\nConsultas periódicas a GitHub, últimos ${days} días: cuánto después se vio cada cambio\n`);
+if (!watched.moves.length) console.log('  Todavía no hay cambios medidos en logs/watch/.');
+for (const m of watched.moves)
+  console.log(
+    `  ${pad(MOVES[m.what], 35)} ${pad(`tablero ${m.viewed ? 'abierto' : 'cerrado'}`, 16)} ${lpad(m.count, 5)} · p50 ${ms(m.p50)}, p95 ${ms(m.p95)}, máx ${ms(m.max)} · un webhook llegó antes en ${m.delivered}`,
+  );
+if (watched.ticks.asked + watched.ticks.silenced) console.log(`  ticks: ${watched.ticks.asked} pedidos, ${watched.ticks.silenced} que evitó un webhook`);
+if (watched.wait) console.log(`  espera de un tick en la cola: p50 ${ms(watched.wait.p50)}, p95 ${ms(watched.wait.p95)}, máx ${ms(watched.wait.max)}`);
+for (const c of watched.calls)
+  console.log(`  ${c.integration}: ${Math.round(c.calls)} consultas por hora, ${Math.round(c.unchanged)} sin cambios (${c.hours} horas medidas)`);
 console.log('');

@@ -1,7 +1,16 @@
 import { log } from '@platform/logger.js';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { NO_LIST, type ChangeProbe, type ChangeSeen, type CheckTimes, type ListProbe, type ListSeen } from '@platform/integrations/github/probe.js';
+import {
+  NO_LIST,
+  type ChangeProbe,
+  type ChangeSeen,
+  type CheckTimes,
+  type ListMove,
+  type ListProbe,
+  type ListSeen,
+} from '@platform/integrations/github/probe.js';
+import type { WatchedMove, WatchLine } from '@platform/watch-report.js';
 import type { OpenChange } from '@domains/model/watched.js';
 import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } from './cadence.js';
 
@@ -24,7 +33,8 @@ import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } fr
 // reconciliation.
 //
 // With webhooks (#617) this is what covers a delivery GitHub lost: a change
-// a delivery already brought asks for no other tick.
+// a delivery already brought asks for no other tick. It's measured all the
+// same (#1476): how late it would have been seen without them.
 
 export const LIST_WAITING_MS = 60_000;
 export const LIST_IDLE_MS = 10 * 60_000;
@@ -61,6 +71,8 @@ export interface GithubWatchDeps {
   closed: (repo: string, number: number) => Promise<void>;
   // With webhooks: when the repository's last delivery came, or null.
   delivered?: (repo: string) => Promise<Date | null>;
+  // How late a change was seen, and the ticks it asks for.
+  measure?: (line: WatchLine) => void;
 }
 
 interface Watched {
@@ -96,6 +108,9 @@ interface Look extends Looked {
   pushed: boolean;
 }
 
+// How a change was seen.
+type Seen = Pick<Extract<WatchLine, { kind: 'seen' }>, 'delivered' | 'viewed'>;
+
 const keyOf = ({ repo, number }: OpenChange) => `${repo}#${number}`;
 
 const newlyWatched = ({ headSha }: OpenChange): Watched => ({
@@ -122,6 +137,9 @@ function viewedAs({ repo, number, checking }: OpenChange, viewing: Set<string>, 
 export class GithubWatch {
   private readonly changes = new Map<string, Watched>();
   private readonly lists = new Map<string, Listed>();
+  // The last change measured of each of the model's: its repository's list
+  // and its own query both see it, and only the first one counts.
+  private readonly measured = new Map<string, number>();
 
   constructor(private readonly deps: GithubWatchDeps) {}
 
@@ -143,10 +161,11 @@ export class GithubWatch {
     const watched = [...open, ...looked].filter((c) => served.has(c.repo));
     const keys = new Set(watched.map((c) => `${c.repo}#${c.number}`));
     for (const key of this.changes.keys()) if (!keys.has(key)) this.changes.delete(key);
+    for (const key of this.measured.keys()) if (!own.has(key)) this.measured.delete(key);
     for (const repo of this.lists.keys()) if (!served.has(repo)) this.lists.delete(repo);
 
     const looks = [
-      ...repos.map((repo) => () => this.lookAtList(repo, viewing.has(repo), now)),
+      ...repos.map((repo) => () => this.lookAtList(repo, viewing.has(repo), own, now)),
       ...repos.map((repo) => () => {
         const mine = watched.filter((c) => c.repo === repo).map((change) => ({ change, viewed: viewedAs(change, viewing, working) }));
 
@@ -156,7 +175,7 @@ export class GithubWatch {
     for (let i = 0; i < looks.length; i += AT_ONCE) await Promise.all(looks.slice(i, i + AT_ONCE).map((look) => look()));
   }
 
-  private async lookAtList(repo: string, viewed: boolean, now: number): Promise<void> {
+  private async lookAtList(repo: string, viewed: boolean, own: Set<string>, now: number): Promise<void> {
     const known = this.lists.get(repo) ?? { seen: NO_LIST, kind: 'issues' as const, nextAt: 0, at: 0, viewed: false };
     // Just opened: asked for now.
     const opened = viewed && !known.viewed;
@@ -165,9 +184,12 @@ export class GithubWatch {
     const every = viewed ? VIEWED_MS : (await this.deps.waiting(repo)) ? LIST_WAITING_MS : LIST_IDLE_MS;
     try {
       const kind = await this.deps.kind(repo);
-      const { changed, numbers, seen } = await this.deps.list(repo, kind === known.kind ? known.seen : NO_LIST, kind);
+      const { changed, numbers, moves, seen } = await this.deps.list(repo, kind === known.kind ? known.seen : NO_LIST, kind);
       this.lists.set(repo, { seen, kind, nextAt: now + every, at: now, viewed });
-      if (changed) await this.moved(repo, numbers, true, known.at);
+      if (!changed) return;
+
+      const delivered = await this.moved(repo, numbers, true, known.at);
+      for (const move of moves) this.measureListed(repo, move, own, { delivered, viewed }, now);
     } catch (error) {
       this.lists.set(repo, { ...known, viewed, nextAt: now + retryIn(error, now) });
       log.error(`consultas periódicas: no se pudo ver si cambió algo en ${repo}`, error);
@@ -236,12 +258,37 @@ export class GithubWatch {
     const ended = checking === true && !known.at && seen.checks !== 'pending';
     // Over since before the first look too (a restart in between): nothing else would say it.
     const over = !open && !others;
-    if (changed || ended || over) await this.moved(repo, [number], decides && !others, known.at, over);
-    if (wasRunning && (seen.checks === 'success' || seen.checks === 'failure')) await this.learn(repo, seen.sha);
+    const delivered = changed || ended || over ? await this.moved(repo, [number], decides && !others, known.at, over) : false;
+    const how = { delivered, viewed: viewed === 'page' || viewed === 'list' };
+    // ronin's own push is asked for at once: it says nothing of the pace.
+    if (!others && known.seen && seen.updatedAt > known.seen.updatedAt) this.measurePull(keyOf(change), repo, seen.updatedAt, how, now, pushed);
+
+    if (!wasRunning || (seen.checks !== 'success' && seen.checks !== 'failure')) return;
+    const times = await this.timesOf(repo, seen.sha);
+    if (!others && times?.endedAt) this.measure(repo, 'checks', times.endedAt, how, now);
+    await this.learn(repo, times);
   }
 
-  private async learn(repo: string, sha: string): Promise<void> {
-    const times = await this.timesOf(repo, sha);
+  // A pull request of the model that changed, or one someone else opened.
+  private measureListed(repo: string, { number, updatedAt, openedAt }: ListMove, own: Set<string>, how: Seen, now: number): void {
+    const key = `${repo}#${number}`;
+    if (openedAt !== null) {
+      if (!own.has(key)) this.measure(repo, 'opened', openedAt, how, now);
+    } else if (own.has(key)) this.measurePull(key, repo, updatedAt, how, now);
+  }
+
+  private measurePull(key: string, repo: string, at: number, how: Seen, now: number, silent = false): void {
+    if (at <= (this.measured.get(key) ?? 0)) return;
+
+    this.measured.set(key, at);
+    if (!silent) this.measure(repo, 'pull', at, how, now);
+  }
+
+  private measure(repo: string, what: WatchedMove, at: number, how: Seen, now: number): void {
+    this.deps.measure?.({ kind: 'seen', repo, what, lateMs: Math.max(0, now - at), ...how });
+  }
+
+  private async learn(repo: string, times: CheckTimes | null): Promise<void> {
     if (!times?.startedAt || !times.endedAt) return;
 
     // One stuck, or run again on an old commit, says nothing of how long they take.
@@ -259,15 +306,20 @@ export class GithubWatch {
     }
   }
 
-  // `since`: when it was last asked for, 0 if never.
-  private async moved(repo: string, numbers: number[], decides: boolean, since: number, over = false): Promise<void> {
-    const delivered = this.deps.delivered ? await this.deps.delivered(repo) : null;
-    if (delivered && delivered.getTime() >= since) return;
+  // `since`: when it was last asked for, 0 if never. Returns whether a
+  // delivery had already brought it.
+  private async moved(repo: string, numbers: number[], decides: boolean, since: number, over = false): Promise<boolean> {
+    const last = this.deps.delivered ? await this.deps.delivered(repo) : null;
+    const delivered = last !== null && last.getTime() >= since;
+    if (decides) this.deps.measure?.({ kind: 'tick', repo, delivered });
+    if (delivered) return true;
 
     await this.deps.stale?.(repo);
     this.deps.tell({ type: 'github', repo, numbers });
     if (over) for (const number of numbers) await this.deps.closed(repo, number);
     if (decides) await this.deps.tick(repo);
+
+    return false;
   }
 }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LiveEvent } from '@platform/events/bus.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import type { ChangeProbe, CheckState, CheckTimes } from '@platform/integrations/github/probe.js';
+import type { ChangeProbe, CheckState, CheckTimes, ListMove } from '@platform/integrations/github/probe.js';
+import type { WatchLine } from '@platform/watch-report.js';
 import { SLOW_MS, WORKING_EVERY_MS } from './cadence.js';
 import { GithubWatch, LIST_IDLE_MS, LIST_WAITING_MS, type GithubWatchDeps } from './github.js';
 
@@ -20,6 +21,8 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     viewing: new Set<string>(),
     headSha: 'a1',
     listChanged: false,
+    moves: [] as ListMove[],
+    updatedAt: T0 - 60_000,
     probe: {} as Partial<ChangeProbe>,
     checks: 'success' as CheckState,
     times: { startedAt: null, pendingSince: null, endedAt: null } as CheckTimes,
@@ -33,11 +36,11 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     kind: async () => 'issues',
     list: async (repo) => {
       asked.push(repo);
-      return { changed: state.listChanged, numbers: state.listChanged ? [3] : [], seen: { etag: 'W/"1"', at: null } };
+      return { changed: state.listChanged, numbers: state.listChanged ? [3] : [], moves: state.moves, seen: { etag: 'W/"1"', at: null } };
     },
     changesOf: async (repo, last) => {
       queries.push(repo);
-      const seen = { print: '', sha: state.headSha, counts: '', checks: state.checks };
+      const seen = { print: '', updatedAt: state.updatedAt, sha: state.headSha, counts: '', checks: state.checks };
       return new Map(
         [...last.keys()].map((number) => {
           asked.push(`${repo}#${number}`);
@@ -286,7 +289,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       const { watch, told, state } = world({
         changes: async () => six.slice(0, 2),
         changesOf: async (_repo, last) => {
-          const seen = { print: '', sha: 'a1', counts: '', checks: 'success' as CheckState };
+          const seen = { print: '', updatedAt: T0, sha: 'a1', counts: '', checks: 'success' as CheckState };
           return new Map([...last.keys()].map((n) => [n, n === 1 ? null : { changed: last.get(n) !== null, decides: false, open: true, seen }]));
         },
       });
@@ -296,6 +299,89 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       await watch.pass(T0 + 30_000);
 
       expect(told).toEqual([{ type: 'github', repo: REPO, numbers: [2] }]);
+    });
+  });
+
+  describe('how late it sees each change (#1476)', () => {
+    const measuring = (over: Partial<GithubWatchDeps> = {}) => {
+      const lines: WatchLine[] = [];
+      const seen = () => lines.filter((l) => l.kind === 'seen');
+
+      return { ...world({ measure: (line) => void lines.push(line), ...over }), lines, seen };
+    };
+
+    it('counts from when it happened, once though the list and its own query both see it', async () => {
+      // Arrange
+      const { watch, state, seen } = measuring();
+      await watch.pass(T0);
+      state.updatedAt = T0 + 20_000;
+      state.listChanged = true;
+      state.moves = [{ number: 7, updatedAt: T0 + 20_000, openedAt: null }];
+      state.probe = { changed: true, decides: true };
+
+      // Act
+      await watch.pass(T0 + 60_000);
+      await watch.pass(T0 + 120_000);
+
+      // Assert
+      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, delivered: false, viewed: false }]);
+    });
+
+    it('measures what a webhook brought first too, and the tick it spared', async () => {
+      const { watch, state, lines, ticked } = measuring({ delivered: async () => new Date(T0 + 30_000) });
+      await watch.pass(T0);
+      state.updatedAt = T0 + 20_000;
+      state.probe = { changed: true, decides: true };
+
+      await watch.pass(T0 + 60_000);
+
+      expect(ticked).toEqual([]);
+      expect(lines).toEqual([
+        { kind: 'tick', repo: REPO, delivered: true },
+        { kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, delivered: true, viewed: false },
+      ]);
+    });
+
+    it('counts the checks from when they ended, asking for their times once', async () => {
+      const { watch, state, seen, deps } = measuring();
+      state.checks = 'pending';
+      state.times = { startedAt: T0, pendingSince: T0, endedAt: null };
+      await watch.pass(T0);
+      state.checks = 'success';
+      state.times = { startedAt: T0, pendingSince: null, endedAt: T0 + 50_000 };
+      vi.mocked(deps.checkTimes).mockClear();
+
+      await watch.pass(T0 + 60_000);
+
+      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'checks', lateMs: 10_000, delivered: false, viewed: false }]);
+      expect(deps.checkTimes).toHaveBeenCalledTimes(1);
+    });
+
+    it("counts a pull request someone else opened, not the model's nor an issue", async () => {
+      const { watch, state, seen } = measuring();
+      await watch.pass(T0);
+      state.listChanged = true;
+      state.moves = [
+        { number: 7, updatedAt: T0 + 30_000, openedAt: T0 + 30_000 },
+        { number: 8, updatedAt: T0 + 30_000, openedAt: null },
+        { number: 9, updatedAt: T0 + 55_000, openedAt: T0 + 30_000 },
+      ];
+
+      await watch.pass(T0 + 60_000);
+
+      expect(seen().filter((l) => l.repo === REPO)).toEqual([{ kind: 'seen', repo: REPO, what: 'opened', lateMs: 30_000, delivered: false, viewed: false }]);
+    });
+
+    it("leaves out ronin's own push, which is asked for at once", async () => {
+      const { watch, state, seen } = measuring();
+      await watch.pass(T0);
+      state.headSha = 'b2';
+      state.updatedAt = T0 + 4_000;
+      state.probe = { changed: true, decides: true };
+
+      await watch.pass(T0 + 5_000);
+
+      expect(seen()).toEqual([]);
     });
   });
 });
