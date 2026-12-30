@@ -39,7 +39,8 @@ import {
 } from './preview.js';
 import { runWorker, withProductRepo, workerRequest } from '@platform/workers/run.js';
 import { getDb } from '@platform/db/db.js';
-import { createCommand, endStage, finishCommand, noteCommand, startCommand, startStage } from '@platform/commands/store.js';
+import { closeCommand } from '@platform/commands/close.js';
+import { createCommand, endStage, noteCommand, startCommand, startStage } from '@platform/commands/store.js';
 import { install } from '@platform/config/reach.js';
 import { ensurePreviewChat } from './live-edit/launch.js';
 import { commentOnPreviewChange, readPreviewChangeWaiting } from './preview/change.js';
@@ -366,7 +367,7 @@ async function main(): Promise<void> {
     // Its connection would keep the process up.
     await stopEventHub();
     if (command && db)
-      await finishCommand(db, command, failure ? { error: failure } : {}).catch((error) =>
+      await closeCommand(db, command, failure ? { error: failure } : {}).catch((error) =>
         log.error(`preview pull request #${request.prNumber}: no se pudo cerrar el comando ${command}`, error),
       );
   }

@@ -2,6 +2,7 @@ import { extname } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { readRepoIssue } from '@domains/model/repo-issues.js';
 import { log } from '@platform/logger.js';
+import { noteLaunched } from '@platform/commands/close.js';
 import { launchWorker } from '@platform/workers/worker-launch.js';
 import { evidenceUrl, publishEvidence } from '../runtime/evidence-store.js';
 import { distinctPairs, makePrototype } from '@domains/runtime/prototype.js';
@@ -18,6 +19,7 @@ import type { PrototypeWorkerRequest } from './types.js';
 
 export function launchPrototypeWorker(request: PrototypeWorkerRequest): void {
   const pid = launchWorker('domains/spec/issue-prototype-worker', request);
+  void noteLaunched(request, pid);
   log.info(`prototipo issue #${request.issueNumber}: worker lanzado (${pid ? `pid ${pid}` : 'en la cola del runner'})`);
 }
 

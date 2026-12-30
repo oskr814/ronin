@@ -1,6 +1,9 @@
 import { hostname } from 'node:os';
 import type { Db } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
+import { closeCommand, noteLaunched } from '@platform/commands/close.js';
+import { INTERRUPTED } from '@platform/commands/store.js';
+import { commandsIn } from '@platform/commands/worker.js';
 import { writeWatch } from '@platform/watch-report.js';
 import { launchScript } from '@platform/workers/worker-launch.js';
 import { claimNext, finish, reapExpired, type Job, type JobKind } from './store.js';
@@ -48,17 +51,23 @@ export async function runOnce(db: Db, launch = launchScript): Promise<Job[]> {
   for (const kind of Object.keys(CAPS) as JobKind[]) {
     for (let job = await claimNext(db, kind, CAPS[kind], runnerName()); job; job = await claimNext(db, kind, CAPS[kind], runnerName())) {
       const [script, args] = SCRIPTS[kind](job);
+      let pid: number | undefined;
       try {
-        const pid = launch(script, args, { RONIN_JOB_ID: job.id });
+        pid = launch(script, args, { RONIN_JOB_ID: job.id });
         if (!pid) throw new Error('el proceso no arrancó');
         log.info(`cola: ${kind} ${job.id}${job.repo ? ` (${job.repo})` : ''} arrancó, pid ${pid}`);
         if (kind === 'tick' && job.repo) writeWatch({ kind: 'started', repo: job.repo, waitMs: Date.now() - Date.parse(job.createdAt) });
         // A worker doesn't renew a lease (runAsJob): it runs on its own, as when the API started it.
-        if (kind === 'worker') await finish(db, job.id);
+        if (kind === 'worker') {
+          void noteLaunched((job.payload as WorkerJob).request, pid);
+          await finish(db, job.id);
+        }
         started.push(job);
       } catch (error) {
         log.error(`cola: no se pudo arrancar ${kind} ${job.id}`, error);
         await finish(db, job.id, { error: (error as Error).message });
+        // Nobody else would close what its worker was to answer.
+        if (kind === 'worker' && !pid) for (const id of commandsIn((job.payload as WorkerJob).request)) await closeCommand(db, id, { error: INTERRUPTED }, []);
       }
     }
   }

@@ -2,12 +2,14 @@ import { join } from 'node:path';
 import { activeRepo } from '@platform/agents/repo-context.js';
 import { host } from '@platform/host/host.js';
 import { log } from '@platform/logger.js';
+import { noteLaunched } from '@platform/commands/close.js';
 import { launchWorker } from '@platform/workers/worker-launch.js';
 import { worktreeLock } from '@platform/workers/worktree-lock.js';
 import type { PreviewWorkerRequest } from '../types.js';
 
 export function launchPreviewWorker(request: PreviewWorkerRequest): void {
   const pid = launchWorker('domains/previews/worker', request);
+  void noteLaunched(request, pid);
   log.info(`preview: worker lanzado para el pull request #${request.prNumber} (${request.action}, ${pid ? `pid ${pid}` : 'en la cola del runner'})`);
 }
 

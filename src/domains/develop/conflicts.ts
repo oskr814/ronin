@@ -4,6 +4,7 @@ import { removeWorktreeDir } from '@platform/git/worktree.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
 import { commandTask } from './prompts.js';
 import type { PrHead } from '@domains/model/repo-code.js';
+import { noteLaunched } from '@platform/commands/close.js';
 import { launchWorker } from '@platform/workers/worker-launch.js';
 import { log } from '@platform/logger.js';
 import { worktreeLock } from '@platform/workers/worktree-lock.js';
@@ -27,6 +28,7 @@ import type { ConflictsWorkerRequest } from './types.js';
 
 export function launchConflictsWorker(request: ConflictsWorkerRequest): void {
   const pid = launchWorker('domains/develop/conflicts-worker', request);
+  void noteLaunched(request, pid);
   log.info(`conflictos: worker lanzado para el pull request #${request.prNumber} (${pid ? `pid ${pid}` : 'en la cola del runner'})`);
 }
 

@@ -1,6 +1,7 @@
 import { getDb } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
-import { finishCommand, noteCommand, startCommand } from './store.js';
+import { closeCommand } from './close.js';
+import { noteCommand, startCommand } from './store.js';
 
 // How a worker answers what was asked of it (#446): in the command, when it
 // was asked from the tablero, or on GitHub as before. `say` writes each
@@ -29,7 +30,7 @@ export function answerer(command: string | undefined, onGithub: (body: string) =
     },
     async done() {
       if (command)
-        await finishCommand(getDb(), command, failure ? { error: failure } : {}).catch((error) =>
+        await closeCommand(getDb(), command, failure ? { error: failure } : {}).catch((error) =>
           log.error(`${what}: no se pudo cerrar el comando ${command}`, error),
         );
     },

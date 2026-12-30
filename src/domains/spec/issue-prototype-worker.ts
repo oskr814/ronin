@@ -6,7 +6,8 @@
 // when it was asked from the tablero (#446), whose command gets the same.
 import { commentOnRepoIssue } from '@domains/model/repo-issues.js';
 import { withCommands } from '@platform/commands/run-link.js';
-import { finishCommand, getCommand, noteCommand } from '@platform/commands/store.js';
+import { closeCommand } from '@platform/commands/close.js';
+import { getCommand, noteCommand, noteWorker } from '@platform/commands/store.js';
 import { config } from '@platform/config/config.js';
 import { getDb } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
@@ -31,7 +32,7 @@ async function answerCommands(body: string, error?: string): Promise<void> {
   const db = getDb();
   for (const id of commands) {
     await noteCommand(db, id, body).catch((e) => log.error(`${tag}: no se pudo responder el pedido ${id}`, e));
-    await finishCommand(db, id, error ? { error } : {}).catch((e) => log.error(`${tag}: no se pudo cerrar el pedido ${id}`, e));
+    await closeCommand(db, id, error ? { error } : {}).catch((e) => log.error(`${tag}: no se pudo cerrar el pedido ${id}`, e));
   }
 }
 
@@ -43,6 +44,9 @@ async function asker(): Promise<string | undefined> {
 }
 
 async function main(): Promise<void> {
+  // The tick took them; from here on they're this process's.
+  for (const id of commands) await noteWorker(getDb(), id).catch((e) => log.error(`${tag}: no se pudo guardar qué proceso atiende el pedido ${id}`, e));
+
   await withCommands(commands, () =>
     withProductRepo(request.repo, async () => {
       const turn = await takeAppTurn(tag);

@@ -2,6 +2,7 @@ import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Db } from '@platform/db/db.js';
 import { config } from '@platform/config/config.js';
+import { closeGoneCommands } from '@platform/commands/store.js';
 import { log } from '@platform/logger.js';
 import { logsDir } from '@platform/agents/run-files.js';
 import { loadRepos } from '@platform/config/repos.js';
@@ -170,6 +171,13 @@ async function pruneDisk(): Promise<void> {
   if (orphans.length) log.info(`planificador: worktrees borrados de ${orphans.join(', ')}, que ya no están en los repositorios`);
 }
 
+// What was asked from the tablero and lost its process (#1585): looked for
+// when ronin starts and on every round.
+async function closeInterrupted(db: Db): Promise<void> {
+  const closed = await closeGoneCommands(db);
+  if (closed.length) log.error(`planificador: se cerraron pedidos cuyo proceso ya no existe: ${closed.map((c) => `${c.id} (${c.kind})`).join(', ')}`);
+}
+
 export function startScheduler(db: Db): () => void {
   let lastPrune = 0;
   let busy = false;
@@ -177,6 +185,7 @@ export function startScheduler(db: Db): () => void {
     if (busy) return;
     busy = true;
     try {
+      await closeInterrupted(db).catch((error) => log.error('planificador: no se pudieron cerrar los pedidos interrumpidos', error));
       await scheduleTick(db);
       await scheduleOutbox(db).catch((error) => log.error('planificador: no se pudo encolar el despacho del outbox', error));
       await schedulePortalProgress(db).catch((error) => log.error('planificador: no se pudo encolar el seguimiento de los pedidos', error));

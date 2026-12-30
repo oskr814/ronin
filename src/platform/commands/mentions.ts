@@ -1,6 +1,7 @@
 import { getDb } from '@platform/db/db.js';
 import type { Comment } from './comment.js';
 import { replyAsRonin } from '@platform/actions/ronin-writes.js';
+import { closeCommand } from './close.js';
 import { claimCommand, finishCommand, getCommand, listCommands, noteCommand, requeueCommand, waitingCommands, type Command } from './store.js';
 
 // What's asked of ronin on a PR from the tablero in words (#446): an
@@ -50,7 +51,7 @@ export async function claimTableroMentions<T extends Pick<Comment, 'id' | 'kind'
 export async function settleTableroMention(m: Pick<Comment, 'id'>, outcome: { error?: string } = {}): Promise<void> {
   const db = getDb();
   if (outcome.error) await requeueCommand(db, String(m.id), `No pude terminarlo (${outcome.error}). Lo vuelvo a intentar en la próxima pasada.`);
-  else await finishCommand(db, String(m.id));
+  else await closeCommand(db, String(m.id));
 }
 
 // One ronin can't do at all: taken, said why where it was asked, and ended.

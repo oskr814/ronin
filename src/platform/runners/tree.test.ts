@@ -25,7 +25,9 @@ beforeEach(async () => {
   start = git(there, 'rev-parse', 'HEAD');
   git(root, 'clone', '-q', there, here);
 });
-afterEach(async () => rm(root, { recursive: true, force: true }));
+// git leaves its maintenance running in the background after a fetch or a
+// commit, and it can still write in .git while this deletes it.
+afterEach(async () => rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
 
 describe("a run's checkout, in the central node", () => {
   it('has the same commits, the same branch and the same uncommitted changes', async () => {
