@@ -45,12 +45,12 @@ export const reviewLabel = (v: ItemPage, w: Words) =>
 
 // Whether approving offers the auto-merge: only to approve, on a PR that
 // doesn't have it yet, isn't a draft (ronin doesn't read commands on a
-// human's draft), isn't another person's (the item's list doesn't offer it) and doesn't conflict (the command would refuse it), and
+// human's draft), isn't another person's (that one asks to confirm it apart) and doesn't conflict (the command would refuse it), and
 // never along with the comments for ronin.
 function autoMergeChoice(event: ReviewEvent, v: ItemPage, withFix: boolean): 'offer' | 'with-fix' | null {
   const d = v.detail?.data;
   if (event !== 'APPROVE' || !d?.ronin || !d.pr || d.pr.isDraft || d.pr.mergeable === 'CONFLICTING' || d.pr.autoMerge) return null;
-  if (!d.actions?.some((a) => a.id === 'auto-merge-on')) return null;
+  if (!d.actions?.some((a) => a.id === 'auto-merge-on' && !a.theirs)) return null;
 
   return withFix ? 'with-fix' : 'offer';
 }

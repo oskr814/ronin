@@ -75,12 +75,13 @@ describe('merging, in the list', () => {
     expect(action).toMatchObject({ label: 'Mergear', place: 'menu', confirm: true, target: 27 });
   });
 
-  it("is not on another person's, ready or not", async () => {
+  it("says whose it is on another person's (#1667)", async () => {
     const theirs = await merging({}, { authorRef: { id: 'u-beto', login: 'beto' } });
     const own = await merging({}, { authorRef: { id: 'u-persona', login: 'persona' } });
 
-    expect(theirs).toBeUndefined();
+    expect(theirs?.theirs).toBeTruthy();
     expect(own).toBeDefined();
+    expect(own?.theirs).toBeUndefined();
   });
 
   it('is not while something is missing', async () => {

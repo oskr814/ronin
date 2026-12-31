@@ -1,5 +1,17 @@
 import { resolve } from 'node:path';
-import { CHAT_ACTION_OF, chatActionsFor, GAP_NOTE, isChatAction, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
+import {
+  CHAT_ACTION_NAMES,
+  CHAT_ACTION_OF,
+  chatActionsFor,
+  GAP_NOTE,
+  isChatAction,
+  isRequestItem,
+  NAMES_ITEM,
+  PREVIEW_EXEC,
+  PREVIEW_LOGS,
+  PREVIEW_RESTART,
+  type ChatActionName,
+} from '@platform/actions/catalog/chat.js';
 import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
 import { GITHUB } from '@platform/actions/catalog/reads.js';
 import { ActionRefused, type ActionName } from '@platform/actions/catalog.js';
@@ -87,7 +99,7 @@ export interface ChatActionsOptions {
   // Read when a gap is kept: the chat's model may change between turns.
   by?: ChatBy;
   // Runs `app.exec` on the item's preview (preview.ts), in its repo's
-  // context. Only an item's chat has it: without it, it's never allowed.
+  // context, or on the one it names (#1667). Without it, it's never allowed.
   execInPreview?: (asked: PreviewExec) => Promise<{ exitCode: number; output: string }>;
   // Reads what that preview printed (`preview.logs`, #1146), as above.
   logsOfPreview?: (asked: PreviewLogs) => Promise<{ log: string }>;
@@ -130,6 +142,22 @@ const offers = (asked: ChatAsked, name: string) => {
 
   return asked.offered.some((o) => o.action === id);
 };
+
+// What it may ask for on an item it names (#1667), whatever its page offers.
+// Not from a spec's session, which is its issue's alone; and a person's
+// request is delegated only by deciding it (request.decide).
+const ONLY_BY_REQUEST = new Set<string>(['work.delegate', 'work.spec']);
+
+function namingOf(asked: ChatAsked): ChatActionName[] {
+  if (asked.spec || !offers(asked, DASHBOARD_API)) return [];
+  const onRequest = asked.offered.some((o) => o.action === 'request-decide' && isRequestItem(o.item));
+
+  return CHAT_ACTION_NAMES.filter((name) => NAMES_ITEM.has(name) && !(onRequest && ONLY_BY_REQUEST.has(name)));
+}
+
+// tone: keep, answers to the agent.
+const NO_ITEM = 'di en `item` cuál es: aquí no hay una página de la que tomarlo';
+const NOT_UP = 'la preview de esta página no está arriba; la de otro pull request se nombra con `item`';
 
 // What the agent hears: done, a card waiting, or why not.
 function answerOf(action: ChatAction): Record<string, unknown> {
@@ -210,8 +238,10 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       }
 
       // Allowed only in a turn whose person the page offered it (asking).
-      const preview = asked?.offered.find((o) => o.action === PREVIEW_EXEC)?.item;
-      if (action.name === PREVIEW_EXEC && asked && preview && opts.execInPreview) {
+      const page = (name: string) => asked?.offered.find((o) => o.action === name)?.item;
+      if (action.name === PREVIEW_EXEC) {
+        const preview = action.input.item ?? page(PREVIEW_EXEC);
+        if (!asked || !preview || !opts.execInPreview) throw new ActionRefused(NOT_UP);
         const done = await opts.execInPreview({ item: preview, by: asked.by, input: action.input });
         log.info(`[${opts.label}] corrió un comando en la preview de ${preview}, a pedido de ${asked.by} (código ${done.exitCode})`);
 
@@ -219,9 +249,8 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       }
 
       if (action.name === PREVIEW_LOGS) {
-        const item = asked?.offered.find((o) => o.action === PREVIEW_LOGS)?.item;
-        // tone: keep, an answer to the agent.
-        if (!asked || !item || !opts.logsOfPreview) throw new ActionRefused('la preview de esta página no está arriba');
+        const item = action.input.item ?? page(PREVIEW_LOGS);
+        if (!asked || !item || !opts.logsOfPreview) throw new ActionRefused(NOT_UP);
         const read = await opts.logsOfPreview({ item, by: asked.by, input: action.input });
         opts.onDone?.('Leyó los logs de la preview');
 
@@ -229,9 +258,8 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       }
 
       if (action.name === PREVIEW_RESTART) {
-        const item = asked?.offered.find((o) => o.action === PREVIEW_RESTART)?.item;
-        // tone: keep, an answer to the agent.
-        if (!asked || !item || !opts.restartPreview) throw new ActionRefused('la preview de esta página no está arriba');
+        const item = action.input.item ?? page(PREVIEW_RESTART);
+        if (!asked || !item || !opts.restartPreview) throw new ActionRefused(NOT_UP);
         const done = { ...(await opts.restartPreview({ item, by: asked.by, turn: asked.messageN })) } as Record<string, unknown>;
         if (done.status === 'up') opts.onDone?.('Reinició la preview');
 
@@ -259,7 +287,10 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       if (did && asked.spec) throw new ActionRefused('desde el chat del spec no se escribe: se pide en el chat del issue');
       const item = itemFor(asked, action.name, id, input);
       // tone: keep, an answer to the agent.
-      if (!item) throw new ActionRefused(`la página no ofrece "${action.name}" a quien te escribió`);
+      if (!item)
+        throw new ActionRefused(
+          NAMES_ITEM.has(action.name) && offers(asked, DASHBOARD_API) ? NO_ITEM : `la página no ofrece "${action.name}" a quien te escribió`,
+        );
       const conversation = asked.conversation ?? opts.conversation;
       // tone: keep, an answer to the agent.
       if (!conversation) throw new ActionRefused('esta conversación no tiene dónde dejar la tarjeta');
@@ -295,8 +326,10 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       asked = next;
       rejected = new Set();
       // The same array the scope has: only what the page offers who wrote it, and noting what ronin can't do.
-      const offered = next ? chatActionsFor(next.offered.map((o) => o.action)).filter((name) => offers(next, name)) : [];
-      const onPreview: ActionName[] = next && opts.execInPreview && offers(next, PREVIEW_EXEC) ? [PREVIEW_EXEC] : [];
+      const ofPage = next ? chatActionsFor(next.offered.map((o) => o.action)).filter((name) => offers(next, name)) : [];
+      const naming = next ? namingOf(next) : [];
+      const offered = CHAT_ACTION_NAMES.filter((name) => ofPage.includes(name) || naming.includes(name));
+      const onPreview: ActionName[] = next && opts.execInPreview && (offers(next, PREVIEW_EXEC) || naming.length) ? [PREVIEW_EXEC] : [];
       const services: ActionName[] = next?.change && opts.services ? SERVICES : [];
       // GitHub goes where reading the dashboard goes.
       const github: ActionName[] = offered.includes(DASHBOARD_API) ? [GITHUB] : [];

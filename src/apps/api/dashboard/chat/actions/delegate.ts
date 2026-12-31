@@ -3,8 +3,8 @@ import { isTrackerKey, isWorkspaceItem } from '@platform/actions/catalog/chat.js
 import { PLAN_CHAT_ACTION_OF } from '@platform/actions/catalog/chat/plan.js';
 import { can } from '@domains/access/team.js';
 import { visibleRepos } from '@domains/access/visible.js';
-import { moveChatAction, type ChatAction } from '@domains/chat/actions/store.js';
-import { itemRef, type itemContext } from '@apps/api/dashboard/items/service.js';
+import { moveChatAction, type ChatAction, type ChatActionCard } from '@domains/chat/actions/store.js';
+import { itemContext, itemRef } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { ItemDetail, ItemRef } from '@apps/api/dashboard/items/types.js';
 import { FROM_WORKSPACE, isFromWorkspace, workspaceActionsOf, workspaceIdOf } from '../workspace.js';
@@ -14,7 +14,7 @@ import { FROM_WORKSPACE, isFromWorkspace, workspaceActionsOf, workspaceIdOf } fr
 // read.item finds it, with the access of who wrote the message. The row is
 // aimed at that issue, and from there it's the item's own: its list for that
 // person, its card, its confirmation and its button (check.ts, execute.ts).
-// An item's chat delegates its page's issue, and no other. Asking for its
+// An item's chat delegates its page's issue, or the one it names (#1667). Asking for its
 // spec (`work.spec`) and starting an approved one again (`retry-spec` of item.act) name
 // the issue the same way, and so do a plan's parts (#1608), read or changed.
 //
@@ -26,8 +26,6 @@ export const NO_ITEM = 'Falta el issue: su clave (PROJ-12) o dueño/nombre#27.';
 
 export const NOT_SEEN = 'Ese issue no existe, o no está entre lo que ves en el tablero.';
 
-export const ONLY_THIS = 'Desde aquí se hace con el issue de esta página. Con otro, desde el chat del workspace.';
-
 export const whichRepo = (item: string, repos: string[]) => `Falta en qué repositorio se trabaja ${item}. Puede ser ${repos.join(', ')}.`;
 
 export const notItsRepo = (repo: string, repos: string[]) => `${repo} no es un repositorio donde se pueda trabajar ese issue. Puede ser ${repos.join(', ')}.`;
@@ -36,7 +34,7 @@ export const NO_PLAN = 'Este trabajo no tiene un plan con partes.';
 
 const ON_PLAN: string[] = Object.values(PLAN_CHAT_ACTION_OF).map((of) => of.action);
 
-// The ones that name an issue from the workspace's chat.
+// The ones that name an issue.
 const ON_NAMED = new Set(['assign', 'spec', 'retry-spec', ...ON_PLAN]);
 
 // What item.act and the API's writes keep in `from` once aimed at another item (#1652).
@@ -129,7 +127,7 @@ export async function aimIssue(db: Db, row: ChatAction, person: Person): Promise
 
   const given = givenOf(row);
   if (!isWorkspaceItem(row.item)) {
-    if (given && !isOwn(row, given)) return { why: ONLY_THIS };
+    if (given && !isOwn(row, given)) return aimNamed(db, row, person, '', given.startsWith('#') ? `${row.repo}${given}` : given);
     // Its page asks for a spec in its own repo, without choosing one (aimPage).
     if (row.action !== 'assign' && row.input.repo === undefined) return { row };
     // A GitHub issue is in its own repo: there's nothing to read.
@@ -144,6 +142,11 @@ export async function aimIssue(db: Db, row: ChatAction, person: Person): Promise
   const workspace = workspaceIdOf(row.item);
   if (!(await workspaceActionsOf(db, workspace, person.access)).some((a) => a.id === row.action)) return { why: NOT_OFFERED };
 
+  return aimNamed(db, row, person, workspace, given);
+}
+
+// At an issue that isn't its conversation's: `workspace`, whose tracker is looked at first.
+async function aimNamed(db: Db, row: ChatAction, person: Person, workspace: string, given: string): Promise<{ row: ChatAction } | { why: string } | null> {
   const target = await found(db, workspace, given, person);
   if (!target) return { why: NOT_SEEN };
   // One ronin doesn't have yet has no plan, whatever its repo.
@@ -214,9 +217,23 @@ export async function inItsRepo(ctx: ItemContext, row: ChatAction, person: Perso
   return entry ? { ...ctx, entry } : null;
 }
 
-// What the card names when it isn't its conversation's: the issue's title, linking to its page.
-export function namedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work'>): { id: string; title: string } | undefined {
-  if (row.input.from !== FROM_ELSEWHERE && (!ON_NAMED.has(row.action) || !isFromWorkspace(row))) return undefined;
+// Whether it's done on another item than its conversation's.
+export const isElsewhere = (row: Pick<ChatAction, 'action' | 'input'>) =>
+  row.input.from === FROM_ELSEWHERE || (ON_NAMED.has(row.action) && isFromWorkspace(row));
 
-  return { id: row.item, title: detail.issue?.title ?? detail.work?.title ?? row.item };
+// That name on a card whose action makes its own (the preview's variables, the findings).
+export async function withNamed(row: ChatAction, person: Person, card: ChatActionCard): Promise<ChatActionCard> {
+  if (card.item || !isElsewhere(row)) return card;
+  const ctx = await itemContext(person.access, row.item);
+  const item = ctx ? namedItem(row, ctx.detail) : undefined;
+
+  return item ? { ...card, item } : card;
+}
+
+// What the card names when it isn't its conversation's: the issue's title, linking to its page.
+export function namedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work' | 'pr'>): { id: string; title: string } | undefined {
+  if (!isElsewhere(row)) return undefined;
+  const pr = detail.pr && row.item === `${row.repo}#${detail.pr.number}` ? detail.pr.title : undefined;
+
+  return { id: row.item, title: pr ?? detail.issue?.title ?? detail.work?.title ?? row.item };
 }

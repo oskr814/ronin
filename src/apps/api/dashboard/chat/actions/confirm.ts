@@ -16,7 +16,8 @@ import { chatActionView, type ChatActionView } from './view.js';
 
 // What the person does on a card (#1081, 3.3): try again one that failed or
 // went stale, cancel an answer held for the changes, or give the variables a
-// preview asks for, or confirm the new issues ronin wrote. The rest of what
+// preview asks for, confirm the new issues ronin wrote, or the merge of another
+// person's pull request (#1667). The rest of what
 // the chat asks for is done at once (#1334): a card of it still pending was
 // left before that, and is confirmed as it was. Only who
 // asked for it, since it goes in their name (doubt 4).

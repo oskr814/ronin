@@ -16,12 +16,35 @@ import { BlockNotice } from './BlockNotice.js';
 import { AnswerMarks, findingState, FindingsLeft, type useChatFindings } from './Findings.js';
 import { FailedText, PreviewFailed } from './PreviewFailed.js';
 import { RefChips } from './RefChips.js';
+import { TheirsCards } from './TheirsCards.js';
 
 // How each thing of the chat is drawn: a message with what it points at and
 // what it carries, a card of ronin's, the block of the work. The same for the
 // ones of a part that closed, unfolded (ChatParts.tsx).
 
 export type Entry = ThreadEntry<ChatMessageView, ChatActionView, ChatBlockView>;
+
+interface TheirsEntry {
+  kind: 'theirs';
+  cards: ChatActionView[];
+}
+
+const together = (a: ChatActionView, b: ChatActionView) =>
+  Boolean(a.theirs && b.theirs) && a.action === b.action && a.after === b.after && a.conversation === b.conversation;
+
+// The cards of other people's pull requests that one message left in a row (#1667), as one.
+export function grouped(entries: Entry[]): Array<Entry | TheirsEntry> {
+  const out: Array<Entry | TheirsEntry> = [];
+  for (const entry of entries) {
+    const last = out.at(-1);
+    if (entry.kind === 'card' && last?.kind === 'theirs' && together(last.cards[0]!, entry.card)) last.cards.push(entry.card);
+    else if (entry.kind === 'card' && last?.kind === 'card' && together(last.card, entry.card) && last.card.on !== entry.card.on)
+      out[out.length - 1] = { kind: 'theirs', cards: [last.card, entry.card] };
+    else out.push(entry);
+  }
+
+  return out;
+}
 
 export function drawing({
   item,
@@ -37,7 +60,7 @@ export function drawing({
   me: string;
   repo: string;
   fx: ReturnType<typeof useChatFindings>;
-}): (entry: Entry) => ReactNode {
+}): (entry: Entry | TheirsEntry) => ReactNode {
   const { thread } = view;
   const by = new Map(messages.map((m) => [m.id, m]));
   const conversationOf = (m: Message) => by.get(m.id)?.conversation ?? view.id;
@@ -94,6 +117,7 @@ export function drawing({
 
   return function draw(entry) {
     if (entry.kind === 'message') return <MessageView key={entry.m.id} m={asMessage(entry.m, me)} parts={parts} />;
+    if (entry.kind === 'theirs') return <TheirsCards key={`card-${entry.cards[0]!.id}`} cards={entry.cards} item={item} me={me} repo={repo} />;
     if (entry.kind === 'card') return <ActionCard key={`card-${entry.card.id}`} card={entry.card} item={item} me={me} repo={repo} />;
 
     return <BlockNotice key="blocked" block={entry.block} />;

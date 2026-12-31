@@ -1,4 +1,4 @@
-import { CHAT_ACTION_OF, isChatAction, ITEM_ACT } from '@platform/actions/catalog/chat.js';
+import { CHAT_ACTION_OF, isChatAction, isWorkspaceItem, ITEM_ACT, NAMES_ITEM } from '@platform/actions/catalog/chat.js';
 import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
 import { dashboardWrite } from '@platform/actions/catalog/chat/dashboard-writes.js';
 import { GITHUB } from '@platform/actions/catalog/reads.js';
@@ -37,10 +37,13 @@ export function rowOf(action: ValidAction): AskedRow {
 }
 
 // The item it's asked on: the one the page offers it for. What says which item
-// is aimed by the API, which checks that page's list; until then, the conversation's.
+// is aimed by the API, which checks that page's list; until then, the
+// conversation's (#1667). One its page doesn't offer goes too, for the API to
+// say why; not in the workspace's chat, where there's no page to ask.
 export function itemFor(asked: { offered: readonly ChatOffer[] }, name: string, id: string, input: Record<string, unknown>): string | undefined {
   const offered = (action: string) => asked.offered.find((o) => o.action === action)?.item;
-  const aimed = name === GITHUB || name === DASHBOARD_API || (name === ITEM_ACT && typeof input.item === 'string');
+  const here = offered(DASHBOARD_API);
+  if (name === GITHUB || name === DASHBOARD_API || (NAMES_ITEM.has(name) && typeof input.item === 'string')) return here;
 
-  return aimed ? offered(DASHBOARD_API) : offered(id);
+  return offered(id) ?? (NAMES_ITEM.has(name) && here && !isWorkspaceItem(here) ? here : undefined);
 }

@@ -33,7 +33,7 @@ export const REQUEST_CHAT_ACTIONS = {
   },
   'request.decide': {
     summary:
-      'Decide un pedido, el de esta conversación o, en el chat del workspace, el que dice `request`, a nombre de la persona y en el momento, solo cuando ella dice qué hacer («hazlo directo», «pide el spec», «no lo hagamos porque…»). Queda una tarjeta con lo que se hizo.',
+      'Decide un pedido, el de esta conversación o el que dice `request`, a nombre de la persona y en el momento, solo cuando ella dice qué hacer («hazlo directo», «pide el spec», «no lo hagamos porque…»). Queda una tarjeta con lo que se hizo.',
     input: z
       .object({
         how: z
@@ -51,7 +51,7 @@ export const REQUEST_CHAT_ACTIONS = {
           .trim()
           .regex(REQUEST_ITEM, 'va como P-12')
           .optional()
-          .describe('Solo en el chat del workspace, y ahí siempre: qué pedido, como P-12'),
+          .describe('Qué pedido, como P-12: siempre, salvo en la conversación de ese pedido'),
       })
       .strict()
       .refine((x) => x.text !== undefined || x.how === 'direct' || x.how === 'spec', { message: 'falta `text`: el enfoque o el motivo' }),

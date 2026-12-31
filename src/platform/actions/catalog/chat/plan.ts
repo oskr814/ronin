@@ -24,9 +24,9 @@ const title = withoutCitations(
 
 const body = withoutCitations(z.string().trim().min(1).max(6_000).refine(noMention, MENTION));
 
-// The plan, in the workspace's chat (#1608): by its spec's issue, or one of its parts'.
+// The plan, when it isn't the conversation's (#1608): by its spec's issue, or one of its parts'.
 const item = namedIssue.describe(
-  'En el chat del workspace, el issue del spec o el de una de sus partes: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va',
+  'El issue del spec o el de una de sus partes, si no es el de esta conversación: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat del workspace va siempre',
 );
 
 const DETAIL = 'en Markdown, que se entiende sin el spec: qué hace, sus criterios de aceptación, los archivos o zonas que toca y sus pruebas';

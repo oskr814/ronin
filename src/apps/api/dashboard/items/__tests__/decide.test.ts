@@ -44,17 +44,19 @@ describe('decideActions', () => {
     expect(conflicting.help).not.toContain('lo mergea');
   });
 
-  it("only approves another person's: merging it is up to who opened it", () => {
+  it("approves another person's without asking for its merge, and merges it saying whose it is (#1667)", () => {
     const ready = { ready: true, why: null };
     const theirs = { author: 'beto-dev', authorRef: { id: 'u-beto', login: 'beto-dev' } };
-    const [approve] = decideActions(pr(theirs), TEAM, ready);
+    const [approve, ...rest] = decideActions(pr(theirs), TEAM, ready);
+    const merge = rest.find((a) => a.id === 'merge');
     const [ronins] = decideActions(pr(), TEAM, ready);
 
     expect(approve).toMatchObject({ id: 'approve', help: 'Queda tu aprobación, con tu revisión pendiente si la hay.' });
     expect(approve.merges).toBeUndefined();
     expect(ronins.merges).toBe(true);
-    expect(refusalOf('merge', pr(theirs), TEAM, ready)).toBe('El pull request es de otra persona: lo mergea quien lo abrió.');
-    expect(refusalOf('merge', pr(theirs), PERSONAL, ready)).toBe('El pull request es de otra persona: lo mergea quien lo abrió.');
+    expect(merge?.theirs).toBe('beto-dev');
+    expect(decideActions(pr(), TEAM, ready).find((a) => a.id === 'merge')?.theirs).toBeUndefined();
+    expect(refusalOf('merge', pr(theirs), PERSONAL, ready)).toBeNull();
     expect(refusalOf('merge', pr(), TEAM, ready)).toBeNull();
     expect(refusalOf('merge', pr({ author: '', authorRef: null }), TEAM, ready)).toBeNull();
   });

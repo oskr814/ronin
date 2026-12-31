@@ -488,7 +488,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
     expect(unseen.error).toContain('no existe');
     expect(loose.error).toBe('Este trabajo no tiene un plan con partes.');
     expect(started.error).toContain('ya empezó');
-    expect(elsewhere.error).toContain('Desde aquí se hace con el issue de esta página');
+    expect(elsewhere.error).toBe('Este trabajo no tiene un plan con partes.');
     expect((await parts()).map((p) => p[1])).toEqual(['La lista', 'Los filtros', 'Exportar']);
   });
 

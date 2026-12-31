@@ -5,15 +5,16 @@ import { getChatAction, leaveCard, moveChatAction, type ChatAction, type ChatAct
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { cardOf } from './card.js';
-import { aimIssue, aimItem, aimPage, namedItem, namesItem } from './delegate.js';
+import { aimIssue, aimItem, aimPage, namedItem, namesItem, withNamed } from './delegate.js';
 import { isFreeWrite, runFreeWrite } from './writes.js';
 import { unsentChatChanges } from '@domains/review/companion/chat-changes.js';
-import { checkChatAction, failureOf, personOf, type Checked } from './check.js';
+import { ASKS_FOR_THEIRS, checkChatAction, failureOf, personOf, type Checked } from './check.js';
 import { isAnalyze, runAnalyze } from './analyze.js';
 import { isAskReview, runAskReview } from './ask-review.js';
 import { isMark, runMark } from './mark.js';
 import { isPublish, publishCard, runPublish } from './publish-findings.js';
 import { isUndo, runUndo } from './undo.js';
+import { isPrChange, prChangeCard, runPrChange } from './pr-change.js';
 import { isPartChange, partChangeCard, runPartChange } from './part-change.js';
 import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js';
 import { isPlanChange, planChangeCard, runPlanChange } from './plan-change.js';
@@ -29,8 +30,9 @@ import { checkIssuesAction, failedWith, isIssuesAction, issuesCard, madeOf, runW
 // it checks it for who wrote the message, refuses what the page doesn't
 // offer them, and does the rest at once (#1334): what has a card keeps it,
 // as the record of what was done in that person's name. Only what asks the
-// person for something (the preview's variables) and new issues, which the
-// person reads whole before they're made, wait on their card. Every
+// person for something (the preview's variables), new issues, which the
+// person reads whole before they're made, and merging another person's pull
+// request (#1667) wait on their card. Every
 // step is conditional (store.ts): taken twice, by the notice and by the
 // sweep, it happens once.
 
@@ -123,7 +125,7 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     const ready = await publishCard(db, row, person);
     if ('why' in ready) return moveChatAction(db, row.id, ['asking'], 'refused', { error: ready.why });
 
-    return atOnce(db, row, (running) => runPublish(db, running, person), { card: ready.card });
+    return atOnce(db, row, (running) => runPublish(db, running, person), { card: await withNamed(row, person, ready.card) });
   }
 
   // The last change not sent yet, undone (#1146).
@@ -139,7 +141,9 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
   if (isVars(row)) {
     const asked = await varsCard(row, person);
 
-    return 'why' in asked ? moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why }) : leaveCard(db, row.id, asked.card, null);
+    return 'why' in asked
+      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why })
+      : leaveCard(db, row.id, await withNamed(row, person, asked.card), null);
   }
 
   // A change asked from a part that merged, made in the one in progress (#1209).
@@ -148,6 +152,14 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
 
     return atOnce(db, row, own(runPartChange, person), { card: asked.card });
+  }
+
+  // A change for another pull request (#1667): its own chat makes it.
+  if (isPrChange(row)) {
+    const asked = await prChangeCard(row, person);
+    if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
+
+    return atOnce(db, row, own(runPrChange, person), { card: await withNamed(row, person, asked.card) });
   }
 
   // The parts of the work's plan (#1241), changed.
@@ -162,9 +174,10 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
   if (isApproveSpec(row)) {
     const asked = await approveSpecCard(db, row, person);
     if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
-    if (asked.waits !== null) return holdApproval(db, row, asked.card, asked.waits);
+    const card = await withNamed(row, person, asked.card);
+    if (asked.waits !== null) return holdApproval(db, row, card, asked.waits);
 
-    return atOnce(db, row, (running) => runChatAction(person, running, { wake }), { card: asked.card });
+    return atOnce(db, row, (running) => runChatAction(person, running, { wake }), { card });
   }
 
   const checked = await checkChatAction(row, person);
@@ -186,8 +199,12 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
         ...(checked.comment ? { on: { issue: checked.comment.on === 'issue', number: checked.comment.number } } : {}),
         ...(item ? { item } : {}),
         ...(checked.runsWith ? { runsWith: checked.runsWith } : {}),
+        ...(checked.listed.theirs && ASKS_FOR_THEIRS.has(row.action) ? { theirs: { author: checked.listed.theirs, headSha: checked.headSha } } : {}),
       })
     : undefined;
+  // Another person's pull request (#1667): merged once who asked confirms whose
+  // it is, with the commit it has now. On Volver a intentar, that click is theirs.
+  if (card?.theirs && !again) return leaveCard(db, row.id, card, checked.headSha);
 
   // At once, with its card if it has one: what it did, and whole what went out in the person's name.
   return atOnce(

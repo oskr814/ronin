@@ -1,5 +1,8 @@
 import { ActionRefused, type ActionInput } from '@platform/actions/catalog.js';
 import { withActiveRepo, type RepoEntry } from '@platform/agents/repo-context.js';
+import { loadRepos } from '@platform/config/repos.js';
+import { teamAccess } from '@domains/access/team.js';
+import { visibleRepos } from '@domains/access/visible.js';
 import { execInPreview } from '@domains/previews/preview/exec.js';
 import { logsOfPreview } from '@domains/previews/preview/logs.js';
 import { restartForChat, type RestartAnswer } from '@domains/previews/preview/restart.js';
@@ -8,7 +11,8 @@ import { restartForChat, type RestartAnswer } from '@domains/previews/preview/re
 // preview, to read or change its data (turn a feature flag on, fix a
 // record). The session runs it itself, in the runner, without a card nor a
 // row in `chat_actions`: the preview is disposable. The PR is the one the
-// page showed (offered.ts in the API), never one the agent names.
+// page showed (offered.ts in the API), or another one the person names
+// (#1667), in a repository they see: each checks who may act there.
 
 export interface PreviewExec {
   // The PR whose preview it is, as the offer names it: owner/repo#51.
@@ -23,23 +27,32 @@ export interface PreviewLogs extends Omit<PreviewExec, 'input'> {
   input: ActionInput<'preview.logs'>;
 }
 
-function prOf(entry: RepoEntry, item: string): number {
-  const at = item.lastIndexOf('#');
-  const pr = Number(item.slice(at + 1));
-  // tone: keep, an answer to the agent.
-  if (item.slice(0, at) !== entry.productRepo || !Number.isInteger(pr)) throw new ActionRefused('esa preview no es de este repositorio');
-
-  return pr;
+interface Named {
+  entry: RepoEntry;
+  pr: number;
 }
 
-export async function execOnItem(entry: RepoEntry, { item, by, input }: PreviewExec): Promise<{ exitCode: number; output: string }> {
-  const pr = prOf(entry, item);
+// The pull request, and its repository: the conversation's, or another the person sees.
+async function named(own: RepoEntry, item: string, by: string): Promise<Named> {
+  const at = item.lastIndexOf('#');
+  const repo = (item.slice(0, at) || own.productRepo).toLowerCase();
+  const pr = Number(item.slice(at + 1));
+  const seen = repo === own.productRepo.toLowerCase() ? [own] : await visibleRepos(await teamAccess({ login: by }, await loadRepos()));
+  const entry = seen.find((r) => r.productRepo.toLowerCase() === repo);
+  // tone: keep, an answer to the agent.
+  if (!entry || at < 0 || !Number.isInteger(pr)) throw new ActionRefused('ese pull request no existe, o quien te escribió no lo ve en ronin');
+
+  return { entry, pr };
+}
+
+export async function execOnItem(own: RepoEntry, { item, by, input }: PreviewExec): Promise<{ exitCode: number; output: string }> {
+  const { entry, pr } = await named(own, item, by);
 
   return withActiveRepo(entry, () => execInPreview(pr, by, input));
 }
 
-export async function logsOnItem(entry: RepoEntry, { item, by, input }: PreviewLogs): Promise<{ log: string }> {
-  const pr = prOf(entry, item);
+export async function logsOnItem(own: RepoEntry, { item, by, input }: PreviewLogs): Promise<{ log: string }> {
+  const { entry, pr } = await named(own, item, by);
 
   return withActiveRepo(entry, () => logsOfPreview(pr, by, input));
 }
@@ -50,8 +63,8 @@ export interface PreviewRestart extends Omit<PreviewExec, 'input'> {
   turn: number | null;
 }
 
-export async function restartOnItem(entry: RepoEntry, { item, by, turn }: PreviewRestart): Promise<RestartAnswer> {
-  const pr = prOf(entry, item);
+export async function restartOnItem(own: RepoEntry, { item, by, turn }: PreviewRestart): Promise<RestartAnswer> {
+  const { entry, pr } = await named(own, item, by);
 
   return withActiveRepo(entry, () => restartForChat(pr, by, turn));
 }

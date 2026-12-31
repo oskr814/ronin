@@ -45,6 +45,9 @@ export interface ChatActionCard {
   warnings?: string[];
   // The item it's done on, when it isn't the conversation's: its title, linking to its page.
   item?: { id: string; title: string };
+  // Another person's pull request (#1667), which waits for them to confirm it: who
+  // opened it, «#27», and its commit. Several of one message are shown together.
+  theirs?: { author: string; ref: string; commit?: string };
   // What it asks the person for, by name (#1162): what they write there goes to the preview, never here.
   fields?: string[];
 }

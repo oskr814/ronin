@@ -14380,6 +14380,38 @@ html.ws-change .bar-s {
   color: var(--muted);
   font-size: 12px;
 }
+/* Other people's pull requests, confirmed together (#1667): a row each. */
+.cv-theirs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cv-theirs li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--rule);
+}
+.cv-theirs li:first-child {
+  border-top: 0;
+}
+.cv-theirs .cv-item {
+  overflow-wrap: anywhere;
+}
+.cv-theirs .of,
+.cv-theirs .how {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.cv-theirs .how.crit {
+  color: var(--crit);
+}
+.cv-card .cv-hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
 .cv-card .cv-notes {
   margin: 0;
   padding-left: 1.2em;

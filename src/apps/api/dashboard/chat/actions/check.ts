@@ -25,6 +25,9 @@ import { runAsked } from './run-models.js';
 // The ones that act on the commit the person saw: another one, and the card is stale.
 export const ON_COMMIT = new Set(['approve', 'request-changes', 'merge']);
 
+// What another person's pull request asks to confirm (#1667), with the commit it was asked on.
+export const ASKS_FOR_THEIRS = new Set(['merge', 'auto-merge-on']);
+
 const sentence = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
 export const NO_PERMISSION = sentence(PERM_REFUSAL.acciones);
@@ -72,7 +75,7 @@ export async function checkChatAction(row: ChatAction, person: Person): Promise<
   if (!listed) return { ok: false, why: why(row.action) };
 
   const pr = ctx.detail.pr?.number;
-  const onCommit = ON_COMMIT.has(row.action);
+  const onCommit = ON_COMMIT.has(row.action) || (listed.theirs !== undefined && ASKS_FOR_THEIRS.has(row.action));
   const needsFiles = onCommit || row.action === 'resolve-thread';
   const files = needsFiles ? await filesContext(person.access, row.item) : null;
   if (needsFiles && !files) return { ok: false, why: GONE };

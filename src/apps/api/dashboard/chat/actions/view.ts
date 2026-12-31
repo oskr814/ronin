@@ -1,5 +1,6 @@
 import type { ChatAction, ChatActionCard, ChatActionStatus } from '@domains/chat/actions/store.js';
 import type { WorkspaceActionId } from '@platform/actions/catalog/chat.js';
+import { isElsewhere } from './delegate.js';
 import type { ActionId } from '@apps/api/dashboard/items/types.js';
 
 // A card of the chat (#1081, 3.7), as whoever looks sees it: the page draws
@@ -24,6 +25,8 @@ export interface ChatActionView {
   warnings?: string[];
   // The item it's done on, when it isn't the conversation's: its title, linking to its page.
   item?: { id: string; title: string };
+  // Another person's pull request (#1667): who opened it, «#27», and its commit.
+  theirs?: ChatActionCard['theirs'];
   // The variables it asks for (#1162), each with a masked field.
   fields?: string[];
   // How it ended: «Hecho», «Sin hacer», or why it failed.
@@ -39,7 +42,7 @@ export interface ChatActionView {
   after: number | null;
   // In a spec's chat (#1209), the conversation that message is in.
   conversation?: string;
-  // And the item it's done on: another part's, not the page open.
+  // And the item it's done on, when it's not the page open: another part's, or the one it names (#1667).
   on?: string;
   // Asked from the spec (#1086): after that answer of ronin's in the spec's messages.
   spec?: { session: string; after: number };
@@ -118,6 +121,7 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
     notes: card.notes,
     ...(card.warnings?.length ? { warnings: card.warnings } : {}),
     ...(card.item ? { item: card.item } : {}),
+    ...(card.theirs ? { theirs: card.theirs } : {}),
     ...(card.fields ? { fields: card.fields } : {}),
     ...(outcome ? { outcome } : {}),
     ...(url ? { url } : {}),
@@ -126,6 +130,7 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
     canConfirm: action.status === 'pending' && action.askedBy === login,
     at: action.createdAt,
     after: action.messageN,
+    ...(isElsewhere(action) ? { on: action.item } : {}),
     ...(action.spec ? { spec: { session: action.spec.session, after: action.spec.n } } : {}),
   };
 }

@@ -30,6 +30,15 @@ vi.mock('@domains/previews/preview/exec.js', () => ({ execInPreview: h.exec }));
 vi.mock('@domains/previews/preview/logs.js', () => ({ logsOfPreview: h.logs }));
 vi.mock('@domains/previews/preview/restart.js', () => ({ restartForChat: h.restart }));
 
+vi.mock('@platform/config/repos.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@platform/config/repos.js')>()),
+  loadRepos: async () => [],
+}));
+vi.mock('@domains/access/team.js', () => ({ teamAccess: async () => ({}) }));
+vi.mock('@domains/access/visible.js', () => ({
+  visibleRepos: async () => ['northwind/shoppingcart', 'northwind/backoffice'].map((productRepo) => ({ productRepo })),
+}));
+
 const { execOnItem, logsOnItem, restartOnItem } = await import('../actions/preview.js');
 
 const SQL = "update feature_flags set enabled = true where name = 'cupones';";
@@ -216,15 +225,29 @@ describe.skipIf(!TEST_DATABASE_URL)("app.exec on the item's preview", () => {
     expect(refused).toMatchObject({ ok: false, out: expect.stringContaining('la preview no está arriba: primero se levanta con preview.up') });
   });
 
-  it('is refused on a preview of another repository', async () => {
+  it('runs on the preview of a pull request it names, in a repository the person sees (#1667)', async () => {
     // Arrange
-    await turn('contoso/contoso#51');
+    await turn(PR);
 
     // Act
-    const refused = await act(COMMAND);
+    const near = await act([...COMMAND, '--item', '#52']);
+    const other = await act(['preview.logs', '--item', 'northwind/backoffice#7']);
 
     // Assert
-    expect(refused).toMatchObject({ ok: false, out: expect.stringContaining('no es de este repositorio') });
+    expect([near.ok, other.ok]).toEqual([true, true]);
+    expect(h.exec.mock.calls[0]!.slice(0, 2)).toEqual([52, 'persona']);
+    expect(h.logs.mock.calls[0]!.slice(0, 2)).toEqual([7, 'persona']);
+  });
+
+  it('is refused on one of a repository they don’t see', async () => {
+    // Arrange
+    await turn(PR);
+
+    // Act
+    const refused = await act([...COMMAND, '--item', 'contoso/contoso#51']);
+
+    // Assert
+    expect(refused).toMatchObject({ ok: false, out: expect.stringContaining('no lo ve en ronin') });
     expect(h.exec).not.toHaveBeenCalled();
   });
 });

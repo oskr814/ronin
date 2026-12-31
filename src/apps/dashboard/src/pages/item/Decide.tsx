@@ -4,6 +4,7 @@ import { ApiError, client, ok, type ItemCommand } from '@apps/dashboard/src/api.
 import { showCommand } from './Commands.js';
 import { changed, reviewed, unreviewed, useSession, useShell, useShellVersion, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { S } from '@apps/dashboard/src/shell/state.js';
+import { capital } from '@apps/dashboard/src/lib/words.js';
 import { leftText } from '@apps/dashboard/src/pages/reviews/turn.js';
 import { checksChip, itemParam, oneOr, type ItemPage } from './model.js';
 import { isPending, unresolved, useFindings } from './files/findings/model.js';
@@ -190,9 +191,15 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
   // screen, read before it can be confirmed.
   if (p.kind === 'merge') {
     const sha = v.files.data?.headSha;
+    const theirs = decideAction(v, 'merge')?.theirs;
     return (
       <div className="drop ok" role="dialog" aria-label={`Mergear ${w.change.the}`}>
         <div className="dt">
+          {theirs && (
+            <p className="warnbox">
+              {capital(w.change.the)} es de <b>{theirs}</b>.
+            </p>
+          )}
           {sha ? (
             <>
               Lo mergeas como <b>{me}</b>, con su último commit, <span className="mono">{sha.slice(0, 7)}</span>. Si llega otro antes, no se mergea.
@@ -216,7 +223,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
       </div>
     );
   }
-  // Another person's is only approved: they merge it.
+  // Approving another person's doesn't ask for its merge (#1667).
   if (p.kind === 'approve') {
     const { merges = false, mergeByHand = false } = decideAction(v, 'approve') ?? {};
     const label = merges ? 'Aprobar y mergear' : 'Aprobar';
@@ -227,7 +234,7 @@ function Drop({ v, decide, p }: { v: ItemPage; decide: Decide; p: Deciding }) {
         Cuando esté listo, se mergea con <b>Mergear</b>.
       </>
     ) : !merges && !pr.autoMerge ? (
-      'Lo mergea quien lo abrió.'
+      'No se mergea al aprobarlo.'
     ) : pr.mergeable === 'CONFLICTING' ? (
       <>Tiene conflictos con {pr.baseRefName ?? 'la base'}: no se va a mergear hasta que se resuelvan.</>
     ) : checks?.[0] === 'crit' ? (

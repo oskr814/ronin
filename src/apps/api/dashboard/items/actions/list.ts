@@ -151,21 +151,28 @@ const CONFIRM: Record<ActionId, boolean> = {
   'undo-change': false,
   'preview-vars': true,
   'part-change': true,
+  'pr-change': true,
   'plan-change': true,
   'request-propose': false,
   'request-decide': false,
   'request-message': false,
 };
 
+const ofTheirs = (action: ListedAction, author: string): ListedAction => ({
+  ...action,
+  theirs: author,
+  help: `Este pull request es de ${author}. ${action.help}`,
+});
+
 export function listActions(ctx: ListContext): ActionView[] {
   if (!ctx.person.can) return [];
 
-  // Another person's pull request: when it merges is up to them. Turning it off stays, to stop one.
+  // Another person's pull request: turning the auto-merge on asks to confirm whose it is (#1667).
   const pr = ctx.detail?.pr;
   const theirs = pr !== undefined && isSomeoneElses(pr, ctx.person);
   const listed = [
     ...retrySpecActions(stalledSpecOf(ctx.ref, ctx.gh)),
-    ...withSpec(baseActions(ctx), ctx.ref, ctx.gh).filter((a) => !(theirs && a.id === 'auto-merge-on')),
+    ...withSpec(baseActions(ctx), ctx.ref, ctx.gh).map((a) => (theirs && a.id === 'auto-merge-on' ? ofTheirs(a, pr.author) : a)),
     ...decideActions(ctx.detail?.pr, ctx.person, ctx.merge),
     ...commentAction(ctx.detail),
     ...editIssueAction(ctx.detail),

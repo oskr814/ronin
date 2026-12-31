@@ -779,6 +779,40 @@ describe("ronin's cards in the chat (#1081)", () => {
     expect(cardOf('k1')!.querySelector('.tot')?.textContent).toBe('Hecho.');
   });
 
+  it('shows together other people’s pull requests asked in one message, and confirms them at once (#1667)', async () => {
+    // Arrange
+    const why = 'Llegaron commits nuevos desde que se pidió: no se hizo nada.';
+    const theirs = (id: string, n: number, more: Record<string, unknown> = {}) =>
+      card(id, {
+        action: 'merge',
+        title: `Mergear el pull request #${n}`,
+        button: 'Mergear',
+        text: undefined,
+        on: `northwind/shoppingcart#${n}`,
+        item: { id: `northwind/shoppingcart#${n}`, title: `Cambio ${n}` },
+        theirs: { author: 'luis-qa', ref: `#${n}`, commit: 'abc1234' },
+        ...more,
+      });
+    chat = withCards(theirs('k1', 31), theirs('k2', 32));
+    cardAnswer = () =>
+      posts.at(-1)!.path.includes('k1')
+        ? json(theirs('k1', 31, { status: 'done', outcome: 'Hecho.', canConfirm: false }))
+        : json({ ...theirs('k2', 32, { status: 'stale', outcome: why, canConfirm: false }), error: why }, 409);
+    const shown = await shownCard('k1');
+    const before = shown.textContent;
+
+    // Act
+    fireEvent.click(within(shown).getByRole('button', { name: 'Mergear' }));
+
+    // Assert
+    await waitFor(() => expect(cardOf('k1')!.querySelectorAll('.how')).toHaveLength(2));
+    expect(before).toContain('Mergear 2 pull requests de otras personas');
+    expect(before).toContain('#31 · de luis-qa · abc1234');
+    expect(cardOf('k2')).toBeNull();
+    expect(posts.map((p) => p.path)).toEqual(['/api/chat/actions/k1/confirm', '/api/chat/actions/k2/confirm']);
+    expect([...cardOf('k1')!.querySelectorAll('.how')].map((el) => el.textContent)).toEqual(['Hecho.', why]);
+  });
+
   it('gives the variables a card asks for to the preview, and confirms it without them (#1162)', async () => {
     // Arrange
     const asks = { action: 'preview-vars', title: 'Variables de entorno de la preview', button: 'Guardar', text: undefined, fields: ['API_TOKEN', 'OTHER'] };

@@ -315,6 +315,32 @@ describe.skipIf(!TEST_DATABASE_URL)("a spec's chat", () => {
     expect(from.actions).toMatchObject([{ id: card.id, conversation: asked.conversation, after: asked.n }]);
   });
 
+  it('passes a change for a pull request it names to that one’s chat, in Cambiar (#1667)', async () => {
+    // Arrange
+    const asked = await send(214, 'Que el filtro recuerde la fecha');
+    const ask = (named: string) =>
+      askChatAction(db!, {
+        conversationId: asked.conversation,
+        messageN: asked.n,
+        repo: REPO,
+        item: item(214),
+        name: 'pr.change',
+        action: 'pr-change',
+        input: { item: named, text: 'Que el filtro recuerde la última fecha elegida' },
+        askedBy: 'ana-dev',
+      });
+
+    // Act
+    const done = await takeChatAction((await ask('#222')).id);
+    const merged = await takeChatAction((await ask('#218')).id);
+    const view = await read(222);
+
+    // Assert
+    expect(done).toMatchObject({ status: 'done', item: item(222), card: { title: 'Cambio en shoppingcart#222' }, result: { said: 'Pedido en su chat.' } });
+    expect(view.messages.at(-1)).toMatchObject({ text: 'Que el filtro recuerde la última fecha elegida', mode: 'change', login: 'ana-dev' });
+    expect(merged).toMatchObject({ status: 'refused', card: null });
+  });
+
   it('is still one once the spec is done', async () => {
     // Arrange
     await send(216, 'Agrega un filtro');

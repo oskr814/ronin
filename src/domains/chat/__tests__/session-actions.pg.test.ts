@@ -131,6 +131,51 @@ describe.skipIf(!TEST_DATABASE_URL)("a session's actions", () => {
     expect(merged.body.error).toContain('pr.merge');
   });
 
+  it('asks on an item it names whatever its page offers, and leaves for the API to say why its own cannot (#1667)', async () => {
+    // Arrange
+    const s = await started(['ronin']);
+    const taken = () => api((row) => moveChatAction(db, row.id, ['asking'], 'done', { result: {} }));
+
+    // Act
+    await Promise.all([act(s, 'pr.approve', { item: '#31' }), taken()]);
+    await Promise.all([act(s, 'pr.merge'), taken()]);
+
+    // Assert
+    const rows = await db.selectFrom('chat_actions').selectAll().where('conversation_id', '=', conversation).orderBy('created_at').execute();
+    expect(rows).toMatchObject([
+      { action: 'approve', item: ITEM, input: { item: '#31' } },
+      { action: 'merge', item: ITEM, input: {} },
+    ]);
+  });
+
+  it('asks in the workspace’s chat which one, when it names none (#1667)', async () => {
+    // Arrange
+    const s = await started(['ronin']);
+    s.asking({ messageN: 1, by: 'persona', offered: [{ action: 'ronin', item: 'workspace:1' }] });
+
+    // Act
+    const unnamed = await act(s, 'pr.approve');
+
+    // Assert
+    expect(unnamed.body.error).toContain('di en `item` cuál es');
+  });
+
+  it('delegates from a person’s request only by deciding it', async () => {
+    // Arrange
+    const s = await started(['ronin']);
+    const offered = [
+      { action: 'ronin', item: 'P-12' },
+      { action: 'request-decide', item: 'P-12' },
+    ];
+    s.asking({ messageN: 1, by: 'persona', offered });
+
+    // Act
+    const delegated = await act(s, 'work.delegate', { item: '#31' });
+
+    // Assert
+    expect(delegated.body.error).toContain('no puede usar');
+  });
+
   it("writes nothing from a spec's own chat (#1652)", async () => {
     // Arrange
     const s = await started(['ronin']);

@@ -173,12 +173,13 @@ describe('listActions', () => {
     expect(actions.filter((id) => id.startsWith('preview'))).toEqual(['preview-stop']);
   });
 
-  it("doesn't offer the auto-merge on another person's, but turning it off", () => {
+  it("offers the auto-merge on another person's saying whose it is, and turning it off (#1667)", () => {
     const theirs = { authorRef: { id: 'u-beto', login: 'beto-dev' } };
-    const listed = (autoMerge: boolean) => ids(listActions(PR_REF, gh(), { fetchedAt: '', pr: discussion(849, { ...theirs, autoMerge }) }, 'Oskr814'));
+    const listed = (autoMerge: boolean, id: string) =>
+      listActions(PR_REF, gh(), { fetchedAt: '', pr: discussion(849, { ...theirs, author: 'beto-dev', autoMerge }) }, 'Oskr814').find((a) => a.id === id);
 
-    expect(listed(false)).not.toContain('auto-merge-on');
-    expect(listed(true)).toContain('auto-merge-off');
+    expect(listed(false, 'auto-merge-on')).toMatchObject({ theirs: 'beto-dev', help: expect.stringContaining('Este pull request es de beto-dev.') });
+    expect(listed(true, 'auto-merge-off')?.theirs).toBeUndefined();
   });
 
   it('offers to stop a preview that is up, and auto-merge off when the model has it on (#970)', () => {

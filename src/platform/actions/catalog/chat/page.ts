@@ -8,7 +8,7 @@ import { app, namedIssue as item, repoName, text } from './fields.js';
 export const PAGE_CHAT_ACTIONS = {
   'work.spec': {
     summary:
-      'Pide el spec de un issue que ya existe, o convierte en spec uno bloqueado cuando lo que falta es más que una respuesta: ronin conversa el spec con la persona en el chat del issue y, al aprobarlo, su plan reemplaza el arreglo. En el chat de un ítem, el de la página; en el del workspace, el que nombra `item`. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+      'Pide el spec de un issue que ya existe, o convierte en spec uno bloqueado cuando lo que falta es más que una respuesta: ronin conversa el spec con la persona en el chat del issue y, al aprobarlo, su plan reemplaza el arreglo. Es el de esta conversación o el que nombra `item`. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z
       .object({
         item,

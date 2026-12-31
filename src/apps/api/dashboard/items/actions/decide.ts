@@ -30,8 +30,9 @@ export interface ActionPerson {
 
 const isOwn = (pr: Discussion, person: ActionPerson) => sameIdentity(pr.authorRef ?? null, person.identity);
 
-// Opened by another person: merging it, now or with the auto-merge, is up to
-// them. ronin's own are anyone's who may act, and so is one whose author the
+// Opened by another person: merging it, now or with the auto-merge, asks to
+// confirm whose it is (#1667), and approving it doesn't ask for its merge.
+// ronin's own are anyone's who may act, and so is one whose author the
 // integration doesn't say (a deleted account): nobody else would merge it.
 export function isSomeoneElses(pr: Pick<Discussion, 'author' | 'authorRef'>, { identity, ronin }: Pick<ActionPerson, 'identity' | 'ronin'>): boolean {
   if (!pr.authorRef || sameIdentity(pr.authorRef, identity)) return false;
@@ -74,7 +75,6 @@ export function refusalOf(id: DecideId, pr: Discussion, person: ActionPerson, me
   if (id === 'approve' && isOwn(pr, person) && needsOther(pr, person)) return 'La rama base pide la aprobación de otra persona.';
   if (id === 'ask-again' && !toAskAgain(pr, person.identity?.login).length) return 'Nadie más pidió cambios en el pull request.';
   if (id === 'request-changes' && isOwn(pr, person)) return 'No puedes pedir cambios en tu propio pull request.';
-  if (id === 'merge' && isSomeoneElses(pr, person)) return 'El pull request es de otra persona: lo mergea quien lo abrió.';
   if (id === 'merge' && !merge?.ready) return merge?.why ?? 'Todavía no se sabe si el pull request está listo para mergear.';
 
   return null;
@@ -150,6 +150,7 @@ export function decideActions(pr: Discussion | undefined, person: ActionPerson, 
     ...WRITTEN[id],
     help: helpOf(id, pr, merges),
     ...(id === 'approve' && merges ? { merges } : {}),
+    ...(id === 'merge' && theirs ? { theirs: pr.author } : {}),
     ...(id === 'approve' && !merges && !theirs ? { mergeByHand: true } : {}),
     target: pr.number,
     preview: '',
