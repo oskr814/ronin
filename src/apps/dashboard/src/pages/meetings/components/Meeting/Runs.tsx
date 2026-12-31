@@ -1,6 +1,7 @@
 import type { Run } from '@apps/dashboard/src/api.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
-import { RunCard, Skeleton, Transcript, typeName } from '@apps/dashboard/src/lib/runs.js';
+import { RunCard, Skeleton, typeName } from '@apps/dashboard/src/lib/runs.js';
+import { Transcript } from '@apps/dashboard/src/lib/transcript.js';
 import type { Detail } from '@apps/dashboard/src/pages/meetings/model.js';
 
 export function Runs({

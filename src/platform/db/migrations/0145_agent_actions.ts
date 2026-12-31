@@ -16,7 +16,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn('conversation_id', 'uuid')
     .addColumn('issue_number', 'integer')
     .addColumn('pr_number', 'integer')
-    .addColumn('work_id', 'uuid')
+    .addColumn('work_id', 'bigint')
     .addColumn('asked_by', 'text')
     .addColumn('name', 'text', (c) => c.notNull())
     .addColumn('outcome', 'text', (c) => c.notNull())

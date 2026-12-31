@@ -16,6 +16,7 @@ const CONTEXT: RunContext = {
   taskType: 'fix-issue',
   label: 'issue #42',
   issueNumber: 42,
+  workId: '9',
   askedBy: 'ana-dev',
   account: 'equipo',
   worktree: '/trabajo/42',
@@ -53,7 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what the agents did outside, kept', () => {
     const rows = await db().selectFrom('agent_actions').selectAll().orderBy('name', 'desc').execute();
 
     expect(rows).toMatchObject([
-      { run_id: runId, source: 'run', repo: REPO, issue_number: 42, asked_by: 'ana-dev', name: 'pr.create', outcome: 'ok', about: 'Cupones' },
+      { run_id: runId, source: 'run', repo: REPO, issue_number: 42, work_id: '9', asked_by: 'ana-dev', name: 'pr.create', outcome: 'ok', about: 'Cupones' },
       { run_id: runId, asked_by: 'ana-dev', name: 'git.push', outcome: 'refused', error: 'no hay nada que subir' },
     ]);
     expect(await actionsOfRun(db(), runId)).toHaveLength(2);
