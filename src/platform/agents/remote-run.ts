@@ -1,5 +1,6 @@
 import { config } from '../config/config.js';
 import type { ActionsServer } from '../actions/server.js';
+import type { ActionTrace } from '../actions/trace.js';
 import { host } from '../host/host.js';
 import type { AgentRemote, AgentStats, AgentStep, AgentTask } from '../integrations/contract/agent.js';
 import { log } from '../logger.js';
@@ -25,7 +26,7 @@ import { activeRepo } from './repo-context.js';
 // workshop stays here, with its session, whichever machine each run goes to.
 
 export interface RemoteContext {
-  record: { runId: string; step(step: AgentStep): void };
+  record: { runId: string; step(step: AgentStep): void; action(trace: ActionTrace): void };
   label: string;
   dir: string;
   as: AgentUser | null;
@@ -86,6 +87,8 @@ export async function remoteFor(prepared: PreparedTask, ctx: RemoteContext): Pro
       },
       {
         event: (event) => {
+          // Its services, which come up there: the rest of its actions are done, and noted, here.
+          if (event.type === 'action') return acts ? ctx.record.action(event.action) : undefined;
           if (!acts || event.type !== 'stats') return onEvent(event);
 
           stats = { ...stats, ...event.stats, sessionId: undefined };
@@ -149,6 +152,7 @@ async function workOf(
       author: name && email ? { name, email } : null,
       actions: ctx.server!.actions(),
       services: { baseSha, manifest: repo.appManifest?.text ?? null },
+      traces: true,
     },
   };
 }

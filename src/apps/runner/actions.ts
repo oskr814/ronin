@@ -3,9 +3,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { ACTIONS, ActionRefused } from '@platform/actions/catalog.js';
 import { ACTION_FAILED, startLoopback, type ActionAnswer, type Loopback } from '@platform/actions/loopback.js';
 import type { RunServices } from '@platform/actions/executors.js';
+import { traceOf } from '@platform/actions/trace.js';
 import type { AgentUser } from '@platform/agents/own-user.js';
 import { log } from '@platform/logger.js';
-import type { CallAnswer, RemoteCall, RemoteRun } from '@platform/runners/protocol.js';
+import { HERE, type CallAnswer, type HereAction, type HereTrace, type RemoteCall, type RemoteRun } from '@platform/runners/protocol.js';
 import { packTree } from '@platform/runners/tree.js';
 
 // ronin-act on this machine (#1340): the services its tests need come up
@@ -15,15 +16,21 @@ import { packTree } from '@platform/runners/tree.js';
 // To the central node and back; throws once it no longer has the run.
 export type Ask = (call: RemoteCall) => Promise<CallAnswer>;
 
-const LOCAL = ['services.up', 'services.run'] as const;
-type Local = (typeof LOCAL)[number];
-const isLocal = (name: string): name is Local => (LOCAL as readonly string[]).includes(name);
+const isHere = (name: string): name is HereAction => (HERE as readonly string[]).includes(name);
 
-export function startActions(run: RemoteRun, repo: string, user: AgentUser | null, services: RunServices, ask: Ask): Promise<Loopback> {
+// `note`: what's done here, once it's answered, for the run's record.
+export function startActions(
+  run: RemoteRun,
+  repo: string,
+  user: AgentUser | null,
+  services: RunServices,
+  ask: Ask,
+  note: (trace: HereTrace) => void = () => {},
+): Promise<Loopback> {
   const actions = run.work!.actions;
   const forward = async (name: string, input: unknown): Promise<ActionAnswer> =>
     ask({ id: randomUUID(), name, input, tree: await packTree(repo, run.sha, user) });
-  const here = async (name: Local, input: unknown): Promise<ActionAnswer> => {
+  const here = async (name: HereAction, input: unknown): Promise<ActionAnswer> => {
     const parsed = ACTIONS[name].input.safeParse(input);
     if (!parsed.success) throw new ActionRefused(parsed.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
     if ('services' in parsed.data) return { status: 200, payload: { ok: true, ports: await services.up(parsed.data.services) } };
@@ -35,9 +42,22 @@ export function startActions(run: RemoteRun, repo: string, user: AgentUser | nul
     label: run.label,
     list: () => actions,
     call: async (name, input) => {
+      const own = isHere(name) && actions.some((a) => a.name === name) ? name : null;
+      const told = (outcome: HereTrace['outcome'], error?: string) => {
+        if (!own) return;
+
+        const { about } = traceOf({ at: '', name, outcome }, input);
+        note({ name: own, outcome, ...(error ? { error: error.slice(0, 2_000) } : {}), ...(about ? { about } : {}) });
+      };
       try {
-        return isLocal(name) && actions.some((a) => a.name === name) ? await here(name, input) : await forward(name, input);
+        if (!own) return await forward(name, input);
+
+        const answer = await here(own, input);
+        told('ok');
+
+        return answer;
       } catch (error) {
+        told(error instanceof ActionRefused ? 'refused' : 'error', (error as Error).message);
         if (error instanceof ActionRefused) return { status: 400, payload: { error: error.message } };
 
         log.error(`[${run.label}] la acción ${name} falló`, error);

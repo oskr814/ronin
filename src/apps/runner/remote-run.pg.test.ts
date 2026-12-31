@@ -50,6 +50,8 @@ if (prompt.includes('programa')) {
   writeFileSync('nota.txt', 'sin commit');
   const push = sh('ronin-act', 'git.push');
   const up = sh('ronin-act', 'services.up', '--json', '{"services":["db"]}');
+  // A NUL, and a long text that is cut in the middle of a character.
+  sh('ronin-act', 'services.run', '--json', JSON.stringify({ service: 'db', command: 'a\\0b ' + '🙂'.repeat(200) }));
   const id = process.argv[process.argv.indexOf('--resume') + 1];
   const file = process.env.CLAUDE_CONFIG_DIR + '/projects/' + process.cwd().replace(/[^a-zA-Z0-9]/g, '-') + '/' + id + '.jsonl';
   const antes = readFileSync(file, 'utf8');
@@ -217,7 +219,8 @@ describe.skipIf(!TEST_DATABASE_URL)('a run on another machine', () => {
     expect(end).toMatchObject({ outcome: { kind: 'unable', message: expect.stringContaining('RONIN_AGENT_UID_BASE') }, files: [] });
   });
 
-  it('writes code there, with its environment, and asks the central node for its actions', async () => {
+  // `traces`: a central node from before doesn't say it takes them.
+  it.each([{ traces: true as const }, {}])('writes code there, with its environment, and asks the central node for its actions (%o)', async (takes) => {
     const central = join(root, 'central');
     execFileSync('git', ['clone', '-q', join(root, 'origin'), central]);
     const git = (...args: string[]) => execFileSync('git', args, { cwd: central, encoding: 'utf8' }).trim();
@@ -249,8 +252,9 @@ describe.skipIf(!TEST_DATABASE_URL)('a run on another machine', () => {
           session: { id: SESSION, data: gzipSync(line('{{RONIN_CHECKOUT}}/app.txt')).toString('base64'), fork: false },
           keepSession: true,
           author: { name: 'ronin', email: 'ronin@example.com' },
-          actions: [action('git.push'), action('services.up')],
+          actions: [action('git.push'), action('services.up'), action('services.run')],
           services: { baseSha: launch.sha, manifest: null },
+          ...takes,
         },
       },
       { ...sink, call },
@@ -262,6 +266,16 @@ describe.skipIf(!TEST_DATABASE_URL)('a run on another machine', () => {
     expect(calls).toEqual(['git.push dos ronin ?? antes.txt\n?? nota.txt']);
     expect(said.push).toContain(git('rev-parse', 'HEAD'));
     expect(said.up).toContain('esta máquina no tiene Docker');
+    const noted = events.flatMap((event) => (event.type === 'action' ? [event.action] : []));
+    const error = expect.stringContaining('esta máquina no tiene Docker');
+    expect(noted).toEqual(
+      takes.traces
+        ? [
+            { name: 'services.up', outcome: 'refused', error, about: 'db' },
+            { name: 'services.run', outcome: 'refused', error, about: expect.stringMatching(/^db: ab 🙂/) },
+          ]
+        : [],
+    );
     expect(said.herramienta).toBe('preparada\n');
     expect(end!.tree).toMatchObject({ head: git('rev-parse', 'HEAD'), branch: 'ronin/7/slice-1' });
     expect(said.antes).toContain('/repo/app.txt');
