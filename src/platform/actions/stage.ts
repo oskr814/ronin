@@ -1,5 +1,7 @@
 import type { RunScope, ValidAction } from './catalog.js';
+import type { GITHUB } from './catalog/reads.js';
 import { executeAction, type RunCheckout } from './executors.js';
+import { commentAsRonin, resolveAsRonin } from './ronin-writes.js';
 
 // A change ronin publishes itself, once it's reviewed (#1220): git.push
 // leaves the commit in ronin's repo (stagedRef) and pr.create its title and
@@ -20,9 +22,13 @@ export interface RunStage {
   finish?(): Promise<void>;
 }
 
+// Held by a run from before a general comment went by GitHub's path and a
+// thread was resolved with its reply: still to go out with its commit.
+type HeldBefore = { name: 'pr.comment'; input: { body: string } } | { name: 'pr.resolve-thread'; input: { commentId: number } };
+
 // An answer a run left on its pull request, kept until its commit goes out.
 export interface HeldAnswer {
-  action: Extract<ValidAction, { name: 'pr.reply' | 'pr.comment' | 'pr.resolve-thread' }>;
+  action: Extract<ValidAction, { name: 'pr.reply' | typeof GITHUB }> | HeldBefore;
   prNumber: number;
   triggers: RunScope['triggers'];
 }
@@ -30,6 +36,15 @@ export interface HeldAnswer {
 // The answers held for a commit (#1256), sent as the run would have, now that it's on the pull request.
 export async function replayHeld(held: HeldAnswer[]): Promise<void> {
   for (const h of held) {
+    if (h.action.name === 'pr.comment') {
+      await commentAsRonin(h.prNumber, h.action.input.body);
+      continue;
+    }
+    if (h.action.name === 'pr.resolve-thread') {
+      await resolveAsRonin(h.prNumber, h.action.input.commentId);
+      continue;
+    }
+
     const scope = { prNumber: h.prNumber, triggers: h.triggers } as unknown as RunScope;
     await executeAction(scope, null as unknown as RunCheckout, h.action);
   }

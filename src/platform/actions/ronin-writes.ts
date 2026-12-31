@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ExternalRef } from '@platform/integrations/contract/common.js';
 import { codeOf, type RepoCode } from '@platform/integrations/registry/code-of.js';
 import { numberedIssues, type NumberedIssues } from '@platform/integrations/registry/numbered-issues.js';
+import { log } from '@platform/logger.js';
 import { activeRepo } from '../agents/repo-context.js';
 
 // What ronin writes on the active repo as itself (#970): the agent's
@@ -36,14 +37,6 @@ export async function commentAsRonin(number: number, body: string, repo?: RepoCo
   return { url: ref.url ?? '' };
 }
 
-// A comment on the repo's issue with that number.
-export async function commentOnIssueAsRonin(number: number, body: string): Promise<{ url: string }> {
-  const repo = await activeIssues();
-  const ref = await repo.issues.comment(repo.ref(number), body, newKey(), { firstTry: true });
-
-  return { url: ref.url ?? '' };
-}
-
 // A comment of the conversation (kind issue) or on the diff (review), as a
 // ref; a review's own text and a request from the tablero take nothing.
 export function trackedCommentRef(repo: RepoCode, comment: { id: number; kind: string }): ExternalRef | null {
@@ -74,4 +67,21 @@ export async function replyAsRonin(number: number, comment: { id: number; kind: 
   }
 
   await repo.code.reply(repo.change(number), thread, body, null);
+}
+
+// Resolves the thread of that comment: null once it is, or why it couldn't be.
+export async function resolveAsRonin(number: number, commentId: number): Promise<string | null> {
+  try {
+    const repo = await activeCode();
+    const thread = await threadOfComment(repo, number, commentId);
+    // tone: keep, an answer to the agent.
+    if (!thread) return 'ya no está en el PR';
+    await repo.code.resolveThread(repo.change(number), thread, true, null);
+
+    return null;
+  } catch (error) {
+    log.error(`#${number}: no se pudo resolver el hilo del comentario ${commentId}`, error);
+
+    return (error as Error).message;
+  }
 }

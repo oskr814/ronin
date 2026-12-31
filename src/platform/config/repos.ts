@@ -45,21 +45,6 @@ export function validateRepos(parsed: unknown): RepoEntry[] {
   return entries;
 }
 
-// The bitácora's switches (#437): lists of app names, and `code` (#442),
-// for the whole repo.
-function validateKnowledge(value: unknown, where: string): void {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${where} debe ser un objeto`);
-  for (const [key, list] of Object.entries(value)) {
-    if (key === 'code') {
-      if (typeof list !== 'boolean') throw new Error(`${where}.code debe ser true o false`);
-      continue;
-    }
-    if (key !== 'portalOff' && key !== 'previews') throw new Error(`${where}.${key} no existe (son portalOff, previews y code)`);
-    if (!Array.isArray(list) || list.some((a) => typeof a !== 'string' || a.length === 0))
-      throw new Error(`${where}.${key} debe ser una lista de nombres de aplicaciones`);
-  }
-}
-
 function validateEntry(entry: unknown, index: number): RepoEntry {
   if (typeof entry !== 'object' || entry === null) {
     throw new Error(`el repositorio ${index + 1} no es un objeto`);
@@ -70,7 +55,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     claudeConfigDir,
     codex,
     worktreeBaseRef,
-    knowledge,
     agent,
     linear,
     portal,
@@ -107,7 +91,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
   if (worktreeBaseRef !== undefined && typeof worktreeBaseRef !== 'string') {
     throw new Error(`${where}.worktreeBaseRef debe ser un string si está presente`);
   }
-  if (knowledge !== undefined) validateKnowledge(knowledge, `${where}.knowledge`);
   if (autoMerge !== undefined && typeof autoMerge !== 'boolean') {
     throw new Error(`${where}.autoMerge debe ser true o false si está presente`);
   }
@@ -150,7 +133,6 @@ function validateEntry(entry: unknown, index: number): RepoEntry {
     claudeConfigDir,
     ...(codex !== undefined ? { codex: codex as NonNullable<RepoEntry['codex']> } : {}),
     worktreeBaseRef,
-    ...(knowledge !== undefined ? { knowledge: knowledge as NonNullable<RepoEntry['knowledge']> } : {}),
     ...(agent !== undefined ? { agent: validateAgent(agent, `${where}.agent`) } : {}),
     ...(linear !== undefined ? { linear: validateLinear(linear, `${where}.linear`) } : {}),
     ...(portal !== undefined ? { portal: validatePortal(portal, `${where}.portal`) } : {}),

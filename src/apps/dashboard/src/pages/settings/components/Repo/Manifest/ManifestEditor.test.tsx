@@ -19,7 +19,7 @@ const COMPOSE = { 'docker-compose.dev.yml': [{ name: 'db', image: 'postgres:16',
 const OLD = JSON.stringify({ apps: { web: { steps: [] } }, agent: { setup: { steps: [{ run: 'mise install' }] } } });
 const at = '2026-12-09T14:02:00.000Z';
 const STORED = { text: JSON.stringify(FILE), by: 'ana-dev', at };
-const app = (id: string) => ({ id, inManifest: true, portal: false, knowledgePortal: true, knowledgePreviews: false });
+const app = (id: string) => ({ id, inManifest: true, portal: false });
 
 const repo = (manifest: Partial<Repo['manifest']>) =>
   ({
@@ -193,7 +193,7 @@ describe('ManifestEditor', () => {
     expect(sent().agent).toEqual({ setup: { steps: [{ run: 'mise install' }] } });
   });
 
-  it("sets an application's portal and bitácora without losing what isn't saved", async () => {
+  it("sets an application's portal without losing what isn't saved", async () => {
     const { shell } = showPage(<ManifestEditor r={repo({ stored: STORED })} />);
     fill(screen.getAllByLabelText('URL')[0]!, 'http://localhost:4100');
 

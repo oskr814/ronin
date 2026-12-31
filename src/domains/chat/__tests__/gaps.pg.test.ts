@@ -164,7 +164,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what ronin could not do in a chat', () => {
   it('keeps nothing of what is refused out of a chat, where gap.note is not allowed', async () => {
     // Arrange
     server = await startActionsServer({
-      scope: { threads: [], triggers: [], allowed: ['pr.comment', 'gap.note'] },
+      scope: { threads: [], triggers: [], allowed: ['pr.reply', 'gap.note'] },
       label: 'corrida',
       checkout: () => Promise.reject(new Error('sin checkout')),
       execute: async () => ({}),

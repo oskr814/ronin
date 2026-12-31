@@ -18,18 +18,17 @@ export const ALLOWED: Record<string, string[]> = {
   // access: what its agent reads of GitHub is what the person sees (#1652).
   chat: ['access', 'model', 'runtime', 'review', 'previews'],
   runtime: [],
-  knowledge: ['runtime'],
   workspaces: ['model', 'access', 'runtime'],
-  previews: ['access', 'model', 'runtime', 'knowledge', 'review'],
-  review: ['access', 'model', 'runtime', 'knowledge'],
-  develop: ['access', 'model', 'workspaces', 'runtime', 'knowledge', 'review'],
+  previews: ['access', 'model', 'runtime', 'review'],
+  review: ['access', 'model', 'runtime'],
+  develop: ['access', 'model', 'workspaces', 'runtime', 'review'],
   // chat: its session asks for Aprobar el spec and Detener as the chat's does (#1086).
-  spec: ['access', 'model', 'workspaces', 'runtime', 'knowledge', 'chat'],
+  spec: ['access', 'model', 'workspaces', 'runtime', 'chat'],
   deploys: ['access', 'model', 'workspaces', 'runtime'],
   meetings: ['access', 'model', 'workspaces'],
   ordering: ['model'],
   // chat: the person's answer to the team, in the team's chat about the request (#1467).
-  portal: ['access', 'model', 'workspaces', 'runtime', 'knowledge', 'develop', 'spec', 'deploys', 'chat'],
+  portal: ['access', 'model', 'workspaces', 'runtime', 'develop', 'spec', 'deploys', 'chat'],
   // review: what people found that ronin's review missed (#1341).
   metrics: ['access', 'model', 'workspaces', 'develop', 'review'],
   runners: ['access', 'workspaces'],
@@ -47,7 +46,6 @@ export const DESTINATION: Record<string, string> = {
   chat: 'chat',
   deploys: 'deploys',
   develop: 'develop',
-  knowledge: 'knowledge',
   meetings: 'meetings',
   metrics: 'metrics',
   model: 'model',

@@ -132,7 +132,6 @@ export interface WriteOptions {
   failed?: FailedRow[];
   // Asked of the data it already has.
   adjust?: WriteTask['adjust'];
-  knowledge?: WriteTask['knowledge'];
 }
 
 // Null when the database can't be told in a sheet, or something has to be
@@ -268,7 +267,6 @@ async function asker(opts: WriteOptions): Promise<Ask | null> {
           body: opts.body,
           ...(opts.instruction ? { instruction: opts.instruction } : {}),
           ...(opts.adjust ? { adjust: opts.adjust } : {}),
-          ...(opts.knowledge ? { knowledge: opts.knowledge } : {}),
           settings,
           engine: opts.db.engine,
           sheet,

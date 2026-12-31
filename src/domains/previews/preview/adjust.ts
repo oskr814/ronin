@@ -10,7 +10,7 @@ import { readPreviewVars } from '@domains/runtime/preview-vars.js';
 import { previewTask } from '../prompts.js';
 import type { AdjustedData, PreviewData, PreviewState } from '../types.js';
 import type { PreviewChange } from './change.js';
-import { describeServices, entryOf, knowledgeForPreview, keepLearned, ownBody, parseAdjustedData, previewStack, prDiff } from './data.js';
+import { describeServices, entryOf, ownBody, parseAdjustedData, previewStack, prDiff } from './data.js';
 import { pieceLine } from './answer.js';
 import { previewDatabase } from './database.js';
 import { DataLoad } from './load.js';
@@ -76,7 +76,6 @@ async function writtenAdjust(
     db,
     load,
     adjust: { request, previous, sql, ...(state.dataLeft?.length ? { left: state.dataLeft } : {}) },
-    ...(await knowledgeForPreview(session.appName)),
   });
   if (!written) return null;
 
@@ -119,7 +118,6 @@ async function exploredAdjust(
         diff,
         appName: session.appName,
         appPath: session.app.path,
-        ...(await knowledgeForPreview(session.appName, outputDir)),
         baseUrl: session.baseUrl,
         services: describeServices(session.ctx),
         app: await previewStack(session.dir, prNumber, (entry) => written.push(entry)),
@@ -130,7 +128,6 @@ async function exploredAdjust(
   load.tellAll({ preparado: adjusted.ajustado, noPreparado: adjusted.noPreparado.filter((line) => !previousOf(state.data).noPreparado.includes(line)) });
   // What it did through the app itself isn't in its SQL: only what is comes back.
   if (written.length > 0) await addToSaved(prNumber, session.appName, written, { preparado: adjusted.preparado, noPreparado: adjusted.noPreparado });
-  await keepLearned(session.appName, raw, state.sha);
 
   return adjusted;
 }

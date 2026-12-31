@@ -40,8 +40,8 @@ describe('what the chat offers', () => {
 
     // Assert
     expect(everyNameIsThePages).toBe(true);
-    expect(without).toEqual(['preview.logs', 'preview.restart', 'item.act', 'read.item', 'read.checks', 'ronin', 'gap.note']);
-    expect(CHAT_READS).toEqual(['preview.logs', 'read.item', 'read.checks', 'ronin']);
+    expect(without).toEqual(['preview.logs', 'preview.restart', 'item.act', 'read.item', 'ronin', 'gap.note']);
+    expect(CHAT_READS).toEqual(['preview.logs', 'read.item', 'ronin']);
   });
 
   it("is, with each id of the item's page or of Hoy there or missing, a subset of it", () => {

@@ -3,7 +3,9 @@ import { filesContext } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import { listFindings, reanchor } from '@domains/review/findings/store.js';
 import { gravity } from '@domains/review/findings/types.js';
-import { NO_PR } from './checks.js';
+
+// tone: keep, an answer to the agent.
+export const NO_PR = 'Ese issue no tiene un pull request, o quien te escribió no lo ve en ronin.';
 
 // What the chat reads of a pull request's findings (/api/read/findings): the
 // ones Archivos shows pending, placed on its head as the page places them,

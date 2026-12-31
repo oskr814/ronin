@@ -10,6 +10,7 @@ import { FREE_READ_ACTIONS, GITHUB, isRunRead } from './catalog/reads.js';
 import { refusedCredentials, refusedImages, textsOf } from './public-text.js';
 import { ActionRefused } from './refused.js';
 import { checkFreeWrite, onlyReads } from './free-writes.js';
+import { commentText as body } from './run-writes.js';
 
 // The actions an agent can ask the supervisor for (#257): everything that
 // changes something outside the agent's own checkout goes through one of
@@ -54,6 +55,11 @@ export interface ScopeThread {
   threadId: string;
 }
 
+interface Trigger {
+  id: number;
+  kind: CommentKind;
+}
+
 // What one run may do, set by the supervisor when it starts the run — never
 // by the model.
 export interface RunScope {
@@ -80,20 +86,23 @@ export interface RunScope {
   // closes no issue: the PR of a work's task gets, from ronin, the line
   // that ties it to its work (#501, B4).
   pr?: { base: string; draft: boolean; assignee?: string };
-  // The issue a run may comment on or edit (issue.comment,
-  // issue.update-body): its whole body, or only what it adds at the end.
-  // Its number on GitHub; null for a work of another tracker (#501, B6a),
-  // which the run's tools comment on (RunTools.comment).
+  // The issue a run may edit (issue.update-body): its whole body, or only
+  // what it adds at the end. Its number on GitHub; null for a work of another
+  // tracker (#501, B6a).
   issue?: { number: number | null; body?: 'replace' | 'append' };
   // New issues a person asked for in the run's mentions or comments
   // (#458): how many at most, and the issue the PR is for, whose Linear
-  // project they get.
-  newIssues?: { max: number };
+  // project they get. `from`: the general comments of the PR it was given,
+  // which one may come from too, besides what asked for the run and its threads.
+  newIssues?: { max: number; from?: Trigger[] };
+  // Whether it may leave a general comment on its PR (run-writes.ts): only a
+  // run a person asked for, never one that goes over ronin's own review.
+  comments?: true;
   threads: ScopeThread[];
   // The comments that asked for the run: a review comment is answered in
-  // its thread (pr.reply), a general one or a review's own text with
-  // pr.comment.
-  triggers: Array<{ id: number; kind: CommentKind }>;
+  // its thread (pr.reply), a general one or a review's own text with a
+  // general comment.
+  triggers: Trigger[];
   allowed: ActionName[];
   // A session of the chat with ronin (#1081): only it sees and asks for
   // CHAT_ACTIONS, which the API runs or leaves as a card. A run never does.
@@ -105,6 +114,12 @@ export { ActionRefused };
 // An action that doesn't exist, or that this run can't use: not one given wrong.
 export class ActionNotAllowed extends ActionRefused {}
 
+// The comment that asked for a new issue, among the ones the run was given.
+export const askedIn = (scope: RunScope, id: number): Trigger | undefined =>
+  scope.triggers.find((t) => t.id === id) ??
+  scope.newIssues?.from?.find((t) => t.id === id) ??
+  (scope.threads.some((t) => t.commentId === id) ? { id, kind: 'review' } : undefined);
+
 const prNumberOf = (scope: RunScope): number => {
   if (scope.prNumber === undefined) throw new ActionRefused('esta corrida no tiene un PR');
   return scope.prNumber;
@@ -113,31 +128,20 @@ export { prNumberOf };
 
 export { hasMention };
 
-const body = z
-  .string()
-  .trim()
-  .min(1)
-  .max(4_000)
-  .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre: menciona a la persona por su rol' });
-
 const commentId = z.number().int().positive();
 
 export const ACTIONS = {
   'pr.reply': {
     summary: 'Responde dentro del hilo de review de un comentario listado.',
-    input: z.object({ commentId: commentId.describe('El id del comentario al que respondes'), body: body.describe('La respuesta, en Markdown') }),
-  },
-  'pr.comment': {
-    summary: 'Deja un comentario general en el PR.',
-    input: z.object({ body: body.describe('El comentario, en Markdown') }),
-  },
-  'pr.resolve-thread': {
-    summary: 'Resuelve el hilo de un comentario listado. Solo si cambiaste código por ese hilo.',
-    input: z.object({ commentId: commentId.describe('El id del primer comentario del hilo') }),
+    input: z.object({
+      commentId: commentId.describe('El id del comentario al que respondes'),
+      body: body.describe('La respuesta, en Markdown'),
+      resolve: z.boolean().optional().describe('Además, resuelve el hilo. Solo si cambiaste código por ese hilo'),
+    }),
   },
   'pr.update-body': {
     summary:
-      'Reemplaza la descripción del PR. Tiene que conservar igual la primera línea que puso ronin (la referencia al issue, como "Closes #N" o "Parte de #N") y todo desde la línea "<!-- ronin:help -->".',
+      'Reemplaza la descripción del PR. Tiene que conservar igual la primera línea que puso ronin (la referencia al issue, como "Closes #N" o "Parte de #N") y todo desde la línea "<!-- ronin:help -->". Léela justo antes: si alguien la cambió desde que la leíste, se rechaza.',
     input: z.object({
       body: z
         .string()
@@ -166,10 +170,6 @@ export const ACTIONS = {
         .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre: menciona a la persona por su rol' })
         .describe('La descripción, en Markdown'),
     }),
-  },
-  'issue.comment': {
-    summary: 'Comenta en el issue de esta corrida.',
-    input: z.object({ body: body.describe('El comentario, en Markdown') }),
   },
   'issue.update-body': {
     summary: 'Cambia la descripción del issue de esta corrida: la reemplaza entera o le agrega texto al final, según lo que la corrida permita.',
@@ -201,7 +201,11 @@ export const ACTIONS = {
         .max(60_000)
         .refine((s) => !hasMention(s), { message: 'no se puede escribir @ seguido de un nombre: menciona a la persona por su rol' })
         .describe('La descripción, en Markdown'),
-      fromCommentId: commentId.optional().describe('El id del comentario que lo pidió; si la corrida atiende uno solo, no hace falta'),
+      fromCommentId: commentId
+        .optional()
+        .describe(
+          'El id del comentario que lo pidió: uno de los pedidos, de los hilos o de los comentarios generales que te dio la corrida; si la corrida atiende uno solo, no hace falta',
+        ),
       assignRonin: z.boolean().default(false).describe('Asignarlo a ronin, que empieza a trabajarlo: solo si el pedido lo dice explícitamente'),
     }),
   },
@@ -240,33 +244,6 @@ export const ACTIONS = {
         .max(512 * 1024)
         .optional()
         .describe('Lo que el comando lee de su entrada, como un script SQL para psql: con --stdin-file <ruta>, sin comillas que escapar'),
-    }),
-  },
-  'knowledge.show': {
-    summary:
-      'Muestra la bitácora: sin argumentos, el índice de la del repo y de las apps que toca el PR, y qué otras hay; con bitacora, el índice de esa; con bitacora e ids, el detalle de esas entradas.',
-    input: z.object({
-      bitacora: z.string().trim().min(1).max(80).optional().describe('"repo", o el nombre de una app'),
-      ids: z.array(z.string().trim().min(1).max(10)).max(40).default([]).describe('Las entradas de las que quieres el detalle, p. ej. ["Z2", "T1"]'),
-    }),
-  },
-  'knowledge.learn': {
-    summary: 'Guarda en una bitácora lo que aprendiste y qué entradas te sirvieron. Lo que no tiene la forma que pide se descarta.',
-    input: z.object({
-      bitacora: z.string().trim().min(1).max(80).describe('"repo" para lo que no es de una app, o el nombre de la app'),
-      usadas: z.array(z.string()).max(40).default([]).describe('Los ids de las entradas que te sirvieron'),
-      zonas: z
-        .array(z.record(z.string(), z.unknown()))
-        .max(10)
-        .default([])
-        .describe('{"id"?, "nombre", "resumen", "archivos": [...], "conecta": [...], "tests"?}'),
-      pantallas: z
-        .array(z.record(z.string(), z.unknown()))
-        .max(10)
-        .default([])
-        .describe('Solo en la de una app: {"id"?, "ruta", "nombre", "componentes", "endpoints", "entidades", "archivos"}'),
-      trampas: z.array(z.record(z.string(), z.unknown())).max(10).default([]).describe('{"id"?, "texto", "archivos": [...]}'),
-      borrar: z.array(z.string()).max(20).default([]).describe('Los ids de las entradas que resultaron estar mal'),
     }),
   },
   'finding.confirm': {
@@ -384,7 +361,7 @@ export const ACTIONS = {
 export type ActionName = keyof typeof ACTIONS;
 export type ActionInput<A extends ActionName> = z.infer<(typeof ACTIONS)[A]['input']>;
 
-// read.item and read.checks are a run's too (catalog/reads.ts).
+// read.item is a run's too (catalog/reads.ts).
 const isChatOnly = (name: string) => isChatAction(name) && !isRunRead(name);
 
 export function isActionName(name: string): name is ActionName {
@@ -450,9 +427,7 @@ export async function validateAction(scope: RunScope, name: string, raw: unknown
     if (!isThread(id) && !scope.triggers.some((t) => t.id === id && (t.kind === 'review' || t.kind === 'command'))) {
       throw new ActionRefused(`el comentario ${id} no es de los que esta corrida atiende`);
     }
-  }
-  if (action.name === 'pr.resolve-thread' && !isThread(action.input.commentId)) {
-    throw new ActionRefused(`el comentario ${action.input.commentId} no abre ninguno de los hilos que esta corrida atiende`);
+    if (action.input.resolve && !isThread(id)) throw new ActionRefused(`el comentario ${id} no abre ninguno de los hilos que esta corrida atiende`);
   }
   if (action.name === 'git.push') {
     if (!scope.headRef || !scope.startSha || !checkout) throw new ActionRefused('esta corrida no tiene rama a la que subir');
@@ -475,12 +450,11 @@ export async function validateAction(scope: RunScope, name: string, raw: unknown
       throw new ActionRefused(`la descripción no cierra issues: saca "${refs.join('", "')}" (ronin pone en la primera línea la referencia al issue)`);
     }
   }
-  if ((action.name === 'issue.comment' || action.name === 'issue.update-body') && !scope.issue) throw new ActionRefused('esta corrida no tiene un issue');
+  if (action.name === 'issue.update-body' && !scope.issue) throw new ActionRefused('esta corrida no tiene un issue');
   if (action.name === 'issue.create') {
     if (!scope.newIssues) throw new ActionRefused('esta corrida no abre issues');
     const from = action.input.fromCommentId;
-    if (from !== undefined && !scope.triggers.some((t) => t.id === from))
-      throw new ActionRefused(`el comentario ${from} no es de los que pidieron esta corrida`);
+    if (from !== undefined && !askedIn(scope, from)) throw new ActionRefused(`el comentario ${from} no es de los que te dio esta corrida`);
     if (from === undefined && scope.triggers.length > 1)
       throw new ActionRefused(`di con fromCommentId qué comentario lo pidió: ${scope.triggers.map((t) => t.id).join(', ')}`);
   }

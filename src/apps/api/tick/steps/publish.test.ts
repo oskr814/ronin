@@ -154,7 +154,7 @@ describe('publishing what a run staged (#1220)', () => {
     const base = await git(repoPath, 'rev-parse', 'HEAD');
     await git(repoPath, 'push', '-q', 'origin', `${base}:refs/heads/ronin/9/slice-1`);
     const review = { sha, failed: false, note: 'Sin hallazgos para atender', resolved: ['k1'] };
-    const answer = { action: { name: 'pr.comment' as const, input: { body: 'Hecho.' } }, prNumber: 52, triggers: [] };
+    const answer = { action: { name: 'pr.reply' as const, input: { commentId: 7, body: 'Hecho.' } }, prNumber: 52, triggers: [] };
     const onPr = { ...staged, title: null, body: null, lease: base, prNumber: 52, review, held: [answer] };
 
     // Act

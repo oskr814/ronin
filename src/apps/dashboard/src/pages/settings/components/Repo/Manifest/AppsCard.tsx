@@ -63,7 +63,7 @@ function AppRow({
             className="icon-b"
             aria-expanded={open}
             aria-label={`Más de ${name}`}
-            title="Alias, ruta, qué necesita, pedidos y bitácora"
+            title="Alias, ruta, qué necesita y pedidos"
             onClick={() => setOpened(!open)}
           >
             <Chevron open={open} />
@@ -129,15 +129,15 @@ function AppRow({
               />
             ) : null}
           </fieldset>
-          {settings ?? <p className="m mf-later">Los pedidos y la bitácora se configuran después de guardar.</p>}
+          {settings ?? <p className="m mf-later">Los pedidos se configuran después de guardar.</p>}
         </div>
       ) : null}
     </div>
   );
 }
 
-// The apps, each with what's set for it in its fold. `settings`: the portal
-// and the bitácora of one, which it has once the manifest is saved.
+// The apps, each with what's set for it in its fold. `settings`: the
+// portal of one, which it has once the manifest is saved.
 export function AppsCard({ file, bad, readOnly, set, settings }: FormProps & { settings: (app: AppEntry) => ReactNode }) {
   const put = (apps: AppEntry[]) => set({ ...file, apps });
   const none = bad.apps;

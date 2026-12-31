@@ -10,8 +10,6 @@ import type { AppSession, TemplateContext } from '@domains/runtime/types.js';
 import { appStack } from '@domains/runtime/services.js';
 import { HELP_FOOTER_MARKER } from '@platform/integrations/contract/change-body.js';
 import { TEST_STEPS_TITLE } from '@platform/agents/prompts.js';
-import { knowledgeForRun, parseLearned, saveLearned } from '@domains/knowledge/knowledge.js';
-import type { KnowledgeForRun } from '@domains/knowledge/types.js';
 import { previewTask } from '../prompts.js';
 import { refreshWorkshop } from '@platform/agents/workshop.js';
 import { config } from '@platform/config/config.js';
@@ -44,11 +42,6 @@ export function parseAdjustedData(raw: string): { ajustado: string[]; preparado:
   return { ajustado: stringLines(answerObject(raw)?.ajustado), preparado, noPreparado };
 }
 
-// What a run learned of the app, on the commit it worked on (#437).
-export async function keepLearned(appName: string, raw: string, commit: string): Promise<void> {
-  await saveLearned(appName, parseLearned(answerObject(raw)?.bitacora), { commit, use: 'previews' });
-}
-
 // The JSON object of an answer: all of it, or from its first { to its last }.
 const answerObject = (raw: string) => parseJsonObject(raw) ?? parseJsonObject(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
 
@@ -60,13 +53,6 @@ const parseJsonObject = (raw: string): Record<string, unknown> | undefined => {
     return undefined;
   }
 };
-
-// The app's bitácora for a preview's run, when its previews use it (#437):
-// the index, and in `dir` the detail.
-export async function knowledgeForPreview(appName: string, dir?: string): Promise<{ knowledge?: KnowledgeForRun }> {
-  const knowledge = await knowledgeForRun(appName, dir, 'previews');
-  return knowledge ? { knowledge } : {};
-}
 
 const stringLines = (value: unknown) =>
   Array.isArray(value) ? value.filter((l): l is string => typeof l === 'string' && l.trim() !== '').map((l) => l.trim()) : [];
@@ -233,7 +219,6 @@ async function writtenData(opts: PrepareOptions, broken: { script: DataScript; f
     load,
     ...(instruction ? { instruction } : {}),
     ...(broken ? { failed: [brokenScript(load, broken)] } : {}),
-    ...(await knowledgeForPreview(session.appName)),
   });
 
   if (!written) return null;
@@ -359,7 +344,6 @@ async function exploredData(opts: PrepareOptions, scriptFailure: string | undefi
           appPath: session.app.path,
           outputDir: out,
           ...(scriptFailure ? { scriptFailure } : {}),
-          ...(await knowledgeForPreview(session.appName, out)),
           baseUrl: session.baseUrl,
           services: describeServices(session.ctx),
           app: await previewStack(dir, prNumber),
@@ -368,7 +352,6 @@ async function exploredData(opts: PrepareOptions, scriptFailure: string | undefi
     );
     const data = parsePreviewData(raw);
     load.tellAll(data);
-    await keepLearned(session.appName, raw, pr.headSha);
 
     return data;
   } finally {

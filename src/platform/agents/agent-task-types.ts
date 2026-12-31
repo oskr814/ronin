@@ -1,5 +1,5 @@
 import type { ActionInput, RunScope } from '../actions/catalog.js';
-import type { RunApp, RunComment, RunConfirm, RunKnowledge, RunOpenChange, RunOpenIssue, RunServices, RunPropose, RunTasks } from '../actions/executors.js';
+import type { RunApp, RunConfirm, RunOpenChange, RunOpenIssue, RunServices, RunPropose, RunTasks } from '../actions/executors.js';
 import type { RunStage } from '../actions/stage.js';
 import type { AgentUser } from './agent-user.js';
 import type { RunStep } from './run-record.js';
@@ -73,8 +73,6 @@ export interface PreparedTask {
   // The folder of the app the run is about (ronin.app.json's `path`): its
   // guidelines go first (#739).
   appPath?: string;
-  // The bitácora the knowledge.* actions read and write (#442).
-  knowledge?: RunKnowledge;
   // Where the plan's slices go (tasks.set).
   tasks?: RunTasks;
   // Where the work's technical proposal goes (work.propose, #839).
@@ -85,9 +83,6 @@ export interface PreparedTask {
   openChange?: RunOpenChange;
   // Instead, what git.push and pr.create leave for ronin to publish (#1220).
   stage?: RunStage;
-  // How a comment on the work's issue goes out, when it isn't one of the
-  // repo's on GitHub (issue.comment, #501 B6a).
-  comment?: RunComment;
   // How an issue it opens is handed to ronin when ronin can't be assigned
   // it (a GitHub App, #610): delegated in the model (issue.create).
   openIssue?: RunOpenIssue;

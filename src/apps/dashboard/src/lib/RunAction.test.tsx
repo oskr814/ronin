@@ -26,6 +26,15 @@ describe('what a run did outside', () => {
     expect(screen.getByText('A pedido de ana-dev')).toBeTruthy();
   });
 
+  it('names a comment left by the API’s path as one, and any other write by where it went', () => {
+    const wrote = (about: string) => ({ type: 'action' as const, name: 'github', outcome: 'ok' as const, about });
+
+    render(<RunActions lines={[wrote('POST /repos/northwind/shoppingcart/issues/7/comments'), wrote('POST /repos/northwind/shoppingcart/issues/7/labels')]} />);
+
+    expect(screen.getByText('Comentó en el cambio')).toBeTruthy();
+    expect(screen.getByText('Escribió en GitHub')).toBeTruthy();
+  });
+
   it('is not there when it only read', () => {
     const { container } = render(<RunActions lines={[{ type: 'action', name: 'issue.read', outcome: 'ok', reads: true }]} />);
 

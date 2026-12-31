@@ -171,9 +171,6 @@ export interface PrototypeDraft {
   patch: string;
   // The script its captures came from (#411), when it wrote one.
   script?: string;
-  // What it learned about the app, for its bitácora (#412), as the agent
-  // wrote it: domains/knowledge's parseLearned reads it.
-  learned?: unknown;
 }
 
 // What every task run on the app gets, from runOnApp.

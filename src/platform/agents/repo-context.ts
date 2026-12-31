@@ -30,11 +30,6 @@ export interface RepoEntry {
   // pattern as claudeConfigDir. Consumers read
   // `activeRepo().worktreeBaseRef ?? config.worktreeBaseRef`.
   worktreeBaseRef?: string;
-  // Each app's bitácora (#412, #437): the apps whose portal runs leave it
-  // out (on by default), and those whose previews use it (off by default).
-  // `code`: the runs that change code read and write it, and the repo's own
-  // (#442, off by default).
-  knowledge?: { portalOff?: string[]; previews?: string[]; code?: boolean };
   // The models its tasks run with (#1137): its workspace's levels and
   // exceptions, with its agent's models. See config.ts's agentModelFor.
   agent?: AgentDefaults;

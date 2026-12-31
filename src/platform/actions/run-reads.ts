@@ -5,7 +5,6 @@ import { issueByNumber } from '@platform/integrations/registry/numbered-issues.j
 import { activeRepo } from '../agents/repo-context.js';
 import { ActionRefused, type ValidAction } from './catalog.js';
 import { GITHUB, isRunRead, type RunReadName } from './catalog/reads.js';
-import { checksOf } from './checks.js';
 import { readGithub } from './github-read.js';
 import { activeCode } from './ronin-writes.js';
 
@@ -16,13 +15,15 @@ import { activeCode } from './ronin-writes.js';
 
 export type RunRead = Extract<ValidAction, { name: RunReadName }>;
 
-export const isReading = (action: ValidAction): action is RunRead => isRunRead(action.name);
+export const isReading = (action: ValidAction): boolean => isRunRead(action.name) && !(action.name === GITHUB && writes(action.input));
+
+// A general comment on its pull request goes by the same action (run-writes.ts).
+const writes = ({ method }: { method?: string }) => (method ?? 'GET') !== 'GET';
 
 export async function executeRead(action: RunRead): Promise<Record<string, unknown>> {
   if (action.name === GITHUB) return { ...(await readGithub(action.input, async (repo) => own(repo))) };
 
   const number = numberOf(action.input.item);
-  if (action.name === 'read.checks') return found(number, async () => checksOf(await activeCode(), number));
 
   return found(number, () => readItem(number));
 }

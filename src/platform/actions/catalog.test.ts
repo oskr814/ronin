@@ -14,7 +14,7 @@ const scope: RunScope = {
     { id: 300, kind: 'review' },
     { id: 400, kind: 'issue' },
   ],
-  allowed: ['pr.reply', 'pr.resolve-thread', 'git.push', 'result.report'],
+  allowed: ['pr.reply', 'git.push', 'result.report'],
 };
 
 const refusal = (p: Promise<unknown>) =>
@@ -33,8 +33,11 @@ describe('validateAction', () => {
     });
     expect(await refusal(validateAction(asked, 'issue.create', issue))).toContain('di con fromCommentId');
     expect(await refusal(validateAction({ ...asked, triggers: [{ id: 300, kind: 'review' }] }, 'issue.create', issue))).toBe('aceptada');
-    expect(await refusal(validateAction(asked, 'issue.create', { ...issue, fromCommentId: 999 }))).toContain('no es de los que pidieron');
+    expect(await refusal(validateAction(asked, 'issue.create', { ...issue, fromCommentId: 999 }))).toContain('no es de los que te dio');
     expect(await refusal(validateAction(asked, 'issue.create', { ...issue, fromCommentId: 300, body: 'Que lo vea @alguien' }))).toContain('@');
+    // What it was given besides: a thread's first comment, or a general one.
+    const given: RunScope = { ...asked, newIssues: { max: 3, from: [{ id: 31, kind: 'issue' }] } };
+    for (const fromCommentId of [100, 31]) expect(await refusal(validateAction(given, 'issue.create', { ...issue, fromCommentId }))).toBe('aceptada');
     expect(await refusal(validateAction({ ...asked, newIssues: undefined }, 'issue.create', { ...issue, fromCommentId: 300 }))).toContain('no abre issues');
   });
 
@@ -77,11 +80,11 @@ describe('validateAction', () => {
   });
 
   it('refuses what the run is not scoped for', async () => {
-    expect(await refusal(validateAction(scope, 'pr.comment', { body: 'hola' }))).toContain('no puede usar');
+    expect(await refusal(validateAction(scope, 'pr.update-body', { body: 'hola' }))).toContain('no puede usar');
     expect(await refusal(validateAction(scope, 'pr.reply', { commentId: 999, body: 'hola' }))).toContain('no es de los que');
     // A general trigger has no thread to reply in.
     expect(await refusal(validateAction(scope, 'pr.reply', { commentId: 400, body: 'hola' }))).toContain('no es de los que');
-    expect(await refusal(validateAction(scope, 'pr.resolve-thread', { commentId: 300 }))).toContain('no abre ninguno');
+    expect(await refusal(validateAction(scope, 'pr.reply', { commentId: 300, body: 'hola', resolve: true }))).toContain('no abre ninguno');
     expect(await refusal(validateAction(scope, 'gh.merge', {}))).toContain('no existe');
   });
 
@@ -145,8 +148,7 @@ describe('validateAction — implementing', () => {
   });
 
   it('edits the issue only as the run allows', async () => {
-    const withIssue: RunScope = { ...scope, issue: { number: 9 }, allowed: ['issue.comment', 'issue.update-body'] };
-    expect(await refusal(validateAction(withIssue, 'issue.comment', { body: 'Necesito saber si…' }))).toBe('aceptada');
+    const withIssue: RunScope = { ...scope, issue: { number: 9 }, allowed: ['issue.update-body'] };
     expect(await refusal(validateAction(withIssue, 'issue.update-body', { body: 'x' }))).toContain('no puede cambiar la descripción');
   });
 });

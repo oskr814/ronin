@@ -144,8 +144,10 @@ vi.mock('@platform/agents/branch-checkout.js', () => ({
 
 // What was asked from the tablero on a PR (#446), by its number.
 const tableroMentions = vi.fn();
+const answerTableroMention = vi.fn(async (..._args: unknown[]) => {});
 vi.mock('@platform/commands/mentions.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  answerTableroMention: (...args: unknown[]) => answerTableroMention(...args),
   tableroMentions: (_repo: string, number: number) => tableroMentions(number),
 }));
 
@@ -735,6 +737,17 @@ describe('processSpikeCandidate', () => {
       }),
     );
     expect(addReaction).toHaveBeenCalledWith(7, 'issue', 'eyes');
+  });
+
+  // It has no action to answer with: what it reports is the answer (#1652).
+  it('answers who asked from the tablero with what it reported', async () => {
+    runAgentTask.mockImplementation(async (task: { onReport?: (report: { summary: string }) => void }) =>
+      task.onReport?.({ summary: 'Agregué el análisis al issue.' }),
+    );
+
+    await processSpikeCandidate({ ...candidate, trigger: [{ ...candidate.trigger[0]!, kind: 'command' as const }] });
+
+    expect(answerTableroMention.mock.calls).toEqual([[7, 'Agregué el análisis al issue.']]);
   });
 
   it('cleans up the spike checkout on success', async () => {

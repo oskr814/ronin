@@ -50,7 +50,7 @@ export const SKILL_FLOWS: Array<[string, string[]]> = [
   ['Issues', ['order-issues', 'plan-slices', 'implement', 'write-spec', 'spec-prototype', 'spike', 'fix-ci', 'resolve-conflicts', 'open-issue']],
   ['Reviews', ['review-pr', 'fix-findings', 'present-pr']],
   ['Previews', ['prepare-data', 'live-edit']],
-  ['Lo demás', ['write-update', 'read-meeting', 'code-knowledge', 'improve']],
+  ['Lo demás', ['write-update', 'read-meeting', 'improve']],
 ];
 
 export interface SkillDoc {

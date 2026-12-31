@@ -36,7 +36,6 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 | Ajustes | `SETTINGS_DATA_DIR` (Postgres con `DATABASE_URL` desde la etapa 2) | ídem |
 | Métricas (lo que cuentan las integraciones, #839) | `metrics_items` en Postgres | la base |
 | Catálogo de seeds | `SEED_CATALOG_DATA_DIR` | ídem |
-| Bitácora de cada app | `KNOWLEDGE_DATA_DIR` (un `bitacora.json` por repo y app) | ídem |
 | Corridas de agentes | `logs/runs/<día>/<corrida>.jsonl` | un archivo por corrida; el tablero los recorre |
 | Uso de cada cuenta de Claude | `logs/usage/` | se reescribe en cada corrida, con historial aparte |
 | Estado local (claims, comentarios procesados, firmas de fallas, bloqueos…) | `.ronin-state.json` | lock de archivo y escritura atómica |
@@ -101,7 +100,7 @@ src/
 │   ├── runner/        lo que corre en otra máquina (#1340): se une al nodo central y le dice cómo está; sin base ni .env
 │   └── live/          el chat sobre una preview (#752, #898), sin React: src/main.ts y public/loader.js
 ├── domains/           la lógica de ronin, una carpeta por dominio, con sus rutas (routes.ts), su lógica y su almacenamiento
-│                      portal, meetings, deploys, metrics, workspaces, access, model, knowledge,
+│                      portal, meetings, deploys, metrics, workspaces, access, model,
 │                      review, develop, previews, runtime, runners
 ├── platform/          lo técnico que usan todos: config/, db/, github/, linear/, git/, claude/, agents/, state/, locks/, workers/, notify/,
 │                      http/, store/, fs/, logger, timing, errors.ts

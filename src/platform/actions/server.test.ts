@@ -16,7 +16,7 @@ const scope: RunScope = {
   startSha: 'start',
   threads: [{ commentId: 100, threadId: 'PRRT_a' }],
   triggers: [{ id: 300, kind: 'issue' }],
-  allowed: ['pr.reply', 'pr.comment', 'git.push', 'services.run', 'result.report'],
+  allowed: ['pr.reply', 'pr.update-body', 'git.push', 'services.run', 'result.report'],
 };
 
 let server: ActionsServer | null = null;
@@ -64,7 +64,7 @@ describe('actions server + ronin-act', () => {
     const s = await start();
     const listed = await act(s, []);
     expect(listed.stdout).toContain('pr.reply');
-    expect(listed.stdout).not.toContain('pr.resolve-thread');
+    expect(listed.stdout).not.toContain('pr.create');
     expect((await act(s, ['pr.reply', '--help'])).stdout).toContain('--body-file');
   });
 
@@ -86,19 +86,19 @@ describe('actions server + ronin-act', () => {
       onCall: ({ name, outcome }) => void told.push(`${name} ${outcome}`),
     });
 
-    await server.call('pr.comment', { body: 'Listo' });
+    await server.call('pr.update-body', { body: 'Listo' });
     await server.call('pr.merge', {});
 
-    expect(told).toEqual(['pr.comment ok', 'pr.merge refused']);
+    expect(told).toEqual(['pr.update-body ok', 'pr.merge refused']);
   });
 
   it('says why an action was refused, and does nothing', async () => {
     const s = await start();
-    const refused = await act(s, ['pr.comment', '--body', 'Como dijo @persona']);
+    const refused = await act(s, ['pr.update-body', '--body', 'Como dijo @persona']);
     expect(refused.code).toBe(1);
     expect(refused.stderr).toContain('menciona a la persona por su rol');
     expect(executed).toEqual([]);
-    expect(s.calls).toMatchObject([{ name: 'pr.comment', outcome: 'refused' }]);
+    expect(s.calls).toMatchObject([{ name: 'pr.update-body', outcome: 'refused' }]);
   });
 
   it('keeps what result.report said', async () => {
@@ -117,7 +117,7 @@ describe('actions server + ronin-act', () => {
   it("answers only the run's own processes", async () => {
     const s = await start();
     s.bind(1);
-    const stolen = await act(s, ['pr.comment', '--body', 'hola']);
+    const stolen = await act(s, ['pr.update-body', '--body', 'hola']);
     expect(stolen.stderr).toContain('no viene de la corrida');
     expect(executed).toEqual([]);
   });
@@ -170,6 +170,6 @@ describe('actions server + ronin-act', () => {
       { path: '/repos/northwind/shoppingcart/issues?per_page=5', as: 'json' },
     ]);
     expect(write.code).not.toBe(0);
-    expect(write.stderr).toContain('una corrida solo lee');
+    expect(write.stderr).toContain('esta corrida solo lee');
   });
 });

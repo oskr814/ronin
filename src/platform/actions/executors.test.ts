@@ -28,6 +28,10 @@ vi.mock('../agents/repo-context.js', async (importOriginal) => ({
 
 const change = (number: number) => code.changeRef({ repo: REPO }, number);
 const DEV = { id: 'u-dev', login: 'dev' };
+const commenting = (body: string, repo = REPO) => ({
+  name: 'github' as const,
+  input: { method: 'POST' as const, path: `/repos/${repo}/issues/7/comments`, as: 'json' as const, body: { body } },
+});
 const conversation = async (number: number) => (await code.discussion(change(number))).comments.map((c) => c.body);
 
 const answerTableroMention = vi.fn();
@@ -36,6 +40,7 @@ vi.mock('../commands/mentions.js', () => ({ answerTableroMention: (...args: unkn
 const { createIssue, executeAction, rootCheckout, pushRefusal } = await import('./executors.js');
 const { replayHeld } = await import('./stage.js');
 const { ActionRefused } = await import('./catalog.js');
+const { sawBody } = await import('./seen-body.js');
 
 const run = promisify(execFile);
 const git = async (cwd: string, ...args: string[]) => (await run('git', args, { cwd })).stdout.trim();
@@ -94,8 +99,7 @@ describe('executeAction', () => {
     const [listed] = await code.threads(change(7));
     const withThread = { ...scope, threads: [{ commentId, threadId: listed!.ref.id }] };
 
-    await executeAction(withThread, checkout, { name: 'pr.reply', input: { commentId, body: 'Hecho.' } });
-    await executeAction(withThread, checkout, { name: 'pr.resolve-thread', input: { commentId } });
+    await executeAction(withThread, checkout, { name: 'pr.reply', input: { commentId, body: 'Hecho.', resolve: true } });
 
     const [thread] = await code.threads(change(7));
 
@@ -118,58 +122,24 @@ describe('executeAction', () => {
     expect(thread!.comments.map((c) => c.body)).toEqual(['Otro', 'Listo.']);
   });
 
-  it('refuses to resolve a thread the PR no longer has', async () => {
+  it('says the reply went out when its thread could not be resolved', async () => {
     const { scope, checkout } = await setup();
 
-    const resolving = executeAction(scope, checkout, { name: 'pr.resolve-thread', input: { commentId: 100 } });
+    const done = await executeAction(scope, checkout, { name: 'pr.reply', input: { commentId: 100, body: 'Hecho.', resolve: true } });
 
-    await expect(resolving).rejects.toThrow('ya no está en el PR');
-  });
-
-  // #501, B6a: the issue of a work of another tracker is commented through its tools.
-  it("comments on the run's issue by its number, and on another tracker through the run's tools", async () => {
-    const { scope, checkout } = await setup();
-    const work = await issues.create({ title: 'Bug', body: '', project: { repo: REPO } }, 'k-9');
-    const number = Number(work.ref.id);
-    const tools = vi.fn(async () => ({ url: 'https://linear.app/x/c1' }));
-
-    const onTracker = await executeAction({ ...scope, issue: { number }, allowed: ['issue.comment'] }, checkout, {
-      name: 'issue.comment',
-      input: { body: 'En el issue' },
-    });
-    const other = await executeAction(
-      { ...scope, issue: { number: null }, allowed: ['issue.comment'] },
-      checkout,
-      { name: 'issue.comment', input: { body: 'En Linear' } },
-      { comment: tools },
-    );
-
-    expect((await issues.comments(work.ref)).map((c) => [c.body, c.author])).toEqual([['En el issue', issues.actor.identity!.login]]);
-    expect(onTracker).toEqual({ url: expect.any(String) });
-    expect(tools).toHaveBeenCalledWith('En Linear');
-    expect(other).toEqual({ url: 'https://linear.app/x/c1' });
+    expect(done).toEqual({ resolved: false, note: expect.stringContaining('no la repitas') });
+    expect(await conversation(7)).toEqual(['Hecho.']);
   });
 
   // #446: a request from the tablero is answered there, never on GitHub.
-  it('answers a request from the tablero in it, by its id or as the only thing the run answers', async () => {
+  it('answers a request from the tablero in it, by its id, and a general comment always on the pull request', async () => {
     const { scope, checkout } = await setup();
     const asked = { ...scope, triggers: [{ id: 12, kind: 'command' as const }] };
 
     await executeAction(asked, checkout, { name: 'pr.reply', input: { commentId: 12, body: 'Agregué el test.' } });
-    await executeAction(asked, checkout, { name: 'pr.comment', input: { body: 'Y nada más.' } });
+    const answered = await executeAction(asked, checkout, commenting('Hecho.'));
 
-    expect(answerTableroMention.mock.calls).toEqual([
-      [12, 'Agregué el test.'],
-      [12, 'Y nada más.'],
-    ]);
-    expect(await conversation(7)).toEqual([]);
-
-    // With a mention from GitHub too, a general comment is GitHub's.
-    const answered = await executeAction({ ...asked, triggers: [...asked.triggers, { id: 900, kind: 'issue' }] }, checkout, {
-      name: 'pr.comment',
-      input: { body: 'Hecho.' },
-    });
-
+    expect(answerTableroMention.mock.calls).toEqual([[12, 'Agregué el test.']]);
     expect(await conversation(7)).toEqual(['Hecho.']);
     expect(answered).toEqual({ url: expect.stringContaining('/pull/7') });
   });
@@ -183,7 +153,7 @@ describe('executeAction', () => {
 
     // Act
     const reply = await executeAction(asked, checkout, { name: 'pr.reply', input: { commentId: 12, body: 'Agregué el test.' } }, { stage });
-    const comment = await executeAction(scope, checkout, { name: 'pr.comment', input: { body: 'Hecho.' } }, { stage });
+    const comment = await executeAction(scope, checkout, commenting('Hecho.'), { stage });
     const before = { tablero: answerTableroMention.mock.calls.length, github: await conversation(7) };
     await replayHeld(held as never);
 
@@ -192,6 +162,33 @@ describe('executeAction', () => {
     expect(before).toEqual({ tablero: 0, github: [] });
     expect(answerTableroMention.mock.calls).toEqual([[12, 'Agregué el test.']]);
     expect(await conversation(7)).toEqual(['Hecho.']);
+  });
+
+  it('still sends what was held under the actions there no longer are', async () => {
+    // Arrange
+    await setup();
+    const asked = await code.commentAs(change(7), DEV, 'Otro', { path: 'src/a.ts', lines: { side: 'head', line: 1 } });
+    const commentId = code.commentNumber(asked)!;
+
+    // Act
+    await replayHeld([
+      { action: { name: 'pr.reply', input: { commentId, body: 'Listo.' } }, prNumber: 7, triggers: [{ id: commentId, kind: 'review' }] },
+      { action: { name: 'pr.resolve-thread', input: { commentId } }, prNumber: 7, triggers: [] },
+      { action: { name: 'pr.comment', input: { body: 'Hecho.' } }, prNumber: 7, triggers: [] },
+    ]);
+
+    // Assert
+    const [thread] = await code.threads(change(7));
+    expect(thread).toMatchObject({ resolved: true, comments: [{ body: 'Otro' }, { body: 'Listo.' }] });
+    expect(await conversation(7)).toEqual(['Hecho.']);
+  });
+
+  it("comments only in the run's repository", async () => {
+    const { scope, checkout } = await setup();
+
+    const elsewhere = executeAction(scope, checkout, commenting('Hecho.', 'contoso/contoso'));
+
+    await expect(elsewhere).rejects.toThrow(`solo comenta en ${REPO}`);
   });
 
   it("pushes the clone's amend from the shared repo, through a bundle", async () => {
@@ -305,6 +302,7 @@ describe('pr.update-body', () => {
   it('saves it only when it does', async () => {
     const { scope, checkout } = await setup();
     await code.updateChange(change(7), { body: current });
+    sawBody(scope, current);
 
     await expect(executeAction(scope, checkout, { name: 'pr.update-body', input: { body: 'Todo nuevo' } })).rejects.toBeInstanceOf(ActionRefused);
     expect((await code.getChange(change(7))).body).toBe(current);
@@ -325,6 +323,7 @@ describe('the images of a description', () => {
     await code.updateChange(change(7), { body: badge });
     const work = await issues.create({ title: 'Spike', body: badge, project: { repo: REPO } }, 'k-img');
     const onIssue: RunScope = { ...scope, issue: { number: Number(work.ref.id), body: 'replace' } };
+    sawBody(onIssue, badge);
     const write = (name: 'pr.update-body' | 'issue.update-body', body: string) => executeAction(onIssue, checkout, { name, input: { body } });
 
     await write('pr.update-body', `${badge}\n\nDespués`);
@@ -567,30 +566,6 @@ describe('git.push from a worktree', () => {
 
     expect(await executeAction(scope, rootCheckout(wt, repo), { name: 'git.push', input: {} })).toEqual({ sha: amended });
     expect(await git(origin, 'rev-parse', 'refs/heads/feat/x')).toBe(amended);
-  });
-});
-
-describe('the bitácora (#442)', () => {
-  const scope: RunScope = { startSha: 'abc123', threads: [], triggers: [], allowed: ['knowledge.show', 'knowledge.learn'] };
-  const checkout = rootCheckout('/tmp', '/tmp');
-
-  it('asks the run’s bitácora, on the commit the run started from', async () => {
-    const knowledge = { show: vi.fn(async () => ({ bitacoras: [] })), learn: vi.fn(async () => ({ guardado: {} })) };
-    expect(await executeAction(scope, checkout, { name: 'knowledge.show', input: { bitacora: 'repo', ids: ['Z1'] } }, { knowledge })).toEqual({
-      bitacoras: [],
-    });
-    expect(knowledge.show).toHaveBeenCalledWith('abc123', 'repo', ['Z1']);
-    await executeAction(
-      scope,
-      checkout,
-      { name: 'knowledge.learn', input: { bitacora: 'backoffice', usadas: ['S1'], zonas: [], pantallas: [], trampas: [], borrar: [] } },
-      { knowledge },
-    );
-    expect(knowledge.learn).toHaveBeenCalledWith('abc123', 'backoffice', { usadas: ['S1'], zonas: [], pantallas: [], trampas: [], borrar: [] });
-  });
-
-  it('refuses it in a run that has none', async () => {
-    await expect(executeAction(scope, checkout, { name: 'knowledge.show', input: { ids: [] } })).rejects.toThrow(ActionRefused);
   });
 });
 

@@ -65,11 +65,6 @@ Con la preview arriba, levantarla de cero o bajarla está en **Acciones**, y tam
 
 ![El chip de la preview abierto en el encabezado: la URL, cuánto le queda, los datos preparados, Bajar y Abrir](../../../assets/capturas/preview.png) Todo lo que pasó para levantarla es una sola corrida, **Preview**: el arranque de la aplicación, con su error si no arrancó, y la preparación de los datos.
 
-**La bitácora.** Si la aplicación tiene prendida *Bitácora en las previews* en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/), los agentes que preparan los datos leen la [bitácora de la aplicación](/ronin/guias/pedidos-del-portal/#la-bitácora-de-cada-aplicación), la misma que usan los pedidos, y el que tiene que explorar la aplicación la completa:
-- **Qué leen:** dónde está cada pantalla, cómo se llega a ella y lo que costó la vez anterior, como un dato que solo entra por SQL o un flag que hay que prender.
-- **Lo que escriben:** se basa en la cabeza del pull request. Lo que el pull request cambió queda *a verificar* para los demás mientras no se mergee. Al mergearse, la rama base tiene los mismos archivos y la entrada vale para todos.
-- **Por defecto:** viene apagada en las previews.
-
 ## Si levanta pero no funciona
 
 Que cada paso termine bien no alcanza: la página puede abrir y llamar a una API en `localhost:5001`, que solo existe en la máquina de quien desarrolla. Por eso, apenas da la URL, ronin abre la página en un navegador que solo llega a donde va a llegar quien la prueba. La URL no espera a esta comprobación. No usa un agente. Busca:

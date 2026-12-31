@@ -57,18 +57,13 @@ describe('loadRepos', () => {
     expect(repo.linear).not.toHaveProperty('explorationProject');
   });
 
-  it('loads the bitácora’s switches, and rejects anything but lists of app names (#437)', async () => {
-    writeFile(
-      reposConfigPath,
-      JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', knowledge: { portalOff: ['tienda'], previews: ['backoffice'] } }]),
-    );
-    expect((await loadRepos())[0].knowledge).toEqual({ portalOff: ['tienda'], previews: ['backoffice'] });
+  it('loads a repo that still has the switches of the bitácora there no longer is', async () => {
     writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', knowledge: { previews: ['backoffice'], code: true } }]));
-    expect((await loadRepos())[0].knowledge).toEqual({ previews: ['backoffice'], code: true });
-    for (const bad of [['backoffice'], { previews: 'backoffice' }, { otra: ['backoffice'] }, { code: 'sí' }]) {
-      writeFile(reposConfigPath, JSON.stringify([{ productRepo: 'a/b', productRepoPath: '/tmp/a', knowledge: bad }]));
-      await expect(loadRepos()).rejects.toThrow('knowledge');
-    }
+
+    const [entry] = await loadRepos();
+
+    expect(entry).toMatchObject({ productRepo: 'a/b' });
+    expect(entry).not.toHaveProperty('knowledge');
   });
 
   it("loads the repo's own concurrency, and rejects anything but a whole number from 1 to 10", async () => {

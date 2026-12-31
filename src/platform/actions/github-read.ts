@@ -11,6 +11,8 @@ import { githubPath } from './github-path.js';
 
 const MAX_JSON = 1_500_000;
 const MAX_TEXT = 1_000_000;
+// The end of a log is where a failure says why; whole, with `--as raw`.
+const LOG_TAIL = 20_000;
 
 // What nobody reads and fills most of an answer: where else the API has each thing.
 const NOISE = /^(?:url|node_id|_links|gravatar_id|.*_url)$/;
@@ -47,8 +49,9 @@ export async function readGithub({ path, as }: GithubAsk, seen: (repo: string) =
   });
   if (format !== 'json') {
     const shown = asked.log ? maskCredentials(text) : text;
+    const max = asked.log && as !== 'raw' ? LOG_TAIL : MAX_TEXT;
     // tone: keep, an answer to the agent.
-    if (shown.length > MAX_TEXT) return { raw: asked.log ? `[…principio recortado]\n${shown.slice(-MAX_TEXT)}` : `${shown.slice(0, MAX_TEXT)}\n[…recortado]` };
+    if (shown.length > max) return { raw: asked.log ? `[…principio recortado]\n${shown.slice(-max)}` : `${shown.slice(0, max)}\n[…recortado]` };
 
     return { raw: shown };
   }

@@ -5,14 +5,17 @@ import type { CommentKind } from '../commands/comment.js';
 import { bodyKeepsWhatItMust } from '@platform/integrations/contract/change-body.js';
 import { withoutSignature } from '@platform/integrations/contract/signature.js';
 import { host } from '../host/host.js';
-import { activeCode, activeIssues, commentAsRonin, commentOnIssueAsRonin, replyAsRonin, threadOfComment } from './ronin-writes.js';
+import { activeCode, activeIssues, commentAsRonin, replyAsRonin, resolveAsRonin } from './ronin-writes.js';
 import { asAgent, type AgentUser } from '../agents/agent-user.js';
 import { findIssues } from '@platform/integrations/registry/find-issues.js';
 import { activeRepo } from '../agents/repo-context.js';
 import type { TechnicalProposal } from '../agents/scope.js';
-import { ActionRefused, prNumberOf, type CheckoutState, type RunScope, type ValidAction } from './catalog.js';
+import { ActionRefused, askedIn, prNumberOf, type CheckoutState, type RunScope, type ValidAction } from './catalog.js';
 import { refusedImages } from './public-text.js';
-import { executeRead, isReading } from './run-reads.js';
+import { executeRead, isReading, type RunRead } from './run-reads.js';
+import { checkOwnRepo, runComment } from './run-writes.js';
+import { noteBody, refusedUnseen, sawBody } from './seen-body.js';
+import { GITHUB } from './catalog/reads.js';
 import type { RunStage } from './stage.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
 import { pushTarget } from './push-target.js';
@@ -100,14 +103,6 @@ export interface RunApp {
   exec(service: string, command: string, oneOff: boolean, stdin?: string): Promise<{ exitCode: number; output: string }>;
 }
 
-// The bitácora of the repo and its apps, for a run that changes code
-// (#442, domains/knowledge/code.ts). `startSha`: the commit the run started
-// from, what what it reads is checked against and what it writes is based on.
-export interface RunKnowledge {
-  show(startSha: string, bitacora: string | undefined, ids: string[]): Promise<ActionResult>;
-  learn(startSha: string, bitacora: string, learned: Record<string, unknown>): Promise<ActionResult>;
-}
-
 // A slice of a plan as tasks.set leaves it: its detail is null when the
 // plan gave only its title (#1002).
 export interface PlannedSlice {
@@ -136,10 +131,6 @@ export type RunOpenChange = (input: { title: string; body: string }) => Promise<
 // Where ronin's repo keeps a staged commit, by the branch it goes to.
 export const stagedRef = (branch: string) => `refs/ronin/staged/${branch}`;
 
-// How a comment on the run's work goes out when it isn't a GitHub issue
-// of the repo (#501, B6a): through its issues integration.
-export type RunComment = (body: string) => Promise<{ url?: string }>;
-
 // An issue of the repo handed to ronin when ronin can't be assigned it (a
 // GitHub App, #610): delegated in the model.
 export type RunOpenIssue = (input: { title: string; body: string; assignRonin: boolean }) => Promise<OpenedIssue>;
@@ -148,13 +139,11 @@ export type RunOpenIssue = (input: { title: string; body: string; assignRonin: b
 export interface RunTools {
   services?: RunServices;
   app?: RunApp;
-  knowledge?: RunKnowledge;
   tasks?: RunTasks;
   propose?: RunPropose;
   confirm?: RunConfirm;
   openChange?: RunOpenChange;
   stage?: RunStage;
-  comment?: RunComment;
   openIssue?: RunOpenIssue;
 }
 
@@ -279,12 +268,18 @@ export async function executeAction(
   scope: RunScope,
   checkout: RunCheckout,
   action: ValidAction,
-  { services, app, knowledge, tasks, propose, confirm, openChange, stage, comment, openIssue }: RunTools = {},
+  { services, app, tasks, propose, confirm, openChange, stage, openIssue }: RunTools = {},
 ): Promise<ActionResult> {
-  if (isReading(action)) return executeRead(action);
+  if (isReading(action)) {
+    const read = await executeRead(action as RunRead);
+    noteBody(scope, action, read);
 
+    return read;
+  }
+
+  if (action.name === GITHUB) checkOwnRepo(action.input);
   // What it answers on a published pull request waits for its commit (#1256).
-  if (stage?.hold && (action.name === 'pr.reply' || action.name === 'pr.comment' || action.name === 'pr.resolve-thread')) {
+  if (stage?.hold && (action.name === 'pr.reply' || action.name === GITHUB)) {
     await stage.hold({ action, prNumber: prNumberOf(scope), triggers: scope.triggers });
     // tone: keep, an answer to the agent.
     return { staged: true, note: 'sale cuando ronin suba tu commit al pull request, después de revisarlo' };
@@ -300,27 +295,14 @@ export async function executeAction(
       }
 
       await replyAsRonin(prNumberOf(scope), { id: action.input.commentId, kind: 'review' }, action.input.body);
-      return {};
+      if (!action.input.resolve) return {};
+      // The reply is out: a thread that couldn't be resolved is said, for it not to be written twice.
+      const unresolved = await resolveAsRonin(prNumberOf(scope), action.input.commentId);
+
+      return unresolved ? { resolved: false, note: `la respuesta salió, no la repitas; el hilo no se pudo resolver: ${unresolved}` } : { resolved: true };
     }
-    case 'pr.comment': {
-      // A run that only answers requests from the tablero says it there.
-      const asked = scope.triggers.length > 0 && scope.triggers.every((t) => t.kind === 'command') ? scope.triggers[0] : undefined;
-      if (asked) {
-        await answerTableroMention(asked.id, action.input.body);
-        return {};
-      }
-      return { url: (await commentAsRonin(prNumberOf(scope), action.input.body)).url };
-    }
-    case 'pr.resolve-thread': {
-      // The thread by its first comment, which catalog.ts checked is one of the run's.
-      const repo = await activeCode();
-      const number = prNumberOf(scope);
-      const thread = await threadOfComment(repo, number, action.input.commentId);
-      // tone: keep, an answer to the agent.
-      if (!thread) throw new ActionRefused(`el hilo del comentario ${action.input.commentId} ya no está en el PR`);
-      await repo.code.resolveThread(repo.change(number), thread, true, null);
-      return {};
-    }
+    case GITHUB:
+      return { url: (await commentAsRonin(prNumberOf(scope), runComment({ ...scope, comments: true }, action.input))).url };
     case 'pr.update-body': {
       // Staged (#1220): the description ronin opens it with.
       if (stage?.change) {
@@ -334,9 +316,11 @@ export async function executeAction(
       }
       const repo = await activeCode();
       const change = repo.change(prNumberOf(scope));
-      const refused = refusedBody((await repo.code.getChange(change)).body, action.input.body);
+      const current = (await repo.code.getChange(change)).body;
+      const refused = refusedUnseen(scope, current) ?? refusedBody(current, action.input.body);
       if (refused) throw new ActionRefused(refused);
       await repo.code.updateChange(change, { body: withoutSignature(action.input.body) });
+      sawBody(scope, action.input.body);
       return {};
     }
     case 'pr.create': {
@@ -368,21 +352,6 @@ export async function executeAction(
       const opened = await repo.code.getChange(ref);
       return { number: opened.number, url: opened.url };
     }
-    case 'issue.comment': {
-      // A run that only answers requests from the tablero (#446) says it there.
-      const asked = scope.triggers.length > 0 && scope.triggers.every((t) => t.kind === 'command') ? scope.triggers[0] : undefined;
-      if (asked) {
-        await answerTableroMention(asked.id, action.input.body);
-        return {};
-      }
-      const number = scope.issue!.number;
-      if (number === null) {
-        // tone: keep, an answer to the agent.
-        if (!comment) throw new ActionRefused('esta corrida no puede comentar en el issue de su trabajo');
-        return await comment(action.input.body);
-      }
-      return { url: (await commentOnIssueAsRonin(number, action.input.body)).url };
-    }
     case 'issue.update-body': {
       const issue = scope.issue!;
       // tone: keep, an answer to the agent.
@@ -401,7 +370,7 @@ export async function executeAction(
       const count = opened.get(scope) ?? 0;
       if (count >= limit.max) throw new ActionRefused(`esta corrida ya abrió ${count} issue(s), el máximo: deja el resto redactado en tu respuesta`);
       const pr = prNumberOf(scope);
-      const asked = action.input.fromCommentId !== undefined ? scope.triggers.find((t) => t.id === action.input.fromCommentId) : scope.triggers[0];
+      const asked = action.input.fromCommentId !== undefined ? askedIn(scope, action.input.fromCommentId) : scope.triggers[0];
       const url = asked ? commentUrl(pr, asked) : null;
       // Where it came from, written by ronin: the agent can't leave it out.
       const footer = `---\nSurgió en ${changeLink(pr)}${url ? `, en [este comentario](${url})` : ''}.`;
@@ -447,14 +416,6 @@ export async function executeAction(
       // tone: keep, an answer to the agent.
       if (!app) throw new ActionRefused('esta corrida no tiene una app levantada');
       return await app.exec(action.input.service, action.input.command, action.input.oneOff, action.input.stdin);
-    case 'knowledge.show':
-      if (!knowledge || !scope.startSha) throw new ActionRefused('esta corrida no tiene bitácora');
-      return await knowledge.show(scope.startSha, action.input.bitacora, action.input.ids);
-    case 'knowledge.learn': {
-      if (!knowledge || !scope.startSha) throw new ActionRefused('esta corrida no tiene bitácora');
-      const { bitacora, ...learned } = action.input;
-      return await knowledge.learn(scope.startSha, bitacora, learned);
-    }
     case 'tasks.set':
       if (!tasks) throw new ActionRefused('esta corrida no planea slices');
       await tasks(action.input.slices);

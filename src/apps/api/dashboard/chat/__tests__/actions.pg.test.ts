@@ -269,7 +269,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
         name !== 'spec.approve' &&
         (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
         !/^(plan\.|read\.plan|request\.)/.test(name) &&
-        !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'changes.undo'].includes(name),
+        !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'undo-change'].includes(name),
     ) as Asked[],
   )('refuses %s with the reason when the page doesn’t offer it', async (name) => {
     // Act: the page offers nothing (beforeEach).

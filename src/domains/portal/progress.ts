@@ -6,7 +6,6 @@ import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { log } from '@platform/logger.js';
 import { teamTo } from '@platform/notify/notifications.js';
 import { getUser } from '@domains/access/accounts.js';
-import { saveResolved } from '../knowledge/knowledge.js';
 import { closedReply, FOLLOWED } from './close-note.js';
 import { closedMail, doneMail, teamPrMail } from './mail.js';
 import { sendPortalMails } from './notify.js';
@@ -65,31 +64,9 @@ async function close(request: PortalRequest, status: 'done' | 'resolved' | 'decl
   if (user) await sendPortalMails(closed, [status === 'done' ? doneMail(closed, user) : closedMail(closed, user)]);
 }
 
-// The paths a request's PR touched, through the repo's code integration.
-async function changedPaths(repo: string, pr: number): Promise<string[]> {
-  const code = await codeOf(repo);
-  const { files } = await code.code.changeFiles(code.change(pr));
-
-  return files.map((f) => f.path);
-}
-
-// Its PR merged: the app's bitácora notes what it was about and the files
-// it touched (#412), and the autonomy what came of it. A failure only
-// costs that line.
-async function noteMerged(request: PortalRequest, pr: number): Promise<void> {
-  try {
-    await saveResolved(request.app, {
-      request: request.number,
-      summary: request.title,
-      files: await changedPaths(request.repo, pr),
-      pr,
-      mergedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    log.error(`portal: no se pudo anotar en la bitácora el pedido P-${request.number}`, error);
-  }
-
-  await noteMergedChange({
+// Its PR merged: the autonomy notes what came of it.
+const noteMerged = (request: PortalRequest, pr: number) =>
+  noteMergedChange({
     pr,
     source: 'portal',
     requestNumber: request.number,
@@ -97,7 +74,6 @@ async function noteMerged(request: PortalRequest, pr: number): Promise<void> {
     ...(request.issue ? { issueNumber: request.issue.number } : {}),
     ...(request.technical ? { proposal: { technical: request.technical.proposal, estimated: request.technical.estimate.scope } } : {}),
   });
-}
 
 // The PR ronin opened for it: auto-merge on, the person and the team hear it.
 // Its link is read first: failing, nothing is done and the next pass tries again.

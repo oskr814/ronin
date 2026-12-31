@@ -7,8 +7,8 @@ import type { Precedent } from './types.js';
 // team after it went to them, or redirected: a dev chose another way to do
 // it, with their approach. ronin reads them before deciding, so that what
 // was turned down isn't proposed again as is, and what another request
-// already solved is answered as such. The requests already done by ronin
-// are in the app's bitácora (Pedidos resueltos). They describe decisions,
+// already solved is answered as such. The ones ronin already
+// did are among the requests that exist (similar.ts). They describe decisions,
 // not people: the title is the one ronin wrote, and the reason is the team's.
 
 // The most a prompt carries: the newest ones.
