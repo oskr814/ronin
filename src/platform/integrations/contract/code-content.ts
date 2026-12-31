@@ -129,6 +129,12 @@ export interface FileTree {
 // How a raw read comes back: the host's JSON, a diff, or the text itself.
 export type RawFormat = 'json' | 'diff' | 'raw';
 
+export interface RawWrite {
+  method: string;
+  path: string;
+  body?: Record<string, unknown>;
+}
+
 export interface ChangeContent {
   // The changes of a project, the last changed first.
   listChanges(project: ProjectRef, filter?: ChangeFilter): Promise<ListedChange[]>;
@@ -155,4 +161,7 @@ export interface ChangeContent {
   // (`/pulls/27/files?page=2`), already checked (platform/actions/github-path.ts).
   // Only a host whose API agents know by heart has it.
   readRaw?(project: ProjectRef, path: string, as: RawFormat): Promise<string>;
+  // The same API, written as a person: a path already checked too
+  // (platform/actions/github-write.ts). What it answers, in JSON.
+  writeRaw?(project: ProjectRef, write: RawWrite, as: IdentityRef): Promise<unknown>;
 }

@@ -170,6 +170,6 @@ describe('actions server + ronin-act', () => {
       { path: '/repos/northwind/shoppingcart/issues?per_page=5', as: 'json' },
     ]);
     expect(write.code).not.toBe(0);
-    expect(write.stderr).toContain('solo GET');
+    expect(write.stderr).toContain('una corrida solo lee');
   });
 });

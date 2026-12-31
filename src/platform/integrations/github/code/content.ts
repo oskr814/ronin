@@ -1,4 +1,4 @@
-import type { ExternalRef } from '@platform/integrations/contract/common.js';
+import type { ExternalRef, IdentityRef } from '@platform/integrations/contract/common.js';
 import type { ProjectRef } from '@platform/integrations/contract/code.js';
 import type {
   ChangeCommit,
@@ -12,6 +12,7 @@ import type {
   ListedChange,
   ReviewRequest,
   RawFormat,
+  RawWrite,
 } from '@platform/integrations/contract/code-content.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { identityOf } from '../code-nodes.js';
@@ -242,6 +243,14 @@ const ACCEPT: Record<RawFormat, string> = {
   diff: 'application/vnd.github.diff',
   raw: 'application/vnd.github.raw+json',
 };
+
+// As a person, never with the connection's own account.
+export async function writeRaw(core: GithubCodeCore, project: ProjectRef, { method, path, body }: RawWrite, as: IdentityRef): Promise<unknown> {
+  core.mustBePerson(as, 'escribir por la API');
+  const client = await core.clientOf(as);
+
+  return (await client.rest(method, `/repos/${repoOf(project.repo).fullName}${path}`, body)).data;
+}
 
 export function readRaw(core: GithubCodeCore, project: ProjectRef, path: string, as: RawFormat): Promise<string> {
   return core.client.text(`/repos/${repoOf(project.repo).fullName}${path}`, ACCEPT[as]);

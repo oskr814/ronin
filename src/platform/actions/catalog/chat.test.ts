@@ -20,7 +20,7 @@ describe("the chat's actions", () => {
     const extra = [
       ['pr.approve', { repo: 'northwind/shoppingcart' }],
       ['pr.merge', { headSha: 'abc1234' }],
-      ['pr.close', { reason: 'Otro enfoque', number: 27 }],
+      ['item.act', { action: 'pause-work', number: 27 }],
       ['work.delegate', { text: 'Con envío', login: 'persona' }],
     ] as const;
 
@@ -31,34 +31,20 @@ describe("the chat's actions", () => {
     expect(refused.every((r) => r !== 'aceptada')).toBe(true);
   });
 
-  it('check their text: asking for changes needs one, and a reason mentions nobody', async () => {
+  it('ask for a button of the page with what that one takes, and nothing else (#1652)', async () => {
     // Act
-    const empty = await refusal(validateAction(chat, 'pr.request-changes', {}));
-    const mention = await refusal(validateAction(chat, 'pr.close', { reason: 'Lo pidió @persona' }));
-    const long = await refusal(validateAction(chat, 'pr.close', { reason: 'a'.repeat(4_001) }));
-    const ok = await validateAction(chat, 'pr.request-changes', { body: '  Falta el caso de un cliente sin pedidos.  ' });
+    const paused = await validateAction(chat, 'item.act', { action: 'pause-work', reason: ' Espera un cambio ' });
+    const mention = await refusal(validateAction(chat, 'item.act', { action: 'close-issue', reason: 'Lo pidió @persona' }));
+    const extra = await refusal(validateAction(chat, 'item.act', { action: 'resume-work', reason: 'Ya está' }));
+    const without = await refusal(validateAction(chat, 'item.act', { action: 'link-pr' }));
+    const flow = await refusal(validateAction(chat, 'item.act', { action: 'merge' }));
 
     // Assert
-    expect(empty).toContain('body');
+    expect(paused.input).toEqual({ action: 'pause-work', reason: 'Espera un cambio' });
     expect(mention).toContain('@');
-    expect(long).toContain('reason');
-    expect(ok).toEqual({ name: 'pr.request-changes', input: { body: 'Falta el caso de un cliente sin pedidos.' } });
-  });
-
-  it('mention whom the person said to where it is published, and change a title, a description or both (#1198)', async () => {
-    // Act
-    const comment = await validateAction(chat, 'comment.post', { on: 'pr', body: '@ana-qa, ¿lo revisas?' });
-    const changes = await validateAction(chat, 'pr.request-changes', { body: 'Falta lo que dijo @ana-qa' });
-    const edited = await validateAction(chat, 'pr.edit', { body: 'Con @ana-qa' });
-    const nothing = await refusal(validateAction(chat, 'issue.edit', {}));
-    const lines = await refusal(validateAction(chat, 'issue.edit', { title: 'Uno\nDos' }));
-
-    // Assert
-    expect(comment.input).toEqual({ on: 'pr', body: '@ana-qa, ¿lo revisas?' });
-    expect(changes.input).toEqual({ body: 'Falta lo que dijo @ana-qa' });
-    expect(edited.input).toEqual({ body: 'Con @ana-qa' });
-    expect(nothing).toContain('falta qué cambiar');
-    expect(lines).toContain('una sola línea');
+    expect(extra).toContain('resume-work no lo lleva');
+    expect(without).toContain('falta el pull request');
+    expect(flow).toContain('action');
   });
 
   it('analyze a PR with what to look at, in the person’s words and nothing else (#1149)', async () => {
@@ -109,7 +95,7 @@ describe("the chat's actions", () => {
     const offered = chatActionsFor(['approve', 'close-pr', 'rerun-checks']);
 
     // Assert
-    expect(offered).toEqual(['pr.approve', 'pr.close', 'preview.logs', 'checks.rerun', 'read.item', 'read.checks', 'ronin']);
+    expect(offered).toEqual(['pr.approve', 'preview.logs', 'item.act', 'read.item', 'read.checks', 'ronin']);
     expect(Object.keys(CHAT_ACTION_OF)).toEqual(CHAT_ACTION_NAMES);
   });
 

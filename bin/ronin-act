@@ -10,6 +10,7 @@
 //   ronin-act pr.reply --comment-id 123 --body-file reply.md
 //   ronin-act result.report --json-file result.json
 //   ronin-act github GET '/repos/northwind/shoppingcart/pulls/27'
+//   ronin-act ronin POST '/api/items/#27/comment' --body-file comment.json
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 
@@ -54,9 +55,12 @@ function usage(action) {
   const lines = [`${action.name} — ${action.summary}`];
   for (const [key, schema] of Object.entries(props)) {
     const simple = ['string', 'integer', 'number', 'boolean'].includes(schema.type);
-    const how = simple
-      ? `--${kebab(key)} <${schema.type}>${schema.type === 'string' ? ` | --${kebab(key)}-file <ruta>` : ''}`
-      : `(dentro de --json o --json-file)`;
+    const how =
+      schema.type === 'object' && key === 'body'
+        ? `--body '<json>' | --body-file <ruta>`
+        : simple
+          ? `--${kebab(key)} <${schema.type}>${schema.type === 'string' ? ` | --${kebab(key)}-file <ruta>` : ''}`
+          : `(dentro de --json o --json-file)`;
     lines.push(`  ${key}${required.has(key) ? '' : ' (opcional)'}: ${how}${schema.description ? ` — ${schema.description}` : ''}`);
   }
   if (Object.values(props).some((s) => !['string', 'integer', 'number', 'boolean'].includes(s.type))) {
@@ -94,7 +98,7 @@ function parseArgs(argv, action) {
     const key = camel(arg.slice(2, fromFile ? -5 : undefined));
     const type = props[key]?.type;
     const raw = fromFile ? readFileSync(value, 'utf8') : value;
-    input[key] = type === 'integer' || type === 'number' ? Number(raw) : type === 'boolean' ? raw === 'true' : raw;
+    input[key] = type === 'integer' || type === 'number' ? Number(raw) : type === 'boolean' ? raw === 'true' : type === 'object' ? JSON.parse(raw) : raw;
   }
   return input;
 }

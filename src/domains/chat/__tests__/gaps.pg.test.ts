@@ -132,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what ronin could not do in a chat', () => {
     const unknown = await act(['email.send', '--to', 'alguien']);
     await act(['email.send']);
     await act(['pr.merge']);
-    await act(['pr.close', '--help']);
+    await act(['pr.approve', '--help']);
     acting.asking({ messageN, by: 'persona', offered: [] });
     await act(['email.send']);
 

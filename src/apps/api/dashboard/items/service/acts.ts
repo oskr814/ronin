@@ -196,7 +196,7 @@ export async function filesActionFor(person: Person, id: string, given: Record<s
 export const commentOn = (on: unknown, ref: ItemRef): 'issue' | 'pr' => (on === 'issue' || on === 'pr' ? on : ref.kind === 'issue' ? 'issue' : 'pr');
 
 // A comment on the item's issue or PR, as the person: the box under its
-// conversation, and the chat's comment.post (#959).
+// conversation, and the chat's (#959).
 export async function commentFor(person: Person, id: string, on: unknown, text: unknown) {
   const ctx = await itemContext(person.access, id);
   if (!ctx) throw new DomainError(NO_ITEM.error, { status: 404 });

@@ -61,9 +61,11 @@ describe('validateAction', () => {
       'evil.example',
     );
     // The chat's, in a list and in a person's name.
-    const chat: RunScope = { threads: [], triggers: [], allowed: ['comment.reply', 'pr.edit'], chat: true };
+    const chat: RunScope = { threads: [], triggers: [], allowed: ['comment.reply', 'ronin'], chat: true };
     expect(await refusal(validateAction(chat, 'comment.reply', { replies: [{ comment: 'c1', text: image }] }))).toContain('evil.example');
-    expect(await refusal(validateAction(chat, 'pr.edit', { body: token }))).toContain('credencial');
+    expect(await refusal(validateAction(chat, 'ronin', { method: 'POST', path: '/api/items/#27/edit', body: { on: 'pr', body: token } }))).toContain(
+      'credencial',
+    );
   });
 
   it('runs a command whatever it says: it is published nowhere', async () => {

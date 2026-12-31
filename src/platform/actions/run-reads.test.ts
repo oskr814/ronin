@@ -133,7 +133,7 @@ describe('the reach of a read', () => {
   });
 
   it('only reads, and only in a run that has it', async () => {
-    await expect(read('github', { method: 'POST', path: `/repos/${REPO}/issues` })).rejects.toThrow('solo GET');
+    await expect(read('github', { method: 'POST', path: `/repos/${REPO}/issues` })).rejects.toThrow('una corrida solo lee');
     await expect(read('github', { path: `/repos/${REPO}/issues` }, { allowed: ['read.item'] })).rejects.toBeInstanceOf(ActionNotAllowed);
     // The dashboard's API is a person's.
     await expect(read('ronin', { path: '/api/read/repos' }, { allowed: ['ronin'] })).rejects.toBeInstanceOf(ActionNotAllowed);

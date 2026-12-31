@@ -1,4 +1,4 @@
-import { CHAT_ACTION_OF, CHAT_ACTION_NAMES, isRequestItem, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
+import { CHAT_ACTION_IDS, isRequestItem, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
 import { log } from '@platform/logger.js';
 import { getDb } from '@platform/db/db.js';
 import { can } from '@domains/access/team.js';
@@ -15,8 +15,6 @@ import type { Viewer } from './viewed.js';
 // page's list, and lets its agent ask only for these. Each with the item it
 // acts on: a PR's actions on the PR, also in a conversation opened from its
 // issue (doubt 2); the rest on the issue.
-
-const CHAT_IDS = new Set<string>(CHAT_ACTION_NAMES.flatMap((name) => CHAT_ACTION_OF[name]?.action ?? []));
 
 type Ctx = NonNullable<Awaited<ReturnType<typeof itemContext>>>;
 
@@ -55,7 +53,7 @@ export async function itemOffered(who: Viewer, items: string[]): Promise<ChatOff
   for (const ctx of ctxs) {
     const item = idOf(ctx);
     for (const action of await actionsOf(ctx, { login: who.login, access: who.access }))
-      if (CHAT_IDS.has(action.id) && !offered.has(action.id)) offered.set(action.id, item);
+      if (CHAT_ACTION_IDS.has(action.id) && !offered.has(action.id)) offered.set(action.id, item);
   }
   // Reading another item or repository (#959): what the person sees, checked when the API reads it.
   if (ctxs[0]) for (const name of READ_ACTIONS) offered.set(name, idOf(ctxs[0]));

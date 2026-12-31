@@ -37,7 +37,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions", () => {
       messageN: message,
       repo: REPO,
       item: `${REPO}#${n}`,
-      name: 'pr.close',
+      name: 'ronin',
       action: 'close-pr',
       input: {},
       askedBy: 'persona',
@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions", () => {
 
   it('waits for one the API took before the time ran out, until it ends', async () => {
     // Arrange
-    const { ask } = await asked({ name: 'thread.resolve', action: 'resolve-thread' });
+    const { ask } = await asked({ name: 'ronin', action: 'resolve-thread' });
     const action = await ask();
     await moveChatAction(db, action.id, ['asking'], 'running');
 

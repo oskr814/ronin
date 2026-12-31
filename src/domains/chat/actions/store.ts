@@ -22,6 +22,11 @@ import { log } from '@platform/logger.js';
 
 export const CHAT_ACTION_EVENT = 'chat-action';
 
+// A write by an API's own paths (#1652), with no button of the page: what a
+// row's `action` says. What has one goes by that one's id.
+export const GITHUB_WRITE = 'github-write';
+export const RONIN_WRITE = 'ronin-write';
+
 export type ChatActionStatus = 'asking' | 'refused' | 'running' | 'pending' | 'held' | 'done' | 'failed' | 'cancelled' | 'replaced' | 'stale';
 
 // What a card shows, in the words of the item's integration.

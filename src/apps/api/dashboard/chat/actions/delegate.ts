@@ -15,7 +15,7 @@ import { FROM_WORKSPACE, isFromWorkspace, workspaceActionsOf, workspaceIdOf } fr
 // aimed at that issue, and from there it's the item's own: its list for that
 // person, its card, its confirmation and its button (check.ts, execute.ts).
 // An item's chat delegates its page's issue, and no other. Asking for its
-// spec (`work.spec`) and starting an approved one again (`spec.retry`) name
+// spec (`work.spec`) and starting an approved one again (`retry-spec` of item.act) name
 // the issue the same way, and so do a plan's parts (#1608), read or changed.
 //
 // An issue of Jira or Linear that ronin doesn't have yet has no repo of its
@@ -38,6 +38,9 @@ const ON_PLAN: string[] = Object.values(PLAN_CHAT_ACTION_OF).map((of) => of.acti
 
 // The ones that name an issue from the workspace's chat.
 const ON_NAMED = new Set(['assign', 'spec', 'retry-spec', ...ON_PLAN]);
+
+// What item.act and the API's writes keep in `from` once aimed at another item (#1652).
+const FROM_ELSEWHERE = 'elsewhere';
 
 const NOT_OFFERED = 'Aquí no se ofrece eso.';
 
@@ -168,6 +171,23 @@ async function aimAt(
   return aimed && { row: aimed };
 }
 
+// Whether it says which item, any the person sees (#1652): what delegates or changes a plan has its own rules (aimIssue).
+export const namesItem = (row: ChatAction) => givenOf(row) !== '' && !ON_NAMED.has(row.action);
+
+// The row aimed at that item: from there it's that page's list that counts,
+// for that person. The one of its own conversation stays as it is.
+export async function aimItem(db: Db, row: ChatAction, person: Person): Promise<{ row: ChatAction } | { why: string } | null> {
+  const { item: _, ...input } = row.input;
+  const given = givenOf(row);
+  const target = isOwn(row, given) ? { item: row.item, repo: row.repo } : await findItem(db, given.startsWith('#') ? `${row.repo}${given}` : given, person);
+  if (!target) return { why: NOT_SEEN };
+
+  const from = target.item === row.item ? {} : { from: FROM_ELSEWHERE };
+  const aimed = await moveChatAction(db, row.id, ['asking'], 'asking', { item: target.item, repo: target.repo, input: { ...input, ...from } });
+
+  return aimed && { row: aimed };
+}
+
 type ItemContext = NonNullable<Awaited<ReturnType<typeof itemContext>>>;
 
 // The row in its page's repo. An issue of another tracker that ronin doesn't
@@ -194,9 +214,9 @@ export async function inItsRepo(ctx: ItemContext, row: ChatAction, person: Perso
   return entry ? { ...ctx, entry } : null;
 }
 
-// What the card names when the workspace's chat asked: the issue's title, linking to its page.
+// What the card names when it isn't its conversation's: the issue's title, linking to its page.
 export function namedItem(row: ChatAction, detail: Pick<ItemDetail, 'issue' | 'work'>): { id: string; title: string } | undefined {
-  if (!ON_NAMED.has(row.action) || !isFromWorkspace(row)) return undefined;
+  if (row.input.from !== FROM_ELSEWHERE && (!ON_NAMED.has(row.action) || !isFromWorkspace(row))) return undefined;
 
   return { id: row.item, title: detail.issue?.title ?? detail.work?.title ?? row.item };
 }
