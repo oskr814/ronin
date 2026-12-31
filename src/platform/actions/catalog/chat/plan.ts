@@ -67,27 +67,20 @@ const change = z.discriminatedUnion('kind', [
 export const PLAN_CHAT_ACTIONS = {
   'plan.change': {
     summary:
-      'Pide cambiar, agregar o quitar partes del plan que todavía no empezaron, todas en un solo pedido: se hacen todas o ninguna, y si una no se puede dice cuál y por qué. Los números son siempre los que dio read.plan, aunque otro cambio del pedido los corra. No se agrega ni se quita nada antes de una parte que ya empezó, ni se quita una de la que otra depende sin cambiar también eso. Se hace en el momento, queda una tarjeta con lo que se hizo, y responde con el plan como quedó.',
+      'Pide cambiar, agregar o quitar partes del plan que todavía no empezaron, todas en un solo pedido: se hacen todas o ninguna, y si una no se puede dice cuál y por qué. Los números son siempre los que dio /api/read/plan, aunque otro cambio del pedido los corra. No se agrega ni se quita nada antes de una parte que ya empezó, ni se quita una de la que otra depende sin cambiar también eso. Se hace en el momento, queda una tarjeta con lo que se hizo, y responde con el plan como quedó.',
     input: z
       .object({
         item,
         plan: z
           .string()
-          .regex(/^[0-9a-f]{12}$/, 'va como lo dio read.plan')
-          .describe('El `plan` que dio read.plan, o el último plan.change: si el plan ya es otro, no se hace nada'),
+          .regex(/^[0-9a-f]{12}$/, 'va como lo dio /api/read/plan')
+          .describe('El `plan` que dio /api/read/plan, o el último plan.change: si el plan ya es otro, no se hace nada'),
         changes: z.array(change).min(1).max(60).describe('Los cambios, cada parte en uno solo'),
       })
       .strict(),
-  },
-  // Only there with a plan, unlike the other reads (chat/offered.ts), or in the workspace's chat.
-  'read.plan': {
-    summary:
-      'Lee el plan de este trabajo, o en el chat del workspace el del issue que nombra `item`: sus partes con su número, su título, su detalle, de cuáles depende cada una, qué requisitos del spec cubre y si se puede cambiar; y `plan`, que pide plan.change. Solo lee. Se hace en el momento.',
-    input: z.object({ item }).strict(),
   },
 } as const;
 
 export const PLAN_CHAT_ACTION_OF = {
   'plan.change': { action: 'plan-change', card: true },
-  'read.plan': { action: 'plan-read', card: false },
 } as const satisfies Record<keyof typeof PLAN_CHAT_ACTIONS, { action: string; card: boolean }>;

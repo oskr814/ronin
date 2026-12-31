@@ -1,3 +1,5 @@
+import { Hono } from 'hono';
+import type { DashboardEnv } from '@domains/access/types.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
@@ -115,6 +117,11 @@ vi.mock('@apps/api/dashboard/items/actions/branches.js', async () => {
 });
 
 const { takeChatAction } = await import('../actions/take.js');
+const { serveReads } = await import('../actions/dashboard-api.js');
+const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
+
+// The reads as the API serves them (#1652).
+serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
 const { workspaceItem, workspaceOffered } = await import('../workspace.js');
 const { NO_ITEM, NOT_SEEN, ONLY_THIS, notItsRepo, whichRepo } = await import('../actions/delegate.js');
 const { NO_PERMISSION } = await import('../actions/check.js');
@@ -260,15 +267,15 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
 
   it('reads what it can be delegated with, only where the person has acciones', async () => {
     // Arrange
-    const read = async (input: Record<string, unknown>) => {
+    const read = async (repo?: string) => {
       const row = await askChatAction(db!, {
         conversationId: conversation,
         messageN: message,
         repo: SHOP,
         item: workspaceItem(workspace),
-        name: 'read.models',
-        action: 'read.models',
-        input,
+        name: 'ronin',
+        action: 'ronin',
+        input: { path: `/api/read/models${repo ? `?repo=${repo}` : ''}` },
         askedBy: 'persona',
       });
       await takeChatAction(row.id);
@@ -277,13 +284,13 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     };
 
     // Act
-    const own = await read({});
-    const seenOnly = await read({ repo: ADMIN });
-    const unseen = await read({ repo: 'contoso/payroll' });
+    const own = await read();
+    const seenOnly = await read(ADMIN);
+    const unseen = await read('contoso/payroll');
 
     // Assert
     expect(own).toMatchObject({ status: 'done', card: null });
-    expect(own?.result).toEqual({
+    expect(JSON.parse(String(own?.result?.raw))).toEqual({
       repo: SHOP,
       default: { agent: claude, level: 'balanced' },
       agents: [
@@ -494,12 +501,10 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     };
 
     // Act
-    const read = await ask('page.actions', 'page.actions', 'tienda/SAN-52');
     const drawn = await ask('issue.prototype', 'prototype', 'tienda/SAN-52');
-    const elsewhere = await ask('page.actions', 'page.actions', 'tienda/SAN-41');
+    const elsewhere = await ask('issue.prototype', 'prototype', 'tienda/SAN-41');
 
     // Assert
-    expect(read).toMatchObject({ status: 'done', repo: API });
     expect(drawn).toMatchObject({ status: 'done', repo: API });
     expect(acts.itemActionFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tienda/SAN-52', { action: 'prototype' }, undefined);
     expect(elsewhere).toMatchObject({ status: 'refused', repo: SHOP });

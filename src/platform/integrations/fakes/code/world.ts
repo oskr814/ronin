@@ -7,8 +7,17 @@ import type { FakeCode } from '../code.js';
 // The people and the CI, around the fake code host (code.ts).
 export class FakeCodeWorld {
   private readonly outsiders = new Set<string>();
+  // What its API answers, by the repository and the path: the test says it.
+  readonly raw = new Map<string, string>();
 
   constructor(private readonly fake: FakeCode) {}
+
+  rawAt(project: ProjectRef, path: string): string {
+    const answer = this.raw.get(`${project.repo}${path}`);
+    if (answer === undefined) throw new IntegrationError('not_found', `la ruta no existe: ${path}`);
+
+    return answer;
+  }
 
   // A commit on the branch, and its sha: on its head, or for a new branch
   // on `from`'s (the repo's first branch by default). `files` changes the

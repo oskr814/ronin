@@ -33,48 +33,14 @@ function listsOf(ids: string[]): string[][] {
 }
 
 describe('what the chat offers', () => {
-  it('names an action of the page for each one but the reads (the page, another item or repository, #959) and noting a gap (#1143)', () => {
+  it('names an action of the page for each one but the reads (another item, the API of the dashboard, #959) and noting a gap (#1143)', () => {
     // Act
     const without = CHAT_ACTION_NAMES.filter((name) => CHAT_ACTION_OF[name] === null);
 
     // Assert
     expect(everyNameIsThePages).toBe(true);
-    expect(without).toEqual([
-      'preview.logs',
-      'preview.restart',
-      'page.actions',
-      'read.item',
-      'read.diff',
-      'read.checks',
-      'read.findings',
-      'read.file',
-      'read.issues',
-      'read.runs',
-      'read.meeting',
-      'read.requests',
-      'read.project',
-      'read.models',
-      'read.repos',
-      'read.files',
-      'gap.note',
-    ]);
-    expect(CHAT_READS).toEqual([
-      'preview.logs',
-      'page.actions',
-      'read.item',
-      'read.diff',
-      'read.checks',
-      'read.findings',
-      'read.file',
-      'read.issues',
-      'read.runs',
-      'read.meeting',
-      'read.requests',
-      'read.project',
-      'read.models',
-      'read.repos',
-      'read.files',
-    ]);
+    expect(without).toEqual(['preview.logs', 'preview.restart', 'read.item', 'read.checks', 'ronin', 'gap.note']);
+    expect(CHAT_READS).toEqual(['preview.logs', 'read.item', 'read.checks', 'ronin']);
   });
 
   it("is, with each id of the item's page or of Hoy there or missing, a subset of it", () => {
@@ -113,27 +79,23 @@ describe('what the chat offers', () => {
     ]);
   });
 
-  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts and deciding a request on a card, and reading what needs someone (#1083)', () => {
+  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts and deciding a request on a card (#1083)', () => {
     // Act
     const all = chatActionsFor([...WORKSPACE_ACTION_IDS]);
-    const reads = chatActionsFor(['attention']);
     const onAnItem = chatActionsFor(['approve', 'merge', 'close-pr']);
 
     // Assert
     expect(all.filter((name) => !CHAT_READS.includes(name))).toEqual([
       'plan.change',
-      'read.plan',
       'work.delegate',
       'work.spec',
       'spec.retry',
       'issues.create',
       'request.decide',
-      'today.attention',
     ]);
-    expect(reads.filter((name) => !CHAT_READS.includes(name))).toEqual(['today.attention']);
     expect(onAnItem).not.toContain('issues.create');
     expect(onAnItem).not.toContain('work.delegate');
-    expect([CHAT_ACTION_OF['work.delegate'].card, CHAT_ACTION_OF['issues.create'].card, CHAT_ACTION_OF['today.attention'].card]).toEqual([true, true, false]);
+    expect([CHAT_ACTION_OF['work.delegate'].card, CHAT_ACTION_OF['issues.create'].card]).toEqual([true, true]);
   });
 
   it('offers a comment of its own only with the box Comentar, on a card (#959)', () => {

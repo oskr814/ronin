@@ -24,17 +24,13 @@ import { NO_PLAN } from './delegate.js';
 
 const PLAN_CHANGE = 'plan-change';
 
-export const PLAN_READ = 'plan-read';
-
 // What a conversation about a work with a plan offers, besides the page's.
-export const PLAN_ACTIONS = [PLAN_CHANGE, PLAN_READ];
+export const PLAN_ACTIONS = [PLAN_CHANGE];
 
 export const isPlanChange = (row: Pick<ChatAction, 'action'>) => row.action === PLAN_CHANGE;
 
-export const isPlanRead = (row: Pick<ChatAction, 'action'>) => row.action === PLAN_READ;
-
 // tone: keep, an answer to the agent.
-const READ_AGAIN = 'El plan cambió desde que lo leíste: no se hizo nada. Vuelve a leerlo con read.plan y pide los cambios con sus números de ahora.';
+const READ_AGAIN = 'El plan cambió desde que lo leíste: no se hizo nada. Vuelve a leerlo con /api/read/plan y pide los cambios con sus números de ahora.';
 
 export const PLAN_MOVED = 'El plan cambió desde que se pidió: no se hizo nada. Pídelo otra vez en el chat.';
 
@@ -47,7 +43,7 @@ export async function planOfItem(repo: string, item: string): Promise<Plan | nul
 }
 
 async function planFor(
-  row: ChatAction,
+  row: Pick<ChatAction, 'item' | 'repo'>,
   person: Person,
 ): Promise<{ plan: Plan; entry: NonNullable<Awaited<ReturnType<typeof itemRef>>>['entry'] } | { why: string }> {
   if (!can(person.access, row.repo, 'acciones')) return { why: NO_PERMISSION };
@@ -58,7 +54,7 @@ async function planFor(
   return plan ? { plan, entry: found.entry } : { why: NO_PLAN };
 }
 
-async function seenItem(access: Access, row: ChatAction) {
+async function seenItem(access: Access, row: Pick<ChatAction, 'item' | 'repo'>) {
   const found = await itemRef(access, row.item);
 
   return found?.entry.productRepo === row.repo ? found : null;
@@ -67,8 +63,8 @@ async function seenItem(access: Access, row: ChatAction) {
 // Which plan it is, short enough for the agent to say it back.
 const shownMark = (plan: Plan) => planMark(plan).slice(0, 12);
 
-// What `read.plan` answers.
-export async function readPlan(row: ChatAction, person: Person): Promise<{ result: Record<string, unknown> } | { why: string }> {
+// The plan as it is now, with which parts can change.
+export async function readPlan(row: Pick<ChatAction, 'item' | 'repo'>, person: Person): Promise<{ result: Record<string, unknown> } | { why: string }> {
   const found = await planFor(row, person);
   if ('why' in found) return found;
   const { parts, closed } = found.plan;

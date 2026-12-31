@@ -107,8 +107,8 @@ export const PAGE_CHAT_ACTIONS = {
   },
   'work.link-pr': {
     summary:
-      'Pide vincular al issue un pull request que ya existe en el repositorio, como Vincular un pull request: uno de los `prs` que da page.actions. ronin no lo trabaja. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({ pr: z.number().int().positive().describe('El número del pull request, de los que da page.actions') }).strict(),
+      'Pide vincular al issue un pull request que ya existe en el repositorio, como Vincular un pull request: uno de los `prs` que da /api/read/page. ronin no lo trabaja. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+    input: z.object({ pr: z.number().int().positive().describe('El número del pull request, de los que da /api/read/page') }).strict(),
   },
 } as const;
 

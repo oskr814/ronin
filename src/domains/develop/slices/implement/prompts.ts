@@ -18,7 +18,7 @@ export const inIssue = (issue: NamedIssue) =>
 // The work's key as people write it: #12 on GitHub Issues, ENG-12 elsewhere.
 const workKeyOf = (issue: NamedIssue) => (issue.number !== null ? `#${issue.number}` : issue.key);
 
-// An issue issue.read can't show the agent, as untrusted text.
+// An issue read.item can't show the agent, as untrusted text.
 export function issueText(work: { key: string; url: string; title: string; body: string }): string[] {
   return [
     // tone: keep, part of the agent's prompt.
@@ -34,8 +34,8 @@ export function fixIssuePrompt(run: { issue: NamedIssue; branch: string; base: s
 
   return [
     issue.number !== null
-      ? `Usa la skill ronin:implement. Eres ronin, en ${inIssue(issue)}, que te asignaron directo: implementa lo que pide. Léelo entero, con sus comentarios: \`ronin-act issue.read --number ${issue.number}\`.`
-      : `Usa la skill ronin:implement. Eres ronin, en ${inIssue(issue)}, que te asignaron directo: implementa lo que pide. Está en su tracker, no en GitHub: issue.read no lo muestra.\n\n${conversation ?? ''}`,
+      ? `Usa la skill ronin:implement. Eres ronin, en ${inIssue(issue)}, que te asignaron directo: implementa lo que pide. Léelo entero, con sus comentarios: \`ronin-act read.item --item '#${issue.number}'\`.`
+      : `Usa la skill ronin:implement. Eres ronin, en ${inIssue(issue)}, que te asignaron directo: implementa lo que pide. Está en su tracker, no en GitHub: read.item no lo muestra.\n\n${conversation ?? ''}`,
     `Trabajas en la rama "${remoteBranchOf(branch)}", sobre "${stripOrigin(base)}". ronin le pone a la descripción del PR, en su primera línea, la referencia que cierra el issue al mergearse.`,
     ...(otherBase ? [otherBase] : []),
     'Si el issue muestra imágenes (por ejemplo, el "después" de un prototipo), ponlas también en la descripción del PR, bajo "## Qué entrega" (o la sección de capturas del template del repositorio), con las mismas URLs y leyendas que tiene el issue: nunca digas solo que están en el issue. Deja afuera el "antes" (su URL termina en "/antes-<n>.<ext>", por ejemplo "antes-1.png?raw=true", y muestra el problema como era): el PR muestra lo que trae, no el problema.',

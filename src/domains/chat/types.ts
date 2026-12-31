@@ -230,7 +230,7 @@ export interface ChangeText {
 
 export interface About {
   items: ItemText[];
-  // The person's request it's about (P-12, #1467): its agent reads it with read.requests.
+  // The person's request it's about (P-12, #1467): its agent reads it at /api/requests/<n>.
   request?: string;
   change: ChangeText | null;
 }

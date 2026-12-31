@@ -9,6 +9,7 @@
 //   ronin-act <action> --help         its arguments
 //   ronin-act pr.reply --comment-id 123 --body-file reply.md
 //   ronin-act result.report --json-file result.json
+//   ronin-act github GET '/repos/northwind/shoppingcart/pulls/27'
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
 
@@ -67,6 +68,14 @@ function usage(action) {
 function parseArgs(argv, action) {
   const props = action.inputSchema?.properties ?? {};
   let input = {};
+  // An API's call (github, ronin): the method and the path, as they're written everywhere.
+  if (props.method && props.path && argv.length && !argv[0].startsWith('--')) {
+    const [first, ...others] = argv;
+    const method = /^[A-Z]+$/.test(first);
+    input = { ...(method ? { method: first } : {}), path: method ? others.shift() : first };
+    if (!input.path) throw new Error('falta la ruta');
+    argv = others;
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith('--')) throw new Error(`argumento inesperado: ${arg}`);
@@ -127,7 +136,12 @@ if (!result.ok) {
   console.error(`ronin-act: ${result.payload.error}`);
   process.exit(1);
 }
+// An API's answer (github, ronin) alone, for it to be piped into something else.
+if (typeof result.payload.raw === 'string') console.log(result.payload.raw);
+else show(result.payload);
+
 // A command's output (services.run) as text, after the rest.
-const { output, ...answer } = result.payload;
-console.log(JSON.stringify(answer));
-if (typeof output === 'string') console.log(output);
+function show({ output, ...answer }) {
+  console.log(JSON.stringify(answer));
+  if (typeof output === 'string') console.log(output);
+}

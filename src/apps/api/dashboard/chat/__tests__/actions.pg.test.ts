@@ -1,3 +1,5 @@
+import { Hono } from 'hono';
+import type { DashboardEnv } from '@domains/access/types.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
@@ -53,6 +55,7 @@ vi.mock('@apps/api/dashboard/items/service.js', () => {
   const mine = (id: string) => id === 'northwind/shoppingcart#27';
 
   return {
+    itemRef: async (_: Access, id: string) => (mine(id) ? { entry, ref: { kind: 'pr', number: 27, issue: 12 } } : null),
     itemContext: async (_: Access, id: string) =>
       mine(id)
         ? {
@@ -99,6 +102,12 @@ const analysis = vi.hoisted(() => ({ askAnalysis: vi.fn(async () => ({ existing:
 vi.mock('@apps/api/dashboard/items/service/analysis.js', () => analysis);
 
 const { takeChatAction } = await import('../actions/take.js');
+const { serveReads } = await import('../actions/dashboard-api.js');
+const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
+
+// The reads as the API serves them (#1652): `ronin-act ronin GET /api/read/…`.
+serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
+const brought = (row: { result: Record<string, unknown> | null }) => JSON.parse(String(row.result?.raw)) as Record<string, any>;
 const { chatRoutes } = await import('../routes.js');
 const { chatActionView } = await import('../actions/view.js');
 const { ORPHAN, startChatActionListener } = await import('../actions/listener.js');
@@ -333,11 +342,11 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     page.preview = 'up';
 
     // Act
-    const row = await asked('read.preview');
+    const row = await asked('ronin', { path: '/api/read/preview' });
 
     // Assert
     expect(row.status).toBe('done');
-    expect(row.result).toEqual({
+    expect(brought(row)).toEqual({
       preview: { pr: 27, status: 'up', app: 'web', url: 'https://previews.example.com:20001', sha: 'b8e3781', since: '2026-12-21T10:00:00.000Z' },
     });
   });
@@ -348,17 +357,17 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     const { command } = await createCommand(db!, { repo: REPO, number: 27, kind: 'preview', args: { app: 'web' }, requestedBy: 'persona' });
 
     // Act
-    const starting = await asked('read.preview');
+    const starting = await asked('ronin', { path: '/api/read/preview' });
     await finishCommand(db!, command.id, { error: 'Falta la variable API_TOKEN' });
-    const failed = await asked('read.preview');
+    const failed = await asked('ronin', { path: '/api/read/preview' });
     page.preview = 'paused';
-    const paused = await asked('read.preview');
+    const paused = await asked('ronin', { path: '/api/read/preview' });
 
     // Assert
-    expect(starting.result).toMatchObject({ preview: { pr: 27, status: 'starting', app: 'web' } });
-    expect(failed.result).toMatchObject({ preview: { status: 'failed', error: 'Falta la variable API_TOKEN' } });
-    expect(paused.result).toMatchObject({ preview: { status: 'paused', since: '2026-12-21T12:00:00.000Z' } });
-    expect((paused.result as { preview: object }).preview).not.toHaveProperty('url');
+    expect(brought(starting)).toMatchObject({ preview: { pr: 27, status: 'starting', app: 'web' } });
+    expect(brought(failed)).toMatchObject({ preview: { status: 'failed', error: 'Falta la variable API_TOKEN' } });
+    expect(brought(paused)).toMatchObject({ preview: { status: 'paused', since: '2026-12-21T12:00:00.000Z' } });
+    expect(brought(paused).preview).not.toHaveProperty('url');
   });
 
   it("doesn't read the preview where the page doesn't offer Levantar la preview", async () => {
@@ -367,7 +376,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     page.preview = 'up';
 
     // Act
-    const row = await asked('read.preview');
+    const row = await asked('ronin', { path: '/api/read/preview' });
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'La página no lo ofrece ahora.' });
@@ -483,17 +492,17 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     expect((analysis.askAnalysis.mock.calls[0] as unknown[])[2]).toMatchObject({ focus: null });
   });
 
-  it('says what the page offers and the threads to resolve, for page.actions', async () => {
+  it('says what the page offers and the threads to resolve, for /api/read/page', async () => {
     // Arrange
     offer('approve', 'resolve-thread', 'live-edit');
     page.threads = [{ id: 'T1', isResolved: false, path: 'src/cart.ts', line: 4, comments: [{ author: 'otra', body: '¿Y si está vacío?' }] } as never];
 
     // Act
-    const row = await asked('page.actions');
+    const row = await asked('ronin', { path: '/api/read/page' });
 
     // Assert
     expect(row.status).toBe('done');
-    expect(row.result).toEqual({
+    expect(brought(row)).toEqual({
       actions: [
         { name: 'pr.approve', label: 'Aprobar', help: 'Ayuda de approve.', card: true },
         { name: 'thread.resolve', label: 'Resolver conversación', help: 'Ayuda de resolve-thread.', card: false },

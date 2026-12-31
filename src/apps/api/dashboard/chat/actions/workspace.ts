@@ -16,7 +16,6 @@ import { NewIssueError, parseNewIssue } from '@apps/api/dashboard/items/new-issu
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { askSpec } from '@apps/api/dashboard/spec/ask.js';
-import { attentionFor } from '../attention.js';
 import { workspaceActionsOf, workspaceIdOf, workspaceRepos } from '../workspace.js';
 import { failureOf, GONE, NO_PERMISSION } from './check.js';
 
@@ -336,11 +335,5 @@ async function createIssues(person: Person, row: ChatAction, issues: PlannedIssu
 export async function runWorkspaceAction(person: Person, row: ChatAction, checked: WorkspaceChecked, wake?: Wake): Promise<Record<string, unknown>> {
   if (!checked.ok) throw new Error(checked.why);
   if (row.action === 'new-issue') return createIssues(person, row, checked.issues, wake);
-  if (row.action === 'attention') {
-    const repos = (await workspaceRepos(getDb(), workspaceIdOf(row.item), person.access)).map((e) => e.productRepo);
-
-    return { attention: await attentionFor(person.access, person.session.login, repos) };
-  }
-
   throw new Error(`chat: no se sabe hacer "${row.action}" en el workspace`);
 }

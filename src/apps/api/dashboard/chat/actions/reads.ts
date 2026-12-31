@@ -4,44 +4,27 @@ import type { ChatAction } from '@domains/chat/actions/store.js';
 import { specIssueOf, specStateText } from '@domains/chat/spec.js';
 import { branchIdOf } from '@domains/model/stack.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { codeOf } from '@platform/integrations/registry/code-of.js';
 import { findIssues } from '@platform/integrations/registry/find-issues.js';
 import { issuesOf } from '@platform/integrations/registry/issues-of.js';
 import { isTrackerKey } from '@platform/actions/catalog/chat.js';
+import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
 import { filesIn } from './repo-files.js';
 import { readChecks } from './checks.js';
-import { readFindings } from './findings.js';
-import { readMeeting, readRuns } from './records.js';
-import { readProject } from './read-project.js';
-import { readRequests } from './read-requests.js';
-import { readModels } from './run-models.js';
+import { readApi } from './dashboard-api.js';
 import { rootBranchOf } from '@apps/api/dashboard/items/actions/branches.js';
-import { filesContext, itemContext } from '@apps/api/dashboard/items/service.js';
+import { itemContext } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Discussion } from '@apps/api/dashboard/items/types.js';
 
-// What a session of the chat reads beyond its folder (#959, `read.*`):
-// another issue or PR and its diff, which repositories there are, and the
-// files of another one. The
-// API reads it with the access of who wrote the message (personOf), through
-// the same reads as the page: an item or a repository they don't see in
-// ronin is one that isn't there. Nothing here writes.
+// What a session of the chat reads beyond its folder (#959, #1652): an issue
+// or a pull request whole, its checks, and the dashboard's API
+// (dashboard-api.ts). The API reads it with the access of who wrote the
+// message (personOf), through the same reads as the page: an item or a
+// repository they don't see in ronin is one that isn't there. Nothing here writes.
 
-export const READ_ACTIONS = new Set([
-  'read.item',
-  'read.diff',
-  'read.checks',
-  'read.findings',
-  'read.file',
-  'read.issues',
-  'read.repos',
-  'read.files',
-  'read.runs',
-  'read.meeting',
-  'read.requests',
-  'read.project',
-  'read.models',
-]);
+export const READ_ACTIONS = new Set<string>(['read.item', 'read.checks', DASHBOARD_API]);
+
+export type Read = { result: Record<string, unknown> } | { why: string };
 
 export const isReadAction = (name: string) => READ_ACTIONS.has(name);
 
@@ -57,7 +40,6 @@ export const NO_TRACKER = 'Los workspaces que ve quien te escribió no tienen Ji
 const MAX_BODY = 12_000;
 const MAX_COMMENT = 2_000;
 const MAX_COMMENTS = 30;
-const MAX_TEXT = 60_000;
 
 const cropped = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}\n[…recortado]` : text);
 
@@ -177,36 +159,16 @@ async function readWork(person: Person, key: string, repo: string) {
   return { why: tried.size ? WORK_NOT_SEEN : NO_TRACKER };
 }
 
-async function readDiff(person: Person, id: string, path: string | undefined) {
-  const read = await filesContext(person.access, id);
-  if (!read) return { why: `${NOT_SEEN} O no tiene un pull request.` };
-
-  const files = read.files.files.filter((f) => !path || f.path === path);
-  // tone: keep, an answer to the agent.
-  if (path && !files.length) return { why: `El pull request #${read.prNumber} no cambia ${path}.` };
-
-  const diff = files.map((f) => `diff --git a/${f.previousPath ?? f.path} b/${f.path}\n${f.patch ?? '(sin diff: binario o demasiado grande)'}`).join('\n');
-
-  return {
-    result: {
-      pr: read.prNumber,
-      head: read.files.headSha,
-      files: files.map((f) => ({ path: f.path, status: f.status, additions: f.additions, deletions: f.deletions })),
-      diff: cropped(diff, MAX_TEXT),
-    },
-  };
-}
-
 const repoSeen = async (person: Person, given: unknown) =>
   (await visibleRepos(person.access)).find((r) => r.productRepo.toLowerCase() === String(given).toLowerCase());
 
 // With the connection's account, as readWork: what limits it is which repositories the person sees.
-async function searchIssues(person: Person, input: Record<string, unknown>, repo: string) {
-  const entry = await repoSeen(person, input.repo ?? repo);
+export async function searchIssues(person: Person, query: string, repo: string): Promise<Read> {
+  const entry = await repoSeen(person, repo);
   if (!entry) return { why: REPO_NOT_SEEN };
 
   try {
-    return { result: { repo: entry.productRepo, ...(await findIssues(entry.productRepo, String(input.query))) } };
+    return { result: { repo: entry.productRepo, ...(await findIssues(entry.productRepo, query)) } };
   } catch (error) {
     if (error instanceof IntegrationError && error.code === 'not_found') return { why: error.message };
     throw error;
@@ -214,70 +176,27 @@ async function searchIssues(person: Person, input: Record<string, unknown>, repo
 }
 
 // The ones the person sees, read now: one added a moment ago is there (#1161).
-async function readRepos(person: Person, repo: string) {
+export async function readRepos(person: Person): Promise<Read> {
   const repos = await visibleRepos(person.access);
 
   return {
-    result: { repos: repos.map((r) => ({ repo: r.productRepo, base: rootBranchOf(r), ...(r.productRepo === repo ? { thisConversation: true } : {}) })) },
+    result: { repos: repos.map((r) => ({ repo: r.productRepo, base: rootBranchOf(r) })) },
   };
 }
 
-async function readFiles(person: Person, input: Record<string, unknown>) {
+export async function readFiles(person: Person, input: { repo: string; path?: string; search?: string }): Promise<Read> {
   const entry = await repoSeen(person, input.repo);
   if (!entry) return { why: REPO_NOT_SEEN };
 
-  return filesIn(entry, { path: input.path as string | undefined, search: input.search as string | undefined });
-}
-
-async function readFile(person: Person, input: Record<string, unknown>) {
-  const entry = await repoSeen(person, input.repo);
-  if (!entry) return { why: REPO_NOT_SEEN };
-
-  const path = String(input.path);
-  const ref = typeof input.ref === 'string' ? input.ref : rootBranchOf(entry);
-  const repo = await codeOf(entry.productRepo);
-  try {
-    const text = await repo.code.fileAt(repo.project, ref, path);
-
-    return { result: { repo: entry.productRepo, ref, path, text: cropped(text, MAX_TEXT) } };
-  } catch (error) {
-    // tone: keep, an answer to the agent.
-    if (error instanceof IntegrationError && error.code === 'not_found') return { why: `${path} no está en ${entry.productRepo} (${ref}).` };
-    throw error;
-  }
+  return filesIn(entry, { path: input.path, search: input.search });
 }
 
 // What it read, or why not.
-export async function readFor(
-  person: Person,
-  row: Pick<ChatAction, 'name' | 'repo' | 'item' | 'input'>,
-): Promise<{ result: Record<string, unknown> } | { why: string }> {
-  switch (row.name) {
-    case 'read.item':
-      return isTrackerKey(String(row.input.item)) ? readWork(person, String(row.input.item), row.repo) : readItem(person, itemId(row.input.item, row.repo));
-    case 'read.diff':
-      return readDiff(person, itemId(row.input.item, row.repo), typeof row.input.path === 'string' ? row.input.path : undefined);
-    case 'read.checks':
-      return readChecks(person, itemId(row.input.item, row.repo));
-    case 'read.findings':
-      return readFindings(person, itemId(row.input.item, row.repo));
-    case 'read.issues':
-      return searchIssues(person, row.input, row.repo);
-    case 'read.runs':
-      return readRuns(person, row.input.item === undefined ? row.item : itemId(row.input.item, row.repo), row.input.run as string | undefined);
-    case 'read.meeting':
-      return readMeeting(person, row.input.meeting as string | undefined);
-    case 'read.requests':
-      return readRequests(person, row.input.request as string | undefined);
-    case 'read.project':
-      return readProject(person, String(row.input.project));
-    case 'read.models':
-      return readModels(person, typeof row.input.repo === 'string' ? row.input.repo : row.repo);
-    case 'read.repos':
-      return readRepos(person, row.repo);
-    case 'read.files':
-      return readFiles(person, row.input);
-    default:
-      return readFile(person, row.input);
-  }
+export async function readFor(person: Person, row: Pick<ChatAction, 'name' | 'repo' | 'item' | 'input'>): Promise<Read> {
+  if (row.name === DASHBOARD_API) return readApi(person, row);
+  if (row.name === 'read.checks') return readChecks(person, itemId(row.input.item, row.repo));
+
+  const item = String(row.input.item);
+
+  return isTrackerKey(item) ? readWork(person, item, row.repo) : readItem(person, itemId(item, row.repo));
 }

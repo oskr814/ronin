@@ -99,7 +99,7 @@ export function requestsRoutes({ wake }: { wake?: Wake } = {}) {
         const request = await visibleRequest(c.env.access, c.req.param('n'));
         if (!request) return c.json(missing, 404);
         // Someone of the team opened it: the person's answer is seen.
-        if (request.personReplied) await seenByTeam(request.number);
+        if (request.personReplied && !c.env.reading) await seenByTeam(request.number);
         return c.json(await detailOf(c.env.access, request), 200);
       })
       .get('/:n/img/:file', async (c) => {

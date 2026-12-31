@@ -24,7 +24,6 @@ const isPr = (ctx: Ctx) => ctx.ref.kind === 'pr';
 
 const idOf = (ctx: Ctx) => (ctx.ref.kind === 'work' ? ctx.ref.id : `${ctx.entry.productRepo}#${ctx.ref.number}`);
 
-const PAGE_ACTIONS = 'page.actions';
 const NEW_ISSUE = 'new-issue';
 const ASK_REVIEW = 'ask-review';
 const ANALYZE = 'analyze';
@@ -58,8 +57,6 @@ export async function itemOffered(who: Viewer, items: string[]): Promise<ChatOff
     for (const action of await actionsOf(ctx, { login: who.login, access: who.access }))
       if (CHAT_IDS.has(action.id) && !offered.has(action.id)) offered.set(action.id, item);
   }
-  // Reading the page: the PR's, when there's one.
-  if (ctxs[0]) offered.set(PAGE_ACTIONS, idOf(ctxs[0]));
   // Reading another item or repository (#959): what the person sees, checked when the API reads it.
   if (ctxs[0]) for (const name of READ_ACTIONS) offered.set(name, idOf(ctxs[0]));
   // A new issue (#1086), as the «+» of the repo offers it on every page: it says it comes from here.

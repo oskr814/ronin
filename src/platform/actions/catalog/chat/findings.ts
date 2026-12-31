@@ -7,10 +7,10 @@ import { z } from 'zod';
 export const FINDING_CHAT_ACTIONS = {
   'findings.publish': {
     summary:
-      'Publica en el pull request los hallazgos sin resolver, a nombre de la persona: una sola revisión, con un comentario en la línea de cada uno, que se puede resolver. Solo si la persona lo pide. El texto lo arma ronin con lo que ya guardó: no lo redactes. Sin `findings`, todos los que faltan publicar; con `findings`, solo esos («solo los errores»), con sus ids de read.findings. Los ya publicados y los desactualizados no salen. Se hace en el momento y queda una tarjeta con la lista: no la repitas. Publicarlos no los resuelve.',
+      'Publica en el pull request los hallazgos sin resolver, a nombre de la persona: una sola revisión, con un comentario en la línea de cada uno, que se puede resolver. Solo si la persona lo pide. El texto lo arma ronin con lo que ya guardó: no lo redactes. Sin `findings`, todos los que faltan publicar; con `findings`, solo esos («solo los errores»), con sus ids de /api/read/findings. Los ya publicados y los desactualizados no salen. Se hace en el momento y queda una tarjeta con la lista: no la repitas. Publicarlos no los resuelve.',
     input: z
       .object({
-        findings: z.array(z.uuid()).min(1).max(100).optional().describe('Los ids de los que se publican, como los da read.findings; sin él, todos'),
+        findings: z.array(z.uuid()).min(1).max(100).optional().describe('Los ids de los que se publican, como los da /api/read/findings; sin él, todos'),
       })
       .strict(),
   },

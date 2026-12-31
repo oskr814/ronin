@@ -147,4 +147,29 @@ describe('actions server + ronin-act', () => {
     expect(failed.stderr).not.toContain('token');
     expect(s.calls).toMatchObject([{ name: 'git.push', outcome: 'error' }]);
   });
+
+  it("takes an API's call by its method and path, and prints the answer as it is (#1652)", async () => {
+    // Arrange
+    const answers = async (action: ValidAction) => {
+      executed.push(action);
+
+      return { raw: 'diff --git a/src/cart.ts b/src/cart.ts\n+const total = 1;' };
+    };
+    const s = await start(answers, { ...scope, allowed: ['github'] });
+
+    // Act
+    const diff = await act(s, ['github', 'GET', '/repos/northwind/shoppingcart/pulls/27', '--as', 'diff']);
+    const bare = await act(s, ['github', '/repos/northwind/shoppingcart/issues?per_page=5']);
+    const write = await act(s, ['github', 'POST', '/repos/northwind/shoppingcart/issues']);
+
+    // Assert
+    expect(diff).toMatchObject({ code: 0, stdout: expect.stringMatching(/^diff --git .*\n\+const total = 1;\n$/) });
+    expect(bare.code).toBe(0);
+    expect(executed.map((action) => action.input)).toMatchObject([
+      { path: '/repos/northwind/shoppingcart/pulls/27', as: 'diff' },
+      { path: '/repos/northwind/shoppingcart/issues?per_page=5', as: 'json' },
+    ]);
+    expect(write.code).not.toBe(0);
+    expect(write.stderr).toContain('solo GET');
+  });
 });

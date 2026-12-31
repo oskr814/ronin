@@ -337,3 +337,8 @@ export async function decidedSince(db: Db, conversationId: string, since: string
 
   return rows.map(toAction);
 }
+
+// What a read brought, once its agent has it: how it ended stays.
+export async function forgetResult(db: Db, id: string): Promise<void> {
+  await db.updateTable('chat_actions').set({ result: null }).where('id', '=', id).execute();
+}

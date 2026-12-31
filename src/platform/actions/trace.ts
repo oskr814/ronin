@@ -1,4 +1,5 @@
 import { isRunRead } from './catalog/reads.js';
+import { DASHBOARD_API } from './catalog/chat/dashboard-api.js';
 import type { ActionCall } from './server.js';
 
 // What a run did outside its folder, for its record (agents/run-record.ts):
@@ -13,8 +14,8 @@ export interface ActionTrace extends Pick<ActionCall, 'name' | 'outcome' | 'erro
   url?: string;
 }
 
-const READS = new Set(['issue.search', 'knowledge.show', 'preview.logs', 'page.actions', 'today.attention']);
-const onlyReads = (name: string) => isRunRead(name) || name.startsWith('read.') || READS.has(name);
+const READS = new Set<string>(['issue.search', 'knowledge.show', 'preview.logs', DASHBOARD_API]);
+const onlyReads = (name: string) => isRunRead(name) || READS.has(name);
 
 const MAX_ABOUT = 160;
 

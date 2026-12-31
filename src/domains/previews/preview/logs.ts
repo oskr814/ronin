@@ -22,7 +22,7 @@ export async function logsOfPreview(prNumber: number, by: string, { service, lin
 
   const preview = await readPreviewOf(prNumber);
   // tone: keep, an answer to the agent.
-  if (preview?.status !== 'up') throw new ActionRefused('la preview no está arriba: si no levantó, read.preview dice por qué');
+  if (preview?.status !== 'up') throw new ActionRefused('la preview no está arriba: si no levantó, /api/read/preview dice por qué');
 
   const vars = await previewVarsOf(prNumber);
   const services = await serviceLogs(preview.dir, service ? [service] : 'all', vars, lines ?? LINES).catch(() => {

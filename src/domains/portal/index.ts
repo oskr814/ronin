@@ -18,7 +18,6 @@ export { doingOf } from './doing.js';
 export { grantedApps } from './apps.js';
 export { answerSimilar, followRequest, readableIn } from './similar.js';
 export { viewFor } from './similar-view.js';
-export { interviewText } from './interview.js';
 export { askLive, LIVE_EVENT } from './fast-prototype/live.js';
 export { sweepPortalSessions } from './sessions.js';
 export { removePriority } from './priority.js';

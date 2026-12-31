@@ -1,5 +1,5 @@
-import type { Actor, Cursor, ExternalRef, IdempotencyKey, IdentityRef, Page, QuotaView, WriteAttempt } from '../contract/common.js';
-import { sameIdentity } from '../contract/common.js';
+import { sameIdentity, type Actor, type Cursor, type ExternalRef, type IdempotencyKey } from '../contract/common.js';
+import type { IdentityRef, Page, QuotaView, WriteAttempt } from '../contract/common.js';
 import type {
   ChangePatch,
   ChangeStatus,
@@ -30,9 +30,8 @@ import { FakeCiJobs, FakeReleases } from './code/ci.js';
 export { FakeCodeWorld } from './code/world.js';
 
 // An in-memory code host that keeps the code role's contract (#501, §10):
-// branches with their files, changes, checks per commit, the conversation and
-// the threads on the diff, reviews (also pending ones), merges, the CI and
-// releases. `world` plays the people (push, approve, merge or close by hand)
+// branches, changes, checks, the conversation and the threads on the diff,
+// reviews (also pending ones), merges, the CI and releases. `world` plays the people (push, approve, merge or close by hand)
 // and the CI (checks). The parts are in code/: what a change carries (content.ts),
 // its conversation (review.ts), what's a person's own (person.ts) and the CI and releases (ci.ts).
 
@@ -279,6 +278,7 @@ export class FakeCode implements CodeIntegration {
   readonly fileAt: CodeIntegration['fileAt'] = async (project, sha, path) => fileAt(this, project, sha, path);
 
   readonly treeAt: CodeIntegration['treeAt'] = async (project, sha) => treeAt(this, project, sha);
+  readonly readRaw: NonNullable<CodeIntegration['readRaw']> = async (project, path) => this.world.rawAt(project, path);
 
   // ── Its conversation (code/review.ts) ──
 

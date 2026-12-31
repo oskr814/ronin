@@ -1,15 +1,13 @@
-import { CHAT_ACTION_OF, chatActionsFor, isChatAction } from '@platform/actions/catalog/chat.js';
+import { CHAT_ACTION_OF, isChatAction } from '@platform/actions/catalog/chat.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
-import { can } from '@domains/access/team.js';
 import { getChatAction, leaveCard, moveChatAction, type ChatAction, type ChatActionCard } from '@domains/chat/actions/store.js';
-import { filesContext, itemContext, offeredTo } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { cardOf } from './card.js';
 import { aimIssue, aimPage, namedItem } from './delegate.js';
 import { unsentChatChanges } from '@domains/review/companion/chat-changes.js';
-import { checkChatAction, failureOf, GONE, NO_PERMISSION, personOf, type Checked } from './check.js';
+import { checkChatAction, failureOf, personOf, type Checked } from './check.js';
 import { isAnalyze, runAnalyze } from './analyze.js';
 import { isAskReview, runAskReview } from './ask-review.js';
 import { isMark, runMark } from './mark.js';
@@ -17,9 +15,9 @@ import { isPublish, publishCard, runPublish } from './publish-findings.js';
 import { isUndo, runUndo } from './undo.js';
 import { isPartChange, partChangeCard, runPartChange } from './part-change.js';
 import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js';
-import { isPlanChange, isPlanRead, planChangeCard, readPlan, runPlanChange } from './plan-change.js';
+import { isPlanChange, planChangeCard, runPlanChange } from './plan-change.js';
 import { isVars, varsCard } from './vars.js';
-import { READ_PREVIEW, readPreview } from './preview-read.js';
+import { readPreview } from './preview-read.js';
 import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
 import { runChatAction } from './execute.js';
 import { isReadAction, readFor } from './reads.js';
@@ -42,34 +40,6 @@ const NOTHING_TO_SEND = 'Esta conversación no tiene cambios sin enviar en el pu
 
 export const HELD_NOTE = 'Sale cuando se envíen los cambios, con su commit. Si se descartan, no sale.';
 
-// What `page.actions` answers: what the session may ask for now, and the
-// open threads it may resolve.
-async function pageActions(person: Person, row: ChatAction): Promise<{ result: Record<string, unknown> } | { why: string }> {
-  if (!can(person.access, row.repo, 'acciones')) return { why: NO_PERMISSION };
-  const ctx = await itemContext(person.access, row.item);
-  if (!ctx || ctx.entry.productRepo !== row.repo) return { why: GONE };
-
-  const { actions } = await offeredTo(ctx, { login: person.session.login, access: person.access });
-  const offered = chatActionsFor(actions.map((a) => a.id)).flatMap((name) => {
-    const of = CHAT_ACTION_OF[name];
-    const listed = of && actions.find((a) => a.id === of.action);
-
-    if (!listed) return [];
-
-    const names = listed.apps ?? listed.choices?.map((choice) => choice.name);
-    // What Vincular offers to pick (#1146, 1): the repo's open pull requests that aren't any issue's.
-    const prs = listed.prs?.map((p) => ({ pr: p.number, title: p.title, branch: p.branch }));
-
-    return [{ name, label: listed.label, help: listed.help, card: of.card, ...(names ? { apps: names } : {}), ...(prs ? { prs } : {}) }];
-  });
-  const files = actions.some((a) => a.id === 'resolve-thread') ? await filesContext(person.access, row.item) : null;
-  const threads = (files?.files.threads ?? [])
-    .filter((t) => !t.isResolved)
-    .map((t) => ({ thread: t.id, path: t.path, line: t.line, author: t.comments[0]?.author ?? '', text: (t.comments[0]?.body ?? '').slice(0, 300) }));
-
-  return { result: { actions: offered, threads } };
-}
-
 async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Promise<ChatAction | null> {
   const person = await personOf(asked.askedBy);
   // Deciding a person's request (#1467), and writing to them.
@@ -89,21 +59,6 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
   if (!onPage) return null;
   let row = onPage;
 
-  if (row.name === 'page.actions') {
-    const read = await pageActions(person, row);
-
-    return 'why' in read
-      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: read.why })
-      : moveChatAction(db, row.id, ['asking'], 'done', { result: read.result });
-  }
-  // The page's preview: its link and how it is, where Levantar la preview is offered.
-  if (row.name === READ_PREVIEW) {
-    const read = await readPreview(db, person, row);
-
-    return 'why' in read
-      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: read.why })
-      : moveChatAction(db, row.id, ['asking'], 'done', { result: read.result });
-  }
   // Another item or repository (#959): read with what the person sees, at once.
   if (isReadAction(row.name)) {
     const read = await readFor(person, row);
@@ -191,14 +146,7 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     return atOnce(db, row, own(runPartChange, person), { card: asked.card });
   }
 
-  // The parts of the work's plan (#1241): read, or changed.
-  if (isPlanRead(row)) {
-    const read = await readPlan(row, person);
-
-    return 'why' in read
-      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: read.why })
-      : moveChatAction(db, row.id, ['asking'], 'done', { result: read.result });
-  }
+  // The parts of the work's plan (#1241), changed.
   if (isPlanChange(row)) {
     const asked = await planChangeCard(row, person);
     if ('why' in asked) return moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why });
@@ -245,7 +193,7 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
       const done = await runChatAction(person, running, { wake, ...(checked.app ? { app: checked.app } : {}) });
       if (row.name !== 'preview.up') return done;
 
-      // What read.preview says, once asked: on its way, or up already with its link.
+      // What /api/read/preview says, once asked: on its way, or up already with its link.
       const read = await readPreview(db, person, row).catch(() => null);
 
       return read && 'result' in read ? { ...done, ...read.result } : done;

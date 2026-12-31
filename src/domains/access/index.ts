@@ -31,7 +31,19 @@ export { burnPasswordCheck, hashPassword, PasswordBusyError, passwordProblem, ve
 export { profileOf } from './profile.js';
 export { accessRoutes } from './routes.js';
 export { can, loadTeam, readTeam, teamAccess, touchSeen } from './team.js';
-export type { Access, DashboardEnv, LinkKind, MailTopic, PortalGrant, PortalUser, Send, Session, UserFields, WorkspaceRef } from './types.js';
+export type {
+  Access,
+  DashboardBindings,
+  DashboardEnv,
+  LinkKind,
+  MailTopic,
+  PortalGrant,
+  PortalUser,
+  Send,
+  Session,
+  UserFields,
+  WorkspaceRef,
+} from './types.js';
 export { readMember, withMember } from './team-store.js';
 export { notificationsOf } from './users.js';
 export { PERM_REFUSAL, refusal, visibleRepos, visibleRuns } from './visible.js';

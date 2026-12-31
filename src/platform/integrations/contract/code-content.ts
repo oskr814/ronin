@@ -126,6 +126,9 @@ export interface FileTree {
   more: boolean;
 }
 
+// How a raw read comes back: the host's JSON, a diff, or the text itself.
+export type RawFormat = 'json' | 'diff' | 'raw';
+
 export interface ChangeContent {
   // The changes of a project, the last changed first.
   listChanges(project: ProjectRef, filter?: ChangeFilter): Promise<ListedChange[]>;
@@ -148,4 +151,8 @@ export interface ChangeContent {
   // Every file of the project at a commit (#1146), without its folders nor its
   // submodules. not_found when the commit isn't there.
   treeAt(project: ProjectRef, sha: string): Promise<FileTree>;
+  // The host's own API, read only, under the project: `path` is what follows it
+  // (`/pulls/27/files?page=2`), already checked (platform/actions/github-path.ts).
+  // Only a host whose API agents know by heart has it.
+  readRaw?(project: ProjectRef, path: string, as: RawFormat): Promise<string>;
 }

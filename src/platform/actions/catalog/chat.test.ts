@@ -109,37 +109,8 @@ describe("the chat's actions", () => {
     const offered = chatActionsFor(['approve', 'close-pr', 'rerun-checks']);
 
     // Assert
-    expect(offered).toEqual([
-      'pr.approve',
-      'pr.close',
-      'preview.logs',
-      'checks.rerun',
-      'page.actions',
-      'read.item',
-      'read.diff',
-      'read.checks',
-      'read.findings',
-      'read.file',
-      'read.issues',
-      'read.runs',
-      'read.meeting',
-      'read.requests',
-      'read.project',
-      'read.models',
-      'read.repos',
-      'read.files',
-    ]);
+    expect(offered).toEqual(['pr.approve', 'pr.close', 'preview.logs', 'checks.rerun', 'read.item', 'read.checks', 'ronin']);
     expect(Object.keys(CHAT_ACTION_OF)).toEqual(CHAT_ACTION_NAMES);
-  });
-
-  it('offer reading the preview only where Levantar la preview is offered', () => {
-    // Act
-    const without = chatActionsFor(['approve']);
-    const offered = chatActionsFor(['preview']);
-
-    // Assert
-    expect(without).not.toContain('read.preview');
-    expect(offered).toEqual(expect.arrayContaining(['preview.up', 'read.preview']));
   });
 
   it('delegate an issue named by its key or owner/repo#N, or the page’s without one', async () => {
@@ -175,34 +146,31 @@ describe("the chat's actions", () => {
     expect(refused.every((r) => r !== 'aceptada')).toBe(true);
   });
 
-  it('read an item or a file by what names it, never by a path out of the repository (#959)', async () => {
+  it('read an item by what names it, and an API by a GET of its path (#959, #1652)', async () => {
+    // Arrange: the session adds GitHub to what the page offers.
+    const session = { ...chat, allowed: [...chat.allowed, 'github' as const] };
+
     // Act
     const item = await validateAction(chat, 'read.item', { item: ' #27 ' });
     const key = await validateAction(chat, 'read.item', { item: 'SAN-39' });
-    const other = await validateAction(chat, 'read.diff', { item: 'contoso/contoso#4', path: 'src/a.ts' });
-    const file = await validateAction(chat, 'read.file', { repo: 'contoso/contoso', path: 'README.md', ref: 'main' });
+    const path = await validateAction(chat, 'ronin', { method: 'GET', path: '/api/read/repos' });
+    const diff = await validateAction(session, 'github', { path: '/repos/contoso/contoso/pulls/4', as: 'diff' });
     const refused = await Promise.all(
       [
         ['read.item', { item: '27' }],
         ['read.item', { item: '#27', login: 'persona' }],
         ['read.item', { item: 'SAN 39' }],
-        ['read.diff', { item: 'SAN-39' }],
-        ['read.file', { repo: 'contoso', path: 'README.md' }],
-        ['read.file', { repo: 'contoso/contoso', path: '../secreto' }],
-        ['read.file', { repo: 'contoso/contoso', path: '/etc/passwd' }],
-        ['read.file', { repo: 'contoso/contoso', path: 'a', ref: 'main; rm' }],
-        ['read.files', { repo: 'contoso/contoso', path: '../secreto' }],
-        ['read.files', { repo: 'contoso/contoso', search: 'a\nb' }],
-      ].map(([name, input]) => refusal(validateAction(chat, name as 'read.item', input))),
+        ['ronin', { method: 'POST', path: '/api/read/repos' }],
+        ['ronin', {}],
+        ['github', { method: 'DELETE', path: '/repos/contoso/contoso/issues/4' }],
+        ['github', { path: '/repos/contoso/contoso/pulls/4', as: 'html' }],
+      ].map(([name, input]) => refusal(validateAction(session, name as 'read.item', input))),
     );
 
     // Assert
-    expect([item.input, key.input, other.input, file.input]).toEqual([
-      { item: '#27' },
-      { item: 'SAN-39' },
-      { item: 'contoso/contoso#4', path: 'src/a.ts' },
-      { repo: 'contoso/contoso', path: 'README.md', ref: 'main' },
-    ]);
+    expect([item.input, key.input]).toEqual([{ item: '#27' }, { item: 'SAN-39' }]);
+    expect(path.input).toMatchObject({ path: '/api/read/repos' });
+    expect(diff.input).toMatchObject({ path: '/repos/contoso/contoso/pulls/4', as: 'diff' });
     expect(refused.every((r) => r !== 'aceptada')).toBe(true);
   });
 });

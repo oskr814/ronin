@@ -1,3 +1,5 @@
+import { Hono } from 'hono';
+import type { DashboardEnv } from '@domains/access/types.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
@@ -88,6 +90,12 @@ const spec = vi.hoisted(() => ({ askSpec: vi.fn(async () => ({ id: 's1' })) }));
 vi.mock('@apps/api/dashboard/spec/ask.js', () => spec);
 
 const { takeChatAction } = await import('../actions/take.js');
+const { serveReads } = await import('../actions/dashboard-api.js');
+const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
+
+// The reads as the API serves them (#1652): `ronin-act ronin GET /api/read/…`.
+serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
+const brought = (row: { result: Record<string, unknown> | null }) => JSON.parse(String(row.result?.raw)) as Record<string, any>;
 const { chatRoutes } = await import('../routes.js');
 const { workspaceItem, workspaceOffered } = await import('../workspace.js');
 
@@ -126,7 +134,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
   });
 
   async function asked(name: ChatActionName, input: Record<string, unknown> = {}, on: { item?: string; repo?: string } = {}): Promise<ChatAction> {
-    const action = CHAT_ACTION_OF[name]!.action;
+    const action = CHAT_ACTION_OF[name]?.action ?? name;
     const row = await askChatAction(db!, {
       conversationId: conversation,
       messageN: message,
@@ -158,19 +166,17 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
 
   const issue = (title: string, more: Record<string, unknown> = {}) => ({ title, body: `Contexto de ${title.toLowerCase()}.`, ...more });
 
-  it('offers what Hoy offers there: Nuevo issue, reading what needs someone, delegating an issue that exists or asking for its spec, and deciding a request', async () => {
+  it('offers what Hoy offers there: Nuevo issue, delegating an issue that exists or asking for its spec, and deciding a request', async () => {
     // Act
     const offered = await workspaceOffered(db!, workspace, accessOf());
 
     // Assert
     expect(offered).toEqual([
       { action: 'new-issue', item: `workspace:${workspace}` },
-      { action: 'attention', item: `workspace:${workspace}` },
       { action: 'assign', item: `workspace:${workspace}` },
       { action: 'spec', item: `workspace:${workspace}` },
       { action: 'retry-spec', item: `workspace:${workspace}` },
       { action: 'request-decide', item: `workspace:${workspace}` },
-      { action: 'plan-read', item: `workspace:${workspace}` },
       { action: 'plan-change', item: `workspace:${workspace}` },
     ]);
   });
@@ -473,11 +479,11 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
 
   it('reads what needs someone at once, only of the workspace’s repos', async () => {
     // Act
-    const row = await asked('today.attention');
+    const row = await asked('ronin', { path: '/api/read/attention' });
 
     // Assert
     expect(row).toMatchObject({ status: 'done', card: null });
-    expect((row.result?.attention as Array<{ id: string; path: string }>).map((a) => [a.id, a.path])).toEqual([
+    expect((brought(row).attention as Array<{ id: string; path: string }>).map((a) => [a.id, a.path])).toEqual([
       [`${SHOP}#7`, `/${SHOP}/issues/7`],
       [`${ADMIN}#8`, `/${ADMIN}/issues/8`],
     ]);

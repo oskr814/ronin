@@ -5,7 +5,8 @@ import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
-import { isRunRead, RUN_READ_ACTIONS } from './catalog/reads.js';
+import { DASHBOARD_API } from './catalog/chat/dashboard-api.js';
+import { FREE_READ_ACTIONS, isRunRead } from './catalog/reads.js';
 import { refusedCredentials, refusedImages, textsOf } from './public-text.js';
 
 // The actions an agent can ask the supervisor for (#257): everything that
@@ -374,12 +375,15 @@ export const ACTIONS = {
         .describe('Con hallazgos de la review interna: uno por hallazgo de la lista'),
     }),
   },
-  ...RUN_READ_ACTIONS,
+  ...FREE_READ_ACTIONS,
   ...CHAT_ACTIONS,
 } as const;
 
 export type ActionName = keyof typeof ACTIONS;
 export type ActionInput<A extends ActionName> = z.infer<(typeof ACTIONS)[A]['input']>;
+
+// read.item and read.checks are a run's too (catalog/reads.ts).
+const isChatOnly = (name: string) => isChatAction(name) && !isRunRead(name);
 
 export function isActionName(name: string): name is ActionName {
   return Object.hasOwn(ACTIONS, name);
@@ -390,7 +394,7 @@ export function isActionName(name: string): name is ActionName {
 // say (tasks.set's slices, #1056).
 export function describeActions(scope: RunScope): Array<{ name: ActionName; summary: string; inputSchema: unknown }> {
   return scope.allowed
-    .filter((name) => scope.chat || !isChatAction(name))
+    .filter((name) => scope.chat || !isChatOnly(name))
     .map((name) => ({ name, summary: ACTIONS[name].summary, inputSchema: z.toJSONSchema(ACTIONS[name].input, { io: 'input' }) }));
 }
 
@@ -409,7 +413,7 @@ export interface CheckoutState {
 // What stays here: what's read, what runs in a container, and a mark on the
 // code, whose snippet has to be the line as it is.
 const STAYS_HERE: ReadonlySet<string> = new Set(['services.run', 'app.exec', 'preview.exec', 'issue.search', 'finding.confirm', 'pr.mark']);
-const isPublished = (name: ActionName) => !STAYS_HERE.has(name) && !isRunRead(name) && !name.startsWith('read.');
+const isPublished = (name: ActionName) => !STAYS_HERE.has(name) && !isRunRead(name) && name !== DASHBOARD_API;
 
 // A whole description, written again: its images are looked at against the
 // one it replaces, where that is read (executors.ts, edit-text.ts).
@@ -421,7 +425,7 @@ export type ValidAction = { [A in ActionName]: { name: A; input: ActionInput<A> 
 // `checkout`, which only git.push needs.
 export async function validateAction(scope: RunScope, name: string, raw: unknown, checkout?: () => Promise<CheckoutState>): Promise<ValidAction> {
   if (!isActionName(name)) throw new ActionNotAllowed(`no existe la acción "${name}"`);
-  if (!scope.allowed.includes(name) || (isChatAction(name) && !scope.chat)) throw new ActionNotAllowed(`esta corrida no puede usar "${name}"`);
+  if (!scope.allowed.includes(name) || (isChatOnly(name) && !scope.chat)) throw new ActionNotAllowed(`esta corrida no puede usar "${name}"`);
   const parsed = ACTIONS[name].input.safeParse(raw ?? {});
   if (!parsed.success) throw new ActionRefused(parsed.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   const action = { name, input: parsed.data } as ValidAction;
