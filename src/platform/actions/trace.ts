@@ -15,7 +15,8 @@ export interface ActionTrace extends Pick<ActionCall, 'name' | 'outcome' | 'erro
 }
 
 const READS = new Set<string>(['issue.search', 'knowledge.show', 'preview.logs', DASHBOARD_API]);
-const onlyReads = (name: string) => isRunRead(name) || READS.has(name);
+// An API's call (`github`, `ronin`) reads unless its method says otherwise.
+const onlyReads = (name: string, raw: unknown) => (isRunRead(name) || READS.has(name)) && ((raw as { method?: unknown } | null)?.method ?? 'GET') === 'GET';
 
 const MAX_ABOUT = 160;
 
@@ -36,7 +37,7 @@ function aboutOf(raw: unknown): string | null {
   if (Array.isArray(input.services)) return line(input.services.join(', '));
   if (typeof input.number === 'number') return `#${input.number}`;
 
-  return line(input.title) ?? line(input.item) ?? line(input.query) ?? line(input.path);
+  return line(input.title) ?? line(input.item) ?? line(input.query) ?? line([input.method, input.path].filter((part) => part && part !== 'GET').join(' '));
 }
 
 export function traceOf({ name, outcome, error }: ActionCall, raw: unknown, result?: object): ActionTrace {
@@ -47,7 +48,7 @@ export function traceOf({ name, outcome, error }: ActionCall, raw: unknown, resu
     name,
     outcome,
     ...(error ? { error } : {}),
-    ...(onlyReads(name) ? { reads: true } : {}),
+    ...(onlyReads(name, raw) ? { reads: true } : {}),
     ...(about ? { about } : {}),
     ...(typeof url === 'string' && /^https?:\/\//.test(url) ? { url } : {}),
   };

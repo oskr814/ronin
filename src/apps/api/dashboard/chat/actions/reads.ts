@@ -26,7 +26,8 @@ export const READ_ACTIONS = new Set<string>(['read.item', 'read.checks', DASHBOA
 
 export type Read = { result: Record<string, unknown> } | { why: string };
 
-export const isReadAction = (name: string) => READ_ACTIONS.has(name);
+// By the row's action: `ronin` also writes, as another one (writes.ts).
+export const isReadAction = (action: string) => READ_ACTIONS.has(action);
 
 // tone: keep, an answer to the agent.
 export const NOT_SEEN = 'Ese issue o pull request no existe, o quien te escribió no lo ve en ronin.';

@@ -249,7 +249,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's routes", () => {
       messageN: 1,
       repo: REPO,
       item: `${REPO}#51`,
-      name: 'pr.close',
+      name: 'ronin',
       action: 'close-pr',
       input: {},
       askedBy: 'ana-dev',

@@ -1,11 +1,12 @@
-import { CHAT_ACTION_OF, isChatAction } from '@platform/actions/catalog/chat.js';
+import { chatCardOf } from '@platform/actions/catalog/chat.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
 import { getChatAction, leaveCard, moveChatAction, type ChatAction, type ChatActionCard } from '@domains/chat/actions/store.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import { cardOf } from './card.js';
-import { aimIssue, aimPage, namedItem } from './delegate.js';
+import { aimIssue, aimItem, aimPage, namedItem, namesItem } from './delegate.js';
+import { isFreeWrite, runFreeWrite } from './writes.js';
 import { unsentChatChanges } from '@domains/review/companion/chat-changes.js';
 import { checkChatAction, failureOf, personOf, type Checked } from './check.js';
 import { isAnalyze, runAnalyze } from './analyze.js';
@@ -55,12 +56,12 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     return atOnce(db, asked, (running) => requestDone(running, person, wake), { card: made.card });
   }
   // What it reads elsewhere stays in the conversation's repo.
-  const onPage = isReadAction(asked.name) ? asked : await aimPage(db, asked, person);
+  const onPage = isReadAction(asked.action) ? asked : await aimPage(db, asked, person);
   if (!onPage) return null;
   let row = onPage;
 
   // Another item or repository (#959): read with what the person sees, at once.
-  if (isReadAction(row.name)) {
+  if (isReadAction(row.action)) {
     const read = await readFor(person, row);
 
     return 'why' in read
@@ -68,10 +69,13 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
       : moveChatAction(db, row.id, ['asking'], 'done', { result: read.result });
   }
 
-  const of = isChatAction(row.name) ? CHAT_ACTION_OF[row.name] : null;
-  if (!of || of.action !== row.action) return moveChatAction(db, row.id, ['asking'], 'refused', { error: NOT_A_CHAT_ACTION });
+  // By an API's own paths (#1652): only a call, without a card.
+  if (isFreeWrite(row)) return atOnce(db, row, own(runFreeWrite, person));
+
+  const of = chatCardOf(row.name, row.action);
+  if (!of) return moveChatAction(db, row.id, ['asking'], 'refused', { error: NOT_A_CHAT_ACTION });
   // An issue the workspace's chat names, to delegate it, for its spec or its plan: from here on, that issue's.
-  const aimed = await aimIssue(db, row, person);
+  const aimed = namesItem(row) ? await aimItem(db, row, person) : await aimIssue(db, row, person);
   if (!aimed) return null;
   if ('why' in aimed) return moveChatAction(db, row.id, ['asking'], 'refused', { error: aimed.why });
   row = aimed.row;

@@ -6,8 +6,10 @@ import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
 import { DASHBOARD_API } from './catalog/chat/dashboard-api.js';
-import { FREE_READ_ACTIONS, isRunRead } from './catalog/reads.js';
+import { FREE_READ_ACTIONS, GITHUB, isRunRead } from './catalog/reads.js';
 import { refusedCredentials, refusedImages, textsOf } from './public-text.js';
+import { ActionRefused } from './refused.js';
+import { checkFreeWrite, onlyReads } from './free-writes.js';
 
 // The actions an agent can ask the supervisor for (#257): everything that
 // changes something outside the agent's own checkout goes through one of
@@ -98,7 +100,7 @@ export interface RunScope {
   chat?: true;
 }
 
-export class ActionRefused extends Error {}
+export { ActionRefused };
 
 // An action that doesn't exist, or that this run can't use: not one given wrong.
 export class ActionNotAllowed extends ActionRefused {}
@@ -413,11 +415,15 @@ export interface CheckoutState {
 // What stays here: what's read, what runs in a container, and a mark on the
 // code, whose snippet has to be the line as it is.
 const STAYS_HERE: ReadonlySet<string> = new Set(['services.run', 'app.exec', 'preview.exec', 'issue.search', 'finding.confirm', 'pr.mark']);
-const isPublished = (name: ActionName) => !STAYS_HERE.has(name) && !isRunRead(name) && name !== DASHBOARD_API;
+const FREE: ReadonlySet<string> = new Set([GITHUB, DASHBOARD_API]);
+
+const isPublished = ({ name, input }: ValidAction) => (FREE.has(name) ? !onlyReads(input) : !STAYS_HERE.has(name) && !isRunRead(name));
 
 // A whole description, written again: its images are looked at against the
 // one it replaces, where that is read (executors.ts, edit-text.ts).
-const REWRITES: ReadonlySet<string> = new Set(['pr.update-body', 'issue.update-body', 'pr.edit', 'issue.edit']);
+const REWRITES: ReadonlySet<string> = new Set(['pr.update-body', 'issue.update-body']);
+
+const rewrites = ({ name, input }: ValidAction) => REWRITES.has(name) || (name === DASHBOARD_API && /\/edit\/?$/.test((input as { path: string }).path));
 
 export type ValidAction = { [A in ActionName]: { name: A; input: ActionInput<A> } }[ActionName];
 
@@ -430,9 +436,10 @@ export async function validateAction(scope: RunScope, name: string, raw: unknown
   if (!parsed.success) throw new ActionRefused(parsed.error.issues.map((i) => `${i.path.join('.') || 'entrada'}: ${i.message}`).join('; '));
   const action = { name, input: parsed.data } as ValidAction;
 
-  if (isPublished(name)) {
+  checkFreeWrite(scope, action);
+  if (isPublished(action)) {
     for (const text of textsOf(action.input)) {
-      const refused = refusedCredentials(text) ?? (REWRITES.has(name) ? null : refusedImages(text));
+      const refused = refusedCredentials(text) ?? (rewrites(action) ? null : refusedImages(text));
       if (refused) throw new ActionRefused(refused);
     }
   }

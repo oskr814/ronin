@@ -395,3 +395,20 @@ describe('GithubCode: la conversación de un pull request', () => {
     expect(gh.requests()).toEqual([`POST /repos/${REPO}/statuses/${sha}`]);
   });
 });
+
+describe('GithubCode: escribir por su propia API', () => {
+  it('va con la cuenta de la persona, con lo que se manda, y da lo que contesta', async () => {
+    gh.on(`POST /repos/${REPO}/issues/7/labels`, { body: [{ name: 'bug' }] });
+
+    const answer = await code.writeRaw(project, { method: 'POST', path: '/issues/7/labels', body: { labels: ['bug'] } }, ANA);
+
+    const sent = gh.one(`POST /repos/${REPO}/issues/7/labels`);
+    expect(answer).toEqual([{ name: 'bug' }]);
+    expect(sent.body).toEqual({ labels: ['bug'] });
+    expect(sent.token).toBe('token-de-ana');
+  });
+
+  it('nunca con la cuenta de la integración', async () => {
+    await expectIntegrationError(code.writeRaw(project, { method: 'POST', path: '/labels', body: { name: 'x' } }, code.actor.identity!), 'forbidden');
+  });
+});

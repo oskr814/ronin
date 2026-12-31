@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CHAT_ACTION_IDS,
   CHAT_ACTION_NAMES,
+  chatCardOf,
   CHAT_ACTION_OF,
   CHAT_READS,
   chatActionsFor,
   WORKSPACE_ACTION_IDS,
   type ChatActionId,
-  type ChatActionName,
   type WorkspaceActionId,
 } from '@platform/actions/catalog/chat.js';
 import type { ActionId } from '@apps/api/dashboard/items/types.js';
@@ -19,7 +20,7 @@ import type { ActionId } from '@apps/api/dashboard/items/types.js';
 // Fails to compile when a name of the chat points at an id neither page has.
 const everyNameIsThePages: ChatActionId extends ActionId | WorkspaceActionId ? true : false = true;
 
-const CHAT_IDS = [...new Set(CHAT_ACTION_NAMES.flatMap((name) => CHAT_ACTION_OF[name]?.action ?? []))];
+const CHAT_IDS = [...CHAT_ACTION_IDS];
 const OTHERS: ActionId[] = ['discard-writes', 'live-edit'];
 
 // The lists that tell whether a name follows its own id: none, each id alone,
@@ -39,7 +40,7 @@ describe('what the chat offers', () => {
 
     // Assert
     expect(everyNameIsThePages).toBe(true);
-    expect(without).toEqual(['preview.logs', 'preview.restart', 'read.item', 'read.checks', 'ronin', 'gap.note']);
+    expect(without).toEqual(['preview.logs', 'preview.restart', 'item.act', 'read.item', 'read.checks', 'ronin', 'gap.note']);
     expect(CHAT_READS).toEqual(['preview.logs', 'read.item', 'read.checks', 'ronin']);
   });
 
@@ -68,15 +69,10 @@ describe('what the chat offers', () => {
     const answered = chatActionsFor(['close-issue']);
 
     // Assert
-    expect([...blocked].sort()).toEqual(['work.answer', 'work.retry', 'work.spec', 'writes.retry', 'checks.rerun', ...CHAT_READS].sort());
-    expect([...answered].sort()).toEqual(['issue.close', ...CHAT_READS].sort());
-    expect((['work.answer', 'work.retry', 'work.spec', 'writes.retry', 'checks.rerun'] as ChatActionName[]).map((name) => CHAT_ACTION_OF[name]?.card)).toEqual([
-      false,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect([...blocked].sort()).toEqual(['work.answer', 'work.spec', 'item.act', ...CHAT_READS].sort());
+    expect([...answered].sort()).toEqual(['item.act', ...CHAT_READS].sort());
+    expect(['unblock', 'retry-writes', 'rerun-checks'].map((id) => chatCardOf('item.act', id))).toEqual([{ card: true }, { card: true }, { card: true }]);
+    expect(chatCardOf('work.answer', 'unblock')).toEqual({ card: false });
   });
 
   it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts and deciding a request on a card (#1083)', () => {
@@ -89,7 +85,7 @@ describe('what the chat offers', () => {
       'plan.change',
       'work.delegate',
       'work.spec',
-      'spec.retry',
+      'item.act',
       'issues.create',
       'request.decide',
     ]);
@@ -98,15 +94,14 @@ describe('what the chat offers', () => {
     expect([CHAT_ACTION_OF['work.delegate'].card, CHAT_ACTION_OF['issues.create'].card]).toEqual([true, true]);
   });
 
-  it('offers a comment of its own only with the box Comentar, on a card (#959)', () => {
+  it('goes on with a card left by an action that had a name of its own (#1652)', () => {
     // Act
-    const withBox = chatActionsFor(['comment']);
-    const onlyReplies = chatActionsFor(['reply-comment']);
+    const before = [chatCardOf('pr.close', 'close-pr'), chatCardOf('work.pause', 'pause-work'), chatCardOf('comment.post', 'comment')];
 
     // Assert
-    expect(withBox).toEqual(['comment.post', ...CHAT_READS]);
-    expect(onlyReplies).not.toContain('comment.post');
-    expect(CHAT_ACTION_OF['comment.post']).toEqual({ action: 'comment', card: true });
+    expect(before).toEqual([{ card: true }, { card: true }, { card: true }]);
+    expect(chatCardOf('pr.approve', 'merge')).toBeNull();
+    expect(chatCardOf('ronin', 'approve')).toBeNull();
   });
 
   it('offers nothing to ask but reading when the page offers nothing', () => {

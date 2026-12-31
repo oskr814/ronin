@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DASHBOARD_READS } from '@platform/actions/catalog/chat/dashboard-api.js';
 import type { DashboardBindings } from '@domains/access/types.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
-import { apiPath, readApi, serveReads } from '../actions/dashboard-api.js';
+import { apiPath, readApi, serveReads, writeApi } from '../actions/dashboard-api.js';
 
 // The dashboard's API as an agent of the chat reads it (#1652): only the
 // paths of the list, as who wrote the message, and nothing noted as seen by them.
@@ -92,6 +92,34 @@ describe('what it answers', () => {
     serveReads({ fetch: () => json({ items: 'x'.repeat(1_100_000) }) });
 
     expect(await read('/api/snapshot')).toMatchObject({ why: expect.stringContaining('demasiado grande') });
+  });
+});
+
+describe('what it writes', () => {
+  const write = (method: string, path: string, body?: object) => writeApi(person, { repo: REPO, input: { method, path, ...(body ? { body } : {}) } });
+
+  it("asks with the person's session, as a click and not as a read, and `#27` is of the repository", async () => {
+    const seen: Request[] = [];
+    const fetch = vi.fn((request: Request, _env: Partial<DashboardBindings>) => {
+      seen.push(request);
+
+      return json({ ok: true });
+    });
+    serveReads({ fetch });
+
+    const done = await write('PUT', '/api/follows', { item: '#27', kind: 'pr', repo: REPO });
+    await write('DELETE', '/api/follows/#27');
+
+    expect(done).toEqual({ result: {} });
+    expect(seen.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual(['PUT /api/follows', 'DELETE /api/follows/northwind%2Fshoppingcart%2327']);
+    expect(await seen[0]!.json()).toMatchObject({ item: `${REPO}#27` });
+    expect(fetch.mock.calls[0]![1]).toEqual({ session: person.session, access: person.access });
+  });
+
+  it('gives the reason of the API', async () => {
+    serveReads({ fetch: () => json({ error: 'No tienes acceso a ese repositorio.' }, 403) });
+
+    expect(await write('PUT', '/api/follows', {})).toEqual({ why: 'No tienes acceso a ese repositorio.' });
   });
 });
 

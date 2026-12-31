@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from '../mention.js';
 import { DASHBOARD_API_ACTION_OF, DASHBOARD_API_ACTIONS } from './chat/dashboard-api.js';
-import { EDIT_CHAT_ACTION_OF, EDIT_CHAT_ACTIONS } from './chat/edit.js';
+import { isItemAct, ITEM_ACT, ITEM_ACT_ACTIONS, ITEM_ACT_IDS, itemActCard, type ItemActId } from './chat/item-act.js';
+import { isWriteAction, WRITE_CARDS, type WriteActionId } from './chat/dashboard-writes.js';
 import { UNDO_CHAT_ACTION_OF, UNDO_CHAT_ACTIONS } from './chat/changes.js';
 import { agreed, app, gapLine, itemRef, published, readRef, repoName, text } from './chat/fields.js';
 import { FINDING_CHAT_ACTION_OF, FINDING_CHAT_ACTIONS } from './chat/findings.js';
@@ -21,6 +22,7 @@ import { REQUEST_CHAT_ACTION_OF, REQUEST_CHAT_ACTIONS } from './chat/requests.js
 // come from the conversation and the message it answers. Each schema is
 // strict, so one that does is refused.
 
+export { isItemAct, ITEM_ACT } from './chat/item-act.js';
 export { isTrackerKey } from './chat/fields.js';
 export { isRequestItem } from './chat/requests.js';
 
@@ -29,22 +31,9 @@ export const CHAT_ACTIONS = {
     summary: 'Pide aprobar el pull request de la página, como el botón Aprobar. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z.object({}).strict(),
   },
-  'pr.request-changes': {
-    summary: 'Pide mandar una revisión que pide cambios, con el texto que redactas. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({ body: published.describe('Qué hay que cambiar, en Markdown: sale a nombre de la persona') }).strict(),
-  },
   'pr.merge': {
     summary: 'Pide mergear el pull request, si la página ofrece Mergear (está listo). Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z.object({}).strict(),
-  },
-  'pr.close': {
-    summary:
-      'Pide cerrar el pull request sin mergear, con un motivo opcional. Su issue sigue abierto. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({ reason: text.optional().describe('Por qué se cierra: queda como comentario de la persona') }).strict(),
-  },
-  'thread.resolve': {
-    summary: 'Resuelve una conversación abierta del pull request, a nombre de la persona. Se hace en el momento.',
-    input: z.object({ thread: z.string().trim().min(1).max(200).describe('El id de la conversación, como lo da /api/read/page') }).strict(),
   },
   'comment.reply': {
     summary:
@@ -75,17 +64,6 @@ export const CHAT_ACTIONS = {
           .describe(
             'Con "send", las respuestas esperan a que se envíen los cambios sin enviar de esta conversación y salen con el commit enviado; si se descartan, no salen. Para responder lo que cambiaste en este turno.',
           ),
-      })
-      .strict(),
-  },
-  // The box under the conversation (#959), with ronin's words.
-  'comment.post': {
-    summary:
-      'Pide dejar un comentario general en el issue o el pull request de la página, con el texto que redactas, a nombre de la persona, como el cuadro Comentar. Se publica en el momento y queda una tarjeta con el texto entero.',
-    input: z
-      .object({
-        body: published.describe('El comentario, en Markdown: sale a nombre de la persona'),
-        on: z.enum(['issue', 'pr']).describe('Dónde: "issue" o "pr". Si la persona dice «en este issue» o está en la página del issue, "issue"'),
       })
       .strict(),
   },
@@ -172,10 +150,6 @@ export const CHAT_ACTIONS = {
       })
       .strict(),
   },
-  'preview.down': {
-    summary: 'Baja la preview del pull request. Se hace en el momento.',
-    input: z.object({ app: app.optional() }).strict(),
-  },
   'work.delegate': {
     summary:
       'Pide delegarle a ronin un issue que ya existe, con un contexto opcional, como Delegar en su página. En el chat de un ítem, el de la página; en el del workspace, el que nombra `item`. Con `repo`, se trabaja en ese repositorio del workspace. Con `base`, parte de esa rama, como al elegirla en Delegar a ronin. Con `run`, corre con ese agente y nivel, o modelo. Se hace en el momento y queda una tarjeta con lo que se hizo.',
@@ -212,24 +186,9 @@ export const CHAT_ACTIONS = {
       })
       .strict(),
   },
-  'work.retry': {
-    summary:
-      'Pide destrabar el trabajo sin respuesta, para que ronin lo vuelva a intentar: el plan quedó vacío por la cuota, o lo que lo frenó ya se resolvió. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
-  },
-  'writes.retry': {
-    summary:
-      'Pide volver a mandar lo que ronin no pudo escribir en el tracker o en la integración de código. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
-  },
-  'checks.rerun': {
-    summary:
-      'Pide volver a correr los checks que fallaron por algo de afuera (los minutos de Actions, un runner caído), sin cambiar el código. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
-  },
-  // The rest of the page's buttons (#1146, 1).
   ...PAGE_CHAT_ACTIONS,
-  ...EDIT_CHAT_ACTIONS,
+  // The page's buttons that take nothing, or only a reason (#1652).
+  ...ITEM_ACT_ACTIONS,
   // The workspace's chat (#1083): Hoy's page offers these, not an item's.
   // Nuevo issue is also the «+» of every page: an item's chat asks for it
   // in its repo, and it says where it comes from (#1086).
@@ -324,12 +283,8 @@ export type ChatActionName = keyof typeof CHAT_ACTIONS;
 // whether it leaves a card; null, it only reads.
 export const CHAT_ACTION_OF = {
   'pr.approve': { action: 'approve', card: true },
-  'pr.request-changes': { action: 'request-changes', card: true },
   'pr.merge': { action: 'merge', card: true },
-  'pr.close': { action: 'close-pr', card: true },
-  'thread.resolve': { action: 'resolve-thread', card: false },
   'comment.reply': { action: 'reply-comment', card: true }, // none when all go to their pending review (chat/actions/take.ts)
-  'comment.post': { action: 'comment', card: true },
   // Offered to the chat only (apps/api/dashboard/chat/offered.ts): no button of the page (#1149).
   'pr.analyze': { action: 'analyze', card: false },
   'pr.mark': { action: 'mark', card: false },
@@ -340,18 +295,15 @@ export const CHAT_ACTION_OF = {
   ...PREVIEW_READ_ACTION_OF,
   // Offered to the chat only, like pr.analyze: the page has its own form (#1162).
   'preview.vars': { action: 'preview-vars', card: true },
-  'preview.down': { action: 'preview-stop', card: false },
   'work.delegate': { action: 'assign', card: true },
   'spec.approve': { action: 'approve-spec', card: true },
-  // Destrabar twice (#1085): with the person's answer at once, as the
-  // questions' box does; without one, to try again, with a card.
+  // Destrabar with the person's answer (#1085), at once, as the questions'
+  // box does; without one, to try again, item.act with a card.
   'work.answer': { action: 'unblock', card: false },
-  'work.retry': { action: 'unblock', card: true },
-  'writes.retry': { action: 'retry-writes', card: true },
-  'checks.rerun': { action: 'rerun-checks', card: true },
   ...PAGE_CHAT_ACTION_OF,
-  ...EDIT_CHAT_ACTION_OF,
-  // The workspace's list (chat/workspace.ts); work.delegate, work.spec, spec.retry and the plan's are there too, with their item (chat/actions/delegate.ts).
+  // Which one, its input says (chatWrite).
+  [ITEM_ACT]: null,
+  // The workspace's list (chat/workspace.ts); work.delegate, work.spec, retry-spec and the plan's are there too, with their item (chat/actions/delegate.ts).
   'issues.create': { action: 'new-issue', card: true },
   // Reads of what the person sees (#959): no button of the page.
   'read.item': null,
@@ -365,7 +317,25 @@ export const CHAT_ACTION_OF = {
 
 // The page's ids the chat may ask for: items/types.ts's ActionId, or the
 // workspace's list's, must have each (chat-subset.test.ts).
-export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>['action'];
+export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>['action'] | ItemActId | WriteActionId;
+
+// All of them: what the API reads of the page's list for the chat (offered.ts).
+export const CHAT_ACTION_IDS: ReadonlySet<string> = new Set([
+  ...Object.values(CHAT_ACTION_OF).flatMap((of) => of?.action ?? []),
+  ...ITEM_ACT_IDS,
+  ...Object.keys(WRITE_CARDS),
+]);
+
+// Whether an action of the page the chat asked for leaves a card, or null
+// when it isn't one of the chat's. A card left before by an action that is
+// now in item.act or in the API's writes goes on by its id.
+export function chatCardOf(name: string, action: string): { card: boolean } | null {
+  const of = isChatAction(name) ? CHAT_ACTION_OF[name] : null;
+  if (of) return of.action === action ? { card: of.card } : null;
+  if (isItemAct(action)) return { card: itemActCard(action) };
+
+  return isWriteAction(action) ? { card: WRITE_CARDS[action] } : null;
+}
 
 // What Hoy's page offers in the workspace's chat (#1083), and delegating an
 // issue that exists, or asking for its spec, checked against that issue's own
@@ -398,7 +368,9 @@ export const PREVIEW_LOGS = 'preview.logs' as const satisfies ChatActionName;
 export const PREVIEW_RESTART = 'preview.restart' as const satisfies ChatActionName;
 
 // What only reads, and no button of the page offers: always there (read.*, ronin).
-export const CHAT_READS = CHAT_ACTION_NAMES.filter((name) => CHAT_ACTION_OF[name] === null && name !== GAP_NOTE && name !== PREVIEW_RESTART);
+export const CHAT_READS = CHAT_ACTION_NAMES.filter(
+  (name) => CHAT_ACTION_OF[name] === null && name !== GAP_NOTE && name !== PREVIEW_RESTART && name !== ITEM_ACT,
+);
 
 export function isChatAction(name: string): name is ChatActionName {
   return Object.hasOwn(CHAT_ACTIONS, name);
@@ -410,6 +382,7 @@ export function chatActionsFor(offered: readonly string[]): ChatActionName[] {
     const of = CHAT_ACTION_OF[name];
     // No button of the page either, but it does something: only with a preview up.
     if (name === PREVIEW_RESTART) return offered.includes(name);
+    if (name === ITEM_ACT) return ITEM_ACT_IDS.some((id) => offered.includes(id));
 
     return of === null ? name !== GAP_NOTE : offered.includes(of.action);
   });
