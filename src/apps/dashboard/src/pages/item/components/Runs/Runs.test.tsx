@@ -204,6 +204,25 @@ describe("a run's transcript", () => {
 
     expect(container.querySelector('.tx-head')).toBeNull();
   });
+
+  it('says who asked for it over what it did outside, as the API gives the run', async () => {
+    const lines = [
+      { type: 'run_start', runId: 'r1', askedBy: 'ana-dev' },
+      { type: 'action', name: 'pr.create', outcome: 'ok', about: 'Cupones' },
+      { type: 'run_end', state: 'ok' },
+    ];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const body = String(input) === '/api/runs/r1' ? { summary: run('r1'), lines } : { runs: [run('r1')], commands: [] };
+
+      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    });
+    const { container } = show({ doc: 'corridas', runs: [run('r1')] });
+
+    fireEvent.click(rows(container)[0]!);
+
+    await vi.waitFor(() => expect(container.querySelector('.did')?.textContent).toContain('A pedido de ana-dev'));
+    expect(container.querySelector('.did')?.textContent).toContain('Cupones');
+  });
 });
 
 it('opens a run from anywhere on the item in Corridas', async () => {

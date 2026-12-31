@@ -101,11 +101,11 @@ async function readRuns(id: string): Promise<ItemRun[]> {
 }
 export const runsQuery = (id: string) => ({ queryKey: runsKey(id), queryFn: () => readRuns(id), staleTime: Infinity });
 
-// A run, its steps without its start and its end.
+// A run and its steps, without its end. Its start stays: it says who asked for it.
 async function readRun(runId: string): Promise<ReadRun> {
   try {
     const { summary, lines } = await api<{ summary: ShownRun['summary']; lines: ShownRun['lines'] }>(`/api/runs/${encodeURIComponent(runId)}`);
-    return { runId, summary, lines: lines.filter((line) => line.type !== 'run_start' && line.type !== 'run_end'), from: lines.length };
+    return { runId, summary, lines: lines.filter((line) => line.type !== 'run_end'), from: lines.length };
   } catch (error) {
     if (error instanceof Unauthorized) showLogin(error);
     throw error;
