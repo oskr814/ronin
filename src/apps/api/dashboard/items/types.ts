@@ -92,6 +92,8 @@ export interface ActionView {
   // each thread, the box under the conversation (Comentar), the chip of its
   // state (#1198) or the card of its review. `chat`: nowhere, only the chat asks for it.
   place: 'head' | 'menu' | 'thread' | 'composer' | 'state' | 'review' | 'chat';
+  // Activar el auto-merge: the host's own, not ronin's (#1667).
+  native?: true;
   // Asked in the chat, it waits for the person to confirm it on a card (#1081).
   confirm: boolean;
   // How it's written on GitHub, to recognize it.
@@ -224,7 +226,7 @@ export interface Discussion {
   // A PR's: the paths it changes (the first 100), and how many there are.
   files?: string[];
   changedFiles?: number;
-  // A PR's: ronin's auto-merge is on, from the model (service/context.ts).
+  // A PR's: it has auto-merge on, the host's own (#1667) or ronin's, from the model (service/context.ts).
   autoMerge?: boolean;
 }
 

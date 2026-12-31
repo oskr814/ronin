@@ -4,6 +4,7 @@
 // test/structure.test.ts fails on an import that this list doesn't have.
 
 export { setAutoMerge, sweepOwnApproved, turnOnAutoMerge } from './auto-merge.js';
+export { turnOffNativeAutoMerge, turnOnNativeAutoMerge } from './native-auto-merge.js';
 export { changeAutonomyStep, goesOnAlone, settleShadowOnMerge } from './autonomy/changes.js';
 export { IMPROVE_EVERY_MS, ProposalError, decideProposal, listProposals, runImprove } from './autonomy/improve.js';
 export { LEVEL_NAME, autonomyDb, goesAlone, levelOf } from './autonomy/levels.js';

@@ -62,6 +62,7 @@ async function personIn({ entry, detail: { pr } }: ListedItem, viewer: Viewer): 
       ronin: actor.identity,
       overRules: entry.mergeAsAdmin === true,
       autoMerge: hasAutoMerge(actor),
+      nativeAutoMerge: code.code.capabilities.nativeAutoMerge,
     };
   } catch (error) {
     log.error(`tablero: no se pudo leer la cuenta de ${viewer.login} para ${entry.productRepo}#${pr.number}`, error);

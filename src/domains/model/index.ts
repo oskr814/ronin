@@ -104,6 +104,7 @@ export {
   retargetDependents,
   setPrBody,
   setRoninStatus,
+  statusOf,
 } from './repo-code.js';
 export type { PrHead } from './repo-code.js';
 export { openChangeNumbers, openChangeOfBranch } from './open-changes.js';

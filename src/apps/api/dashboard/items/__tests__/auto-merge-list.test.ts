@@ -23,12 +23,14 @@ const pr = {
 };
 const gh = { repo: REPO, fetchedAt: '', blocks: {}, previews: [], openIssues: [], prIssue: {}, issues: [], prs: [pr] };
 
-const offersIt = (distinctActor: boolean) =>
+const listed = (distinctActor: boolean, { headRefName = pr.headRefName, nativeAutoMerge = false } = {}) =>
   listActions({
     ref: { kind: 'pr', number: 849 },
-    gh,
-    person: { can: true, identity: null, ronin: null, autoMerge: hasAutoMerge({ distinctActor }) },
-  }).some((a) => a.id === 'auto-merge-on');
+    gh: { ...gh, prs: [{ ...pr, headRefName }] },
+    person: { can: true, identity: null, ronin: null, autoMerge: hasAutoMerge({ distinctActor }), nativeAutoMerge },
+  }).find((a) => a.id === 'auto-merge-on');
+
+const offersIt = (distinctActor: boolean) => listed(distinctActor) !== undefined;
 
 afterEach(() => {
   Object.assign(mode, { mode: 'personal', personalAutoMerge: true });
@@ -43,6 +45,24 @@ describe('auto-merge in the list', () => {
     mode.personalAutoMerge = false;
 
     expect([offersIt(true), offersIt(false)]).toEqual([false, false]);
+  });
+
+  it("is the host's own where it has one, but on a slice of ronin's (#1667)", () => {
+    const own = listed(true, { headRefName: 'feat/envio', nativeAutoMerge: true });
+    const slice = listed(true, { nativeAutoMerge: true });
+    const without = listed(true, { headRefName: 'feat/envio' });
+
+    expect(own).toMatchObject({ native: true, help: expect.stringContaining('Es el de GitHub') });
+    expect(slice).toBeDefined();
+    expect(slice).not.toHaveProperty('native');
+    expect(without).not.toHaveProperty('native');
+  });
+
+  it("offers the host's own also where there is none of ronin's", () => {
+    mode.personalAutoMerge = false;
+
+    expect(listed(false, { headRefName: 'feat/envio', nativeAutoMerge: true })).toMatchObject({ native: true });
+    expect(listed(false, { nativeAutoMerge: true })).toBeUndefined();
   });
 
   it('is always offered with a team', () => {

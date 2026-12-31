@@ -12,7 +12,7 @@ const noteClosing = vi.hoisted(() => vi.fn(async () => null));
 vi.mock('@domains/portal/close-note.js', () => ({ requestBehind: async () => null, noteClosing, dropCloseNote: vi.fn() }));
 const PERSON = vi.hoisted(() => ({ id: 'u-persona', login: 'persona' }));
 vi.mock('@platform/integrations/registry/code-of.js', () => ({
-  codeOf: async () => ({ code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } } } }),
+  codeOf: async () => ({ code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } }, capabilities: { nativeAutoMerge: true } } }),
   personIdentity: async () => PERSON,
 }));
 

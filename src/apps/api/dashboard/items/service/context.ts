@@ -144,7 +144,7 @@ export async function itemContext(access: Access, id: string) {
     hasItOn(ctx),
     importStateOf(ctx.entry.productRepo, ctx.ref, ctx.gh),
   ]);
-  const pr = read.pr && { ...(own ? approvedIn(read.pr, own) : read.pr), autoMerge };
+  const pr = read.pr && { ...(own ? approvedIn(read.pr, own) : read.pr), autoMerge: autoMerge || read.pr.autoMerge === true };
   return {
     ...ctx,
     detail: {
@@ -258,7 +258,7 @@ async function ownApprovalOn(ctx: { entry: RepoEntry; ref: ItemRef; gh?: RepoGit
   }
 }
 
-// Whether the item's PR has auto-merge on: the model's (#970), not its label.
+// Whether the item's PR has ronin's auto-merge on: the model's (#970), not its label. The host's own comes with the PR.
 async function hasItOn(ctx: { entry: RepoEntry; ref: ItemRef }): Promise<boolean> {
   const prNumber = ctx.ref.kind === 'pr' ? ctx.ref.number : ctx.ref.pr;
   if (prNumber === undefined || !autoMergeOn()) return false;

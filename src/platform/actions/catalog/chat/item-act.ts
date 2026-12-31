@@ -33,7 +33,9 @@ export const ITEM_ACTS = {
   'retry-writes': { what: 'vuelve a mandar lo que no se pudo escribir en el tracker o en la integración de código' },
   'link-pr': { what: 'vincula al issue un pull request que ya existe, uno de los `prs` que da /api/read/page', takes: ['pr'] },
   'resolve-conflicts': { what: 'trae la rama base al pull request y resuelve los conflictos' },
-  'auto-merge-on': { what: 'el pull request se mergea solo cuando esté aprobado y con los checks en verde' },
+  'auto-merge-on': {
+    what: 'el pull request se mergea solo cuando esté listo: el auto-merge de GitHub, a nombre de la persona, y en una parte de un spec, el de ronin. Si GitHub no lo deja (el repositorio no lo permite, o no hay nada que esperar), el motivo dice qué hacer: cuéntaselo, sin mergearlo por tu cuenta',
+  },
   'auto-merge-off': { what: 'el pull request espera a que alguien lo mergee' },
   'internal-review': { what: 'vuelve a correr la review interna' },
   'rerun-checks': { what: 'vuelve a correr los checks que fallaron por algo de afuera, sin cambiar el código' },

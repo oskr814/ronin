@@ -640,7 +640,11 @@ Para probar un PR sin entrar al server, armar el worktree y levantar la app a ma
 
 ### 13. Auto-merge por PR (`pr_flags.auto_merge`)
 
-Lo mismo que el auto-merge de GitHub, que es de los planes pagos: el PR se mergea solo apenas está aprobado y con los checks en verde, sin que alguien tenga que volver a apretar el botón.
+El PR se mergea solo apenas está aprobado y con los checks en verde, sin que alguien tenga que volver a apretar el botón. Hay dos (#1667): el del host del código, que activa una persona en cualquier PR, y el de ronin, que queda para los PRs de slice y para lo que se aprueba en uno que abrió ronin.
+
+- **El del host** (`develop/native-auto-merge.ts`, `setAutoMerge` del contrato de código). `isNative` (`items/actions/list.ts`) lo elige: el host lo tiene (`capabilities.nativeAutoMerge`) y la rama no es de una slice (`workBranchOf`). La acción lleva `native`, y `autoMergeDirect` lo activa con la cuenta de la persona, que tiene que estar conectada. No depende de `autoMerge.personal`. Lo que el host rechaza llega como el error del pedido, con qué configurar (`AUTO_MERGE_REFUSED`, `github/code/read.ts`), y nunca se cae al de ronin. `nativeRefusal` no lo activa donde el host mergearía sin una aprobación vigente: la base no la exige y no la hay, o la que hay es de antes de los últimos commits. Desactivarlo apaga los dos. `Discussion.autoMerge` dice si tiene alguno.
+
+Lo que sigue es del de ronin.
 
 - **El estado está en el modelo** (#970): `pr_flags.auto_merge` del PR, con quién lo activó (`auto_merge_by`, null si fue ronin). _Activar el auto-merge_ en el tablero lo prende y _Desactivar_ lo apaga (`setAutoMerge`, `items/actions/ask.ts`), y contesta en el pedido lo que falta para el merge. No tiene reflejo en GitHub: desde #970 ronin no pone ni saca `ronin:auto-merge`, y ponerlo o sacarlo a mano no cambia nada. Activarlo despierta en el momento el flujo `auto-merge` de ese PR (`wake`). Si el PR ya tiene conflictos, no lo activa y explica por qué. El tablero lo lee del modelo (`Discussion.autoMerge`, en `itemContext`).
 - **Cuándo mergea.** `sweepAutoMerge` corre en cada tick, antes de los flujos, así que un merge no espera detrás de una review larga. Lee todos los PRs abiertos con un solo `gh pr list` y mergea los que tienen el auto-merge prendido en el modelo y cumplen todo esto:
