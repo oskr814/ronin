@@ -7,7 +7,7 @@ import { Item } from './Item.js';
 import { finding } from './files/findings/test-findings.js';
 import type { Finding } from './files/findings/model.js';
 import type { ItemDetail, SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
-import { detail, doc, headAction, inMenu, item, itemRead, NOW, type ItemRead } from './test-view.js';
+import { detail, doc, headAction, inMenu, item, itemRead, NOW, type ItemRead, transcriptOpen } from './test-view.js';
 import { commandsKey, S } from '@apps/dashboard/src/shell/state.js';
 
 // The item's page on what the shell read of it: what it draws, its keys,
@@ -1126,7 +1126,7 @@ describe('an item’s page', () => {
     await waitFor(() => expect(container.querySelector('.rv-card')?.textContent).toContain('Aprobado'));
   });
 
-  it('says the run going on in the head, which opens it live, and the last one if it failed (#518)', () => {
+  it('says the run going on in the head, which opens it live, and the last one if it failed (#518)', async () => {
     vi.stubGlobal(
       'EventSource',
       class {
@@ -1163,6 +1163,7 @@ describe('an item’s page', () => {
     expect(container.querySelector('.activity')).toBeNull();
     expect(container.querySelector('.head .run-l')?.textContent).toMatch(/^corriendo Resolver issue/);
     fireEvent.click(container.querySelector('.head .run-l')!);
+    await transcriptOpen();
     expect(container.querySelector('.tx')?.textContent).toContain('Busco el total.');
     cleanup();
     resetShell();

@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import type { QueryKey } from '@tanstack/react-query';
 import type { Snapshot } from '@apps/dashboard/src/api.js';
 import type { ItemDetail, ItemRun, ShownRun, SnapshotItem } from '@apps/dashboard/src/shell/hooks.js';
@@ -139,3 +140,9 @@ export function itemRead(read: ItemRead = {}): { id: string; snap: Snapshot; dat
   if (read.run) data.push([runKey(read.run.runId), { ...read.run, from: read.run.lines.length }]);
   return { id: it.id, snap: testSnapshot({ me: read.me ?? 'ana-dev', items: [it] }), data };
 }
+
+// A run's transcript comes apart (Runs.tsx): until it's there.
+export const transcriptOpen = () =>
+  waitFor(() => {
+    if (!document.querySelector('.tx-head')) throw new Error('the transcript has not come');
+  });

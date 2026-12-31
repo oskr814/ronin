@@ -1,20 +1,38 @@
+import { type ComponentProps, Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { type ItemView, showRun } from '@apps/dashboard/src/shell/hooks.js';
-import { duration, RUN_STATE, RunDot, runSlice, Since } from '@apps/dashboard/src/lib/runs.js';
+import { duration, RUN_STATE, RunDot, runSlice, Since, Skeleton } from '@apps/dashboard/src/lib/runs.js';
 import { since } from '@ui/time.js';
 import { commandsKey, itemCommands } from '@apps/dashboard/src/shell/state.js';
+import { lazyNamed } from '@apps/dashboard/src/shell/lazy.js';
 import { type Entry, entryRun, runEntries, runsOf, runNames } from './model.js';
 import { shownCommands } from './Commands.js';
 import { SHOWN } from './components/Runs/model.js';
 
 export { History } from './components/Runs/History.js';
 export { RunChip } from './components/Runs/RunChip.js';
-export { Transcript } from './components/Runs/Transcript.js';
 
 // An item's runs (#85): the chip of its head, its Corridas tab and the
 // transcript of one of them. Here, the activity line of what has no page (a
 // release's entry in Novedades): the run going on and its last few, and the
 // rest in its history (#363).
+
+// A run's transcript, when one is first opened: it doesn't come with the dashboard.
+const LazyTranscript = lazyNamed(() => import('./components/Runs/Transcript.js'), 'Transcript');
+
+export function Transcript(props: ComponentProps<typeof LazyTranscript>) {
+  const loading = (
+    <div className="tx">
+      <Skeleton kind="tx" />
+    </div>
+  );
+
+  return (
+    <Suspense fallback={loading}>
+      <LazyTranscript {...props} />
+    </Suspense>
+  );
+}
 
 const VERB: Record<string, string> = {
   Bash: 'Corrió',
