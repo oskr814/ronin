@@ -5,7 +5,7 @@ import { listFindings, reanchor } from '@domains/review/findings/store.js';
 import { gravity } from '@domains/review/findings/types.js';
 import { NO_PR } from './checks.js';
 
-// What the chat reads of a pull request's findings (`read.findings`): the
+// What the chat reads of a pull request's findings (/api/read/findings): the
 // ones Archivos shows pending, placed on its head as the page places them,
 // the gravest first. Without it, the agent only saw a finding the person
 // added to the message, and «corrige los hallazgos» found nothing.

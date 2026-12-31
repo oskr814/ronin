@@ -78,7 +78,6 @@ export type ActionId =
   | 'part-change'
   // The parts of the work's plan (#1241): only the chat asks for them.
   | 'plan-change'
-  | 'plan-read'
   // Deciding a person's request, and writing to them (#1467): in its page's chat.
   | 'request-propose'
   | 'request-decide'

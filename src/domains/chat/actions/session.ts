@@ -1,5 +1,7 @@
 import { resolve } from 'node:path';
 import { CHAT_ACTION_OF, chatActionsFor, GAP_NOTE, isChatAction, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
+import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
+import { GITHUB } from '@platform/actions/catalog/reads.js';
 import { ActionRefused, type ActionName } from '@platform/actions/catalog.js';
 import type { RunServices } from '@platform/actions/executors.js';
 import { keepAction } from '@platform/actions/action-log.js';
@@ -9,7 +11,8 @@ import { log } from '@platform/logger.js';
 import type { ChatOffer } from '../types.js';
 import { noteGap, type NewGap } from './gaps.js';
 import type { PreviewExec, PreviewLogs, PreviewRestart } from './preview.js';
-import { askChatAction, decidedSince, type ChatAction, type ChatActionSpec } from './store.js';
+import { readGithubAs } from './github.js';
+import { askChatAction, decidedSince, forgetResult, type ChatAction, type ChatActionSpec } from './store.js';
 import { waitChatAction } from './wait.js';
 
 // What a session of the chat asks for with `ronin-act` (#1081, 3.8): each
@@ -116,28 +119,12 @@ const DONE_STEPS: Record<string, string> = {
   'undo-change': 'Pidió deshacer el último cambio',
   // With the person's answer (#1085): a card, without one, ends on its click.
   unblock: 'Anotó tu respuesta y retomó el trabajo',
-  // The workspace's (#1083): it only reads.
-  attention: 'Leyó lo que necesita a alguien',
-  // Another item or another repository (#959), with what the person sees.
+  // Beyond its folder (#959), with what the person sees.
   'read.item': 'Leyó otro issue o pull request',
-  'read.diff': 'Leyó el diff de un pull request',
   'read.checks': 'Leyó los checks del CI',
-  'read.findings': 'Leyó los hallazgos del pull request',
-  'read.file': 'Leyó un archivo de otro repositorio',
-  'read.issues': 'Buscó issues en el tracker',
-  'read.runs': 'Leyó las corridas del issue',
-  'read.meeting': 'Leyó lo que se propuso en las reuniones',
-  'read.requests': 'Miró los pedidos que ya existen',
-  'read.project': 'Leyó el proyecto',
-  'read.models': 'Leyó con qué modelos se puede delegar',
-  'read.repos': 'Miró qué repositorios hay en ronin',
-  'read.files': 'Buscó en los archivos de otro repositorio',
-  'plan-read': 'Leyó las partes del plan',
-  // Offered with Levantar la preview: its action is the page's, its step its own.
-  'read.preview': 'Miró la preview',
+  [DASHBOARD_API]: 'Leyó datos del tablero',
 };
 
-// page.actions too needs an item to read: the API leaves it when there's one.
 const offers = (asked: ChatAsked, name: string) => {
   const id: string = (CHAT_ACTION_OF as Record<string, { action: string } | null>)[name]?.action ?? name;
 
@@ -251,6 +238,13 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
         return done;
       }
 
+      if (action.name === GITHUB && asked) {
+        const read = await readGithubAs(asked.by, action.input);
+        opts.onDone?.('Leyó GitHub');
+
+        return { ...read };
+      }
+
       // tone: keep, an answer to the agent.
       if (!asked || !isChatAction(action.name)) throw new ActionRefused('nadie pidió nada en este turno');
       if (action.name === GAP_NOTE) {
@@ -284,6 +278,8 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       const step = DONE_STEPS[action.name] ?? DONE_STEPS[id];
       if (ended.status === 'done' && step) opts.onDone?.(step);
       heard.set(ended.id, ended.status);
+      // Read once: a copy of the dashboard's answer isn't a record of anything.
+      if (action.name === DASHBOARD_API) await forgetResult(db, ended.id);
 
       return answerOf(ended);
     },
@@ -300,7 +296,9 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       const offered = next ? chatActionsFor(next.offered.map((o) => o.action)).filter((name) => offers(next, name)) : [];
       const onPreview: ActionName[] = next && opts.execInPreview && offers(next, PREVIEW_EXEC) ? [PREVIEW_EXEC] : [];
       const services: ActionName[] = next?.change && opts.services ? SERVICES : [];
-      allowed.splice(0, allowed.length, ...offered, ...onPreview, ...services, ...(next ? [GAP_NOTE] : []));
+      // GitHub goes where reading the dashboard goes.
+      const github: ActionName[] = offered.includes(DASHBOARD_API) ? [GITHUB] : [];
+      allowed.splice(0, allowed.length, ...offered, ...github, ...onPreview, ...services, ...(next ? [GAP_NOTE] : []));
     },
   };
 }

@@ -89,6 +89,15 @@ async function found(db: Db, workspace: string, given: string, person: Person): 
   return null;
 }
 
+// The item a read names (reads.ts), as people write it or by its id in the
+// dashboard, and the repository its page is in.
+export async function findItem(db: Db, given: string, person: Person): Promise<{ item: string; repo: string } | null> {
+  if (GITHUB_REF.test(given) || isTrackerKey(given)) return found(db, '', given, person);
+  const ctx = await itemRef(person.access, given);
+
+  return ctx && targetOf(given, ctx);
+}
+
 // Whether what an item's chat names is its own page's issue.
 function isOwn(row: Pick<ChatAction, 'item' | 'repo'>, given: string): boolean {
   const id = given.startsWith('#') ? `${row.repo}${given}` : given;

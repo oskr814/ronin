@@ -1,3 +1,5 @@
+import { Hono } from 'hono';
+import type { DashboardEnv } from '@domains/access/types.js';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
@@ -40,6 +42,12 @@ vi.mock('@domains/model/writes-tracker.js', async (importOriginal) => ({
 const { planChangeCard, planOfItem } = await import('../actions/plan-change.js');
 const { chatActionView } = await import('../actions/view.js');
 const { takeChatAction } = await import('../actions/take.js');
+const { serveReads } = await import('../actions/dashboard-api.js');
+const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
+
+// The reads as the API serves them (#1652): `ronin-act ronin GET /api/read/…`.
+serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
+const brought = (row: { result: Record<string, unknown> | null }) => JSON.parse(String(row.result?.raw)) as Record<string, any>;
 const { confirmChatAction, retryChatAction } = await import('../actions/confirm.js');
 const { askChatAction, getChatAction, leaveCard, moveChatAction } = await import('@domains/chat/actions/store.js');
 const { planMark, startPart, partStopped } = await import('@domains/model/plan-parts.js');
@@ -124,7 +132,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
       repo: REPO,
       item,
       name,
-      action: CHAT_ACTION_OF[name]!.action,
+      action: CHAT_ACTION_OF[name]?.action ?? name,
       input,
       askedBy: 'ana-dev',
     });
@@ -162,10 +170,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
   };
 
   it('reads the plan, with which parts may change', async () => {
-    const read = await ask('read.plan');
+    const read = await ask('ronin', { path: '/api/read/plan' });
 
     expect(read).toMatchObject({ status: 'done', card: null });
-    expect(read.result!.parts).toMatchObject([
+    expect(brought(read).parts).toMatchObject([
       { part: 1, title: 'La lista', canChange: false },
       { part: 2, title: 'Los filtros', body: 'Detalle de Los filtros', dependsOn: [1], canChange: true },
       { part: 3, title: 'Exportar', canChange: true },
@@ -204,7 +212,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
 
     // Assert
     expect(card.card!.text!.value).toBe('El buscador\n\nBusca por número\n\nNo depende de otra parte.\n\nCubre R4 del spec.');
-    expect((await ask('read.plan')).result!.parts).toMatchObject([{ covers: [] }, { covers: [] }, { covers: [] }, { covers: ['R4'] }]);
+    expect(brought(await ask('ronin', { path: '/api/read/plan' })).parts).toMatchObject([{ covers: [] }, { covers: [] }, { covers: [] }, { covers: ['R4'] }]);
   });
 
   it('removes one in the middle, unless another needs it', async () => {
@@ -249,7 +257,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
     expect(card.card!.text!.value).toContain('**Parte 2, nueva**\n\nEl buscador');
     expect(card.card!.text!.value).toContain('**Se quita la que era la parte 2**\n\nLos filtros');
     expect(card.result!.parts).toMatchObject([{ part: 1 }, { part: 2 }, { part: 3 }, { part: 4, title: 'El aviso' }]);
-    expect(card.result!.plan).toBe((await ask('read.plan')).result!.plan);
+    expect(card.result!.plan).toBe(brought(await ask('ronin', { path: '/api/read/plan' })).plan);
   });
 
   it('moves parts up and down in one go, without two ever having the same number (#1652)', async () => {
@@ -430,13 +438,13 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
 
   it('reads and changes the plan of the spec the workspace’s chat names, on a card that links to it (#1608)', async () => {
     // Act
-    const read = await fromWorkspace('read.plan', { item: ITEM });
+    const read = await fromWorkspace('ronin', { path: `/api/read/plan?item=${ITEM}` });
     const added = await changeFromWorkspace({ kind: 'add', title: 'El buscador', body: 'Busca por número', dependsOn: [1] });
     const edited = await changeFromWorkspace({ kind: 'edit', part: 3, title: 'Exportar a CSV' });
     const removed = await changeFromWorkspace({ kind: 'remove', part: 4 });
 
     // Assert
-    expect(read.result!.parts).toHaveLength(3);
+    expect(brought(read).parts).toHaveLength(3);
     expect(added).toMatchObject({
       status: 'done',
       item: ITEM,
@@ -466,9 +474,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
 
   it('refuses from the workspace’s chat what names no issue, one without a plan, a part that started, or without permission (#1608)', async () => {
     // Act
-    const unnamed = await fromWorkspace('read.plan');
-    const unseen = await fromWorkspace('read.plan', { item: `${REPO}#99` });
-    const loose = await fromWorkspace('read.plan', { item: LOOSE });
+    const unnamed = await fromWorkspace('ronin', { path: '/api/read/plan' });
+    const unseen = await fromWorkspace('ronin', { path: `/api/read/plan?item=${REPO}#99` });
+    const loose = await fromWorkspace('ronin', { path: `/api/read/plan?item=${LOOSE}` });
     const started = await changeFromWorkspace({ kind: 'edit', part: 1, title: 'Otra lista' });
     const elsewhere = await change({ kind: 'remove', part: 3 }, { item: LOOSE });
     acts = false;
@@ -476,7 +484,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the parts of a plan, from the chat', () => 
 
     // Assert
     expect([unnamed, unseen, loose, started, elsewhere, reader].map((row) => row.status)).toEqual(Array(6).fill('refused'));
-    expect(unnamed.error).toContain('Falta el issue');
+    expect(unnamed.error).toContain('item');
     expect(unseen.error).toContain('no existe');
     expect(loose.error).toBe('Este trabajo no tiene un plan con partes.');
     expect(started.error).toContain('ya empezó');

@@ -11,6 +11,7 @@ import type {
   FileTree,
   ListedChange,
   ReviewRequest,
+  RawFormat,
 } from '@platform/integrations/contract/code-content.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { identityOf } from '../code-nodes.js';
@@ -234,4 +235,14 @@ export async function treeAt(core: GithubCodeCore, project: ProjectRef, sha: str
     files: (data.tree ?? []).filter((e) => e.type === 'blob').map((e) => ({ path: e.path, size: e.size ?? null })),
     more: Boolean(data.truncated),
   };
+}
+
+const ACCEPT: Record<RawFormat, string> = {
+  json: 'application/vnd.github+json',
+  diff: 'application/vnd.github.diff',
+  raw: 'application/vnd.github.raw+json',
+};
+
+export function readRaw(core: GithubCodeCore, project: ProjectRef, path: string, as: RawFormat): Promise<string> {
+  return core.client.text(`/repos/${repoOf(project.repo).fullName}${path}`, ACCEPT[as]);
 }

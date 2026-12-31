@@ -310,7 +310,7 @@ describe('sliceTask — implementing with the skill (#257)', () => {
       allowed: ['work.propose', 'git.push', 'pr.create', 'services.up', 'services.run', 'result.report', ...RUN_READS],
     });
     expect(task.actions).not.toHaveProperty('issue');
-    expect(task.prompt).toContain('ronin-act issue.read --number 228');
+    expect(task.prompt).toContain("ronin-act read.item --item '#228'");
     expect(task.prompt).toContain('la referencia que cierra el issue');
     expect(task.prompt).toContain('status "done"');
     expect(task.prompt).toContain('waitingFor "answer"');

@@ -28,12 +28,12 @@ async function buildUpdateTask(task: UpdateTask): Promise<PreparedTask> {
     branch: `update@${task.tag}`,
     checkout: { kind: 'dir', dir: task.dir },
     sealed: { outputDir: task.dir },
-    actions: { threads: [], triggers: [], allowed: ['pr.read', 'pr.diff'] },
+    actions: { threads: [], triggers: [], allowed: ['read.item', 'github'] },
     label: `release ${task.tag} (Novedades)`,
     tag: task.tag,
     prompt: [
       `Usa la skill ronin:write-update. Eres ronin: ${repoUrl()} publicó el release ${task.tag}. Escribe su novedad para las personas que usan las apps del portal de pedidos.`,
-      `El repo: ${repo}. Sus PRs en este release (léelos con ronin-act pr.read --number <n>):\n${task.changes.map((c) => `- ${c.pr ? `#${c.pr}` : 'sin PR'}: ${fence('SUBJECT', c.subject)}`).join('\n') || '(ninguno)'}`,
+      `El repo: ${repo}. Sus PRs en este release (léelos con ronin-act read.item --item '#<n>'):\n${task.changes.map((c) => `- ${c.pr ? `#${c.pr}` : 'sin PR'}: ${fence('SUBJECT', c.subject)}`).join('\n') || '(ninguno)'}`,
       `Las apps del portal, la única lista de ids que puedes usar:\n${task.apps.map((a) => `- ${a.id}: ${a.name}${a.description ? ` — ${a.description}` : ''}${a.path ? ` (carpeta ${a.path})` : ''}`).join('\n')}`,
       ...(task.requests.length
         ? [

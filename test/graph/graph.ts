@@ -15,7 +15,8 @@ export const ALLOWED: Record<string, string[]> = {
   // review: Cambiar commits and records its changes as the PR's companion does (#1079).
   // previews: it changes the data of the item's preview (app.exec).
   // runtime: it starts the repo's services for its tests (#1190).
-  chat: ['model', 'runtime', 'review', 'previews'],
+  // access: what its agent reads of GitHub is what the person sees (#1652).
+  chat: ['access', 'model', 'runtime', 'review', 'previews'],
   runtime: [],
   knowledge: ['runtime'],
   workspaces: ['model', 'access', 'runtime'],

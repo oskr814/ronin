@@ -6,7 +6,7 @@ import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { AskedRun } from '@apps/api/dashboard/items/actions/run-choice.js';
 
 // What Delegar a ronin runs the work with (#1137), from the chat: what its
-// Modelo offers, read with `read.models`, and the one asked for in
+// Modelo offers, read with /api/read/models, and the one asked for in
 // `work.delegate`, checked against it and said on the card.
 
 // tone: keep, an answer to the agent.

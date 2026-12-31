@@ -42,7 +42,6 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
 
   return [
     ...(creates.length ? [{ id: 'new-issue' as const, label: 'Nuevo issue', repos: creates }] : []),
-    ...(repos.length ? [{ id: 'attention' as const, label: 'Necesitan tu atención' }] : []),
     // An issue that exists, as its page delegates it: its own list says if it can (chat/actions/delegate.ts).
     ...(creates.length ? [{ id: 'assign' as const, label: 'Delegar' }] : []),
     // Its spec, and starting an approved one again: that issue's own list says if it can, too.
@@ -55,12 +54,7 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
     // A person's request (#1500), as its own chat decides it (chat/actions/request.ts).
     ...(creates.length ? [{ id: 'request-decide' as const, label: 'Decidir un pedido' }] : []),
     // The parts of a plan (#1608), by its spec's issue: as its own chat changes them (chat/actions/plan-change.ts).
-    ...(creates.length
-      ? [
-          { id: 'plan-read' as const, label: 'Leer las partes de un plan' },
-          { id: 'plan-change' as const, label: 'Cambiar las partes de un plan' },
-        ]
-      : []),
+    ...(creates.length ? [{ id: 'plan-change' as const, label: 'Cambiar las partes de un plan' }] : []),
   ];
 }
 

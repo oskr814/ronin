@@ -1,3 +1,5 @@
+import { Hono } from 'hono';
+import type { DashboardEnv } from '@domains/access/types.js';
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,7 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import type { Access } from '@domains/access/types.js';
-import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import { addMessage, openConversation } from '@domains/chat/store.js';
 import { askChatAction, getChatAction, type ChatAction } from '@domains/chat/actions/store.js';
 import { resolveFinding, saveFindings } from '@domains/review/findings/store.js';
@@ -67,6 +68,8 @@ vi.mock('@apps/api/dashboard/items/service.js', () => {
   ];
 
   return {
+    itemRef: async (access: Access, id: string) =>
+      sees(access, id) && id.endsWith('#27') ? { entry: { productRepo: id.split('#')[0] }, ref: { kind: 'pr', number: 27 } } : null,
     itemContext: async (access: Access, id: string) => {
       seen.access.push(access);
 
@@ -81,14 +84,6 @@ vi.mock('@apps/api/dashboard/items/service.js', () => {
     },
   };
 });
-const code = vi.hoisted(() => ({
-  fileAt: vi.fn(async (_project: unknown, ref: string, path: string) => {
-    if (path !== 'README.md') throw new IntegrationError('not_found', `${path} no está`);
-
-    return `# Contoso (${ref})`;
-  }),
-}));
-vi.mock('@platform/integrations/registry/code-of.js', () => ({ codeOf: async (repo: string) => ({ project: { repo }, code }) }));
 // The workspaces' trackers (#1124): this repository's in Linear, the other's
 // in GitHub, and the hidden one's in Jira, with an issue that's only there.
 const trackers = vi.hoisted(() => {
@@ -124,6 +119,12 @@ const trackers = vi.hoisted(() => {
 vi.mock('@platform/integrations/registry/issues-of.js', () => ({ issuesOf: async (repo: string) => trackers.of[repo] }));
 
 const { takeChatAction } = await import('../actions/take.js');
+const { serveReads } = await import('../actions/dashboard-api.js');
+const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
+
+// The reads as the API serves them (#1652): `ronin-act ronin GET /api/read/…`.
+serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
+const brought = (row: { result: Record<string, unknown> | null }) => JSON.parse(String(row.result?.raw)) as Record<string, any>;
 
 describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the chat (#959)', () => {
   let drop: () => Promise<void>;
@@ -186,29 +187,20 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
     expect(seen.access.map((a) => a.repos.map((r) => r.repo))).toEqual([[REPO, OTHER]]);
   });
 
-  it("reads another repository's PR and its diff, one file or all", async () => {
+  it("reads another repository's PR", async () => {
     // Act
     const item = await asked('read.item', { item: `${OTHER}#27` });
-    const diff = await asked('read.diff', { item: `${OTHER}#27` });
-    const one = await asked('read.diff', { item: `${OTHER}#27`, path: 'src/cart.ts' });
-    const none = await asked('read.diff', { item: `${OTHER}#27`, path: 'src/otro.ts' });
 
     // Assert
     expect(item.status).toBe('done');
-    expect(diff.result).toMatchObject({ pr: 27, files: [{ path: 'src/cart.ts' }, { path: 'logo.png' }] });
-    expect(diff.result?.diff).toContain('diff --git a/logo.png b/logo.png\n(sin diff');
-    expect(one.result).toMatchObject({ files: [{ path: 'src/cart.ts' }], diff: 'diff --git a/src/cart.ts b/src/cart.ts\n@@ -1 +1,2 @@\n a\n+envio' });
-    expect(none).toMatchObject({ status: 'refused', error: 'El pull request #27 no cambia src/otro.ts.' });
   });
 
   it("refuses an item of a repository the person doesn't see, as one that isn't there", async () => {
     // Act
     const item = await asked('read.item', { item: `${HIDDEN}#27` });
-    const diff = await asked('read.diff', { item: `${HIDDEN}#27` });
 
     // Assert
     expect(item).toMatchObject({ status: 'refused', error: 'Ese issue o pull request no existe, o quien te escribió no lo ve en ronin.' });
-    expect(diff.status).toBe('refused');
     expect(item.result).toBeNull();
   });
 
@@ -272,11 +264,11 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
 
   it("looks for issues in the tracker of the conversation's repository, and not in one the person doesn't see (#1294)", async () => {
     // Act
-    const found = await asked('read.issues', { query: 'SAN-39' });
-    const hidden = await asked('read.issues', { query: 'nómina', repo: 'contoso/payroll' });
+    const found = await asked('ronin', { path: '/api/read/issues?q=SAN-39' });
+    const hidden = await asked('ronin', { path: '/api/read/issues?q=nómina&repo=contoso/payroll' });
 
     // Assert
-    expect(found.result).toEqual({
+    expect(brought(found)).toEqual({
       repo: REPO,
       tracker: 'linear',
       issues: [{ issue: 'SAN-39', title: 'Checkout en un paso', state: 'En curso', url: 'https://example.test/SAN-39' }],
@@ -322,12 +314,12 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
     await resolveFinding(db!, { repo: REPO, pr: 27, id: saved.ids[3]!, by: 'persona' });
 
     // Act
-    const row = await asked('read.findings', { item: '#27' });
-    const hidden = await asked('read.findings', { item: `${HIDDEN}#27` });
+    const row = await asked('ronin', { path: '/api/read/findings?item=#27' });
+    const hidden = await asked('ronin', { path: `/api/read/findings?item=${HIDDEN}#27` });
 
     // Assert
     expect(row).toMatchObject({ status: 'done', card: null });
-    expect(row.result).toEqual({
+    expect(brought(row)).toEqual({
       pr: 27,
       head: headSha,
       findings: [
@@ -336,30 +328,7 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
       ],
       closed: 1,
     });
-    expect(hidden).toMatchObject({ status: 'refused', error: 'Ese issue no tiene un pull request, o quien te escribió no lo ve en ronin.' });
-  });
-
-  it('reads a file of another repository the person sees, on its base or a ref', async () => {
-    // Act
-    const base = await asked('read.file', { repo: OTHER, path: 'README.md' });
-    const tagged = await asked('read.file', { repo: 'Contoso/Contoso', path: 'README.md', ref: 'v2' });
-    const missing = await asked('read.file', { repo: OTHER, path: 'docs/no.md' });
-
-    // Assert
-    expect(base).toMatchObject({ status: 'done', result: { repo: OTHER, ref: 'main', path: 'README.md', text: '# Contoso (main)' } });
-    expect(tagged.result).toMatchObject({ ref: 'v2', text: '# Contoso (v2)' });
-    expect(missing).toMatchObject({ status: 'refused', error: 'docs/no.md no está en contoso/contoso (main).' });
-  });
-
-  it("refuses a file of a repository ronin serves but the person doesn't see, without reading it", async () => {
-    // Act
-    const hidden = await asked('read.file', { repo: HIDDEN, path: 'README.md' });
-    const outside = await asked('read.file', { repo: 'octo/elsewhere', path: 'README.md' });
-
-    // Assert
-    expect(hidden).toMatchObject({ status: 'refused', error: 'Ese repositorio no está en ronin, o quien te escribió no lo ve.' });
-    expect(outside.status).toBe('refused');
-    expect(code.fileAt).not.toHaveBeenCalled();
+    expect(hidden).toMatchObject({ status: 'refused', error: 'Ese issue o pull request no existe, o quien te escribió no lo ve en ronin.' });
   });
 
   describe('which repositories there are, and their files (#1161)', () => {
@@ -384,12 +353,12 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
     afterAll(() => rm(root, { recursive: true, force: true }));
 
     it('says the ones the person sees, and no other', async () => {
-      const row = await asked('read.repos', {});
+      const row = await asked('ronin', { path: '/api/read/repos' });
 
       expect(row).toMatchObject({ status: 'done', card: null });
-      expect(row.result).toEqual({
+      expect(brought(row)).toEqual({
         repos: [
-          { repo: REPO, base: 'main', thisConversation: true },
+          { repo: REPO, base: 'main' },
           { repo: OTHER, base: 'main' },
         ],
       });
@@ -397,23 +366,23 @@ describe.skipIf(!TEST_DATABASE_URL)('reading another item or repository from the
 
     it('lists the files of one, or of a folder, and finds a text in them', async () => {
       // Act
-      const all = await asked('read.files', { repo: OTHER });
-      const folder = await asked('read.files', { repo: OTHER, path: 'src' });
-      const text = await asked('read.files', { repo: OTHER, search: 'applycoupon' });
-      const flag = await asked('read.files', { repo: OTHER, search: '--open-files-in-pager=id' });
+      const all = await asked('ronin', { path: `/api/read/files?repo=${OTHER}` });
+      const folder = await asked('ronin', { path: `/api/read/files?repo=${OTHER}&path=src` });
+      const text = await asked('ronin', { path: `/api/read/files?repo=${OTHER}&search=applycoupon` });
+      const flag = await asked('ronin', { path: `/api/read/files?repo=${OTHER}&search=--open-files-in-pager=id` });
 
       // Assert
-      expect(all.result).toEqual({ repo: OTHER, ref: 'main', total: 2, files: ['README.md', 'src/cupón.ts'] });
-      expect(folder.result).toMatchObject({ files: ['src/cupón.ts'] });
-      expect(text.result).toMatchObject({ total: 1, matches: [{ path: 'src/cupón.ts', line: 2, text: 'export const applyCoupon = a;' }] });
-      expect(flag.result).toMatchObject({ total: 0, matches: [] });
+      expect(brought(all)).toEqual({ repo: OTHER, ref: 'main', total: 2, files: ['README.md', 'src/cupón.ts'] });
+      expect(brought(folder)).toMatchObject({ files: ['src/cupón.ts'] });
+      expect(brought(text)).toMatchObject({ total: 1, matches: [{ path: 'src/cupón.ts', line: 2, text: 'export const applyCoupon = a;' }] });
+      expect(brought(flag)).toMatchObject({ total: 0, matches: [] });
     });
 
     it("refuses one the person doesn't see, and says when its clone isn't ready", async () => {
       // Act
-      const hidden = await asked('read.files', { repo: HIDDEN });
+      const hidden = await asked('ronin', { path: `/api/read/files?repo=${HIDDEN}` });
       clone.path = '/no-existe';
-      const fresh = await asked('read.files', { repo: OTHER });
+      const fresh = await asked('ronin', { path: `/api/read/files?repo=${OTHER}` });
 
       // Assert
       expect(hidden).toMatchObject({ status: 'refused', error: 'Ese repositorio no está en ronin, o quien te escribió no lo ve.' });

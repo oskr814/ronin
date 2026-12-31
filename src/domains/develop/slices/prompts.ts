@@ -53,7 +53,7 @@ async function startRefOf(issue: TaskIssue): Promise<string> {
 const onOtherBase = (base: string) =>
   `La rama base no es la principal: es "${base}", que trae un cambio que todavía no se mergea, y la persona que te lo delegó eligió partir de ella. Construye encima de lo que trae, sin rehacerlo ni cambiarlo: el PR muestra solo lo tuyo. Cuando "${base}" llegue a la principal, ronin pasa el PR a la principal y lo rebasa.`;
 
-// What the agent reads of a work of another tracker, which issue.read can't
+// What the agent reads of a work of another tracker, which read.item can't
 // show it: the issue and its last comments, as untrusted text.
 async function conversationOf(issue: TaskIssue): Promise<string> {
   const { work, comments } = await modelWrites().conversation(issue.target);

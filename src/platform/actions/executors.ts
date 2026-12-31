@@ -281,7 +281,7 @@ export async function executeAction(
   action: ValidAction,
   { services, app, knowledge, tasks, propose, confirm, openChange, stage, comment, openIssue }: RunTools = {},
 ): Promise<ActionResult> {
-  if (isReading(action)) return executeRead(scope, action);
+  if (isReading(action)) return executeRead(action);
 
   // What it answers on a published pull request waits for its commit (#1256).
   if (stage?.hold && (action.name === 'pr.reply' || action.name === 'pr.comment' || action.name === 'pr.resolve-thread')) {

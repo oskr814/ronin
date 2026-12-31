@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeCode } from '../integrations/fakes/code.js';
 import { FakeIssues } from '../integrations/fakes/issues.js';
-import { isChatAction } from './catalog/chat.js';
 import { RUN_READS } from './catalog/reads.js';
 import type { RunScope } from './catalog.js';
 import { repoCodeOf, repoIssuesOf } from './testing.js';
@@ -20,7 +19,7 @@ vi.mock('../agents/repo-context.js', async (importOriginal) => ({
   activeRepo: () => ({ productRepo: REPO, productRepoPath: '/tmp' }),
 }));
 
-const { ActionNotAllowed, validateAction } = await import('./catalog.js');
+const { ActionNotAllowed, ActionRefused, validateAction } = await import('./catalog.js');
 const { executeAction } = await import('./executors.js');
 
 const checkout = { dir: '/nada', repo: '/nada', git: async () => Promise.reject(new Error('una lectura no toca el checkout')) };
@@ -44,12 +43,11 @@ beforeEach(async () => {
 });
 
 describe('what a run reads of a pull request', () => {
-  it("is the run's own without a number, with its files and no conversation unless asked", async () => {
-    const pr = await read('pr.read', {});
+  it('is its text, its branches and its files', async () => {
+    const pr = await read('read.item', { item: `#${number}` });
 
     expect(pr).toMatchObject({ pr: number, title: 'Totales', body: 'Suma los pedidos.', branch: 'totales', base: 'main', state: 'open' });
     expect((pr.files as Array<{ path: string }>).map((f) => f.path)).toEqual(['src/cart.ts', 'src/iva.ts']);
-    expect(pr).not.toHaveProperty('threads');
   });
 
   it('has the threads with the ids the other actions take, the resolved ones too', async () => {
@@ -60,7 +58,7 @@ describe('what a run reads of a pull request', () => {
     await code.resolveThread(ref, thread.ref, true, null);
     await code.commentAs(ref, DEV, 'Una pregunta general');
 
-    const pr = await read('pr.read', { comments: true });
+    const pr = await read('read.item', { item: `${REPO}#${number}` });
 
     expect(pr.threads).toMatchObject([
       { path: 'src/cart.ts', line: 1, resolved: true, comments: [{ id: code.commentNumber(comment), author: 'dev', body: 'Falta el IVA' }] },
@@ -68,50 +66,76 @@ describe('what a run reads of a pull request', () => {
     expect(pr.comments).toMatchObject([{ author: 'dev', body: 'Una pregunta general' }]);
   });
 
-  it('shows its diff as text, whole or of one file', async () => {
-    const whole = await read('pr.diff', { number });
-    const one = await read('pr.diff', { path: 'src/iva.ts' });
+  it("is GitHub's own answer by its path, without the API's addresses", async () => {
+    const files = [
+      {
+        filename: 'src/iva.ts',
+        patch: '+iva',
+        raw_url: 'https://example.test/raw',
+        url: 'https://example.test/api',
+        user: { login: 'ana-dev', html_url: 'https://example.test/ana' },
+      },
+    ];
+    code.world.raw.set(`${REPO}/pulls/${number}/files?per_page=5`, JSON.stringify(files));
 
-    expect(whole.output).toContain('diff --git a/src/cart.ts b/src/cart.ts');
-    expect(one.output).toContain('src/iva.ts');
-    expect(one.output).not.toContain('src/cart.ts');
-    await expect(read('pr.diff', { path: 'src/otro.ts' })).rejects.toThrow('no cambia src/otro.ts');
+    const got = await read('github', { path: `/repos/${REPO}/pulls/${number}/files?per_page=5` });
+
+    expect(JSON.parse(got.raw as string)).toEqual([
+      { filename: 'src/iva.ts', patch: '+iva', user: { login: 'ana-dev', html_url: 'https://example.test/ana' } },
+    ]);
+  });
+
+  it('is a diff or a file as text, and a log with its credentials masked', async () => {
+    code.world.raw.set(`${REPO}/pulls/${number}`, 'diff --git a/src/iva.ts b/src/iva.ts\n+const token = readToken();');
+    code.world.raw.set(`${REPO}/actions/jobs/9/logs`, 'API_TOKEN=abcdef123456\nFAIL cart.test.ts');
+
+    const diff = await read('github', { path: `/repos/${REPO}/pulls/${number}`, as: 'diff' });
+    const log = await read('github', { path: `/repos/${REPO}/actions/jobs/9/logs` });
+
+    expect(diff.raw).toContain('+const token = readToken();');
+    expect(log.raw).toBe('API_TOKEN=[oculto]\nFAIL cart.test.ts');
   });
 
   it('gives its checks and the end of the log of the failed ones', async () => {
     code.world.setCheck(code.changeRef({ repo: REPO }, number), 'test', 'failure', undefined, undefined, 'FAIL cart.test.ts');
 
-    const checks = await read('pr.checks', {});
+    const checks = await read('read.checks', { item: `#${number}` });
 
     expect(checks).toMatchObject({ checks: [{ name: 'test', state: 'failure' }], failed: [{ name: 'test', log: 'FAIL cart.test.ts' }] });
   });
 
-  it('says so when it is not there, or the run has none', async () => {
-    await expect(read('pr.read', { number: 999 })).rejects.toThrow(`el PR #999 no está en ${REPO}`);
-    await expect(read('pr.read', {}, { prNumber: undefined })).rejects.toThrow('no tiene un PR');
+  it('says so when it is not there', async () => {
+    await expect(read('read.item', { item: '#999' })).rejects.toThrow(`#999 no está en ${REPO}`);
+    await expect(read('github', { path: `/repos/${REPO}/pulls/999` })).rejects.toBeInstanceOf(ActionRefused);
   });
 });
 
 describe('what a run reads of an issue', () => {
   it('is its text and every comment, with who wrote each', async () => {
+    // As in GitHub, an issue and a pull request share their numbers.
+    await issues.createAs({ title: 'Otro', body: '', project: { repo: REPO } }, null);
     const work = await issues.createAs({ title: 'Totales por cliente', body: 'Falta el total.', project: { repo: REPO } }, null);
     await issues.commentAs(work.ref, 'También en el detalle', DEV);
 
-    const issue = await read('issue.read', { number: Number(/(\d+)$/.exec(work.key)![1]) });
+    const issue = await read('read.item', { item: `#${/(\d+)$/.exec(work.key)![1]}` });
 
     expect(issue).toMatchObject({ issue: work.key, title: 'Totales por cliente', body: 'Falta el total.', comments: [{ body: 'También en el detalle' }] });
   });
 });
 
 describe('the reach of a read', () => {
-  it("is the run's repository and nothing else, whatever the agent sends", async () => {
-    await read('pr.read', { number, repo: 'contoso/contoso' });
+  it("is the run's repository and nothing else", async () => {
+    await expect(read('read.item', { item: `contoso/contoso#${number}` })).rejects.toThrow(`solo lee los issues y los pull requests de ${REPO}`);
+    await expect(read('read.item', { item: 'SAN-39' })).rejects.toBeInstanceOf(ActionRefused);
+    await expect(read('github', { path: '/repos/contoso/contoso/issues' })).rejects.toThrow('no está entre los repositorios');
 
-    expect(new Set(asked)).toEqual(new Set([REPO]));
+    expect(asked).toEqual([]);
   });
 
-  it('is only of a run that has it, and none of them is an action of the chat', async () => {
-    await expect(read('pr.diff', {}, { allowed: ['pr.read'] })).rejects.toBeInstanceOf(ActionNotAllowed);
-    expect(RUN_READS.some(isChatAction)).toBe(false);
+  it('only reads, and only in a run that has it', async () => {
+    await expect(read('github', { method: 'POST', path: `/repos/${REPO}/issues` })).rejects.toThrow('solo GET');
+    await expect(read('github', { path: `/repos/${REPO}/issues` }, { allowed: ['read.item'] })).rejects.toBeInstanceOf(ActionNotAllowed);
+    // The dashboard's API is a person's.
+    await expect(read('ronin', { path: '/api/read/repos' }, { allowed: ['ronin'] })).rejects.toBeInstanceOf(ActionNotAllowed);
   });
 });

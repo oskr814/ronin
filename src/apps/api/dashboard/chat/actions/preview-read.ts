@@ -6,12 +6,10 @@ import { itemContext, offeredTo } from '@apps/api/dashboard/items/service.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import { GONE, NO_PERMISSION } from './check.js';
 
-// What the chat knows of the page's preview (`read.preview`, and what
+// What the chat knows of the page's preview (/api/read/preview, and what
 // `preview.up` answers): its link, the one its chip opens, how it is, of
 // which app and commit, and since when. Read where the chat may already ask
 // for it: who may act on the repo, on a page that offers Levantar la preview.
-
-export const READ_PREVIEW = 'read.preview';
 
 // The commands that are a preview's, newest first: asked, moved to a new commit, taken down.
 const KINDS = new Set(['preview', 'preview-update', 'preview-stop']);

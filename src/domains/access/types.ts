@@ -30,7 +30,8 @@ export interface Session {
 
 // What the dashboard's route groups find in c.env, next to the Node request.
 // `scope`: the workspace the page is in, and the person's others (workspace-scope.ts).
-export type DashboardBindings = HttpBindings & { session: Session; access: Access; scope?: WorkspaceScope };
+// `reading`: an agent asks for it, not the person: nothing is noted as seen by them.
+export type DashboardBindings = HttpBindings & { session: Session; access: Access; scope?: WorkspaceScope; reading?: true };
 
 export type DashboardEnv = { Bindings: DashboardBindings };
 

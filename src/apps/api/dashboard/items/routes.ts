@@ -82,7 +82,7 @@ export function boardRoutes({ wake }: { wake?: Wake } = {}) {
     new Hono<DashboardEnv>()
       .onError(onError)
       .get('/snapshot', async (c) => {
-        await touchSeen(c.env.session.login);
+        if (!c.env.reading) await touchSeen(c.env.session.login);
         return c.json(
           { ...(await snapshot(c.env.access, c.env.session.login, { firstWaitMs: FIRST_READ_WAIT_MS })), workspaces: c.env.scope ?? NO_SCOPE },
           200,

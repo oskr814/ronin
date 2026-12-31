@@ -152,7 +152,6 @@ const CONFIRM: Record<ActionId, boolean> = {
   'preview-vars': true,
   'part-change': true,
   'plan-change': true,
-  'plan-read': false,
   'request-propose': false,
   'request-decide': false,
   'request-message': false,

@@ -21,7 +21,7 @@ describe('what is noted of an action', () => {
   });
 
   it('tells what only read apart, and keeps why one was refused', () => {
-    expect(traceOf(call('issue.read'), { number: 7 })).toMatchObject({ reads: true, about: '#7' });
+    expect(traceOf(call('read.item'), { item: '#7' })).toMatchObject({ reads: true, about: '#7' });
     expect(traceOf(call('git.push', 'refused', 'no hay nada que subir'), {})).toEqual({
       name: 'git.push',
       outcome: 'refused',
