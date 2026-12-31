@@ -461,7 +461,7 @@ Lo que arranca la app (sus procesos y su stack de compose) queda anotado en `.ro
 
 En cualquier checkout, el de un agente o no, el CLI de docker corre con un entorno armado desde cero (`appEnv`: `AGENT_ENV_KEYS` más lo que docker necesita para hablar con su daemon), no con el de ronin menos una lista. Así ningún `${…}` de un compose ve la configuración de ronin.
 
-Siempre contra datos de seed, nunca contra producción. El seed tiene que incluir casos de volumen realista (un pedido de 3 líneas no muestra los problemas de uno de 80). La baja es un `docker compose down --volumes` del proyecto de la app (`appDown` en `domains/runtime/runtime/lifecycle.ts`).
+Siempre contra datos de seed, nunca contra producción. El seed tiene que incluir casos de volumen realista (un pedido de 3 líneas no muestra los problemas de uno de 80). Los volúmenes y las redes son del proyecto de cada preview: `boxCompose` les quita el nombre que Compose ya resolvió, menos a los `external` (#1644). La baja es un `docker compose down --volumes` del proyecto de la app (`appDown` en `domains/runtime/runtime/lifecycle.ts`).
 
 #### 11.3 El manifiesto que escribe una persona (#1586)
 

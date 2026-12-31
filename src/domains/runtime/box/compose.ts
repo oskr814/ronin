@@ -1,8 +1,23 @@
 import type { BoxNetwork } from './proxy.js';
 
+// Compose resolves a volume or a network to its whole name, with the project
+// it took from the file or its folder, and `-p` doesn't change it afterwards:
+// two previews would share them (#1644). Without it, each project has its own.
+// An external one is the machine's, by its name.
+const ownNames = (resources: Record<string, any> = {}) =>
+  Object.fromEntries(
+    Object.entries(resources).map(([key, resource]) => {
+      if (!resource || resource.external) return [key, resource];
+
+      const { name: _, ...rest } = resource;
+
+      return [key, rest];
+    }),
+  );
+
 // The app's resolved compose for its box: the services on the box's network
 // besides their own, and no port of theirs on this host, since the box
-// forwards them (proxy.ts). Returns the ones to forward.
+// forwards them (proxy.ts), and its volumes and networks its own. Returns the ones to forward.
 export function boxCompose(resolved: any, network: string): { config: any; services: BoxNetwork['services'] } {
   const forwarded: BoxNetwork['services'] = [];
   const services = Object.fromEntries(
@@ -19,7 +34,14 @@ export function boxCompose(resolved: any, network: string): { config: any; servi
   );
   const { name: _name, ...rest } = resolved;
 
-  return { config: { ...rest, services, networks: { ...rest.networks, default: { name: network, external: true } } }, services: forwarded };
+  const config = {
+    ...rest,
+    services,
+    ...(rest.volumes ? { volumes: ownNames(rest.volumes) } : {}),
+    networks: { ...ownNames(rest.networks), default: { name: network, external: true } },
+  };
+
+  return { config, services: forwarded };
 }
 
 // What a person says makes a service ready, run in its container. `$` is

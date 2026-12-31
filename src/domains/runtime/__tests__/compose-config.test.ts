@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { resolveCompose } from '../app/compose-config.js';
 import { passVars } from '../app/vars.js';
+import { boxCompose } from '../box/compose.js';
 import { confineCompose } from '../confine.js';
 
 // With the real `docker compose config`, which needs no daemon: which
@@ -46,12 +47,22 @@ services:
   db: { image: busybox, profiles: [minimal] }
 `;
 
+// The project's name is in the file, and one volume and one network have their own.
+const NAMED = `
+name: fijo
+services:
+  db: { image: busybox, volumes: ["datos:/d", "propio:/p", "ajeno:/a"], networks: [interna, propia] }
+volumes: { datos: {}, propio: { name: propio }, ajeno: { name: de-la-maquina, external: true } }
+networks: { interna: {}, propia: { name: propia } }
+`;
+
 let dir: string;
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ronin-compose-config-'));
   await writeFile(join(dir, 'compose.yml'), COMPOSE);
   await writeFile(join(dir, 'images.yml'), IMAGES);
   await writeFile(join(dir, 'broken.yml'), BROKEN);
+  await writeFile(join(dir, 'named.yml'), NAMED);
 });
 afterAll(() => rm(dir, { recursive: true, force: true }));
 
@@ -99,5 +110,24 @@ describe.skipIf(!hasCompose)('resolveCompose', () => {
     await expect(resolve(['report'])).rejects.toThrow(/falta nombrar el servicio "setup".*\(report\).*otro perfil/);
     await expect(resolve(['db'], 'broken.yml')).rejects.toThrow(/falta el servicio "db", del que depende "app"/);
     expect(names(await resolve(['report', 'setup']))).toEqual(['report', 'setup']);
+  });
+
+  // As `up` would run it: the file ronin writes, in the preview's project.
+  it('gives each preview its own volumes and networks, whatever names the file has (#1644)', async () => {
+    const { config } = boxCompose(await resolve(undefined, 'named.yml'), 'ronin-app-x-net');
+    await writeFile(join(dir, 'ronin.json'), JSON.stringify(config));
+
+    const inProject = (project: string) => {
+      const { stdout } = spawnSync('docker', ['compose', '-p', project, '-f', join(dir, 'ronin.json'), 'config', '--format', 'json'], { encoding: 'utf8' });
+      const { volumes, networks } = JSON.parse(stdout);
+
+      return [volumes, networks].map((all) => Object.values<any>(all).map((r) => r.name)).map((all) => all.sort());
+    };
+
+    expect(inProject('a')).toEqual([
+      ['a_datos', 'a_propio', 'de-la-maquina'],
+      ['a_interna', 'a_propia', 'ronin-app-x-net'],
+    ]);
+    expect(inProject('b')[0]).toEqual(['b_datos', 'b_propio', 'de-la-maquina']);
   });
 });
