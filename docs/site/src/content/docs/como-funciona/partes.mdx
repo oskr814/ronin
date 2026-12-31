@@ -46,11 +46,13 @@ Un **issue asignado directamente** sigue el mismo camino con una sola parte: el 
 
 Un spec aprobado queda fijo, pero sus partes se ajustan desde el chat del spec o el de cualquiera de sus partes: «agrega una parte antes de la 3 para el buscador», «quita la 4», «la 5 ya no depende de la 2». ronin lo hace en el momento, a nombre de quien lo pidió, y deja una tarjeta con la parte como quedó.
 
+Se pueden pedir varios cambios en un mensaje («quita la 4, y que la 5 dependa de una nueva para el buscador»): quedan en una sola tarjeta y se hacen todos o ninguno. Si uno no se puede, el plan queda como estaba y ronin dice cuál y por qué. Los números son los del plan antes de los cambios.
+
 También se puede desde la página del proyecto, o desde *Hoy* nombrando el issue del spec o el de una de sus partes («agrega una parte al plan de PROJ-12»). Lo que se acordó en esa conversación va en el detalle de la parte, y la tarjeta enlaza al spec.
 
 - **Modificar una parte:** su título, su detalle y de qué partes depende.
 - **Agregar una parte:** al final o en un lugar. Las siguientes corren un número.
-- **Quitar una parte.** Si otra depende de ella, ronin dice cuál, y primero hay que cambiar eso. Su issue se cierra sin hacerse.
+- **Quitar una parte.** Si otra depende de ella, ronin dice cuál, y hay que cambiar también eso, en el mismo mensaje o antes. Su issue se cierra sin hacerse.
 
 Solo se cambia una parte **que no empezó**. Una que empezó conserva también su número, así que no se agrega ni se quita nada antes de ella: el ajuste va en una parte nueva. Las sub-issues, o los issues del épico, siguen el cambio en el tracker.
 
