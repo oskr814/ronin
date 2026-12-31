@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AgentStats, AgentStep } from '../integrations/contract/agent.js';
 import type { LimitHint } from '../claude/claude-usage.js';
 import type { ActionAnswer, ActionListing } from '../actions/loopback.js';
+import type { ActionTrace } from '../actions/trace.js';
 import type { AgentSetup } from '../agents/agent-setup/manifest.js';
 
 // What a runner on another machine and the central node say to each other
@@ -162,7 +163,16 @@ export interface RemoteWork {
   // What its tests' services come from: the base branch, never the run's
   // checkout, and the manifest, when ronin keeps it.
   services: { baseSha: string; manifest: string | null };
+  // This central node takes what the machine does itself (HereTrace). One from
+  // before doesn't say so, and refuses a batch of events that has any.
+  traces?: true;
 }
+
+// The actions the machine does itself, next to the code: the rest it asks for.
+export const HERE = ['services.up', 'services.run'] as const;
+export type HereAction = (typeof HERE)[number];
+// One of them, for the run's record (actions/trace.ts).
+export type HereTrace = Pick<ActionTrace, 'outcome' | 'error' | 'about'> & { name: HereAction };
 
 // The run's checkout as it is, for the central node to have it the same:
 // its commits since the one it started from and, on top, what isn't
@@ -193,7 +203,9 @@ export interface RunCredentials {
 
 export type RemoteRun = RemoteLaunch & { id: string; credentials: RunCredentials };
 
-export type RemoteEvent = { type: 'step'; step: AgentStep } | { type: 'stats'; stats: AgentStats } | { type: 'rate'; info: unknown };
+// What its agent's process says as it goes.
+export type AgentEvent = { type: 'step'; step: AgentStep } | { type: 'stats'; stats: AgentStats } | { type: 'rate'; info: unknown };
+export type RemoteEvent = AgentEvent | { type: 'action'; action: HereTrace };
 
 // How it ended there. `unable`: it couldn't start (the clone, the agent), so it can run elsewhere.
 export type RemoteOutcome =
@@ -232,6 +244,14 @@ const statsSchema = z.object({
   cacheCreationTokens: count,
 });
 
+// Only of what it does itself: what it asks for, ronin notes when it does it.
+const traceSchema = z.object({
+  name: z.enum(HERE),
+  outcome: z.enum(['ok', 'refused', 'error']),
+  error: text(2_000).optional(),
+  about: text(160).optional(),
+});
+
 export const claimSchema = z.object({ protocol: z.number() });
 export const eventsSchema = z.object({
   events: z
@@ -240,6 +260,7 @@ export const eventsSchema = z.object({
         z.object({ type: z.literal('step'), step: stepSchema }),
         z.object({ type: z.literal('stats'), stats: statsSchema }),
         z.object({ type: z.literal('rate'), info: z.unknown() }),
+        z.object({ type: z.literal('action'), action: traceSchema }),
       ]),
     )
     .max(500),

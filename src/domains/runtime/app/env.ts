@@ -56,13 +56,29 @@ export function quickHealth(config: any): any {
   return { ...config, services: Object.fromEntries(services) };
 }
 
+// Compose resolves a volume or a network to its whole name, with the project
+// it took from the file or its folder, and `-p` doesn't change it afterwards:
+// two previews, or two runs, would share them (#1644, #1648). Without it, each
+// project has its own. An external one is the machine's, by its name.
+export const ownNames = (resources: Record<string, any> = {}) =>
+  Object.fromEntries(
+    Object.entries(resources).map(([key, resource]) => {
+      if (!resource || resource.external) return [key, resource];
+
+      const { name: _, ...rest } = resource;
+
+      return [key, rest];
+    }),
+  );
+
 // Takes `docker compose config --format json` (every path already absolute,
 // every variable resolved) and makes it safe to run next to anything else on
 // this host: a published port becomes a free one, and a fixed container_name
-// goes away so the project name scopes it. shoppingcart's dev compose pins
-// both ("web" on 5000, "postgres-ecommerce" on 5434), so a human's own stack
-// would otherwise collide with ronin's. Returns the host port each
-// service's container port ended up on.
+// goes away so the project name scopes it, like those of its volumes and
+// networks (ownNames). shoppingcart's dev compose pins both ("web" on 5000,
+// "postgres-ecommerce" on 5434), so a human's own stack would otherwise
+// collide with ronin's. Returns the host port each service's container port
+// ended up on.
 export async function rewriteComposeConfig(
   resolved: any,
   freePort: () => Promise<number>,
@@ -84,5 +100,12 @@ export async function rewriteComposeConfig(
   // `name` is replaced by the -p flag; dropping it keeps the file valid
   // whatever project it ends up running under.
   const { name: _name, ...rest } = resolved;
-  return { config: { ...rest, services }, ports };
+  const config = {
+    ...rest,
+    services,
+    ...(rest.volumes ? { volumes: ownNames(rest.volumes) } : {}),
+    ...(rest.networks ? { networks: ownNames(rest.networks) } : {}),
+  };
+
+  return { config, ports };
 }

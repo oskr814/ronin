@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ronin in personal mode (#503): on this machine, for you, with your Claude
 # account and the GitHub token or App you choose in the dashboard (#1393).
-# No server, no webhooks, no tailnet.
+# No server and no webhooks; on the tailnet only if you ask for it.
 #
 #   scripts/local.sh [up]        sets it up the first time (asks only what's
 #                                missing) and starts it, or starts it again
@@ -22,6 +22,10 @@
 #                                the ronin.app.json ronin keeps for a repo that
 #                                can't have its own (#925): saves the file,
 #                                takes it out, or without either prints it
+#   scripts/local.sh tailnet [puerto | down]
+#                                the dashboard on your tailnet too, over HTTPS
+#                                (8443 if not), with this machine's Tailscale;
+#                                or takes it out. It starts ronin again
 #   scripts/local.sh stop        stops it; what it knows stays in its volumes
 #
 # It downloads the published image of the version in .env.personal, the last
@@ -49,6 +53,8 @@ ENV_FILE=.env.personal
 compose() { docker compose -f compose.local.yml --env-file "$ENV_FILE" "$@"; }
 # shellcheck source=scripts/image.sh
 . scripts/image.sh
+# shellcheck source=scripts/tailnet.sh
+. scripts/tailnet.sh
 
 need() {
   command -v "$1" >/dev/null 2>&1 || { echo "ronin: falta $1. $2" >&2; exit 1; }
@@ -81,6 +87,7 @@ print_link() {
   echo
   echo "Abre el tablero (el enlace vale 10 minutos y una sola vez):"
   echo "  $link"
+  tailnet_print_link "$link"
 }
 
 # What's left for it to take work (#501): a workspace with its repos, and
@@ -208,6 +215,19 @@ case "${1:-up}" in
     else
       compose exec ronin node dist/apps/cli/manifest.js "$2"
     fi
+    ;;
+  tailnet)
+    [ -n "$(env_value RONIN_PG_PASSWORD)" ] || { echo "ronin: primero hace falta levantarlo: scripts/local.sh" >&2; exit 1; }
+    case "${2:-}" in
+      down)
+        [ -n "$(env_value RONIN_TAILNET_URL)" ] || { echo "ronin: el tablero no está publicado en la tailnet."; exit 0; }
+        tailnet_unpublish
+        ;;
+      -*) echo "Uso: scripts/local.sh tailnet [puerto | down]" >&2; exit 2 ;;
+      *) tailnet_publish "${2:-}" ;;
+    esac
+    # ronin reads its addresses when it starts.
+    up
     ;;
   stop)
     echo "ronin: espera a que terminen las corridas en curso (hasta 30 minutos). Lo que esté en cola sigue cuando lo levantes."

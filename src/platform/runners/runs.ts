@@ -101,7 +101,7 @@ export async function addEvents(db: Db, runnerId: string, id: string, events: Re
   if (events.length)
     await db
       .insertInto('runner_run_events')
-      .values(events.map((event) => ({ runner_run_id: id, event: JSON.stringify(event) })))
+      .values(events.map((event) => ({ runner_run_id: id, event: storable(event) })))
       .execute();
 
   return { cancel: row.cancelled_at !== null };
@@ -136,8 +136,8 @@ export async function answerCall(db: Db, rowId: string, answer: CallAnswer): Pro
     .execute();
 }
 
-// jsonb takes no NUL, which an agent's text may have.
-const storable = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === 'string' ? v.replaceAll('\0', '') : v));
+// jsonb takes no NUL, which an agent's text may have, nor half a character, which cutting it may leave.
+const storable = (value: unknown) => JSON.stringify(value, (_, v) => (typeof v === 'string' ? v.replaceAll('\0', '').replace(/\p{Surrogate}/gu, '�') : v));
 
 export async function endRun(db: Db, runnerId: string, id: string, end: RunEnd, now = new Date()): Promise<boolean> {
   const row = await db

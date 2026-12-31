@@ -1,0 +1,106 @@
+---
+title: "Que el Mac siga trabajando"
+description: "Con la pantalla bloqueada ronin sigue. Lo que lo detiene es el reposo del Mac: cómo evitarlo y cómo comprobarlo."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+En [modo personal](/ronin/operar/modo-personal/), ronin trabaja mientras tu Mac esté despierto. **Bloquear la pantalla no lo detiene, y que se apague tampoco.** Lo detiene el reposo, que por defecto llega solo tras unos minutos sin uso: las corridas quedan a medias y el tablero no responde hasta que el Mac despierta.
+
+Esto es opcional y se configura en macOS: ronin no cambia la energía de tu máquina.
+
+| Qué pasa | ¿ronin sigue? |
+|---|---|
+| Bloqueas la pantalla, o se apaga | Sí |
+| El Mac entra en reposo | No, hasta que despierta |
+| Cierras la tapa de un portátil | No, salvo [con un monitor externo](#con-la-tapa-cerrada) |
+| Cierras tu sesión de macOS | No: Docker Desktop, OrbStack y Colima suelen correr en ella |
+| Se reinicia | Cuando [vuelve Docker](#después-de-un-reinicio) |
+
+## Elegir cómo
+
+Las tres dejan que la pantalla se apague y se bloquee. Con una alcanza.
+
+### Siempre que esté conectado a la corriente
+
+Es lo más simple para un Mac que queda en el escritorio. Primero, anota el valor de `sleep` que tienes en *AC Power*, para poder volver a él:
+
+```bash
+pmset -g custom
+```
+
+Después, quita el reposo automático con corriente. Con batería no cambia nada:
+
+```bash
+sudo pmset -c sleep 0
+```
+
+Para volver atrás, el mismo comando con el valor de antes, por ejemplo `sudo pmset -c sleep 1`.
+
+### Solo por un rato
+
+```bash
+caffeinate -s
+```
+
+Evita el reposo mientras el comando siga abierto, y solo con corriente. Se termina con <kbd>Ctrl</kbd> + <kbd>C</kbd>. Con `-t 7200` termina solo a las dos horas.
+
+### Al iniciar sesión, sin cambiar la configuración de energía
+
+Un servicio de tu usuario puede dejar `caffeinate` corriendo, sin `sudo`. Este comando lo crea y lo arranca:
+
+```bash
+cat > ~/Library/LaunchAgents/local.caffeinate.plist <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.caffeinate</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-s</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+</dict>
+</plist>
+PLIST
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.caffeinate.plist
+```
+
+Para quitarlo:
+
+```bash
+launchctl bootout gui/$(id -u)/local.caffeinate
+rm ~/Library/LaunchAgents/local.caffeinate.plist
+```
+
+<Aside type="note">
+Mantiene despierto el Mac siempre que haya corriente, también cuando ronin no tiene nada que hacer.
+</Aside>
+
+## Comprobarlo
+
+- **Con `pmset`:** `pmset -g custom` muestra `sleep 0` en *AC Power*.
+- **Con `caffeinate`:** `pmset -g assertions | grep caffeinate` muestra una línea mientras está activo.
+
+## Con la tapa cerrada
+
+Un portátil entra en reposo al cerrar la tapa, también con `caffeinate` o `sleep 0`. Sigue despierto solo si está conectado a la corriente y a un monitor externo. Sin monitor, lo más simple es dejar la tapa abierta, con la pantalla bloqueada.
+
+## Bloquear, no cerrar sesión
+
+Bloquea con <kbd>Control</kbd> + <kbd>Comando</kbd> + <kbd>Q</kbd>. Con la sesión de macOS cerrada, Docker se detiene y ronin también. En **Ajustes del Sistema → Pantalla bloqueada** se elige que pida la contraseña apenas se apaga la pantalla: que el Mac quede despierto no obliga a dejarlo abierto.
+
+## Después de un reinicio
+
+Los contenedores de ronin vuelven solos cuando arranca Docker, así que falta que Docker arranque con tu sesión:
+
+- **Docker Desktop y OrbStack:** la opción de abrirse al iniciar sesión, en su configuración.
+- **Colima:** `brew services start colima`.
+
+Con FileVault, el Mac espera tu contraseña después de reiniciarse, y hasta entonces no arranca nada. Una actualización de macOS también puede reiniciarlo: conviene elegir cuándo se instala.

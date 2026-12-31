@@ -442,18 +442,7 @@ export type ChatActionId = NonNullable<(typeof CHAT_ACTION_OF)[ChatActionName]>[
 // issue that exists, or asking for its spec, checked against that issue's own
 // list; deciding a person's request (#1500), checked as in its own chat; and
 // the parts of a plan (#1608), as in its spec's.
-export const WORKSPACE_ACTION_IDS = [
-  'new-issue',
-  'attention',
-  'assign',
-  'spec',
-  'retry-spec',
-  'request-decide',
-  'plan-read',
-  'plan-edit-part',
-  'plan-add-part',
-  'plan-remove-part',
-] as const;
+export const WORKSPACE_ACTION_IDS = ['new-issue', 'attention', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-read', 'plan-change'] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

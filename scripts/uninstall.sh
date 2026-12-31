@@ -27,6 +27,8 @@ done
 
 # shellcheck source=scripts/image.sh
 . scripts/image.sh
+# shellcheck source=scripts/tailnet.sh
+. scripts/tailnet.sh
 choose_installation "$which" || exit 2
 [ -f "$ENV_FILE" ] || fail "aquí no hay una instalación: falta $ENV_FILE."
 docker info >/dev/null 2>&1 || fail "Docker no responde. Puede estar apagado, o tu usuario no tiene permiso para usarlo."
@@ -57,6 +59,7 @@ echo "Se va a quitar la instalación de $PWD ($ENV_FILE):"
 echo "  - sus contenedores y las imágenes de ronin que nadie más usa"
 [ ! -f "$BOX/enabled" ] || echo "  - el servicio de las actualizaciones"
 [ ! -f "$BOX/backup-daily" ] || echo "  - el respaldo de cada día (los que hay se quedan)"
+[ -z "$(env_value RONIN_TAILNET_URL)" ] || echo "  - el tablero de la tailnet (Tailscale sigue instalado)"
 if $DATA; then
   if [ "$MODE" = runner ]; then
     echo "  - sus datos: la credencial de esta máquina, las copias de los repositorios y sus entornos"
@@ -111,6 +114,8 @@ if $DATA; then
 else
   compose down
 fi
+
+tailnet_unpublish
 
 # Docker refuses the ones a container still uses: another installation's.
 for image in $(docker image ls --format '{{.Repository}}:{{.Tag}}' "$RONIN_REGISTRY" | grep -v '<none>') $built; do

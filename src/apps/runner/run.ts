@@ -10,7 +10,16 @@ import { log } from '@platform/logger.js';
 import { filesIn, writeFiles } from '@platform/runners/files.js';
 import { packSession, unpackSession } from '@platform/runners/session.js';
 import { packTree } from '@platform/runners/tree.js';
-import { CHECKOUT_MARK, MAX_FILES_BYTES, OUTPUT_MARK, TOOLS_MARK, type RemoteEvent, type RemoteRun, type RunEnd } from '@platform/runners/protocol.js';
+import {
+  CHECKOUT_MARK,
+  MAX_FILES_BYTES,
+  OUTPUT_MARK,
+  TOOLS_MARK,
+  type HereTrace,
+  type RemoteEvent,
+  type RemoteRun,
+  type RunEnd,
+} from '@platform/runners/protocol.js';
 import { startActions, type Ask } from './actions.js';
 import { checkout } from './checkout.js';
 import { machineServices } from './services.js';
@@ -126,7 +135,9 @@ async function inPlace(
   };
 
   const services = run.work ? machineServices(home.dir, `${root}-services`, repo, run, user) : null;
-  const actions = services ? await startActions(run, repo, user, services, ask) : null;
+  // A central node from before takes no traces: they'd cost it the steps sent with them.
+  const note = run.work?.traces ? (action: HereTrace) => onEvent({ type: 'action', action }) : undefined;
+  const actions = services ? await startActions(run, repo, user, services, ask, note) : null;
   let outcome: RunEnd['outcome'];
   try {
     outcome = await agent(home, { repo, config, subagents }, user, { ...run, prompt: placed(run.prompt) }, resumed, heard, signal, tools, actions);
