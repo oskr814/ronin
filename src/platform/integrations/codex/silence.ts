@@ -14,6 +14,15 @@ const ECHO = 'userMessage';
 // tool, a patch) runs here, and until it ends nobody waits for the model.
 const MODELS_OWN = new Set(['reasoning', 'agentMessage', 'plan', 'webSearch']);
 
+// The model's service has no room (`server_overloaded`): it turns the
+// request down and says when to come back, some five minutes later.
+const FULL = new Set(['serverOverloaded', 'policyCapacityUnavailable']);
+export const isFull = (error: any): boolean => FULL.has(error?.codexErrorInfo);
+// The connection itself; without a reason, it's what codex means too.
+const CONNECTION = ['httpConnectionFailed', 'responseStreamConnectionFailed', 'responseStreamDisconnected'];
+
+export const fullText = (who: string) => `${capital(who)} está saturado y rechazó el pedido varias veces. Prueba más tarde, con otro modelo o con otro agente.`;
+
 function nextAfter(minutes: number): number {
   return SAID_AT.find((at) => at > minutes) ?? (Math.floor(minutes / THEN_EVERY) + 1) * THEN_EVERY;
 }
@@ -22,6 +31,8 @@ export class ModelSilence {
   private since = Date.now();
   private timer: ReturnType<typeof setTimeout> | null = null;
   private told = false;
+  // Its last retry was because the service is full: the wait says so too.
+  private full = false;
   private readonly running = new Set<string>();
 
   constructor(
@@ -35,7 +46,7 @@ export class ModelSilence {
   // A notice of codex's during the turn.
   notice(method: string, params: any): void {
     const item = params?.item;
-    if (method === 'error' && params?.willRetry === true) return this.retrying(String(params.error?.message ?? ''));
+    if (method === 'error' && params?.willRetry === true) return this.retrying(params.error);
     if (!method.startsWith('item/') || item?.type === ECHO) return;
 
     this.heard();
@@ -52,15 +63,24 @@ export class ModelSilence {
     const minutes = this.minutes();
     if (this.told) this.say(minutes ? `${capital(this.who)} respondió después de ${minutes} min` : `${capital(this.who)} volvió a responder`);
     this.told = false;
+    this.full = false;
     this.since = Date.now();
     this.wait(0);
   }
 
   // «Reconnecting... 2/5»: which try it's on.
-  private retrying(message: string): void {
-    const [, at, of] = /(\d+)\/(\d+)/.exec(message) ?? [];
+  private retrying(error: any): void {
+    const [, at, of] = /(\d+)\/(\d+)/.exec(String(error?.message ?? '')) ?? [];
     this.told = true;
-    this.say(`Se cortó la conexión con ${this.who}: Codex reintenta${at ? ` (${at} de ${of})` : ''}`);
+    this.full = isFull(error);
+    this.say(`${this.why(error?.codexErrorInfo)}: Codex reintenta${at ? ` (${at} de ${of})` : ''}`);
+  }
+
+  private why(info: unknown): string {
+    if (this.full) return `${capital(this.who)} está saturado`;
+    const connection = !info || info === 'other' || (typeof info === 'object' && CONNECTION.some((kind) => kind in info));
+
+    return connection ? `Se cortó la conexión con ${this.who}` : `${capital(this.who)} devolvió un error`;
   }
 
   private wait(said: number): void {
@@ -69,7 +89,7 @@ export class ModelSilence {
     this.timer = setTimeout(
       () => {
         this.told = true;
-        this.say(`Sin respuesta de ${this.who} hace ${next} min`);
+        this.say(this.full ? `${capital(this.who)} está saturado: sin respuesta hace ${next} min` : `Sin respuesta de ${this.who} hace ${next} min`);
         this.wait(next);
       },
       Math.max(0, this.since + next * MINUTE - Date.now()),

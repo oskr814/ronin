@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 const STEP_FRESH_MS = 8_000;
 // But for the model not answering (#1661, codex/silence.ts): it goes on until
 // another step, or it would look like ronin is thinking.
-const WAITING = /^(Sin respuesta de|Se cortó la conexión con) /;
+const WAITING = /^(Sin respuesta de|Se cortó la conexión con) | (está saturado|devolvió un error): /;
 export const stillGoing = (step: string, ms: number) => ms < STEP_FRESH_MS || WAITING.test(step);
 const PHRASE_MS = 3_500;
 export const PHRASES = ['Pensando', 'Ordenando las ideas', 'Buscando el mejor enfoque', 'Escribiendo la respuesta'];

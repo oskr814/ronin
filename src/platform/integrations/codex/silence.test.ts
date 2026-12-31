@@ -74,6 +74,31 @@ describe('a turn without a word from the model (#1661)', () => {
     ]);
   });
 
+  it('says the service is full, and keeps saying it while it waits', () => {
+    // Act
+    silence.notice('error', { willRetry: true, error: { message: 'Reconnecting... 1/5', codexErrorInfo: 'serverOverloaded' } });
+    vi.advanceTimersByTime(5 * MINUTE);
+    silence.notice('item/started', item('reasoning'));
+    vi.advanceTimersByTime(MINUTE);
+
+    // Assert
+    expect(said).toEqual([
+      'OpenAI está saturado: Codex reintenta (1 de 5)',
+      ...[1, 2, 5].map((n) => `OpenAI está saturado: sin respuesta hace ${n} min`),
+      'OpenAI respondió después de 5 min',
+      'Sin respuesta de OpenAI hace 1 min',
+    ]);
+  });
+
+  it("tells a cut connection from an error of the service's", () => {
+    // Act
+    for (const codexErrorInfo of [{ responseStreamDisconnected: { httpStatusCode: null } }, 'internalServerError'])
+      silence.notice('error', { willRetry: true, error: { message: 'Reconnecting... 2/5', codexErrorInfo } });
+
+    // Assert
+    expect(said).toEqual(['Se cortó la conexión con OpenAI: Codex reintenta (2 de 5)', 'OpenAI devolvió un error: Codex reintenta (2 de 5)']);
+  });
+
   it('names the gateway when there is one', () => {
     // Arrange
     const lines: string[] = [];

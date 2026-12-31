@@ -7,7 +7,7 @@ import { withCodexHome, CodexLoginMissingError, GATEWAY_KEY_ENV } from './home.j
 import { CODEX_LIMIT_PATTERN, CODEX_LOGIN_PATTERN, codexEnv, codexLimitReset, spawnCodexProcess, type CodexChild } from './process.js';
 import { codexRateLimitsOf, recordCodexLimit, recordCodexUsage } from './quota.js';
 import { commandDecision, innerCommand } from './commands.js';
-import { ModelSilence } from './silence.js';
+import { fullText, isFull, ModelSilence } from './silence.js';
 
 export { allowedCommand, commandDecision, innerCommand } from './commands.js';
 
@@ -423,7 +423,7 @@ export class LiveCodex implements LiveAgent {
     else if (method === 'error' && params.willRetry === false) turn.error = String(params.error?.message ?? '');
     else if (method === 'turn/completed') {
       const done = params.turn ?? {};
-      const error = String(done.error?.message ?? turn.error ?? '');
+      const error = isFull(done.error) ? fullText(this.who) : String(done.error?.message ?? turn.error ?? '');
       const ok = done.status === 'completed';
       if (!ok && (done.error?.codexErrorInfo === 'usageLimitExceeded' || CODEX_LIMIT_PATTERN.test(error))) {
         const resetAt = codexLimitReset(error);

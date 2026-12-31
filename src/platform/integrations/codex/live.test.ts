@@ -104,6 +104,24 @@ describe("Codex's live agent", () => {
     expect(results.map((r) => r.context)).toEqual([{ used: 30_000, window: 272_000 }, { used: 31_000, window: null }, undefined]);
   });
 
+  it('says the service is full when codex gives up on it (#1661)', async () => {
+    // Arrange
+    const error = { message: 'Selected model is at capacity. Please try a different model.', codexErrorInfo: 'serverOverloaded' };
+    scriptCodex(cwd, { thread: 'thread-5', turns: [{ status: 'failed', error }] });
+    const agent = live();
+
+    // Act
+    await agent.start();
+    const result = await agent.ask('¿Qué hace?', () => {});
+    await agent.stop();
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: false,
+      reply: 'OpenAI está saturado y rechazó el pedido varias veces. Prueba más tarde, con otro modelo o con otro agente.',
+    });
+  });
+
   it('says codex is retrying as a step of the turn (#1661)', async () => {
     // Arrange
     const retry = { method: 'error', params: { willRetry: true, error: { message: 'Reconnecting... 2/5' } } };

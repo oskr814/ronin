@@ -16,6 +16,7 @@ describe('what ronin is doing while it answers (#772, #964)', () => {
       'Leyó src/app.ts',
       'Sin respuesta de OpenAI hace 5 min',
       'Se cortó la conexión con OpenAI: Codex reintenta (2 de 5)',
+      'OpenAI está saturado: sin respuesta hace 5 min',
       'OpenAI respondió después de 5 min',
     ];
 
@@ -23,7 +24,7 @@ describe('what ronin is doing while it answers (#772, #964)', () => {
     const going = steps.map((step) => stillGoing(step, 60_000));
 
     // Assert
-    expect(going).toEqual([false, true, true, false]);
+    expect(going).toEqual([false, true, true, true, false]);
     expect(stillGoing(steps[0]!, 1_000)).toBe(true);
   });
 
