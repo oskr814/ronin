@@ -3,7 +3,7 @@ import type { LiveEvent } from '@platform/events/bus.js';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
 import type { ChangeProbe, CheckState, CheckTimes, ListMove } from '@platform/integrations/github/probe.js';
 import type { WatchLine } from '@platform/watch-report.js';
-import { SLOW_MS, WORKING_EVERY_MS } from './cadence.js';
+import { QUIET_MS, WORKING_EVERY_MS } from './cadence.js';
 import { GithubWatch, LIST_IDLE_MS, LIST_WAITING_MS, type GithubWatchDeps } from './github.js';
 
 vi.mock('@platform/logger.js', () => ({ log: { error: vi.fn(), info: vi.fn() } }));
@@ -17,6 +17,7 @@ function world(over: Partial<GithubWatchDeps> = {}) {
   const told: LiveEvent[] = [];
   const ticked: string[] = [];
   const closed: string[] = [];
+  const ran: string[] = [];
   const state = {
     viewing: new Set<string>(),
     headSha: 'a1',
@@ -36,7 +37,7 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     kind: async () => 'issues',
     list: async (repo) => {
       asked.push(repo);
-      return { changed: state.listChanged, numbers: state.listChanged ? [3] : [], moves: state.moves, seen: { etag: 'W/"1"', at: null } };
+      return { changed: state.listChanged, numbers: state.listChanged ? [3] : [], moves: state.moves, seen: { etag: 'W/"1"', at: null, items: [] } };
     },
     changesOf: async (repo, last) => {
       queries.push(repo);
@@ -54,10 +55,11 @@ function world(over: Partial<GithubWatchDeps> = {}) {
     tell: (event) => void told.push(event),
     tick: async (repo) => void ticked.push(repo),
     closed: async (repo, number) => void closed.push(`${repo}#${number}`),
+    moved: async (repo, number, pushed) => void ran.push(`${repo}#${number}${pushed ? ' pushed' : ''}`),
     ...over,
   };
 
-  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, closed, queries, clear: () => asked.splice(0) };
+  return { watch: new GithubWatch(deps), deps, state, asked, told, ticked, closed, ran, queries, clear: () => asked.splice(0) };
 }
 
 describe('what changes on GitHub outside ronin (#1293)', () => {
@@ -84,12 +86,12 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     expect(asked.sort()).toEqual([REPO, `${REPO}#7`]);
   });
 
-  it('tells the dashboard what moved, and queues a tick only for what the planner waits for', async () => {
-    const { watch, state, told, ticked } = world();
+  it('tells the dashboard what moved, and runs only the pull request the planner waits for (#1476)', async () => {
+    const { watch, state, told, ticked, ran } = world();
     await watch.pass(T0);
     state.probe = { changed: true, decides: false };
     await watch.pass(T0 + 60_000);
-    const forOneCheck = [...ticked];
+    const forOneCheck = [...ran];
     state.probe = { changed: true, decides: true };
 
     await watch.pass(T0 + 120_000);
@@ -98,7 +100,79 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       { type: 'github', repo: REPO, numbers: [7] },
       { type: 'github', repo: REPO, numbers: [7] },
     ]);
-    expect([forOneCheck, ticked]).toEqual([[], [REPO]]);
+    expect([forOneCheck, ran, ticked]).toEqual([[], [`${REPO}#7`], []]);
+  });
+
+  it('says when what moved is a push, which also moves its preview', async () => {
+    const { watch, state, ran } = world();
+    await watch.pass(T0);
+    state.headSha = 'b2';
+    state.probe = { changed: true, decides: true };
+
+    await watch.pass(T0 + 5_000);
+
+    expect(ran).toEqual([`${REPO}#7 pushed`]);
+  });
+
+  describe('what moved in the list (#1476)', () => {
+    const move = (number: number, pull = true): ListMove => ({ number, updatedAt: T0 + 30_000, pull, openedAt: null });
+
+    it("runs someone else's pull request, and asks for the model's own at once", async () => {
+      // Arrange
+      const { watch, state, ran, ticked, asked, clear } = world();
+      await watch.pass(T0);
+      await watch.pass(T0 + 15_000);
+      await watch.pass(T0 + 45_000);
+      state.listChanged = true;
+      state.moves = [move(7), move(9)];
+      await watch.pass(T0 + LIST_WAITING_MS);
+      state.listChanged = false;
+      clear();
+
+      // Act
+      await watch.pass(T0 + LIST_WAITING_MS + 5_000);
+
+      // Assert
+      expect([ran, ticked]).toEqual([[`${REPO}#9 pushed`], []]);
+      expect(asked).toEqual([`${REPO}#7`]);
+    });
+
+    it('is a tick of the repository when an issue moved, or too many at once', async () => {
+      const [issue, many] = [world(), world()];
+      issue.state.moves = [move(3, false), move(9)];
+      many.state.moves = [11, 12, 13, 14, 15, 16].map((n) => move(n));
+
+      for (const { watch, state } of [issue, many]) {
+        await watch.pass(T0);
+        state.listChanged = true;
+        await watch.pass(T0 + LIST_WAITING_MS);
+      }
+
+      expect([issue.ticked, issue.ran]).toEqual([[REPO], []]);
+      expect([many.ticked, many.ran]).toEqual([[REPO], []]);
+    });
+  });
+
+  it('finds a change again when its run could not be queued', async () => {
+    // Arrange
+    let fails = true;
+    const ran: number[] = [];
+    const { watch, state } = world({
+      moved: async (_repo, number) => {
+        if (fails) throw new Error('sin base');
+        ran.push(number);
+      },
+    });
+    await watch.pass(T0);
+    state.probe = { changed: true, decides: true };
+    await watch.pass(T0 + 15_000);
+    fails = false;
+
+    // Act
+    await watch.pass(T0 + 75_000);
+
+    // Assert
+    expect(ran).toEqual([7]);
   });
 
   it('asks right after ronin pushes', async () => {
@@ -193,17 +267,17 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
   it('with webhooks, says nothing of a change a delivery already brought (#617)', async () => {
     const delivered = { at: null as Date | null };
-    const { watch, state, told, ticked } = world({ delivered: async () => delivered.at });
+    const { watch, state, told, ran } = world({ delivered: async () => delivered.at });
     await watch.pass(T0);
     state.probe = { changed: true, decides: true };
     delivered.at = new Date(T0 + 30_000);
     await watch.pass(T0 + 60_000);
-    const withDelivery = [told.length, ticked.length];
+    const withDelivery = [told.length, ran.length];
 
     await watch.pass(T0 + 120_000);
 
     expect(withDelivery).toEqual([0, 0]);
-    expect([told.length, ticked.length]).toEqual([1, 1]);
+    expect([told.length, ran.length]).toEqual([1, 1]);
   });
 
   it('waits for GitHub to give calls back when it runs out, and goes on with the rest', async () => {
@@ -233,7 +307,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     const first = clear().filter((key) => key.includes('#'));
 
     // Act
-    await watch.pass(T0 + SLOW_MS);
+    await watch.pass(T0 + QUIET_MS);
     const early = clear().filter((key) => key.includes('#'));
     await watch.pass(T0 + WORKING_EVERY_MS);
 
@@ -267,8 +341,8 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
       const times = (number: number) => asked.filter((key) => key === `${REPO}#${number}`).length;
       expect(times(1)).toBe(240);
-      // Every 5 minutes, or halfway there when it goes along with the page's.
-      expect(times(2)).toBeLessThanOrEqual(24);
+      // Every minute, or halfway there when it goes along with the page's.
+      expect(times(2)).toBeLessThanOrEqual(120);
     });
 
     it('one whose checks have been running for weeks does not keep the fast pace', async () => {
@@ -281,7 +355,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
       for (let at = 60 * 60_000; at < 120 * 60_000; at += 5_000) await watch.pass(T0 + at);
 
-      expect(asked.filter((key) => key.includes('#'))).toHaveLength(12);
+      expect(asked.filter((key) => key.includes('#'))).toHaveLength(60);
       expect(deps.checkTimes).toHaveBeenCalledTimes(1);
     });
 
@@ -316,7 +390,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       await watch.pass(T0);
       state.updatedAt = T0 + 20_000;
       state.listChanged = true;
-      state.moves = [{ number: 7, updatedAt: T0 + 20_000, openedAt: null }];
+      state.moves = [{ number: 7, updatedAt: T0 + 20_000, pull: true, openedAt: null }];
       state.probe = { changed: true, decides: true };
 
       // Act
@@ -328,14 +402,14 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     });
 
     it('measures what a webhook brought first too, and the tick it spared', async () => {
-      const { watch, state, lines, ticked } = measuring({ delivered: async () => new Date(T0 + 30_000) });
+      const { watch, state, lines, ran } = measuring({ delivered: async () => new Date(T0 + 30_000) });
       await watch.pass(T0);
       state.updatedAt = T0 + 20_000;
       state.probe = { changed: true, decides: true };
 
       await watch.pass(T0 + 60_000);
 
-      expect(ticked).toEqual([]);
+      expect(ran).toEqual([]);
       expect(lines).toEqual([
         { kind: 'tick', repo: REPO, delivered: true },
         { kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, delivered: true, viewed: false },
@@ -362,9 +436,9 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       await watch.pass(T0);
       state.listChanged = true;
       state.moves = [
-        { number: 7, updatedAt: T0 + 30_000, openedAt: T0 + 30_000 },
-        { number: 8, updatedAt: T0 + 30_000, openedAt: null },
-        { number: 9, updatedAt: T0 + 55_000, openedAt: T0 + 30_000 },
+        { number: 7, updatedAt: T0 + 30_000, pull: true, openedAt: T0 + 30_000 },
+        { number: 8, updatedAt: T0 + 30_000, pull: false, openedAt: null },
+        { number: 9, updatedAt: T0 + 55_000, pull: true, openedAt: T0 + 30_000 },
       ];
 
       await watch.pass(T0 + 60_000);

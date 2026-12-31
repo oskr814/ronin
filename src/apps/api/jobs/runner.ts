@@ -56,7 +56,8 @@ export async function runOnce(db: Db, launch = launchScript): Promise<Job[]> {
         pid = launch(script, args, { RONIN_JOB_ID: job.id });
         if (!pid) throw new Error('el proceso no arrancó');
         log.info(`cola: ${kind} ${job.id}${job.repo ? ` (${job.repo})` : ''} arrancó, pid ${pid}`);
-        if (kind === 'tick' && job.repo) writeWatch({ kind: 'started', repo: job.repo, waitMs: Date.now() - Date.parse(job.createdAt) });
+        if ((kind === 'tick' || kind === 'event') && job.repo)
+          writeWatch({ kind: 'started', job: kind, repo: job.repo, waitMs: Date.now() - Date.parse(job.createdAt) });
         // A worker doesn't renew a lease (runAsJob): it runs on its own, as when the API started it.
         if (kind === 'worker') {
           void noteLaunched((job.payload as WorkerJob).request, pid);

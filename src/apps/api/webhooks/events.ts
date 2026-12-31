@@ -33,6 +33,12 @@ const PR_ACTIVITY: Flow[] = ['issues', 'review'];
 // (#772). Without webhooks, the periodic queries ask for the same
 // (jobs/watch/), and Actualizar for one it finds over.
 export const PR_CLOSED: Flow[] = ['assign', 'sweeps', 'issues', 'auto-merge'];
+// What the periodic queries run for a pull request that moved (jobs/watch/,
+// #1476): they don't say what happened to it, so every flow it can move,
+// the sweeps included, which follow the ones linked by hand and imported.
+// A push also moves its preview.
+export const PR_MOVED: Flow[] = ['assign', 'sweeps', 'issues', 'review', 'auto-merge'];
+export const PR_PUSHED: Flow[] = ['previews', ...PR_MOVED];
 const FLOWS: Record<string, Record<string, Flow[]>> = {
   // An issue closing ends its work in the model, which tells a portal
   // request's person (#838, portal/progress.ts). Assigning one to ronin's

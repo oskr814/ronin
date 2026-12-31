@@ -16,8 +16,9 @@ import { workingIssues } from '@domains/model/ingest.js';
 import { staleProjects } from '@domains/model/projects/store.js';
 import { openChanges, shownChanges } from '@domains/model/watched.js';
 import { followedDeploys, hasUnrecorded } from '@domains/deploys/watched.js';
-import { PR_CLOSED } from '@apps/api/webhooks/events.js';
+import { PR_CLOSED, PR_MOVED, PR_PUSHED } from '@apps/api/webhooks/events.js';
 import type { EventHandlerRequest } from '@apps/api/webhooks/handler.js';
+import type { Flow } from '@apps/api/tick/scope.js';
 import { enqueue, enqueueEvent, lastQueuedOrStarted } from '../store.js';
 import { DeployWatch } from './deploys.js';
 import { GithubWatch } from './github.js';
@@ -41,13 +42,13 @@ function queueTick(db: Db) {
 // App is the only one that sees its repositories.
 const clientOf = (repo: string) => new GithubClient({ token: identityOf(repo)?.token || defaultGithubToken(), baseUrl: config.githubApiUrl });
 
-// The run a pull_request.closed delivery would start: a tick finishes its
-// work too, but only one runs at a time, and it waits for its agents.
-async function queueClosed(db: Db, repo: string, number: number): Promise<void> {
+// The run a delivery about the pull request would start: a tick does it too,
+// but only one runs at a time, and it waits for its agents.
+async function queuePull(db: Db, repo: string, number: number, flows: Flow[], what: string): Promise<void> {
   const resources = [prResource(number)];
-  const payload: EventHandlerRequest = { repo, scope: { flows: PR_CLOSED, resources }, receivedAt: Date.now(), probed: true };
+  const payload: EventHandlerRequest = { repo, scope: { flows, resources }, receivedAt: Date.now(), probed: true };
   const { id, joined } = await enqueueEvent(db, { repo, payload, dedupeKey: `event:${JSON.stringify([repo, resources])}` });
-  if (!joined) log.info(`consultas periódicas: ${repo}#${number} se mergeó o se cerró, su corrida en cola (${id})`);
+  if (!joined) log.info(`consultas periódicas: ${repo}#${number} ${what}, su corrida en cola (${id})`);
 }
 
 function githubWatch(db: Db): GithubWatch {
@@ -67,7 +68,8 @@ function githubWatch(db: Db): GithubWatch {
     learn: (repo, ms) => learnChecks(db, repo, ms),
     tell: (event: LiveEvent) => publishQuietly(db, event),
     tick: queueTick(db),
-    closed: (repo, number) => queueClosed(db, repo, number),
+    closed: (repo, number) => queuePull(db, repo, number, PR_CLOSED, 'se mergeó o se cerró'),
+    moved: (repo, number, pushed) => queuePull(db, repo, number, pushed ? PR_PUSHED : PR_MOVED, 'cambió'),
     measure: writeWatch,
     ...(install().webhooks ? { delivered: (repo: string) => lastQueuedOrStarted(db, 'event', { repo, delivered: true }) } : {}),
   });

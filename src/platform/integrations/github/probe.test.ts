@@ -37,7 +37,12 @@ describe('the probes of a repository', () => {
     it('only takes the picture the first time', async () => {
       const first = await list();
 
-      expect(first).toEqual({ changed: false, numbers: [], moves: [], seen: { etag: expect.stringMatching(/^W\//), at: expect.any(String) } });
+      expect(first).toEqual({
+        changed: false,
+        numbers: [],
+        moves: [],
+        seen: { etag: expect.stringMatching(/^W\//), at: expect.any(String), items: [expect.stringMatching(/^1 /)] },
+      });
     });
 
     it('spends nothing when nothing changed: GitHub answers 304', async () => {
@@ -47,6 +52,14 @@ describe('the probes of a repository', () => {
 
       expect(again).toEqual({ changed: false, numbers: [], moves: [], seen });
       expect(readings.at(-1)).toEqual(readings.at(-2));
+    });
+
+    it('says nothing when only the ETag is another, as when the token changes (#1476)', async () => {
+      const { seen } = await list();
+
+      const again = await list({ ...seen, etag: 'W/"otro"' });
+
+      expect(again).toEqual({ changed: false, numbers: [], moves: [], seen });
     });
 
     it('sees an issue that changed, and not when only its pull requests are asked for', async () => {

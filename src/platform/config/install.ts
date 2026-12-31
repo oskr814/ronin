@@ -9,7 +9,7 @@
 // | ownAccount   | yes: the dev's (default)  | no: ronin's own account (App) |
 // | takes        | only what's delegated     | everything ronin is given     |
 // | webhooks     | no: nothing reaches here  | yes, on a public listener     |
-// | probe        | yes, every 1 to 10 min    | yes, a safety net (#617)      |
+// | probe        | yes, every 15 s to 2 min | yes, a safety net (#617)      |
 // | previews     | on this machine           | on the tailnet                |
 
 export type Preset = 'personal' | 'team';
