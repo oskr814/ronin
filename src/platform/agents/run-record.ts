@@ -2,6 +2,8 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { log, redact } from '../logger.js';
+import { keepAction } from '../actions/action-log.js';
+import type { ActionTrace } from '../actions/trace.js';
 import { localDay, logsDir } from './run-files.js';
 import { getDb } from '../db/db.js';
 import { runEnded, runModelSaid, runStarted } from './runs-store.js';
@@ -11,7 +13,7 @@ import { runEnded, runModelSaid, runStarted } from './runs-store.js';
 // (#65). The daily tick log has the same steps, but mixed
 // with everything else, and its agent_run metric is only written at the end.
 //
-// One JSON line per event: run_start, then text/tool/tool_error as they
+// One JSON line per event: run_start, then text/tool/tool_error/action as they
 // happen, then run_end. A run_start without a run_end whose pid is gone is a
 // run whose process died halfway. Everything goes through redact() first, the
 // same as the log: field by field, so a replacement can never break a line's JSON.
@@ -38,6 +40,8 @@ export interface RunContext {
   instructions?: Array<{ skill: string; version: number }>;
   // What it's a step of (run-group.ts): "preview:<pr>:<when>".
   group?: string;
+  // Who asked for it from the dashboard; none, ronin on its own.
+  askedBy?: string;
   model?: string;
   effort?: string;
   // ronin's level it ran at (#1137); none: a model chosen outside the levels, or a run from before.
@@ -138,8 +142,13 @@ export class RunRecord implements RunSink {
   private lastStep?: string;
   // The row's insert, which its end waits for.
   private indexed: Promise<void> = Promise.resolve();
+  // Its actions' rows, which its end waits for too.
+  private noted: Promise<unknown> = Promise.resolve();
 
-  private constructor(context: RunContext, now: Date) {
+  private constructor(
+    private readonly context: RunContext,
+    now: Date,
+  ) {
     const subject =
       context.issueNumber ??
       context.prNumber ??
@@ -167,6 +176,14 @@ export class RunRecord implements RunSink {
     this.write({ type: kind, ts: new Date().toISOString(), ...fields });
   }
 
+  // What it did through ronin (`ronin-act`), as ronin saw it. Not a step of
+  // the agent's: the command that asked for it already is one.
+  action(trace: ActionTrace): void {
+    this.write({ type: 'action', ts: new Date().toISOString(), ...trace });
+    const { repo, issueNumber, prNumber, workId, askedBy } = this.context;
+    this.noted = Promise.all([this.noted, keepAction({ repo, source: 'run', runId: this.runId, issueNumber, prNumber, workId, askedBy }, trace)]);
+  }
+
   result(result: RunResult): void {
     const { model } = result;
     const said = model !== undefined && model !== this.stats.model;
@@ -188,7 +205,7 @@ export class RunRecord implements RunSink {
       ...(message ? { error: redact(message.slice(0, 2000)) } : {}),
     };
     this.write({ type: 'run_end', ...end, ...this.stats });
-    await this.indexed;
+    await Promise.all([this.indexed, this.noted]);
     await Promise.resolve()
       .then(() => runEnded(getDb(), this.runId, { ...end, steps: this.steps, lastStep: this.lastStep }))
       .catch((e) => log.error(`no se pudo indexar el final de la corrida ${this.runId}`, e));

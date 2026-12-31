@@ -35,6 +35,7 @@ vi.mock('@platform/git/workshop-strays.js', () => ({
   workshopPhoto: async () => ({ tracked: 'base0', untracked: [] }),
   straysSince: async () => ({ changed: [], created: [] }),
   undoStrays: async () => {},
+  backToHead: async () => {},
 }));
 // PR 12 in the code integration (#970), at the head it's sent on top of.
 const repo = fakeRepo();

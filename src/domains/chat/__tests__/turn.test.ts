@@ -118,6 +118,34 @@ describe("a request's intro (#1467)", () => {
 });
 
 describe('reading beyond its folder (#959)', () => {
+  it("says its folder is a copy of the branch, with what isn't sent, only when it is one", () => {
+    // Arrange
+    const of = (free: boolean) =>
+      introOf({ repo: 'northwind/shoppingcart', branch: 'feat/cupones', base: 'main', about: { items: [], change: null }, acts: true, free });
+
+    // Act
+    const [free, shared] = [of(true), of(false)];
+
+    // Assert
+    expect(free).toContain('una copia de la rama "feat/cupones"');
+    expect(free).toContain('sus commits sin enviar');
+    expect(shared).not.toContain('una copia de la rama');
+  });
+
+  it('says it runs any command only where nothing else uses its folder', () => {
+    // Arrange
+    const of = (free: boolean) => introOf({ repo: 'northwind/shoppingcart', branch: null, base: 'main', about: { items: [], change: null }, acts: true, free });
+
+    // Act
+    const [free, shared] = [of(true), of(false)];
+
+    // Assert
+    expect(free).toContain('cualquier comando con Bash');
+    expect(free).not.toContain('ronin-git');
+    expect(shared).toContain('ronin-git');
+    expect(shared).not.toContain('cualquier comando');
+  });
+
   it("says, in an item's chat and in the workspace's, to read git with ronin-git and another item or repository with read.*, only what the person sees", () => {
     // Arrange
     const of = (acts: boolean, workspace = false) =>
@@ -173,7 +201,9 @@ describe("the data of the item's preview", () => {
 
     // Assert
     expect(item).toContain('pide `pr.analyze`, con `focus`');
-    expect(item).toContain('No lo analices tú ni adelantes hallazgos');
+    expect(item).toContain('sin adelantar hallazgos');
+    // One question about the change is answered at once, without the analysis.
+    expect(item).toContain('léelo tú y respóndela en el momento');
     expect(workspace).not.toContain('pr.analyze');
   });
 });

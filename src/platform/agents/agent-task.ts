@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path';
 import { tableroConversation } from '../commands/mentions.js';
-import { currentCommands, linkRun } from '../commands/run-link.js';
+import { askerOf, currentCommands, linkRun } from '../commands/run-link.js';
 import { fenceBlock, GITHUB_READS_RULE, INTERRUPTED_RULE, REPLY_STYLE_RULE } from './prompts.js';
 import {
   ensureWorktree,
@@ -258,6 +258,9 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
   // What goes to the agent (`asked`), and what the record says (#1137): the agent's name for it, and its level.
   const { asked: model, model: named, effort, level } = await runModelFor(task.type);
   const group = currentRunGroup();
+  // The commands from the tablero it answers show it as theirs (#446).
+  const answering = [...currentCommands(), ...(actions?.triggers ?? []).filter((t) => t.kind === 'command').map((t) => String(t.id))];
+  const askedBy = await askerOf(answering);
   // The run's own record, for the dashboard (run-record.ts).
   const context: RunContext = {
     repo: activeRepo().productRepo,
@@ -271,6 +274,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     ...(task.sliceIndex !== undefined ? { sliceIndex: task.sliceIndex, sliceTitle: task.sliceTitle } : {}),
     ...(instructions.used.length ? { instructions: instructions.used } : {}),
     ...(group ? { group } : {}),
+    ...(askedBy ? { askedBy } : {}),
     ...(named || model ? { model: named || model } : {}),
     ...(effort ? { effort } : {}),
     ...(level ? { level } : {}),
@@ -279,8 +283,6 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     worktree: worktreeDir,
   };
   const record = RunRecord.start(context);
-  // The commands from the tablero it answers show it as theirs (#446).
-  const answering = [...currentCommands(), ...(actions?.triggers ?? []).filter((t) => t.kind === 'command').map((t) => String(t.id))];
   if (answering.length) await linkRun(answering, record.runId);
   await task.onRun?.(record.runId).catch((error) => log.error(`${task.type}: no se pudo anotar la corrida ${record.runId}`, error));
   // In personal mode (#503) the account is the dev's: each commit of the run
@@ -319,6 +321,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
         },
         `${task.type} #${tag}`,
         trailer,
+        (trace) => record.action(trace),
       );
     }
     // Every run is sealed (#257): the variables below and the little its

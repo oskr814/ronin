@@ -203,6 +203,23 @@ describe("Codex's live agent", () => {
     expect(decisions).toEqual(['accept', 'decline', 'decline']);
   });
 
+  it("runs any command with 'any', chained too", async () => {
+    // Arrange
+    const command = 'git log --oneline | head; node -e "1"';
+    scriptCodex(cwd, {
+      turns: [{ requests: [{ method: 'item/commandExecution/requestApproval', params: { command, commandActions: [{ type: 'unknown', command }] } }] }],
+    });
+    const agent = live({ access: 'read', commands: 'any' });
+
+    // Act
+    await agent.start();
+    await agent.ask('Mira el historial', () => {});
+    await agent.stop();
+
+    // Assert
+    expect(codexRpcIn(cwd).find((m) => m.result?.decision)?.result).toEqual({ decision: 'accept' });
+  });
+
   it("keeps the account's windows codex sends during a turn (#1004)", async () => {
     // Arrange
     const reset = Math.floor(Date.now() / 1000) + 3600;

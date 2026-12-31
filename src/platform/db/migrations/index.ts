@@ -142,6 +142,7 @@ import * as m0140 from './0140_finding_published.js';
 import * as m0141 from './0141_project_closed_reason.js';
 import * as m0143 from './0143_shown_types.js';
 import * as m0144 from './0144_command_workers.js';
+import * as m0145 from './0145_agent_actions.js';
 
 // Every migration, in order, by name. Listed here rather than read from the
 // folder: they're compiled into dist like the rest, and a missing one is a
@@ -291,4 +292,5 @@ export const migrations: Record<string, Migration> = {
   '0141_project_closed_reason': m0141,
   '0143_shown_types': m0143,
   '0144_command_workers': m0144,
+  '0145_agent_actions': m0145,
 };

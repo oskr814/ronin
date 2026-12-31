@@ -63,6 +63,8 @@ export interface ConversationInit {
   change?: { one: string };
   // What was said in the issue's chat after `since` (talk.ts); all of it, with null.
   talk?: (since: string | null) => Promise<string | null>;
+  // Whether the agent runs any command.
+  free?: boolean;
   // What the agent may ask for with `ronin-act` (#1086): Aprobar el spec,
   // as the chat's session does, and how its cards ended.
   actions?: { asking(asked: ChatAsked | null): void; news(conversation: string, since: string): Promise<string[]> };
@@ -220,6 +222,7 @@ export class SpecConversation {
             key: this.key,
             newKey,
             acts: this.init.actions !== undefined,
+            free: this.init.free,
             news,
           });
         },

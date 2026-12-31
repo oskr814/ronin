@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { CHAT_ACTION_OF, chatActionsFor, GAP_NOTE, isChatAction, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
 import { ActionRefused, type ActionName } from '@platform/actions/catalog.js';
 import type { RunServices } from '@platform/actions/executors.js';
+import { keepAction } from '@platform/actions/action-log.js';
 import { startActionsServer, type ActionsServer } from '@platform/actions/server.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { log } from '@platform/logger.js';
@@ -95,6 +96,9 @@ export interface ChatActionsOptions {
 
 // What a turn in Cambiar may use for its tests, as a run does (#1190).
 const SERVICES: ActionName[] = ['services.up', 'services.run'];
+
+// What the session does itself: the rest leaves its row in chat_actions.
+const ITS_OWN = new Set<string>([...SERVICES, PREVIEW_EXEC, PREVIEW_RESTART]);
 
 // What has no card is a step of the answer: what it did.
 const DONE_STEPS: Record<string, string> = {
@@ -191,6 +195,11 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
     // tone: keep, an answer to the agent.
     checkout: () => Promise.reject(new ActionRefused('sin git: solo lo que ofrece la página')),
     ...(opts.fromRun ? { fromRun: opts.fromRun } : {}),
+    onCall: (trace) => {
+      if (!ITS_OWN.has(trace.name)) return;
+      const { spec, conversation } = asked ?? {};
+      void keepAction({ repo: opts.repo, source: 'chat', conversation: conversation ?? (spec ? undefined : opts.conversation), askedBy: asked?.by }, trace, db);
+    },
     onNotAllowed: async (name) => {
       // Not something ronin can't do: its preview isn't up.
       if ((name === PREVIEW_EXEC && opts.execInPreview) || (name === PREVIEW_LOGS && opts.logsOfPreview) || (name === PREVIEW_RESTART && opts.restartPreview))

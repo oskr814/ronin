@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { keepAction } from '@platform/actions/action-log.js';
 import { startActionsServer, type ActionsServer } from '@platform/actions/server.js';
 import { ActionRefused, type ActionName } from '@platform/actions/catalog.js';
 import { changeLink } from '@platform/actions/executors.js';
@@ -82,6 +83,7 @@ export async function startCompanionActions(opts: CompanionActionsOptions): Prom
   const server = await startActionsServer({
     scope: { prNumber: pr, threads: [], triggers: [], allowed, newIssues: { max: ISSUES_PER_ASK } },
     label,
+    onCall: (trace) => void keepAction({ repo: repo.productRepo, source: 'companion', prNumber: pr, askedBy: asked?.by }, trace),
     // tone: keep, an answer to the agent.
     checkout: () => Promise.reject(new ActionRefused('sin git: solo issues y los datos de la preview')),
     execute: (action) =>

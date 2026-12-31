@@ -15,7 +15,7 @@ export {
   pendingChanges,
 } from './companion/changes-store.js';
 export { changeUnderWay, failChatChanges, fateOfChanges, startChatChange, unsentChatChanges } from './companion/chat-changes.js';
-export { BUILD_COMMANDS, commitAsked, dropTurn, markChanges, settleChanges, startTurn, type TurnEdits } from './companion/commit.js';
+export { commitAsked, dropTurn, markChanges, settleChanges, startTurn, type TurnEdits } from './companion/commit.js';
 export { changeReply } from './companion/prompts.js';
 export { MAX_PR_QUOTE, listPrQuestions, stampCompanion } from './companion/store.js';
 export type { ChangeActionKind, ChangesView, PrChange, PrQuestion, SendHow } from './companion/types.js';

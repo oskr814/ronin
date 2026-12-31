@@ -130,6 +130,16 @@ describe("the live agent's command line", () => {
     expect(args[args.indexOf('--allowedTools') + 1]).toBe('Read,Edit,Write,Glob,Grep,Skill,Bash(ronin-act *)');
   });
 
+  it("runs any command with 'any', without gaining the tools that edit", () => {
+    // Act
+    const args = liveArgs({ pluginDir: '/plugin', access: 'read', commands: 'any' });
+
+    // Assert
+    expect(args[args.indexOf('--tools') + 1]).toBe('Read,Glob,Grep,Skill,Bash');
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('bypassPermissions');
+    expect(args).not.toContain('--allowedTools');
+  });
+
   it('searches the web and reads a page of it when it may', () => {
     // Act
     const args = liveArgs({ pluginDir: '/plugin', access: 'read', commands: ['ronin-act'], web: true });

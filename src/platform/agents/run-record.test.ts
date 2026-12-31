@@ -50,6 +50,14 @@ describe('RunRecord', () => {
     expect(lines(record)[0]).toMatchObject({ type: 'run_start', runId: record.runId, ...CONTEXT, pid: process.pid });
   });
 
+  it('keeps what the run did through its actions, apart from its steps', () => {
+    const record = RunRecord.start(CONTEXT);
+
+    record.action({ name: 'git.push', outcome: 'refused', error: 'no hay nada que subir' });
+
+    expect(lines(record)[1]).toMatchObject({ type: 'action', name: 'git.push', outcome: 'refused', error: 'no hay nada que subir' });
+  });
+
   it('adds the steps as they happen and ends with the outcome and totals', async () => {
     const start = new Date('2026-10-16T01:00:00Z');
     const record = RunRecord.start(CONTEXT, start);

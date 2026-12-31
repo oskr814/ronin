@@ -2,6 +2,7 @@ import { checkoutState, executeAction, type RunCheckout, type RunTools } from '.
 import type { RunScope } from '../actions/catalog.js';
 import { isRunRead } from '../actions/catalog/reads.js';
 import { startActionsServer, type ActionsServer } from '../actions/server.js';
+import type { ActionTrace } from '../actions/trace.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
 import { host } from '../host/host.js';
 import { log } from '../logger.js';
@@ -21,6 +22,7 @@ export async function startRunActions(
   tools: RunTools,
   label: string,
   trailer?: string,
+  onCall?: (trace: ActionTrace) => void,
 ): Promise<ActionsServer> {
   const { push, ...rest } = scope;
   // One that only reads may have no code: a release's update runs in its output directory.
@@ -43,6 +45,7 @@ export async function startRunActions(
     label,
     checkout: () => checkoutState(checkout, runScope),
     execute: (action) => withActiveRepo(repo, () => executeAction(runScope, checkout, action, tools)),
+    ...(onCall ? { onCall } : {}),
   });
 }
 

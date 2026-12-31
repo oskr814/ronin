@@ -21,21 +21,6 @@ export const RUN_STATE: Record<string, [string, string, string]> = {
   waiting: ['warn', 'warn', 'esperando a alguien'],
   open: ['pending', 'idle', 'abierto'],
 };
-const VERB: Record<string, string> = {
-  Bash: 'Corrió',
-  Read: 'Leyó',
-  Edit: 'Editó',
-  MultiEdit: 'Editó',
-  Write: 'Escribió',
-  NotebookEdit: 'Editó',
-  Grep: 'Buscó',
-  Glob: 'Buscó',
-  WebFetch: 'Abrió',
-  WebSearch: 'Buscó en la web',
-  Task: 'Lanzó un agente',
-  Agent: 'Lanzó un agente',
-  TodoWrite: 'Anotó tareas',
-};
 // A task type in words (fix-issue → "Resolver issue").
 const TYPE: Record<string, string> = {
   plan: 'Planificar',
@@ -198,103 +183,14 @@ export interface RunLine {
   text?: string;
   name?: string;
   summary?: unknown;
-}
-
-// What's between backticks, as code: what an agent says is short Markdown,
-// cut to a line.
-const coded = (text: string) => text.split(/`([^`]+)`/).map((piece, i) => (i % 2 ? <code key={i}>{piece}</code> : piece));
-// A path inside the checkout from its root, and what was cut (the agents'
-// logs say it in English) with «…».
-const tidy = (text: string, root?: string) => (root ? text.replaceAll(`${root}/`, '') : text).replace(/… \[truncated\]$/, '…');
-
-function Step({ line, root }: { line: RunLine; root?: string }) {
-  const text = tidy(line.text ?? '', root);
-  if (line.type === 'text') return <div className="say">{coded(text)}</div>;
-  if (line.type === 'tool_error') return <div className="out">{text}</div>;
-  if (line.type === 'tool') {
-    const summary = tidy(String(line.summary ?? ''), root).replace(/^\$ /, '');
-    return (
-      <div className="step">
-        <b>{VERB[line.name ?? ''] ?? line.name}</b> <span className="arg">{summary}</span>
-      </div>
-    );
-  }
-  return null;
-}
-
-// The answer some agents end with, which is for ronin to read.
-const ANSWER = /^(```(json)?\s*)?\{\s*"/;
-
-// A run's transcript: its steps, or that there are none yet. `root`: the
-// checkout it ran in; `ended`: its last words may be its answer.
-export function Steps({ lines, root, ended = false }: { lines: RunLine[]; root?: string; ended?: boolean }) {
-  const said = lines.filter((line) => ['text', 'tool_error', 'tool'].includes(line.type));
-  const last = said.at(-1);
-  const shown = ended && last?.type === 'text' && ANSWER.test(last.text ?? '') ? said.slice(0, -1) : said;
-
-  return shown.length ? (
-    <>
-      {shown.map((line, i) => (
-        <Step key={i} line={line} root={root} />
-      ))}
-    </>
-  ) : (
-    <div className="empty">{ended ? 'El agente no dejó pasos.' : 'El agente todavía no hizo nada.'}</div>
-  );
-}
-
-export function Ending({ summary }: { summary: { state: string; durationMs?: number; error?: string } }) {
-  const extra = summary.durationMs !== undefined ? duration(summary.durationMs) : '';
-  switch (summary.state) {
-    case 'ok':
-      return (
-        <div className="end ok">
-          <b>Terminó bien.</b> {extra}
-        </div>
-      );
-    case 'timeout':
-      return (
-        <div className="end crit">
-          <b>Se pasó del tiempo límite</b> y se cortó. {extra}
-        </div>
-      );
-    case 'usage_limit':
-      return (
-        <div className="end warn">
-          <b>Se quedó sin cuota del agente.</b> Se retoma cuando vuelva la cuota, sin gastar un intento.
-        </div>
-      );
-    case 'cancelled':
-      return (
-        <div className="end warn">
-          <b>Cancelada.</b> {summary.error ?? ''}
-        </div>
-      );
-    case 'cut':
-      return (
-        <div className="end crit">
-          <b>Se cortó:</b> el proceso terminó sin cerrar la corrida.
-        </div>
-      );
-    case 'error':
-      return (
-        <div className="end crit">
-          <b>Falló.</b> {summary.error ?? ''}
-        </div>
-      );
-    default:
-      return null;
-  }
-}
-
-// What the agent did, step by step, and how it ended.
-export function Transcript({ run }: { run: { lines: RunLine[]; summary: { state: string; durationMs?: number; error?: string } } }) {
-  return (
-    <div className="tx pd-tx">
-      <Steps lines={run.lines} />
-      <Ending summary={run.summary} />
-    </div>
-  );
+  // An action's (RunAction.tsx).
+  outcome?: string;
+  error?: string;
+  reads?: boolean;
+  about?: string;
+  url?: string;
+  // On its first line: who asked for the run.
+  askedBy?: string;
 }
 
 // What's on its way, in the shape it'll have (#372): the page doesn't jump

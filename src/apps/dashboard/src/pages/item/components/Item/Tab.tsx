@@ -14,7 +14,7 @@ import { SpecDraft } from '@apps/dashboard/src/pages/item/SpecDraft.js';
 import { takeAddressCommit, useChosenCommit, useCommits } from '@apps/dashboard/src/pages/item/files/commits.js';
 import type { Action, ItemPage } from '@apps/dashboard/src/pages/item/model.js';
 import { History } from '@apps/dashboard/src/pages/item/components/Runs/History.js';
-import { Transcript } from '@apps/dashboard/src/pages/item/components/Runs/Transcript.js';
+import { Transcript } from '@apps/dashboard/src/pages/item/Runs.js';
 import type { Review } from '@apps/dashboard/src/pages/item/Review.js';
 import { ReviewCard } from '../Doc/ReviewCard.js';
 import { showsReviewCard } from '../Doc/review-card.js';

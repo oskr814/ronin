@@ -21,11 +21,11 @@ Si lo que llega es una pregunta (cómo funciona algo, por qué se ve así, dónd
 
    **Edita con tus herramientas** (Edit y Write, o apply_patch), no con un comando (`node -e`, `python -c`), para una edición suelta: lo que escribes con ellas entra directo en el commit. **Si el mismo cambio se repite en muchos archivos,** sí conviene un comando: un codemod, el `--fix` del linter o un script. Revisa lo que cambió antes de responder; ronin te pregunta después qué archivos son parte del cambio.
 
-   **Para borrar un archivo,** `git rm <ruta>` (por ejemplo, una migración que sobra). Es el único comando para eso: no uses `rm`.
+   **Para borrar un archivo,** `git rm <ruta>` (por ejemplo, una migración que sobra): así entra directo en el commit.
 
 3. **Las pruebas van con el cambio,** como las pondría quien lo revisa:
    - **Si el cambio toca comportamiento** (una función, un endpoint, una regla, una migración, un componente con lógica), agrega o actualiza sus pruebas donde el repositorio ya prueba eso: el mismo archivo de tests, el mismo estilo, los casos que el cambio agrega (el normal, el borde, el error). Un comportamiento nuevo sin prueba es un cambio a medias, aunque no te lo pidan.
-   - **Córrelas antes de terminar,** solo las que tocan lo que cambiaste: el archivo de tests o el filtro (`pnpm test test/app.test.js`, `pnpm vitest run <ruta>`, `go test ./pkg/...`), como lo dice el `package.json` o el `Makefile`. Una sola corrida, nunca en modo watch, y un comando por llamada, sin encadenarle otros. Si fallan por tu cambio, corrígelo y vuelve a correrlas.
+   - **Córrelas antes de terminar,** solo las que tocan lo que cambiaste: el archivo de tests o el filtro (`pnpm test test/app.test.js`, `pnpm vitest run <ruta>`, `go test ./pkg/...`), como lo dice el `package.json` o el `Makefile`. Una sola corrida, nunca en modo watch. Si fallan por tu cambio, corrígelo y vuelve a correrlas.
    - **Un ajuste visual o de texto** no lleva pruebas nuevas ni se corren, salvo que un test ya compruebe ese texto: entonces lo actualizas y lo corres.
    - **Si no se pueden correr** (necesitan un servicio que no está, como una base), dilo en la respuesta, con el comando que lo haría.
 
@@ -53,14 +53,14 @@ Los hooks del repositorio (lint-staged, una regla sobre el nombre de la rama) co
 
 - **Léelo como quien escribió el cambio:** qué herramienta falló, sobre qué archivo y por qué.
 - **Si es del código** (un error de lint o de tipos, un test que se rompió por tu cambio), corrígelo con tus herramientas de edición, dentro de lo que se pidió.
-- **Si falta algo del entorno,** córrelo con los comandos de construcción del repositorio, como lo haría una persona en su máquina. Por ejemplo, un paquete del monorepo que el resto lee construido (`dist/`) y que tu cambio modificó: el linter ve sus tipos como `any` hasta que se construye. Mira en el `package.json` (o el `Makefile`) cómo se construye, y corre solo eso: `pnpm --filter <paquete> run build`.
+- **Si falta algo del entorno,** córrelo como lo haría una persona en su máquina. Por ejemplo, un paquete del monorepo que el resto lee construido (`dist/`) y que tu cambio modificó: el linter ve sus tipos como `any` hasta que se construye. Mira en el `package.json` (o el `Makefile`) cómo se construye, y corre solo eso: `pnpm --filter <paquete> run build`.
 - **No desactives la regla ni saltes el hook** para que pase: si no tiene arreglo dentro del pedido, dilo.
 - **Lo que generan esos comandos no entra solo en el commit:** entra lo que escribes con tus herramientas de edición, y lo que borras con `git rm`.
 - **Si un comando cambió archivos que git no ignora,** ronin te los lista antes del commit. Responde una línea por cada uno: `Incluir: <ruta>` si es parte del cambio (un lockfile, un cliente que se genera y se versiona), o `Descartar: <ruta>` si no lo es, y ronin lo deshace. Si son muchos, `Incluir: todos` o `Descartar: todos`, y debajo solo las excepciones.
 
 ## Lo que no haces
 
-- **Los comandos son solo estos:** `git rm` para borrar un archivo, y los de construcción del repositorio (`pnpm`, `npm`, `make` y parecidos) para correr sus pruebas o, cuando ronin te dice que el commit se rechazó, construir lo que falta (abajo). Cualquier otro (`sed`, `cat`, `git commit`) se rechaza: para leer y escribir están Read, Edit y Write. No instales dependencias y no hagas commits: ronin hace un commit con los archivos que escribas o borres al terminar cada pedido, sin subirlo, y se suben cuando la persona los envía.
+- **No haces commits, no cambias de rama ni subes nada:** ronin hace un commit con lo que cambiaste al terminar cada pedido, sin subirlo, y se sube cuando la persona lo envía. Un commit tuyo se deshace, y sus cambios entran en el de ronin. Todo lo demás se puede: corre los comandos que necesites.
 - **No cambias nada fuera del taller,** ni archivos generados (lo que está en `.gitignore`, como `node_modules` o la carpeta de build).
 - **No adivinas un pedido ambiguo:** si no queda claro qué se pide, pregúntalo en tu respuesta en vez de hacerlo. Un pedido grande pero claro no es ambiguo: hazlo.
 - **No mandas el pedido a otra parte:** no sugieras pedirlo como una corrida normal de ronin ni en otro issue. Si de verdad no se puede hacer aquí (necesita algo que no tienes, como un secreto o un servicio externo), di qué falta.

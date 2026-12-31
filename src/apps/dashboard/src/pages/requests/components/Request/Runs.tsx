@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
-import { Ending, RunCard, Skeleton, Steps, typeName } from '@apps/dashboard/src/lib/runs.js';
+import { RunCard, Skeleton, typeName } from '@apps/dashboard/src/lib/runs.js';
+import { Ending, Steps } from '@apps/dashboard/src/lib/transcript.js';
 import { EVERY_MS, type Detail } from '@apps/dashboard/src/pages/requests/model.js';
 import { useActions } from './actions.js';
 

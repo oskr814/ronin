@@ -6,7 +6,7 @@ import { nextRead, runFilesKey, type RunFile } from '@apps/dashboard/src/lib/run
 import { detailKey, queryClient, runsKey } from '@apps/dashboard/src/shell/state.js';
 import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.js';
 import { Item } from '../Item.js';
-import { detail, itemRead } from '../test-view.js';
+import { detail, itemRead, transcriptOpen } from '../test-view.js';
 import { filesKey } from './model.js';
 
 // Archivos while a run writes code (#1345). Invented data.
@@ -130,6 +130,7 @@ describe('Archivos while a run writes code', () => {
     // Arrange
     show([file('a.ts')], { doc: 'corridas' });
     await act(async () => fireEvent.click(document.querySelector('.hist .hrow')!));
+    await transcriptOpen();
 
     // Act
     await act(async () => fireEvent.click(screen.getByRole('button', { name: /1 archivo/ })));

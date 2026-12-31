@@ -13,6 +13,8 @@ export interface WorkshopPhoto {
   tracked: string;
   // The files git neither tracks nor ignores.
   untracked: string[];
+  // Where HEAD was: its commit, and its branch unless detached.
+  head: { sha: string; branch: string | null };
 }
 
 export interface Strays {
@@ -36,11 +38,38 @@ const paths = (out: string) => out.split('\0').filter(Boolean);
 // the stash list stay as they are.
 export async function workshopPhoto(c: LiveCheckout): Promise<WorkshopPhoto> {
   const made = (await git(c, ['stash', 'create'])).trim();
+  const head = await headOf(c);
 
   return {
-    tracked: made || (await git(c, ['rev-parse', 'HEAD'])).trim(),
+    tracked: made || head.sha,
     untracked: paths(await git(c, ['ls-files', '--others', '--exclude-standard', '-z'])),
+    head,
   };
+}
+
+async function headOf(c: LiveCheckout): Promise<WorkshopPhoto['head']> {
+  const branch = await git(c, ['symbolic-ref', '--quiet', 'HEAD']).then(
+    (out) => out.trim(),
+    () => null,
+  );
+
+  return { sha: (await git(c, ['rev-parse', 'HEAD'])).trim(), branch };
+}
+
+// HEAD where it was before the turn, and nothing in the index: a commit, a
+// checkout or a `git add` of the agent's own would leave its change out of
+// ronin's commit, or put in it what it says isn't part of it. The files stay.
+export async function backToHead(c: LiveCheckout, { head }: WorkshopPhoto): Promise<void> {
+  const now = await headOf(c);
+  if (now.sha !== head.sha || now.branch !== head.branch) {
+    await git(c, ['rebase', '--quit']).catch(() => {});
+    if (head.branch) {
+      await git(c, ['symbolic-ref', 'HEAD', head.branch]);
+      await git(c, ['update-ref', head.branch, head.sha]);
+    } else await git(c, ['update-ref', '--no-deref', 'HEAD', head.sha]);
+  }
+
+  await git(c, ['reset', '--quiet']);
 }
 
 // What changed since `before` that isn't among `edited`, the files (or the

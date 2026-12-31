@@ -35,7 +35,7 @@ import type { PresentationRow } from '../present/types.js';
 import { opening, presentText } from './prompts.js';
 import { companionAges, requeue, stampCompanion } from './store.js';
 import type { CompanionRequest } from './types.js';
-import { BUILD_COMMANDS, changeHandlers } from './changes.js';
+import { changeHandlers } from './changes.js';
 import { editResume } from './resume.js';
 import { startCompanionActions, type CompanionActions } from './actions.js';
 import { claimNextAction, claimNextChange, failWaitingChanges, requeueChanges } from './changes-store.js';
@@ -113,8 +113,9 @@ async function main(): Promise<void> {
             access,
             configDir: reading.agentDir,
             ...(resume ?? {}),
-            // ronin-act always (issue.create); to edit, `git rm` (a file the change deletes) and the repository's build tools.
-            commands: access === 'edit' ? [...BUILD_COMMANDS, 'git rm', 'ronin-act'] : ['ronin-act'],
+            // To edit, with the workshop held, any command. To answer, only
+            // ronin-act: a run may be working in the same folder.
+            commands: access === 'edit' ? 'any' : ['ronin-act'],
             env: acting.env,
             onSpawn: acting.server.bind,
           },

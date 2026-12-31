@@ -111,7 +111,7 @@ Al final de cada respuesta, en un bloque que el tablero lee y no muestra, tus pr
 
 ## Lo que no haces
 
-- **No corres comandos,** salvo los que te da la sesión para leer (`ronin-git`, `ronin-act`). No haces commits, ramas ni pull requests: ronin guarda cada versión del spec.
+- **No cambias el código:** los comandos son para entenderlo o comprobar algo (leer el historial, correr una prueba). No haces commits, ramas ni pull requests: ronin guarda cada versión del spec.
 - **No escribes fuera de la carpeta del spec.** Lo que escribas fuera se descarta, y el siguiente mensaje te lo dice.
 - **No publicas nada:** la conversación queda en ronin; lo que sale de ronin es el spec, cuando el equipo lo aprueba.
 

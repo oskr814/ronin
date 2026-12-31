@@ -1,7 +1,7 @@
 import { markWorkshopChanges, workshopChanges } from '@platform/agents/workshop.js';
 import { headSha, type LiveCheckout } from '@platform/git/live-checkout.js';
 import { commitChange, CommitRefused, dropEdits } from '@platform/git/workshop-commits.js';
-import { straysSince, undoStrays, workshopPhoto, type Strays, type WorkshopPhoto } from '@platform/git/workshop-strays.js';
+import { backToHead, straysSince, undoStrays, workshopPhoto, type Strays, type WorkshopPhoto } from '@platform/git/workshop-strays.js';
 import { log } from '@platform/logger.js';
 import { hookText, strayAnswer, strayNote, strayText } from './prompts.js';
 
@@ -9,48 +9,11 @@ import { hookText, strayAnswer, strayNote, strayText } from './prompts.js';
 // one commit, not pushed, of what the agent wrote. The companion's changes
 // and the chat's in Cambiar (#1079) make it the same way.
 
-// What the agent may run besides `ronin-act`, as its clone's sealed user:
-// the tools a repository builds and checks itself with, for the tests of
-// what it changed and for what a refused commit asks (a package of the
-// monorepo built before the linter reads its types). The same user's runs of ronin run anything, sealed as this. What
-// goes in the commit is what it wrote with Edit and Write, and deleted with
-// `git rm`. What these commands leave may be its change or a build: the agent
-// says which (#1561, settleStrays).
-export const BUILD_COMMANDS = [
-  'pnpm',
-  'npm',
-  'npx',
-  'yarn',
-  'bun',
-  'make',
-  'bundle',
-  'uv',
-  'poetry',
-  'go',
-  'cargo',
-  'mvn',
-  'gradle',
-  './gradlew',
-  'composer',
-  // The interpreters and test runners a repository calls by their name (#1146):
-  // no more than `npx` or `make` already run, and as the same sealed user.
-  'node',
-  'deno',
-  'python',
-  'python3',
-  'pytest',
-  'php',
-  'phpunit',
-  'vendor/bin/phpunit',
-  './vendor/bin/phpunit',
-  'ruby',
-  'rake',
-  'rails',
-  'bin/rails',
-  './bin/rails',
-  'rspec',
-  'dotnet',
-];
+// The agent runs any command here, as its clone's sealed user and with the
+// workshop held for its turn. What goes in the commit is what it wrote with
+// Edit and Write; what its commands leave may be its change or a build: the
+// agent says which (#1561, settleStrays). A commit it made itself is undone
+// first, its files as they are: the turn leaves one, ronin's.
 
 // How many times the agent gets what a refused commit's hooks printed, to
 // fix it, before the change fails.
@@ -105,6 +68,7 @@ const straysOf = async (checkout: LiveCheckout, { edited, before }: TurnEdits): 
 // What the turn changed, thrown away: what its tools wrote and what its
 // commands changed. A new file of a command stays, as a build's would.
 export async function dropTurn(checkout: LiveCheckout, turn: TurnEdits): Promise<void> {
+  if (turn.before) await backToHead(checkout, turn.before);
   const { changed } = await straysOf(checkout, turn);
   await dropEdits(checkout, [...turn.edited]);
   if (changed.length) await undoStrays(checkout, turn.before!, { changed, created: [] });
@@ -147,6 +111,7 @@ export async function commitAsked(checkout: LiveCheckout, asked: Asked): Promise
   // A commit the repository's hooks refuse goes back to the agent with
   // what they printed, as a person would read it, and is tried again.
   for (let attempt = 0; ; attempt++) {
+    if (asked.turn.before) await backToHead(checkout, asked.turn.before);
     await settleStrays(checkout, asked, seen, told);
     try {
       const made = await commitChange(checkout, { paths: [...asked.turn.edited], subject: asked.subject, body: asked.body, branch: asked.branch });

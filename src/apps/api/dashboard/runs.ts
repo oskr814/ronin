@@ -4,6 +4,9 @@ import { streamSSE } from 'hono/streaming';
 import { sees } from '@domains/access/access.js';
 import { readRunLines, runPath, summarizeRun } from '@platform/agents/runs.js';
 import { readEvidence } from '@domains/runtime/evidence.js';
+import { actionsOfRun } from '@platform/actions/action-log.js';
+import { runById } from '@platform/agents/runs-store.js';
+import { getDb } from '@platform/db/db.js';
 import { visibleRepos } from '@domains/access/visible.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 
@@ -24,12 +27,29 @@ export function runsRoutes() {
     const summary = file && existsSync(file) ? summarizeRun(readRunLines(file)) : null;
     return file && summary && sees(access, summary.repo) ? { file, summary } : null;
   };
+  // One whose file went, two weeks after it ran: how it ended and what it did
+  // outside, which the database keeps.
+  const keptRun = async (runId: string, access: DashboardEnv['Bindings']['access']) => {
+    const summary = await runById(getDb(), runId);
+    if (!summary || !sees(access, summary.repo)) return null;
+    // Without an end, its process was gone before its file.
+    const state = summary.state === 'running' ? 'cut' : summary.state;
+
+    return { summary: { ...summary, state }, lines: await actionsOfRun(getDb(), runId) };
+  };
   const missing = { error: 'no existe esa corrida' };
   return (
     new Hono<DashboardEnv>()
-      .get('/:runId', (c) => {
-        const run = visibleRun(c.req.param('runId'), c.env.access);
-        if (!run) return c.json(missing, 404);
+      .get('/:runId', async (c) => {
+        const runId = c.req.param('runId');
+        const run = visibleRun(runId, c.env.access);
+        if (!run) {
+          const file = runPath(runId);
+          const kept = file && !existsSync(file) ? await keptRun(runId, c.env.access) : null;
+
+          return kept ? c.json(kept, 200) : c.json(missing, 404);
+        }
+
         return c.json({ summary: run.summary, lines: readRunLines(run.file) }, 200);
       })
       // Each new line as an event, every second; `end` with how it ended once
