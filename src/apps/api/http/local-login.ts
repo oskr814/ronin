@@ -15,6 +15,9 @@ import { newSessionId, type SessionStore } from './sessions.js';
 // a session with the dev's login, and what the dashboard does on GitHub
 // goes with their token: the one they connected in «Mis cuentas», or the one
 // ronin works with, if it's theirs (tailnet.ts).
+// It can have a second address, on the tailnet (scripts/local.sh tailnet):
+// `tailscale serve` on the same machine, over HTTPS. The same link enters by
+// either one, with the cookie of the one it was opened at.
 // The link lasts ten minutes and only its hash is kept, in the data
 // directory; a second one replaces the first.
 //
@@ -55,6 +58,14 @@ export async function issueLoginLink(auth: AuthConfig, personal: Pick<PersonalAu
   return `${auth.url}/api/auth/local?code=${code}`;
 }
 
+// The same link, at the tailnet's address; null without one.
+export function tailnetLink(auth: AuthConfig, link: string): string | null {
+  if (!auth.tailnetUrl) return null;
+  const { pathname, search } = new URL(link);
+
+  return `${auth.tailnetUrl}${pathname}${search}`;
+}
+
 // Whether the code is the link's, still in time; either way it's used up.
 export async function consumeLoginLink(personal: Pick<PersonalAuth, 'dataDir'>, code: string, now = Date.now()): Promise<boolean> {
   return withJson<StoredLink, boolean>(
@@ -76,22 +87,21 @@ export async function consumeLoginLink(personal: Pick<PersonalAuth, 'dataDir'>, 
   );
 }
 
-// Who may ask: only this machine, by the dashboard's own port: its own name
-// (ronin.localhost, the link's), or localhost and 127.0.0.1 for a browser
-// that doesn't resolve *.localhost. A page of another site that gets its
-// name to point here (DNS rebinding) comes with its own Host, and is refused.
-export function localHostAllowed(req: IncomingMessage, auth: AuthConfig): boolean {
-  const { hostname, port } = new URL(auth.url);
+// The dashboard as it was asked for, with the address the request came in on
+// as its url: what decides its cookie and the only origin a change may come
+// from. Null when it isn't one of its own: this machine, by the dashboard's
+// port (its own name, ronin.localhost, or localhost and 127.0.0.1 for a
+// browser that doesn't resolve *.localhost), or the tailnet's. A page of
+// another site that gets its name to point here (DNS rebinding) comes with
+// its own Host, and is refused.
+export function enteredBy(req: IncomingMessage, auth: AuthConfig): AuthConfig | null {
   const host = (req.headers.host ?? '').toLowerCase();
+  if (auth.tailnetUrl && host === new URL(auth.tailnetUrl).host) return { ...auth, url: auth.tailnetUrl };
 
-  return [hostname, 'localhost', '127.0.0.1'].some((name) => host === `${name}:${port}`);
-}
+  const { hostname, port } = new URL(auth.url);
+  const local = [hostname, 'localhost', '127.0.0.1'].some((name) => host === `${name}:${port}`);
 
-// A change asked from anywhere but the page it came in on.
-export function localOriginAllowed(req: IncomingMessage): boolean {
-  const origin = req.headers.origin;
-
-  return origin === undefined || origin === `http://${(req.headers.host ?? '').toLowerCase()}`;
+  return local ? { ...auth, url: `http://${host}` } : null;
 }
 
 function text(res: ServerResponse, status: number, body: string): void {

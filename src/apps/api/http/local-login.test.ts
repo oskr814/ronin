@@ -3,9 +3,9 @@ import { createServer, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthConfig } from './auth.js';
-import { consumeLoginLink, issueLoginLink, type PersonalAuth } from './local-login.js';
+import { consumeLoginLink, issueLoginLink, tailnetLink, type PersonalAuth } from './local-login.js';
 import { memorySessionStore } from './sessions.js';
 import { createTailnetHandler } from './tailnet.js';
 import { useTestDb } from '@platform/db/use-test-db.js';
@@ -146,5 +146,64 @@ describe('the dashboard in personal mode', () => {
 
     expect(left.status).toBe(204);
     expect(me.status).toBe(401);
+  });
+
+  // `tailscale serve` hands over the request with the Host the browser asked for.
+  describe('published on the tailnet', () => {
+    const TAILNET = 'https://mac.ejemplo.ts.net:8443';
+
+    beforeEach(() => void (auth.tailnetUrl = TAILNET));
+    afterEach(() => void delete auth.tailnetUrl);
+
+    const ask = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
+      new Promise<{ status: number; cookies: string[] }>((resolve, reject) => {
+        const { hostname: host, port } = new URL(base);
+        const req = request({ host, port, path, method, headers: { host: new URL(TAILNET).host, ...headers } }, (res) => {
+          res.resume();
+          resolve({ status: res.statusCode ?? 0, cookies: res.headers['set-cookie'] ?? [] });
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    const enter = async () => {
+      const link = new URL(tailnetLink(auth, await issueLoginLink(auth, personal))!);
+
+      return ask(`${link.pathname}${link.search}`);
+    };
+
+    it('enters there with the same link, and a cookie that only goes over https', async () => {
+      const entered = await enter();
+      const cookie = entered.cookies[0].split(';')[0];
+      const me = await ask('/api/auth/me', { cookie });
+
+      expect(entered.status).toBe(302);
+      expect(entered.cookies[0]).toMatch(/^__Host-ronin_session=.*; Secure;/);
+      expect(me.status).toBe(200);
+    });
+
+    it('takes a change from its own page, and from no other', async () => {
+      const cookie = (await enter()).cookies[0].split(';')[0];
+      const logout = (origin: string) => ask('/api/auth/logout', { cookie, origin }, 'POST');
+
+      const others = [await logout('https://ataque.example'), await logout(auth.url), await logout('http://mac.ejemplo.ts.net:8443')];
+      const own = await logout(TAILNET);
+
+      expect(others.map((res) => res.status)).toEqual([403, 403, 403]);
+      expect(own.status).toBe(204);
+    });
+
+    it('still enters on this machine, with its own cookie', async () => {
+      const entered = await open(await issueLoginLink(auth, personal));
+
+      expect(sessionOf(entered)).toMatch(/^ronin_session=/);
+    });
+
+    it('is refused once it is taken out', async () => {
+      delete auth.tailnetUrl;
+
+      const me = await ask('/api/auth/me');
+
+      expect(me.status).toBe(403);
+    });
   });
 });

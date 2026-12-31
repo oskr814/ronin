@@ -73,7 +73,7 @@ Los comandos y las aplicaciones de una preview corren juntos, en un contenedor p
 Desde afuera, cada aplicación tiene su URL. ronin cambia, en lo que las aplicaciones le responden al navegador, las URLs locales por las de la preview: una página que llama a `http://localhost:4000` llega a la API sin tocar el código.
 
 - **La página que se abre** es la de la única aplicación que cambia el pull request o, si no, la primera cuya URL no tiene una ruta.
-- **Cada preview tiene sus volúmenes y sus redes,** aunque el compose les ponga nombre o tenga `name`. La excepción es lo que el compose marca como `external`, que es de la máquina y se comparte.
+- **Cada preview tiene sus volúmenes y sus redes,** aunque el compose les ponga nombre o tenga `name`. La excepción es lo que el compose marca como `external`, que es de la máquina y se comparte. Lo mismo vale para los servicios que levanta cada corrida para sus tests.
 - **Los comandos corren con Node,** que es lo que trae la imagen de ronin. Un servicio del compose puede ser de cualquier lenguaje.
 - **Una variable de una sola preview,** como una clave de prueba, no va en el manifiesto: se define en [las variables de la preview](/ronin/guias/probar-con-preview/#variables-de-entorno).
 

@@ -43,6 +43,8 @@ import { newSessionId, sessionStore, type SessionStore } from './sessions.js';
 
 export interface AuthConfig {
   url: string;
+  // With one person, its other address, on the tailnet (local-login.ts).
+  tailnetUrl?: string;
   sessionSecret: string;
   admins: string[];
   allowedUsers: string[];

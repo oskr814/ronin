@@ -64,7 +64,7 @@ beforeEach(() => {
   box = 'updates';
   root = mkdtempSync(join(tmpdir(), 'ronin-updates-'));
   for (const dir of ['scripts', 'bin', 'out', 'updates/inbox']) mkdirSync(at(dir), { recursive: true });
-  for (const script of ['image.sh', 'env-check.sh', 'local.sh', 'deploy.sh', 'runner.sh', 'updates.sh'])
+  for (const script of ['image.sh', 'tailnet.sh', 'env-check.sh', 'local.sh', 'deploy.sh', 'runner.sh', 'updates.sh'])
     copyFileSync(join(ROOT, 'scripts', script), at('scripts', script));
   const bins = {
     docker: FAKE_DOCKER,

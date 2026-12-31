@@ -46,7 +46,7 @@ beforeEach(() => {
     chmodSync(join(root, 'bin', name), 0o755);
   }
   for (const file of ['compose.yml', 'compose.local.yml', 'compose.runner.yml', 'LICENSE']) cpSync(join(ROOT, file), join(files, file));
-  for (const script of ['image.sh', 'env-check.sh', 'init.sh', 'local.sh', 'deploy.sh', 'runner.sh'])
+  for (const script of ['image.sh', 'tailnet.sh', 'env-check.sh', 'init.sh', 'local.sh', 'deploy.sh', 'runner.sh'])
     cpSync(join(ROOT, 'scripts', script), join(files, 'scripts', script));
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));

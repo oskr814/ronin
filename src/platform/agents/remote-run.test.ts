@@ -31,7 +31,7 @@ const SHA = 'b'.repeat(40);
 let out: string;
 let prepared: PreparedTask;
 const ctx = () => ({
-  record: { runId: 'r1', step: vi.fn() },
+  record: { runId: 'r1', step: vi.fn(), action: vi.fn() },
   label: 'review-pr #7',
   dir: '/work/pr-7',
   as: null,
@@ -135,6 +135,34 @@ describe('a run with actions', () => {
       sha: SHA,
       work: { start: START, author: { name: 'user.name', email: 'user.email' }, actions: [{ name: 'git.push' }] },
     });
+  });
+
+  it('notes what its machine did itself, and tells the agent nothing of it', async () => {
+    const action = { name: 'services.up', outcome: 'ok', about: 'db' };
+    runOnRunner.mockImplementation(async (_launch, sink) => {
+      await sink.event({ type: 'action', action });
+      return { outcome: { kind: 'succeeded', output: '' }, files: [] };
+    });
+    const context = work();
+    const events: unknown[] = [];
+
+    await (await remoteFor(writing(), context))!({ ...launch, prompt: 'p' }, (event) => void events.push(event));
+
+    expect(context.record.action.mock.calls).toEqual([[action]]);
+    expect(events).toEqual([]);
+    expect(runOnRunner.mock.calls[0][0].work.traces).toBe(true);
+  });
+
+  it('notes nothing of a run that has no actions', async () => {
+    runOnRunner.mockImplementation(async (_launch, sink) => {
+      await sink.event({ type: 'action', action: { name: 'services.up', outcome: 'ok' } });
+      return { outcome: { kind: 'succeeded', output: '' }, files: [] };
+    });
+    const context = ctx();
+
+    await (await remoteFor(prepared, context))!({ ...launch, prompt: 'p' }, () => {});
+
+    expect(context.record.action).not.toHaveBeenCalled();
   });
 
   it('starts over elsewhere, from where it was, when its runner is lost halfway', async () => {
