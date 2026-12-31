@@ -1,4 +1,4 @@
-import type { RemoteEvent, RemoteLaunch, RunEnd } from '@platform/runners/protocol.js';
+import type { AgentEvent, RemoteLaunch, RunEnd } from '@platform/runners/protocol.js';
 import type { Connection, QuotaView } from './common.js';
 
 // The agent role (#501, §4): run a task in a worktree and say how it went,
@@ -116,7 +116,7 @@ export interface AgentWorkspace {
 // What the agent says of its run; the rest (the repo, its files) is whoever's sends it.
 export type AgentLaunch = Pick<RemoteLaunch, 'account' | 'prompt' | 'model' | 'effort' | 'subagents' | 'plugins' | 'noTools' | 'timeoutMs'> &
   Pick<AgentTask, 'session'>;
-export type AgentRemote = (launch: AgentLaunch, onEvent: (event: RemoteEvent) => void | Promise<void>) => Promise<RunEnd['outcome'] | null>;
+export type AgentRemote = (launch: AgentLaunch, onEvent: (event: AgentEvent) => void | Promise<void>) => Promise<RunEnd['outcome'] | null>;
 
 export interface AgentResult {
   status: 'succeeded' | 'failed' | 'timed_out';
