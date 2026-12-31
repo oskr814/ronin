@@ -85,10 +85,10 @@ describe('the dashboard of personal mode on the tailnet', () => {
     expect(env()).toContain(`RONIN_TAILNET_URL=https://${HOST}:9443\n`);
   });
 
-  it('is taken out with --quitar', () => {
+  it('is taken out with down', () => {
     run(['tailnet']);
 
-    const done = run(['tailnet', '--quitar']);
+    const done = run(['tailnet', 'down']);
 
     expect(done.code).toBe(0);
     expect(done.calls).toContain('tailscale serve --https=8443 off');

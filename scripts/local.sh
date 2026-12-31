@@ -22,7 +22,7 @@
 #                                the ronin.app.json ronin keeps for a repo that
 #                                can't have its own (#925): saves the file,
 #                                takes it out, or without either prints it
-#   scripts/local.sh tailnet [puerto | --quitar]
+#   scripts/local.sh tailnet [puerto | down]
 #                                the dashboard on your tailnet too, over HTTPS
 #                                (8443 if not), with this machine's Tailscale;
 #                                or takes it out. It starts ronin again
@@ -219,11 +219,11 @@ case "${1:-up}" in
   tailnet)
     [ -n "$(env_value RONIN_PG_PASSWORD)" ] || { echo "ronin: primero hace falta levantarlo: scripts/local.sh" >&2; exit 1; }
     case "${2:-}" in
-      --quitar)
+      down)
         [ -n "$(env_value RONIN_TAILNET_URL)" ] || { echo "ronin: el tablero no está publicado en la tailnet."; exit 0; }
         tailnet_unpublish
         ;;
-      -*) echo "Uso: scripts/local.sh tailnet [puerto | --quitar]" >&2; exit 2 ;;
+      -*) echo "Uso: scripts/local.sh tailnet [puerto | down]" >&2; exit 2 ;;
       *) tailnet_publish "${2:-}" ;;
     esac
     # ronin reads its addresses when it starts.
