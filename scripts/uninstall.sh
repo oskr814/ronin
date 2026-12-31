@@ -144,5 +144,5 @@ echo "La carpeta $PWD sigue ahí$([ ! -d backups ] || echo ', con los respaldos'
 case "$MODE" in
   runner) echo "Queda quitarlo del tablero: Ajustes → Workspaces → Runners → Detalles → Quitar." ;;
   personal) echo "Queda revocar en GitHub el token o la GitHub App que usaba, y su acceso a Linear o JIRA si lo tenía." ;;
-  *) echo "Queda, fuera de esta máquina: revocar en GitHub el token o la GitHub App y borrar los webhooks de los repositorios, quitar sus nodos en la consola de Tailscale, y revocar su acceso a Linear o JIRA si lo tenía." ;;
+  *) echo "Queda, fuera de esta máquina: revocar en GitHub el token o la GitHub App y borrar los webhooks de los repositorios, si quedó alguno de una versión anterior, quitar sus nodos en la consola de Tailscale, y revocar su acceso a Linear o JIRA si lo tenía." ;;
 esac

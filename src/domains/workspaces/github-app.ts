@@ -12,15 +12,13 @@ import { connectionRegistry } from '@platform/integrations/registry/registry.js'
 import { log } from '@platform/logger.js';
 import { notifyChange } from '@platform/events/changes.js';
 import { record, SettingsError } from './settings.js';
-import { install } from '@platform/config/reach.js';
 import { githubWeb } from '@platform/integrations/github/web.js';
 
 // ronin's GitHub App made from the dashboard (#610, 610b), admins only, in
 // three steps with GitHub in between:
-//   POST /api/settings/integrations/code/app/manifest   { owner?, name, hooks }
+//   POST /api/settings/integrations/code/app/manifest   { owner?, name }
 //       → the form the browser posts to GitHub: the App's manifest (its
-//         permissions, its events, where its webhooks go and where GitHub
-//         comes back) and a signed state.
+//         permissions, and where GitHub comes back) and a signed state.
 //   GET  /api/settings/integrations/code/app/created?code&state
 //       ← GitHub, once the App was made: ronin exchanges the code for the
 //         App's id, slug and secrets, keeps them sealed and pending in the
@@ -62,8 +60,7 @@ export function readState(raw: unknown, by: string, now = Date.now()): AppState 
 }
 
 // What ronin needs of its App: to read and write the code, the issues and
-// the pull requests, to say a check's state, to read checks and CI; and the
-// events the webhooks bring.
+// the pull requests, to say a check's state, to read checks and CI.
 export const APP_PERMISSIONS = {
   contents: 'write',
   issues: 'write',
@@ -76,18 +73,6 @@ export const APP_PERMISSIONS = {
   // The people of a team, to choose who reviews (domains/review/assign.ts).
   members: 'read',
 } as const;
-
-export const APP_EVENTS = [
-  'issues',
-  'issue_comment',
-  'pull_request',
-  'pull_request_review',
-  'pull_request_review_comment',
-  'check_suite',
-  'check_run',
-  'status',
-  'push',
-] as const;
 
 const OWNER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME_MAX = 34;
@@ -108,9 +93,8 @@ async function codeConnectionOf(db: Querier, workspace: string | null) {
 }
 
 // The form to post to GitHub: where (an organization's, or the person's own
-// account), and the manifest. `hooks`: ronin's public address, where
-// GitHub's webhooks reach it. An installation
-// that takes no webhooks (#1393) has none: the App is made without them.
+// account), and the manifest. The App has no webhooks (#1476): GitHub
+// doesn't have to reach ronin.
 export async function appManifest(by: string, body: Record<string, unknown>, workspace: string | null): Promise<{ action: string; manifest: string }> {
   if (!config.connectionsKey) throw new SettingsError('falta RONIN_CONNECTIONS_KEY en .env: sin ella no se puede guardar', { status: 409 });
   await codeConnectionOf(needDb(), workspace);
@@ -118,10 +102,6 @@ export async function appManifest(by: string, body: Record<string, unknown>, wor
   if (owner && !OWNER_RE.test(owner)) throw new SettingsError('la organización es su nombre en GitHub, como aparece en su dirección');
   const name = str(body.name);
   if (!name || name.length > NAME_MAX) throw new SettingsError(`ponle un nombre a la App, de hasta ${NAME_MAX} caracteres: así aparece lo que escribe ronin`);
-  const hooks = str(body.hooks).replace(/\/+$/, '');
-  const { webhooks } = install();
-  if (webhooks && !/^https:\/\/[^\s/]+/.test(hooks))
-    throw new SettingsError('la dirección pública de ronin empieza con https://: es donde GitHub manda los webhooks');
   const dashboard = config.dashboard.url;
   if (!dashboard) throw new SettingsError('falta DASHBOARD_URL en .env: es adonde GitHub vuelve después de crear la App', { status: 409 });
 
@@ -130,7 +110,6 @@ export async function appManifest(by: string, body: Record<string, unknown>, wor
   const manifest = {
     name,
     url: dashboard,
-    ...(webhooks ? { hook_attributes: { url: `${hooks}/api/webhooks/github`, active: true }, default_events: APP_EVENTS } : {}),
     redirect_url: `${back}/created`,
     setup_url: `${back}/installed`,
     setup_on_update: true,
@@ -145,7 +124,6 @@ interface Conversion {
   id: number;
   slug: string;
   pem: string;
-  webhook_secret: string | null;
   client_id: string;
   client_secret: string;
 }
@@ -184,7 +162,6 @@ export async function appCreated(by: string, query: Record<string, unknown>, dep
   );
   const secrets: AppSecrets = {
     privateKey: made.pem,
-    ...(made.webhook_secret ? { webhookSecret: made.webhook_secret } : {}),
     clientId: made.client_id,
     clientSecret: made.client_secret,
   };
@@ -242,7 +219,7 @@ export async function appInstalled(by: string, query: Record<string, unknown>, d
   connectionRegistry().forget(connection.id);
   // The installation's default connection is config's; another workspace's goes by its repos (#688).
   if ((await githubConnection(db))?.id === connection.id) {
-    await applyGithubApp(db, config.connectionsKey);
+    await applyGithubApp(db);
     const token = await codeCredential(db, config.connectionsKey);
     if (token) applyGithubToken(token);
   }

@@ -28,7 +28,6 @@ export interface IssuesCapabilities {
   // Moving a state goes through transitions that depend on the current one
   // (JIRA): reflectState can fail with no_transition.
   transitions: boolean;
-  webhooks: boolean;
   // A structured field from which works are proposed (§12): proposals exists.
   proposals: boolean;
   // Projects and cycles of its own (Linear's), which a meeting's proposals

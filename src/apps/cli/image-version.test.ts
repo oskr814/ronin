@@ -12,7 +12,7 @@ const LATEST = 'v2026.12.24-1';
 
 // The database has 0001 and 0002; a version's image knows what KNOWN says.
 // Its .env has what it takes to be deployed (env-check-script.test.ts).
-const NEEDED = ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'WEBHOOK_SECRET'];
+const NEEDED = ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO'];
 const FAKE_DOCKER = `#!/usr/bin/env bash
 echo "$*" >> "$OUT/docker"
 case "$*" in

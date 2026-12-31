@@ -20,8 +20,8 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 | Proceso | Qué hace | Cómo arranca |
 |---|---|---|
 | Tick | Concilia todos los flujos de todos los repos (DESIGN §3, §14) | cron cada 30 min, con `flock` y la marca `.tick.pending` |
-| Servidor | Webhooks y tablero: dos listeners, uno público y uno en la tailnet (§15.2) | unidad de systemd del usuario |
-| Handler por evento | Corre los flujos del scope de un webhook (§14) | lo lanza el servidor, un proceso por evento |
+| Servidor | El tablero y su API, en un listener de la tailnet (§15.2) | unidad de systemd del usuario |
+| Handler por evento | Corre los flujos de lo que cambió en GitHub (§14) | lo lanza el servidor, un proceso por evento |
 | Workers | Previews, prototipos, conflictos, portal y reuniones | `launchWorker`, procesos sueltos con su pid en un lock |
 | Agentes | `claude -p`, uno por tarea | `runAgentTask`, dentro de cualquiera de los anteriores |
 | Apps de prueba | Previews, prototipos y reproducciones | `docker compose` contra el Docker del host |
@@ -59,14 +59,14 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 ## Hacia dónde va
 
 ```
-                 GitHub (webhooks) · tablero (tailnet)
+                 GitHub (consultas) · tablero (tailnet)
                                      │
         ┌────────────────────────────▼─────────────────────────────┐
         │                          ronin                           │
         │                                                          │
         │   API (Hono)          Planificador         Cola de       │
         │   tablero · portal ─► (lo que hoy hace ─►  trabajos      │
-        │   webhooks            el tick)             (leases)      │
+        │   consultas           el tick)             (leases)      │
         │                                               │          │
         │   Postgres ◄── repositorios ◄── servicios     │          │
         │   archivos (imágenes, transcripciones)        ▼          │
@@ -79,7 +79,7 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 ```
 
 - **Un solo servicio de larga vida.** El planificador corre dentro de ronin, sin cron.
-  - Los webhooks y la conciliación periódica crean trabajos.
+  - Las consultas periódicas y la conciliación crean trabajos.
   - El runner local los toma y los ejecuta en procesos hijos, como hoy.
 - **Postgres** para los datos de ronin.
 - **Archivos en un volumen** para lo que es binario o muy grande.
@@ -94,7 +94,7 @@ Cuando una etapa de #235 se mergea, lo que cambió se pasa a `DESIGN.md` y la se
 ```
 src/
 ├── apps/              lo que se ejecuta o se sirve; arma, no decide
-│   ├── api/           el servidor: main.ts, http/ (listeners, login, estáticos, Hono), routes.ts (monta los dominios), jobs/ (cola), tick/ (el reloj), webhooks/,
+│   ├── api/           el servidor: main.ts, http/ (listener, login, estáticos, Hono), routes.ts (monta los dominios), jobs/ (cola), tick/ (el reloj), events/,
 │   │                  dashboard/ (lo que lee el tablero: items/, follows/, runs.ts, events.ts con el SSE, y las rutas que lo cruzan con un dominio)
 │   ├── dashboard/     el tablero, en React: src/shell/ (el marco), src/pages/<dominio>/, y public/ (index.html, app.css, fuentes)
 │   ├── runner/        lo que corre en otra máquina (#1340): se une al nodo central y le dice cómo está; sin base ni .env
@@ -200,7 +200,7 @@ La base guarda la ruta y los metadatos.
 | cuándo | cuándo se creó y cuándo se ejecuta (para lo diferido) |
 
 - **El planificador crea trabajos.**
-  - Los webhooks, con el mismo `scopeForEvent` de hoy.
+  - Las consultas periódicas, con los flujos de lo que cambió (`events/flows.ts`).
   - La conciliación periódica: lo que hoy hace el tick, a la misma frecuencia, configurable en Ajustes.
   - Las acciones del tablero y del portal.
   - Un trabajo idéntico a uno en cola no se duplica.
@@ -325,7 +325,7 @@ El compose de una instalación:
 
 | Servicio | Qué es |
 |---|---|
-| `ronin` | La API: los webhooks y el tablero. Solo encola |
+| `ronin` | La API: el tablero. Solo encola |
 | `runner` | El planificador y el runner local, con la misma imagen (#325) |
 | `procs` | Un contenedor mínimo cuyo espacio de PIDs comparten `ronin` y `runner` |
 | `postgres` | La base, con su volumen |
@@ -346,7 +346,7 @@ El compose de una instalación:
 
 **Los worktrees** viven en `ronin-repos`, montado también en el servicio `docker` en la misma ruta. Los bind mounts de un `docker compose` lanzado desde ronin apuntan a la misma ruta dentro del Docker propio.
 
-**Los webhooks** siguen detrás del proxy que ya existe; el compose solo publica el puerto del listener público.
+**Sin puertos publicados** (#1476): el compose no abre ninguno en la máquina. Al tablero se llega por la tailnet.
 
 **`ronin init`** es un asistente de una vez:
 1. arma el `.env` (secretos generados, la cuenta de GitHub de ronin);
@@ -382,7 +382,6 @@ Los trabajos que estaban corriendo vuelven a la cola cuando vencen sus leases. L
   - **El drain:** con SIGTERM, el runner deja de tomar trabajos y sale cuando no queda ningún otro proceso de su contenedor: los trabajos, los agentes y los workers que lanzaron, cada uno en su propia sesión (`jobs/drain.ts`). Los distingue por el cgroup, que Docker da a cada contenedor. No espera a los procesos de las apps (los dev servers de una preview o de un prototipo), que `appEnv` marca con `RONIN_APP_PROCESS=1`: no son trabajo por terminar, viven hasta que la preview se baja. Tampoco espera a lo que una corrida de un agente dejó corriendo (#1066): cada corrida marca el entorno del agente con `RONIN_AGENT_RUN=<pid>:<corrida>`, el pid del proceso de ronin que la corre, y un proceso marcado cuyo proceso de ronin ya no existe es un resto (un dev server que el agente nunca paró), no trabajo. Además, al terminar, la corrida mata lo que queda vivo con su marca (`agents/leftovers.ts`). Se van con el runner, y la preview con ellos; el tick la da por vencida después. El tope es el `stop_grace_period` del servicio (45 minutos); lo que lo pase se corta y el reaper lo marca perdido. En modo personal (#503) la cola corre en el mismo proceso del servidor, y para igual (`jobs/stop.ts`, `drainOnSignals`, que usan los dos): antes el servidor era el PID 1 de su contenedor sin atender SIGTERM, y Docker lo mataba con las corridas adentro al final de sus 30 minutos. Ahora `compose.local.yml` le pone un `init` que le pasa la señal y recoge lo que dejan las corridas.
   - **Los procesos compartidos:** `pidAlive` decide si una corrida, un lock o un worker sigue vivo, y todos los contenedores tienen el mismo hostname (el de `net`, `TS_HOSTNAME`). Por eso `ronin` y `runner` comparten el espacio de PIDs de `procs` (`pid: service:procs`), como comparten la red de `net`: cada uno ve vivos los procesos del otro. El init de `procs` reapea los workers huérfanos de los dos; Docker no le da init propio a un contenedor que comparte PIDs. `procs` no tiene código de ronin y no se redespliega.
   - **Las migraciones** las corren los dos al arrancar, con el lock de Kysely. Como la API nueva puede migrar con el runner viejo todavía vivo (o al revés), cada migración tiene que servirle a las dos versiones: primero se agrega lo nuevo, y lo viejo se quita en un despliegue posterior.
-  - **Lo que se pierde al redesplegar la API:** los webhooks que espera juntar (`webhookDebounceMs`) antes de encolarlos. Los retoma el tick siguiente, como antes.
 - **Respaldos:** `scripts/backup.sh` deja `<destino>/<día>/` con el `pg_dump` (formato custom), un `tar` del volumen de datos y el `.env`, cada uno cifrado con age para la clave pública de `BACKUP_AGE_RECIPIENTS` (la privada vive fuera de la máquina; sin la pública no respalda), y un manifiesto, y aplica la retención (7 diarios y 4 semanales). `scripts/restore.sh` los trae de vuelta. **Sin restic por ahora:** un `tar` y un `pg_dump` se restauran con lo que trae cualquier máquina con Docker, sin otra herramienta ni credenciales de un destino remoto. Copiar los respaldos fuera de la máquina, y programarlos con el cron del host, queda a cargo de quien opera; restic con un destino del `.env` es el paso siguiente si hace falta.
 
 **Lo que falta de la etapa 5:**

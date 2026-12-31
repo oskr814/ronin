@@ -38,7 +38,7 @@ interface Setup {
   remaining: number[];
 }
 
-interface SetupOptions extends Partial<Pick<GithubIssuesOptions, 'repos' | 'writable' | 'pageSize' | 'webhooks'>> {
+interface SetupOptions extends Partial<Pick<GithubIssuesOptions, 'repos' | 'writable' | 'pageSize'>> {
   profile?: ActorProfile;
   // Without people's tokens: what a person writes goes with the connection's.
   noPeople?: boolean;
@@ -75,7 +75,6 @@ async function setup(opts: SetupOptions = {}): Promise<Setup> {
     profile,
     repos,
     writable: opts.writable,
-    webhooks: opts.webhooks,
     pageSize: opts.pageSize ?? 2,
     ...(opts.noPeople ? {} : { clientFor }),
   };
@@ -167,21 +166,18 @@ describeIssuesPersonContract('GitHub simulado, sin los tokens de las personas', 
 describe('GithubIssues', () => {
   const labelsOf = (s: Setup, ref: ExternalRef) => [...s.sim.item(REPO, numberOf(ref)).labels].sort();
 
-  it('shows tasks as a checklist, or as sub-issues with their detail; no custom states or proposals; webhooks are configurable', async () => {
+  it('shows tasks as a checklist, or as sub-issues with their detail; no custom states or proposals', async () => {
     const on = await setup();
-    const off = await setup({ webhooks: false });
 
     expect(on.issues.capabilities).toEqual({
       tasks: 'checklist',
       subWorks: true,
       customStates: false,
       transitions: false,
-      webhooks: true,
       proposals: false,
       planning: false,
       personWrites: true,
     });
-    expect(off.issues.capabilities.webhooks).toBe(false);
   });
 
   it('lists every issue of the repo, with or without ronin, and its assignee', async () => {

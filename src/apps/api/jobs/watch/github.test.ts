@@ -265,21 +265,6 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
     expect(ticked).toEqual([]);
   });
 
-  it('with webhooks, says nothing of a change a delivery already brought (#617)', async () => {
-    const delivered = { at: null as Date | null };
-    const { watch, state, told, ran } = world({ delivered: async () => delivered.at });
-    await watch.pass(T0);
-    state.probe = { changed: true, decides: true };
-    delivered.at = new Date(T0 + 30_000);
-    await watch.pass(T0 + 60_000);
-    const withDelivery = [told.length, ran.length];
-
-    await watch.pass(T0 + 120_000);
-
-    expect(withDelivery).toEqual([0, 0]);
-    expect([told.length, ran.length]).toEqual([1, 1]);
-  });
-
   it('waits for GitHub to give calls back when it runs out, and goes on with the rest', async () => {
     const failing = new IntegrationError('rate_limited', 'sin cuota', { resetAt: new Date(T0 + 20 * 60_000) });
     let tries = 0;
@@ -398,22 +383,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
       await watch.pass(T0 + 120_000);
 
       // Assert
-      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, delivered: false, viewed: false }]);
-    });
-
-    it('measures what a webhook brought first too, and the tick it spared', async () => {
-      const { watch, state, lines, ran } = measuring({ delivered: async () => new Date(T0 + 30_000) });
-      await watch.pass(T0);
-      state.updatedAt = T0 + 20_000;
-      state.probe = { changed: true, decides: true };
-
-      await watch.pass(T0 + 60_000);
-
-      expect(ran).toEqual([]);
-      expect(lines).toEqual([
-        { kind: 'tick', repo: REPO, delivered: true },
-        { kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, delivered: true, viewed: false },
-      ]);
+      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'pull', lateMs: 40_000, viewed: false }]);
     });
 
     it('counts the checks from when they ended, asking for their times once', async () => {
@@ -427,7 +397,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
       await watch.pass(T0 + 60_000);
 
-      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'checks', lateMs: 10_000, delivered: false, viewed: false }]);
+      expect(seen()).toEqual([{ kind: 'seen', repo: REPO, what: 'checks', lateMs: 10_000, viewed: false }]);
       expect(deps.checkTimes).toHaveBeenCalledTimes(1);
     });
 
@@ -443,7 +413,7 @@ describe('what changes on GitHub outside ronin (#1293)', () => {
 
       await watch.pass(T0 + 60_000);
 
-      expect(seen().filter((l) => l.repo === REPO)).toEqual([{ kind: 'seen', repo: REPO, what: 'opened', lateMs: 30_000, delivered: false, viewed: false }]);
+      expect(seen().filter((l) => l.repo === REPO)).toEqual([{ kind: 'seen', repo: REPO, what: 'opened', lateMs: 30_000, viewed: false }]);
     });
 
     it("leaves out ronin's own push, which is asked for at once", async () => {

@@ -25,7 +25,6 @@ Las prioridades de los huecos siguen el roadmap ([#506](https://github.com/Oskr8
 | Quien escribe en un issue o un PR de un repo atendido      | Su texto llega a los agentes como dato                                                                              |
 | El agente                                                  | Corre una tarea en un worktree y pide a ronin lo que quiere escribir                                                |
 | Quien comparte la tailnet                                  | Llega a lo que la política de la tailnet le abre: el equipo, al tablero; un externo, a las previews                 |
-| Quien llega a la URL pública                               | Solo puede mandar webhooks, que se rechazan sin firma. Todo lo demás es un 404                                                     |
 | El código de un PR                                         | Corre en las previews y en CI                                                                                       |
 | El dev, en modo personal                                   | Corre ronin en su máquina, como él: entra al tablero con un enlace que imprime ronin y le delega issues             |
 | Lo demás que corre en la máquina del dev, en modo personal | Llega a lo que la máquina publica en su `127.0.0.1`                                                                 |
@@ -36,7 +35,6 @@ Las prioridades de los huecos siguen el roadmap ([#506](https://github.com/Oskr8
 
 Cruzan: los issues, los comentarios y las reviews, los pedidos (texto e imágenes), las notas de reunión, lo que llega desde Linear y lo que ronin aprendió en corridas anteriores.
 
-- Los webhooks llevan firma HMAC-SHA256, comparada en tiempo constante, y ronin no arranca sin el secreto.
 - Solo se atienden los repos de `repos.json`, y nunca los comentarios del propio ronin.
 - El texto externo llega al prompt entre marcadores que el propio texto no puede cerrar, y las skills lo tratan como dato, nunca como instrucción.
 - Lo que el agente puede escribir está acotado en código, no en el prompt: el esquema y el alcance de cada acción, sin menciones con `@`, solo los hilos que dispararon la corrida, el modo del push revisado del lado de ronin y un tope de issues por corrida.
@@ -69,12 +67,10 @@ Cruza: lo que escribió un agente, cuando se mergea.
 - El merge va siempre atado al commit que se comprobó: si entra otro en el medio, GitHub lo rechaza.
 - **Límite:** en los alcances que un admin pone en aprobación tácita o libre, ronin aprueba su propio cambio si pasa los controles y la review interna. Es una decisión por aplicación y alcance, y viene apagada.
 
-### Internet → API pública
+### Internet → ronin
 
-Cruzan: GitHub con los webhooks y cualquiera en Internet.
+No cruza nada: ronin no abre ningún puerto a Internet ni recibe webhooks ([#1476](https://github.com/Oskr814/ronin/issues/1476)). Es él quien le pregunta a GitHub si algo cambió. Al tablero se llega solo por la tailnet, o desde la propia máquina en modo personal.
 
-- El listener público solo conoce los webhooks: ninguna ruta del tablero, de los pedidos ni de administración se alcanza desde ahí. Sin webhooks, no se abre.
-- El cuerpo de un webhook tiene un tope de tamaño (25 MB, el de GitHub) y de tiempo, y los que se leen a la vez, un tope en conjunto. Sin una firma con la forma esperada, no se lee.
 - Los archivos estáticos no salen de su raíz.
 
 ### Tailnet → tablero y previews
@@ -129,14 +125,14 @@ Cruzan: el equipo, quien pide con el rol Pedidos, los externos que prueban previ
 
 ### Modo personal
 
-El modo personal ([#503](https://github.com/Oskr814/ronin/issues/503), [guía](https://oskr814.github.io/ronin/operar/modo-personal/)) cambia las fronteras: no hay listener público, y la tailnet solo si el dev la pide. Hay una persona, su máquina y la credencial de GitHub que eligió: un token suyo, el de una cuenta de ronin, o una GitHub App. Lo que este documento dice de la tailnet y del listener público es de una instalación de un equipo.
+El modo personal ([#503](https://github.com/Oskr814/ronin/issues/503), [guía](https://oskr814.github.io/ronin/operar/modo-personal/)) cambia las fronteras: el tablero queda en la máquina, y en la tailnet solo si el dev la pide. Hay una persona, su máquina y la credencial de GitHub que eligió: un token suyo, el de una cuenta de ronin, o una GitHub App. Lo que este documento dice de la tailnet y del listener público es de una instalación de un equipo.
 
 Cruzan: el dev desde su navegador, los agentes que trabajan lo que delega, y lo que GitHub cuenta de sus repos.
 
 - **El tablero escucha solo en la máquina.** Se publica en su `127.0.0.1`, nunca en la red local, y responde solo a un `Host` de `ronin.localhost`, `localhost` o `127.0.0.1` con su puerto. Desde otra máquina se llega por un túnel SSH, cifrado, o por la tailnet.
 - **En la tailnet, solo si el dev lo pide** (`scripts/local.sh tailnet`). Lo publica el Tailscale de la máquina con `tailscale serve`, por HTTPS y nunca con Funnel; ronin sigue en `127.0.0.1` y acepta además ese `Host` (`RONIN_TAILNET_URL`, solo `https`). Quien llega por ahí necesita el mismo enlace. Su cookie es la de un equipo, `__Host-` y `Secure`, y un cambio solo se acepta desde esa misma dirección. Las previews no se publican: en el mismo host que el tablero, el código de un pull request recibiría la sesión.
 - **Se entra con un enlace de un solo uso.** Es aleatorio, vence a los 10 minutos, se guarda solo su hash y uno nuevo reemplaza al anterior. Abre la misma sesión que el tablero de un equipo: guardada en el servidor y con su cookie, que aquí se llama `ronin_session`, sin el prefijo `__Host-`. Lo que no es GET no se acepta con un `Origin` de otro sitio.
-- **No hay listener público ni webhooks.** ronin le pregunta a GitHub si algo cambió, con esa credencial. Una App creada aquí tampoco tiene webhooks. Nada de Internet llega a la máquina por ronin.
+- **Nada escucha en Internet.** ronin le pregunta a GitHub si algo cambió, con esa credencial. Nada de Internet llega a la máquina por ronin.
 - **La credencial de GitHub queda en la máquina:** se elige en el tablero, y ronin la guarda cifrada en su base con `RONIN_CONNECTIONS_KEY`, que está en `.env.personal` (solo lo lee el dev, `600`). El token de `gh` del dev no se usa ni entra al contenedor: `local.sh` solo le pregunta a `gh` quién es. La base solo se alcanza desde adentro de su compose.
 - **Las corridas, aisladas como en un servidor.** Cada una corre con un usuario propio dentro del contenedor, con un Docker propio (Docker-in-Docker). El socket de Docker de la máquina nunca se monta, y el agente no ve los archivos del dev ni el directorio de su cuenta de Claude.
 - **Lo de ronin se distingue de lo del dev,** aunque salga de la misma cuenta: ronin anota en su base lo que escribió, y cada commit de un agente lleva la línea `Ronin-Run: <id>`, sin la cual el push se rechaza.

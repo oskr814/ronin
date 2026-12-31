@@ -77,7 +77,6 @@ const DEFAULT_CAPS: IssuesCapabilities = {
   subWorks: true,
   customStates: true,
   transitions: false,
-  webhooks: true,
   proposals: false,
   planning: false,
   personWrites: true,

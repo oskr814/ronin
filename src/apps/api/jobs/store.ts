@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import type { Db } from '@platform/db/db.js';
 
 // The job queue (#235, stage 3): what used to be the cron tick and a
-// process per webhook event, as rows in Postgres that the runner
+// process per event, as rows in Postgres that the runner
 // (runner.ts) takes. Nothing here runs a job: it only keeps their state.
 //
 // A job's own process renews its lease while it runs and marks how it
@@ -89,13 +89,13 @@ export async function enqueueEvent(
         .column('dedupe_key')
         .where('status', '=', 'queued')
         .doUpdateSet({
-          // The union of the flows, and the comments of both (#370).
-          payload: sql`jsonb_set(jsonb_set(jobs.payload, '{scope,flows}', (
+          // The union of the flows.
+          payload: sql`jsonb_set(jobs.payload, '{scope,flows}', (
         select jsonb_agg(distinct flow order by flow) from (
           select jsonb_array_elements_text(jobs.payload->'scope'->'flows') as flow
           union select jsonb_array_elements_text(excluded.payload->'scope'->'flows')
         ) flows
-      )), '{scope,comments}', coalesce(jobs.payload->'scope'->'comments', '[]') || coalesce(excluded.payload->'scope'->'comments', '[]'))`,
+      ))`,
         }),
     )
     .returning(['id', sql<boolean>`xmax <> 0`.as('joined')])
@@ -189,16 +189,14 @@ export async function reapExpired(db: Db): Promise<number> {
 }
 
 // When the last one of `kind` started (or was queued, if none started yet).
-// `whole`: only the ones of every repo (a tick without one). `delivered`:
-// only the events a webhook brought, not the ones the periodic queries queued.
-export async function lastQueuedOrStarted(db: Db, kind: JobKind, opts: { whole?: boolean; repo?: string; delivered?: boolean } = {}): Promise<Date | null> {
+// `whole`: only the ones of every repo (a tick without one).
+export async function lastQueuedOrStarted(db: Db, kind: JobKind, opts: { whole?: boolean; repo?: string } = {}): Promise<Date | null> {
   let q = db
     .selectFrom('jobs')
     .select((eb) => eb.fn.max(sql<Date>`coalesce(started_at, created_at)`).as('at'))
     .where('kind', '=', kind);
   if (opts.whole) q = q.where('repo', 'is', null);
   if (opts.repo) q = q.where('repo', '=', opts.repo);
-  if (opts.delivered) q = q.where(sql<boolean>`payload->>'probed' is null`);
   const row = await q.executeTakeFirst();
 
   return row?.at ? new Date(row.at) : null;

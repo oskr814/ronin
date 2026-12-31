@@ -359,7 +359,7 @@ async function tickRepo(scope: Scope | undefined, measurement: Measurement): Pro
 
 // Entry point invoked once per cron run (see index.ts): the reconciliation
 // pass, over every flow and everything in them — it picks up whatever no
-// event handler did (a webhook that never arrived, a runner that was down)
+// event handler did (a change nobody saw, a runner that was down)
 // and the periodic work no event starts (sweeps).
 // Every repo at once, each in its own withActiveRepo (an AsyncLocalStorage,
 // so they never see each other's), with its own queue of agent slots
@@ -406,7 +406,7 @@ async function settleModelQuotas(): Promise<void> {
   if (resolved > 0) log.info(`modelo: ${resolved} bloqueo(s) de cuota resueltos, la cuota volvió`);
 }
 
-// One event's run, in its own process (apps/api/webhooks/handler.ts) inside
+// One event's run, in its own process (apps/api/events/handler.ts) inside
 // withActiveRepo. Takes every resource of the scope first, waiting for
 // whoever holds them, so everything it reads after is fresh. `onPinned`
 // runs once it has them, before reading anything.

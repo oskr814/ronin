@@ -60,8 +60,8 @@ describe('secrets', () => {
   });
 
   it('fills only the missing ones', () => {
-    const out = withGeneratedSecrets({ WEBHOOK_SECRET: 'existente' }, () => 'nuevo');
-    expect(out).toMatchObject({ WEBHOOK_SECRET: 'existente', DASHBOARD_SESSION_SECRET: 'nuevo', RONIN_PG_PASSWORD: 'nuevo' });
+    const out = withGeneratedSecrets({ RONIN_CONNECTIONS_KEY: 'existente' }, () => 'nuevo');
+    expect(out).toMatchObject({ RONIN_CONNECTIONS_KEY: 'existente', DASHBOARD_SESSION_SECRET: 'nuevo', RONIN_PG_PASSWORD: 'nuevo' });
   });
 });
 

@@ -29,10 +29,10 @@ Cada acción es una corrida de Claude aislada en su worktree, que termina al com
 
 ## Los eventos
 
-Con el [servidor](/ronin/operar/servidor/), cada evento de GitHub tiene su handler: un proceso que corre solo los flujos que ese evento puede mover, solo sobre ese issue o pull request. Un comentario en un pull request mueve su review y su issue; un CI que termina, el auto-merge y el issue de esa suite.
+Con el [servidor](/ronin/operar/servidor/), cada pull request que cambia en GitHub tiene su handler: un proceso que corre solo los flujos que ese cambio puede mover, solo sobre él. Lo ven las [consultas periódicas](/ronin/referencia/entorno/#las-consultas-periódicas), en segundos si el tablero está abierto y en 1 o 2 minutos si no.
 
 - **Lo propio no cuenta:** los comentarios y reviews de la cuenta de ronin no lanzan nada.
-- **El tick sigue:** levanta lo que ningún handler hizo (un webhook que no llegó, un runner apagado) y el trabajo periódico.
+- **El tick sigue:** levanta lo que ningún handler hizo (un cambio que nadie vio, un runner apagado) y el trabajo periódico.
 
 ## Quién trabaja en qué
 

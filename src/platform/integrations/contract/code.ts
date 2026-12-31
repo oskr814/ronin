@@ -14,7 +14,6 @@ export interface CodeCapabilities {
   nativeAutoMerge: boolean;
   // Branch rules can require checks before merging.
   requiredChecks: boolean;
-  webhooks: boolean;
   // A person's review stays theirs until they send it: pendingReviews exists.
   pendingReview: boolean;
   // A person marks the files they already looked at: viewed exists.

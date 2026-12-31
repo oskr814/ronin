@@ -56,8 +56,8 @@ import { connectedTokens, dbConnectionStore, type ConnectionRow, type Connection
 // - The actor: `actor_profile`, and the account from `config.userId` and
 //   `config.login`; without the id, GET /user once with the connection's
 //   token (not written back to the row).
-// - Per role, `config.issues` ({ repos, webhooks }) and
-//   `config.code` ({ nativeAutoMerge, mergeMethod, webhooks }). Without
+// - Per role, `config.issues` ({ repos }) and
+//   `config.code` ({ nativeAutoMerge, mergeMethod }). Without
 //   `config.issues.repos`, the issues cover the repos of the projects of
 //   the workspaces that use this connection for their issues.
 //
@@ -307,13 +307,11 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
       const repos = stringsOf(conf.repos) ?? (await opts.store.repos(row.id, 'issues'));
       // Its code's repos too, to write to the GitHub issues made there.
       const writable = row.roles.includes('code') ? await opts.store.repos(row.id, 'code') : [];
-      const webhooks = booleanOf(conf.webhooks);
 
       return new GithubIssues({
         ...base,
         repos,
         writable,
-        ...(webhooks !== undefined ? { webhooks } : {}),
         clientFor: (as) => clientFor(row, github, as),
         typeChoices: async () => (await settingsOf(row.id)).types ?? {},
       });
@@ -322,14 +320,13 @@ export function createConnectionRegistry(opts: RegistryOptions): ConnectionRegis
     if (role === 'code') {
       const conf = objectOf(row.config.code);
       const nativeAutoMerge = booleanOf(conf.nativeAutoMerge);
-      const webhooks = booleanOf(conf.webhooks);
       const mergeMethod = stringOf(conf.mergeMethod);
       if (mergeMethod && !MERGE_METHODS.has(mergeMethod))
         throw new IntegrationError('invalid', `${row.name}: config.code.mergeMethod no es merge, squash ni rebase`);
 
       return new GithubCode({
         ...base,
-        capabilities: { ...(nativeAutoMerge !== undefined ? { nativeAutoMerge } : {}), ...(webhooks !== undefined ? { webhooks } : {}) },
+        capabilities: nativeAutoMerge !== undefined ? { nativeAutoMerge } : {},
         ...(mergeMethod ? { mergeMethod: mergeMethod as GithubMergeMethod } : {}),
         clientFor: (as) => clientFor(row, github, as),
         // Each tick is a process: whether a repo runs CI lasts in its local state.

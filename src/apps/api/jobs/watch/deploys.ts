@@ -13,9 +13,8 @@ import { LIST_IDLE_MS, retryIn } from './github.js';
 //   moved, up to a minute while nothing does. A failed one, every 10
 //   minutes: someone may run it again.
 //
-// What moved runs only the flow that follows deploys, as a webhook would,
-// and not a tick of the whole repository. With webhooks it's asked too,
-// whatever a delivery brought: following a deploy twice changes nothing.
+// What moved runs only the flow that follows deploys, and not a tick of the
+// whole repository. Following a deploy twice changes nothing.
 
 export interface DeployWatchDeps {
   // Only the ones ronin deploys.

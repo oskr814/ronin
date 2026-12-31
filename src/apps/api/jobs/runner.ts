@@ -9,8 +9,7 @@ import { launchScript } from '@platform/workers/worker-launch.js';
 import { claimNext, finish, reapExpired, type Job, type JobKind } from './store.js';
 
 // The local runner (#235, stage 3): a loop inside the server that takes the
-// queue's jobs and starts each in its own process — as the cron and the
-// webhook server did — so one that hangs doesn't hold the rest. The process
+// queue's jobs and starts each in its own process, so one that hangs doesn't hold the rest. The process
 // renews the job's lease itself (child.ts): restarting the server leaves it
 // running.
 
@@ -30,7 +29,7 @@ export interface WorkerJob {
 const SCRIPTS: Record<JobKind, (job: Job) => [string, string[]]> = {
   // A tick of one repo (a probe saw it change, #503), or of every one.
   tick: (job) => ['apps/api/tick/main', job.repo ? [JSON.stringify({ repo: job.repo })] : []],
-  event: (job) => ['apps/api/webhooks/handler', [JSON.stringify(job.payload)]],
+  event: (job) => ['apps/api/events/handler', [JSON.stringify(job.payload)]],
   worker: (job) => [(job.payload as WorkerJob).name, [JSON.stringify((job.payload as WorkerJob).request)]],
   outbox: () => ['apps/api/jobs/outbox', ['{}']],
   // The periodic review of a repo (#739).

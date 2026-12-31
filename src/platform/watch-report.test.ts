@@ -10,7 +10,6 @@ const seen = (lateMs: number, over: Partial<Extract<WatchLine, { kind: 'seen' }>
   repo: REPO,
   what: 'pull',
   lateMs,
-  delivered: false,
   viewed: false,
   ...over,
 });
@@ -19,25 +18,20 @@ describe('how late the periodic queries see a change (#1476)', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it('says it by what changed, apart with the dashboard open', () => {
-    const lines = [
-      ...Array.from({ length: 20 }, (_, i) => seen((i + 1) * 1000, { delivered: i < 5 })),
-      seen(500, { viewed: true }),
-      seen(9000, { what: 'checks' }),
-    ];
+    const lines = [...Array.from({ length: 20 }, (_, i) => seen((i + 1) * 1000)), seen(500, { viewed: true }), seen(9000, { what: 'checks' })];
 
     const { moves } = summarizeWatch(lines);
 
     expect(moves).toEqual([
-      { what: 'pull', viewed: false, delivered: 5, count: 20, p50: 10_000, p95: 19_000, max: 20_000 },
-      { what: 'pull', viewed: true, delivered: 0, count: 1, p50: 500, p95: 500, max: 500 },
-      { what: 'checks', viewed: false, delivered: 0, count: 1, p50: 9000, p95: 9000, max: 9000 },
+      { what: 'pull', viewed: false, count: 20, p50: 10_000, p95: 19_000, max: 20_000 },
+      { what: 'pull', viewed: true, count: 1, p50: 500, p95: 500, max: 500 },
+      { what: 'checks', viewed: false, count: 1, p50: 9000, p95: 9000, max: 9000 },
     ]);
   });
 
-  it('counts the ticks a webhook spared, their wait and the calls per hour', () => {
+  it('counts the ticks, their wait and the calls per hour', () => {
     const summary = summarizeWatch([
-      { kind: 'tick', repo: REPO, delivered: true },
-      { kind: 'tick', repo: REPO, delivered: false },
+      { kind: 'tick', repo: REPO },
       { kind: 'started', repo: REPO, waitMs: 2000 },
       { kind: 'started', job: 'event', repo: REPO, waitMs: 500 },
       { kind: 'calls', integration: 'github', calls: 100, unchanged: 60 },
@@ -46,7 +40,7 @@ describe('how late the periodic queries see a change (#1476)', () => {
 
     expect(summary).toEqual({
       moves: [],
-      ticks: { asked: 1, silenced: 1 },
+      ticks: 1,
       wait: { count: 1, p50: 2000, p95: 2000, max: 2000 },
       runWait: { count: 1, p50: 500, p95: 500, max: 500 },
       calls: [{ integration: 'github', hours: 2, calls: 150, unchanged: 70 }],

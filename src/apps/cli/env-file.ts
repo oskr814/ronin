@@ -55,13 +55,13 @@ export function mergeEnv(example: string, values: Record<string, string>): strin
   return lines.join('\n');
 }
 
-// A secret for a cookie or a webhook signature: what `openssl rand -hex 32` gives.
+// A secret for a signature: what `openssl rand -hex 32` gives.
 export function generateSecret(bytes = 32): string {
   return randomBytes(bytes).toString('hex');
 }
 
 // The secrets init fills in on its own when they're missing.
-export const GENERATED_SECRETS = ['WEBHOOK_SECRET', 'DASHBOARD_SESSION_SECRET', 'RONIN_PG_PASSWORD', 'RONIN_CONNECTIONS_KEY'] as const;
+export const GENERATED_SECRETS = ['DASHBOARD_SESSION_SECRET', 'RONIN_PG_PASSWORD', 'RONIN_CONNECTIONS_KEY'] as const;
 
 export interface Question {
   key: string;

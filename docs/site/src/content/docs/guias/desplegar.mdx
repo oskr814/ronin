@@ -31,6 +31,8 @@ Cada repositorio con `deploy` en su [configuración del repositorio](/ronin/refe
 
 </Steps>
 
+No hace falta configurar nada en GitHub: ronin ve terminar el workflow en 1 minuto como mucho, y un release hecho fuera de ronin en 5.
+
 **ronin sigue el workflow** apenas publica el release, desde el tablero o en el despliegue automático, hasta que termina.
 
 **Cada pedido que entró en el release** anota en su actividad cuándo se publicó y cómo terminó. Cuando termina bien, el pedido ya está en la aplicación. Un pedido grande, de los que tomó el equipo, cuenta cuando todos sus pull requests mergeados salieron: en el release que lleva el último. La actualización aparece en [Novedades](/ronin/guias/pedidos-del-portal/#novedades), y les llega un correo, una sola vez, a todas las personas con acceso a una aplicación que toca. Un pre-release solo se anota, sin correo.
@@ -69,8 +71,6 @@ Si el último release no encaja con el patrón, o el repositorio todavía no tie
    Todo esto se puede cambiar también en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/#administración).
 
 2. Qué llevó cada release lo guarda [la base de datos](/ronin/operar/base-de-datos/). Es la única copia: respáldala.
-
-3. Que los [webhooks](/ronin/operar/servidor/) reciban `workflow_run`, si los usas. Sin eso, ronin le pregunta a GitHub: ve terminar el workflow en 1 minuto como mucho, y un release hecho fuera de ronin en 5.
 
 <Aside type="tip">
 Si algo no anda (un release *en curso* mucho tiempo, un tag sin release), ver [Problemas comunes](/ronin/operar/problemas/#despliegues).

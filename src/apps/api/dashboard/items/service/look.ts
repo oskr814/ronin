@@ -5,7 +5,7 @@ import { itemRef } from './context.js';
 
 // Someone looks at an item: what may differ from its source (its state, its
 // checks, its comments) is read again there, whatever the periodic queries or
-// a webhook said. The page shows what was kept meanwhile, and asks for the
+// the queries said. The page shows what was kept meanwhile, and asks for the
 // new read once this answers.
 //
 // - `open`: its page was loaded, or loaded again. Always read, unless it was

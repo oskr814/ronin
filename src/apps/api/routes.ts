@@ -31,7 +31,7 @@ import { enqueueEvent } from './jobs/store.js';
 import { programInstalled } from './programs.js';
 
 // What's asked from the tablero starts its issue's or PR's run now (#446):
-// a job like a webhook's (webhooks/github.ts), joined to one already
+// a job like the periodic queries' (jobs/watch/), joined to one already
 // waiting for the same ones.
 export async function wake(repo: string, resources: string[], flows: string[] = ['issues']): Promise<void> {
   const db = getDb();

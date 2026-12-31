@@ -12,9 +12,9 @@ describe('settingsFrom', () => {
   });
 
   it('sets each setting over its preset', () => {
-    const one = settingsFrom({ RONIN_PRESET: 'team', RONIN_PEOPLE: 'one', RONIN_PROBE: 'yes', RONIN_WEBHOOKS: 'false', RONIN_PREVIEWS: 'local' });
+    const one = settingsFrom({ RONIN_PRESET: 'team', RONIN_PEOPLE: 'one', RONIN_PROBE: 'yes', RONIN_PREVIEWS: 'local' });
 
-    expect(one).toEqual({ ...PRESETS.team, preset: 'team', people: 'one', probe: true, webhooks: false, previews: 'local' });
+    expect(one).toEqual({ ...PRESETS.team, preset: 'team', people: 'one', probe: true, previews: 'local' });
     expect(settingsFrom({ RONIN_PRESET: 'personal', RONIN_OWN_ACCOUNT: '0', RONIN_TAKES: 'everything' })).toMatchObject({
       ownAccount: false,
       takes: 'everything',

@@ -27,7 +27,6 @@
     "cron:setup": "bash scripts/setup-cron.sh",
     "cron:remove": "bash scripts/setup-cron.sh --remove",
     "server": "tsx src/apps/api/main.ts",
-    "init-webhooks": "bash scripts/init-webhooks.sh",
     "server:setup": "bash scripts/setup-server-service.sh",
     "server:remove": "bash scripts/setup-server-service.sh --remove",
     "ronin:init": "tsx src/apps/cli/init.ts",

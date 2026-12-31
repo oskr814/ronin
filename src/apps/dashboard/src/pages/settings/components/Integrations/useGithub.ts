@@ -67,7 +67,7 @@ export function useGithub(x: IntegrationsData) {
     }
   };
   // ronin's GitHub App (#610): the manifest, posted to GitHub by the browser.
-  const [appForm, setAppForm] = useState<{ owner: string; name: string; hooks: string } | null>(null);
+  const [appForm, setAppForm] = useState<{ owner: string; name: string } | null>(null);
   const createApp = () =>
     change(async () => {
       if (!appForm) return;

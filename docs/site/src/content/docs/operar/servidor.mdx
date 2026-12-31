@@ -1,55 +1,44 @@
 ---
-title: "El servidor y los webhooks"
-description: "El servidor de ronin: reaccionar a GitHub al instante en vez de esperar al próximo tick."
+title: "El servidor"
+description: "El servidor de ronin: el tablero, los ticks y lo que cambia en GitHub, sin abrir nada a Internet."
 ---
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Por defecto, ronin descubre todo por polling, con el cron. Con el **servidor de ronin** reacciona casi al instante: a la aprobación de un spec, a un pull request nuevo, actualizado o cerrado, a una review, a un comentario o comando, al auto-merge que se activa o a un CI que termina.
+El **servidor de ronin** (servicio `ronin-server`) sirve el [tablero](/ronin/operar/tablero/), corre los ticks y le pregunta a GitHub qué cambió, para reaccionar sin esperar la pasada siguiente: a la aprobación de un spec, a un pull request nuevo, actualizado o cerrado, a una review, a un comentario o a un CI que termina.
 
-El servidor (servicio `ronin-server`) recibe los webhooks de GitHub. Por cada evento lanza un handler, un proceso aparte que corre solo lo que ese evento puede mover y solo sobre ese issue o pull request. Los eventos que llegan juntos sobre lo mismo se agrupan durante `WEBHOOK_DEBOUNCE_MS`. **El tick sigue corriendo** como conciliación: levanta lo que un webhook perdido no hizo.
+## Cómo se entera de lo que cambia
 
-**Con [la base de datos](/ronin/operar/base-de-datos/)**, el servidor también pone en cola el tick a sus horas (cada 30 minutos por defecto, editable en Ajustes → General, desde la hora en punto) y arranca él mismo cada tick y cada handler como un trabajo de la cola. El cron ya no hace falta: `pnpm cron:remove`. Si el servidor no está corriendo, no hay ticks.
+Con [la base de datos](/ronin/operar/base-de-datos/), el servidor consulta cada repositorio cada 15 segundos a 2 minutos, más seguido cuando es probable que algo cambie ([las consultas periódicas](/ronin/referencia/entorno/#las-consultas-periódicas)). Por cada pull request que cambió lanza un handler, un proceso aparte que corre solo lo que ese cambio puede mover y solo sobre él. **El tick sigue corriendo** como conciliación: levanta lo que ningún handler hizo.
 
-El mismo servidor sirve el [tablero](/ronin/operar/tablero/), en un listener aparte que solo ve la tailnet.
+El servidor también pone en cola el tick a sus horas (cada 30 minutos por defecto, editable en Ajustes → General, desde la hora en punto). El cron ya no hace falta: `pnpm cron:remove`. Si el servidor no está corriendo, no hay ticks.
 
-## Qué tiene que ser alcanzable
+## Nada queda expuesto a Internet
 
-GitHub tiene que llegar al **listener público** (`SERVER_PORT`). Si la máquina no tiene IP pública, exponlo con lo que ya tengas, por ejemplo un túnel y un reverse proxy hacia `127.0.0.1:<SERVER_PORT>`.
+No hacen falta una IP pública, un túnel ni un proxy. El servidor tiene un solo listener, el del tablero, que solo ve la tailnet.
 
-El listener público atiende solo `POST /api/webhooks/github`. Cualquier otra ruta responde 404, aunque el proxy reenvíe todo: **el tablero nunca queda expuesto por ahí.** Con `RONIN_WEBHOOKS=false` no se abre.
+<Aside type="note" title="Si vienes de una versión con webhooks">
+Las versiones anteriores recibían los webhooks de GitHub en un listener público. Al actualizar:
+
+- **Borra los webhooks** que apuntaban a ronin, en *Settings → Webhooks* de cada repositorio. Si trabaja como una GitHub App, desmarca *Webhook → Active* en la página de la App. Mientras sigan ahí, GitHub registra cada entrega como fallida, sin más efecto.
+- **Quita la ruta** del proxy o del túnel que llegaba al listener público.
+- **Quita de `.env`** `WEBHOOK_SECRET`, `WEBHOOK_PORT`, `WEBHOOK_DEBOUNCE_MS`, `WEBHOOK_BURST_DEBOUNCE_MS`, `RONIN_WEBHOOKS`, `SERVER_PORT` y `RONIN_PUBLIC_BIND`: ya no se leen, y dejarlas no cambia nada.
+- **Con Docker,** el servicio `net` deja de publicar un puerto. `scripts/deploy.sh` no lo recrea; el próximo `docker compose up -d` sin nombrar un servicio sí, y con él los que comparten su red, así que conviene correrlo cuando no haya corridas en curso.
+</Aside>
 
 ## Instalarlo
 
 <Steps>
 
-1. Genera un secreto con `openssl rand -hex 32` y completa `WEBHOOK_SECRET` en `.env`.
+1. `pnpm build`: el servidor corre el `dist/` compilado, igual que el cron.
 
-2. `pnpm build`: el servidor corre el `dist/` compilado, igual que el cron.
-
-3. `pnpm server:setup` lo instala como servicio systemd `--user` (`ronin-server`), con reinicio automático. `pnpm server:remove` lo saca. Los logs:
+2. `pnpm server:setup` lo instala como servicio systemd `--user` (`ronin-server`), con reinicio automático. `pnpm server:remove` lo saca. Los logs:
 
    ```bash
    journalctl --user -u ronin-server -f
    ```
 
-4. Expón el puerto con tu proxy o túnel bajo una URL HTTPS, por ejemplo `https://ronin.example.com`.
-
-5. Registra el webhook en cada repositorio de ronin:
-
-   ```bash
-   pnpm init-webhooks https://ronin.example.com/api/webhooks/github
-   ```
-
-   Suscribe `issues`, `pull_request`, `issue_comment`, `pull_request_review_comment`, `pull_request_review`, `check_suite`, `release` y `workflow_run`. Es idempotente: si el hook ya existe, le actualiza la URL y los eventos en vez de crear otro. Si una versión de ronin suma un evento, vuelve a correrlo.
-
 </Steps>
-
-Para confirmar que GitHub llega, mira en cada repositorio *Settings → Webhooks → Recent Deliveries*: tienen que dar 202.
-
-<Aside type="tip">
-Sin la base de datos, con el servidor andando, bájale la frecuencia al cron en vez de sacarlo: `pnpm cron:setup 30`, cada 30 minutos. Los webhooks pueden perderse (el túnel caído, un reinicio). Con la base, el cron se saca: el servidor corre los ticks.
-</Aside>
 
 ## Al desplegar una versión nueva
 

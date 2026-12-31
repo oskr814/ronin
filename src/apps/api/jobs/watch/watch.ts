@@ -16,10 +16,10 @@ import { workingIssues } from '@domains/model/ingest.js';
 import { staleProjects } from '@domains/model/projects/store.js';
 import { openChanges, shownChanges } from '@domains/model/watched.js';
 import { followedDeploys, hasUnrecorded } from '@domains/deploys/watched.js';
-import { PR_CLOSED, PR_MOVED, PR_PUSHED } from '@apps/api/webhooks/events.js';
-import type { EventHandlerRequest } from '@apps/api/webhooks/handler.js';
+import { PR_CLOSED, PR_MOVED, PR_PUSHED } from '@apps/api/events/flows.js';
+import type { EventHandlerRequest } from '@apps/api/events/handler.js';
 import type { Flow } from '@apps/api/tick/scope.js';
-import { enqueue, enqueueEvent, lastQueuedOrStarted } from '../store.js';
+import { enqueue, enqueueEvent } from '../store.js';
 import { DeployWatch } from './deploys.js';
 import { GithubWatch } from './github.js';
 import { learnChecks, typicalChecks, viewingNow, workingNow } from './store.js';
@@ -42,11 +42,11 @@ function queueTick(db: Db) {
 // App is the only one that sees its repositories.
 const clientOf = (repo: string) => new GithubClient({ token: identityOf(repo)?.token || defaultGithubToken(), baseUrl: config.githubApiUrl });
 
-// The run a delivery about the pull request would start: a tick does it too,
+// The run of a pull request that moved: a tick does it too,
 // but only one runs at a time, and it waits for its agents.
 async function queuePull(db: Db, repo: string, number: number, flows: Flow[], what: string): Promise<void> {
   const resources = [prResource(number)];
-  const payload: EventHandlerRequest = { repo, scope: { flows, resources }, receivedAt: Date.now(), probed: true };
+  const payload: EventHandlerRequest = { repo, scope: { flows, resources }, receivedAt: Date.now() };
   const { id, joined } = await enqueueEvent(db, { repo, payload, dedupeKey: `event:${JSON.stringify([repo, resources])}` });
   if (!joined) log.info(`consultas periódicas: ${repo}#${number} ${what}, su corrida en cola (${id})`);
 }
@@ -71,14 +71,12 @@ function githubWatch(db: Db): GithubWatch {
     closed: (repo, number) => queuePull(db, repo, number, PR_CLOSED, 'se mergeó o se cerró'),
     moved: (repo, number, pushed) => queuePull(db, repo, number, pushed ? PR_PUSHED : PR_MOVED, 'cambió'),
     measure: writeWatch,
-    ...(install().webhooks ? { delivered: (repo: string) => lastQueuedOrStarted(db, 'event', { repo, delivered: true }) } : {}),
   });
 }
 
-// The run a workflow_run delivery would start (webhooks/events.ts), with its
-// key: one already queued by either is enough.
+// The run that follows the deploys: one already queued is enough.
 async function queueFollow(db: Db, repo: string): Promise<void> {
-  const payload: EventHandlerRequest = { repo, scope: { flows: ['deploys'], resources: ['deploys'] }, receivedAt: Date.now(), probed: true };
+  const payload: EventHandlerRequest = { repo, scope: { flows: ['deploys'], resources: ['deploys'] }, receivedAt: Date.now() };
   const { id, joined } = await enqueueEvent(db, { repo, payload, dedupeKey: `event:${JSON.stringify([repo, ['deploys']])}` });
   if (!joined) log.info(`consultas periódicas: se movió un despliegue de ${repo}, seguimiento en cola (${id})`);
 }

@@ -197,14 +197,13 @@ describe('the connection registry', () => {
   });
 
   it("builds the issues role with the variable's token, the repos and the row's actor", async () => {
-    const s = await setup([rowOf({ config: { tokenEnv: 'RONIN_GITHUB_TOKEN', login: 'ronin-bot', issues: { repos: [REPO], webhooks: false } } })]);
+    const s = await setup([rowOf({ config: { tokenEnv: 'RONIN_GITHUB_TOKEN', login: 'ronin-bot', issues: { repos: [REPO] } } })]);
     s.gh.sim.createIssue(REPO, { title: 'El total no suma' });
 
     const issues = await s.registry.resolve('1', 'issues');
     const page = await issues.changedSince(null);
 
     expect(issues.actor).toEqual({ profile: 'service_account', distinctActor: true, identity: { id: expect.any(String), login: 'ronin-bot' } });
-    expect(issues.capabilities.webhooks).toBe(false);
     expect(page.items.map((w) => w.title)).toEqual(['El total no suma']);
     expect(s.gh.sim.requests.every((r) => r.login === 'ronin-bot')).toBe(true);
   });
@@ -374,7 +373,7 @@ describe('a GitHub App connection (#610)', () => {
     rowOf({
       credential_kind: 'app',
       actor_profile: 'app',
-      credential_sealed: sealed(JSON.stringify({ privateKey, webhookSecret: 'whs' })),
+      credential_sealed: sealed(JSON.stringify({ privateKey })),
       config: { app: { appId: '123', slug: 'ronin-tienda', installationId: '456', ...app } },
     });
 

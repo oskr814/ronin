@@ -10,8 +10,8 @@ import { Settings } from './Settings.js';
 // Ajustes for one person on their own machine (#617): nothing of a team's,
 // and what's missing is only what they need.
 
-const PERSONAL = { preset: 'personal', people: 'one', ownAccount: true, takes: 'delegated', webhooks: false, probe: true, previews: 'local' };
-const TEAM = { preset: 'team', people: 'many', ownAccount: false, takes: 'everything', webhooks: true, probe: true, previews: 'tailnet' };
+const PERSONAL = { preset: 'personal', people: 'one', ownAccount: true, takes: 'delegated', probe: true, previews: 'local' };
+const TEAM = { preset: 'team', people: 'many', ownAccount: false, takes: 'everything', probe: true, previews: 'tailnet' };
 const PAGE = {
   me: { login: 'ana-dev', admin: true },
   perfil: { name: 'Ana Dev' },
@@ -34,7 +34,7 @@ beforeEach(() => {
     if (path === '/api/settings') return json(PAGE);
     if (path === '/api/settings/my-accounts') return json({ cuentas: [] });
     if (path === '/api/settings/workspaces') return json({ db: true, workspaces: [WORKSPACE], agents: [], reposDir: '/repos' });
-    if (path === '/api/settings/connections') return json({ webhookSecret: false, connectionsKey: true, sessions: { dashboard: true } });
+    if (path === '/api/settings/connections') return json({ connectionsKey: true, sessions: { dashboard: true } });
 
     return json({});
   });
@@ -93,7 +93,7 @@ describe('Ajustes in personal mode', () => {
     expect(team).toMatch(/\.envDASHBOARD_URL· se cambia en el servidor.*\.envRUNNER_ID/);
   });
 
-  it('asks for the webhooks in Instalación only for a team', async () => {
+  it('asks for the emails in Instalación only for a team', async () => {
     show('instalacion', PERSONAL);
     await screen.findByText('Firma del tablero');
     const one = text();
@@ -102,8 +102,8 @@ describe('Ajustes in personal mode', () => {
     await screen.findByText('Firma del tablero');
     const team = text();
 
-    expect(one).not.toMatch(/webhooks|Gmail|Falta/);
-    expect(team).toMatch(/Secreto de los webhooks/);
+    expect(one).not.toMatch(/Gmail|Falta/);
+    expect(team).toMatch(/Gmail/);
   });
 
   it('says that the previews open on this machine', async () => {

@@ -52,7 +52,7 @@ esac
 `;
 
 // What a server's .env has to have to be deployed (scripts/env-check.sh).
-const NEEDED = ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'WEBHOOK_SECRET'];
+const NEEDED = ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO'];
 const envOf = (version: string) => `RONIN_VERSION=${version}\n${NEEDED.map((key) => `${key}=x\n`).join('')}`;
 
 let root: string;

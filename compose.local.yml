@@ -1,6 +1,6 @@
 # ronin in personal mode (#503): one dev, on their machine, with their
 # Claude account and the GitHub token or App they choose in the dashboard. No
-# server and no webhooks; on the tailnet only with scripts/local.sh tailnet.
+# server; on the tailnet only with scripts/local.sh tailnet.
 # Previews go on the machine's own 127.0.0.1 (#596). Started and stopped by
 # scripts/local.sh, which writes .env.personal; the guide: https://oskr814.github.io/ronin/operar/modo-personal/
 #
@@ -8,7 +8,7 @@
 #             dashboard and the previews' ports on the host's 127.0.0.1
 #             only.
 #   ronin     the server, the planner and the runner, in one process
-#             (`server`): the dashboard, the probes that replace the webhooks
+#             (`server`): the dashboard, the periodic queries
 #             (#503), the tick and the agents.
 #   docker    ronin's own Docker (DinD), for the services a run brings up
 #             (a product's database for its tests); never the host's.

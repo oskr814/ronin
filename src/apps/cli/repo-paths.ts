@@ -2,8 +2,7 @@ import { createDb } from '@platform/db/db.js';
 import { reposInDb } from '@platform/config/repos-store.js';
 
 // The repos of the database (#662), each as `owner/name<TAB>path`: what
-// docker/entrypoint.sh clones at the start, and what
-// scripts/init-webhooks.sh goes through. Nothing to say is not an error:
+// docker/entrypoint.sh clones at the start. Nothing to say is not an error:
 // a new installation has no repos until they're added in Ajustes.
 //   node dist/apps/cli/repo-paths.js
 

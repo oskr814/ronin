@@ -302,15 +302,13 @@ export async function codeCredential(db: Querier, key: string): Promise<string |
 }
 
 // Who ronin is on GitHub when its code connection is a GitHub App (#610):
-// the App's bot, the address of its commits and the secret its webhooks are
-// signed with. Null with a token: the account is the token's.
-export async function codeApp(db: Querier, key: string): Promise<{ login: string; email: string; webhookSecret: string | null } | null> {
+// the App's bot and the address of its commits. Null with a token: the account is the token's.
+export async function codeApp(db: Querier): Promise<{ login: string; email: string } | null> {
   const github = await githubConnection(db);
   if (!github || github.credential_kind !== 'app') return null;
   const app = appConfigOf(github.config);
   if (!app) return null;
-  const secrets = appSecretsOf(openCredential(github.credential_sealed, key) ?? '');
-  return { login: botLogin(app.slug), email: botEmail(app.slug, app.botId), webhookSecret: secrets?.webhookSecret ?? null };
+  return { login: botLogin(app.slug), email: botEmail(app.slug, app.botId) };
 }
 
 // A token for the code connection: a GitHub App's (#610) goes back to

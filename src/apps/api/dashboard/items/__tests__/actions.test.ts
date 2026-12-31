@@ -599,7 +599,7 @@ describe('actionComment', () => {
 describe('runAction', () => {
   const detail = { fetchedAt: '', pr: discussion(849, { mergeable: 'CONFLICTING' }) };
 
-  it('writes the command as the person, with their token; the webhook does the rest', async () => {
+  it('writes the command as the person, with their token; the run of the command does the rest', async () => {
     const done = await runAction(ENTRY, PR_REF, gh(), detail, SESSION, 'resolve-conflicts', undefined, post);
     expect(post).toHaveBeenCalledWith('oskr814', 'acme/product', 849, '@ronin-agent /resolve-conflicts', 'pr');
     expect(done.url).toContain('issuecomment-77');

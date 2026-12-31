@@ -11,12 +11,10 @@ import { config } from '@platform/config/config.js';
 // keeps its own, and refreshes it with the connection's token
 // (registry/boot.ts).
 
-// What's sealed: the App's private key (PEM), the secret its webhooks are
-// signed with and, when the App was made from its manifest, its OAuth
+// What's sealed: the App's private key (PEM) and, when the App was made from its manifest, its OAuth
 // client's id and secret.
 export interface AppSecrets {
   privateKey: string;
-  webhookSecret?: string;
   clientId?: string;
   clientSecret?: string;
 }
@@ -47,7 +45,6 @@ export function appSecretsOf(value: string): AppSecrets | null {
     if (typeof parsed.privateKey !== 'string' || !PEM_RE.test(parsed.privateKey)) return null;
     return {
       privateKey: parsed.privateKey,
-      ...(typeof parsed.webhookSecret === 'string' && parsed.webhookSecret ? { webhookSecret: parsed.webhookSecret } : {}),
       ...(typeof parsed.clientId === 'string' && parsed.clientId ? { clientId: parsed.clientId } : {}),
       ...(typeof parsed.clientSecret === 'string' && parsed.clientSecret ? { clientSecret: parsed.clientSecret } : {}),
     };

@@ -9,8 +9,6 @@ import { teamAccess } from '@domains/access/team.js';
 import { loadRepos } from '@platform/config/repos.js';
 import { handleAsker } from '../asker.js';
 import { handleDashboard } from './dashboard.js';
-import { handleGithubWebhook } from '../webhooks/github.js';
-import { GITHUB_WEBHOOK_PATHS } from './public.js';
 import { filesVersion, serveStatic, staticAsk, WEB_ROOT } from './static.js';
 import { connectedGithubToken } from '@domains/access/my-accounts.js';
 import { enteredBy, handleLocalAuth, type PersonalAuth } from './local-login.js';
@@ -106,12 +104,6 @@ export function createTailnetHandler(dashboard: AuthConfig, options: TailnetOpti
     // A machine that runs a workspace's work (#1340): its own credential, not a session.
     if (path.startsWith(RUNNER_PREFIX)) {
       await handleRunner(req, res);
-      return;
-    }
-
-    // GitHub's deliveries work here too: the same handler, its own signature.
-    if (method === 'POST' && GITHUB_WEBHOOK_PATHS.includes(path)) {
-      await handleGithubWebhook(req, res);
       return;
     }
 

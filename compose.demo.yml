@@ -68,11 +68,9 @@ services:
     environment:
       DATABASE_URL: postgres://ronin:ronin-demo@postgres:5432/ronin
       RONIN_PRESET: team
-      # No webhooks: nothing reaches the demo from outside, and the probe
-      # brings the simulator's changes. Previews stay as in a team (on the
+      # Previews stay as in a team (on the
       # tailnet): the demo has neither Docker nor Tailscale, so they don't
       # come up (the guide says so).
-      RONIN_WEBHOOKS: 'false'
       RONIN_DEMO_TOKEN: *demo-token
       RONIN_GITHUB_TOKEN: *demo-token
       # The demo's guard runs before ronin's entrypoint sets it.

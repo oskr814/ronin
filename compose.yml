@@ -71,10 +71,6 @@ services:
     restart: unless-stopped
     init: true
     command: ['tail', '-f', '/dev/null']
-    # The public listener (webhooks), for the proxy or tunnel that
-    # already reaches it.
-    ports:
-      - '${RONIN_PUBLIC_BIND:-127.0.0.1}:${SERVER_PORT:-3939}:${SERVER_PORT:-3939}'
 
   # Leaves the agents of a repo that blocks sites no way out but ronin's
   # proxy (scripts/agent-net.sh). The only one that may change the network, and
@@ -153,7 +149,7 @@ services:
     command: ['tail', '-f', '/dev/null']
     network_mode: none
 
-  # The API: the webhooks and the dashboard. It only queues, so
+  # The API: the dashboard. It only queues, so
   # `docker compose up -d ronin` redeploys it in seconds without cutting a
   # job.
   ronin:

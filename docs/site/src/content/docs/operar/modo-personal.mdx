@@ -1,11 +1,11 @@
 ---
 title: "Modo personal"
-description: "ronin en tu máquina, para ti, con un token de GitHub o una GitHub App y tu cuenta de Claude: sin servidor ni webhooks."
+description: "ronin en tu máquina, para ti, con un token de GitHub o una GitHub App y tu cuenta de Claude: sin servidor."
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-En modo personal, ronin corre en tu máquina y trabaja solo para ti, con tu cuenta de Claude y el token o la GitHub App que elijas. No hace falta nada de lo que pide un servidor: ni cuentas para el tablero, ni webhooks con su túnel, ni la tailnet, ni el correo. Si quieres abrir el tablero desde otro equipo, se puede [publicar en tu tailnet](#desde-otra-máquina). Es [#503](https://github.com/Oskr814/ronin/issues/503). Para un equipo, sigue la [instalación con Docker](/ronin/operar/docker/), que no cambia.
+En modo personal, ronin corre en tu máquina y trabaja solo para ti, con tu cuenta de Claude y el token o la GitHub App que elijas. No hace falta nada de lo que pide un servidor: ni cuentas para el tablero, ni la tailnet, ni el correo. Si quieres abrir el tablero desde otro equipo, se puede [publicar en tu tailnet](#desde-otra-máquina). Es [#503](https://github.com/Oskr814/ronin/issues/503). Para un equipo, sigue la [instalación con Docker](/ronin/operar/docker/), que no cambia.
 
 <Aside type="caution">
 El modo personal es nuevo y se está probando. Lo que no hace todavía está en [Qué no hace](#qué-no-hace).
@@ -146,14 +146,13 @@ Para usarlo todos los días conviene la App: no hay un token que cambiar cuando 
 | **Cuánto dura** | Hasta la fecha que le pongas; al vencer se cambia a mano | Se renueva sola |
 
 - **El token** es uno *classic*, con el scope `repo`: un fine-grained no puede leer los checks de un pull request. Alcanza todos los repositorios de su cuenta, aunque ronin trabaja solo en los que agregas; para limitarlo, usa la App. El que da `gh auth token` también se puede pegar, pero puede vencer en unas horas.
-- **La App** se crea sin dirección pública, porque aquí no hay webhooks.
 - **Con la App, o con el token de una cuenta de ronin,** lo que tú apruebas, mergeas o comentas desde el tablero sale de tu cuenta: conéctala en **Ajustes → Perfil → Mis cuentas**.
 
 Una instalación de antes, que usaba el token de `gh`, sigue con el que tenía guardado hasta que lo cambies ahí: `local.sh` ya no lo renueva.
 
 ## Cómo trabaja
 
-El modo personal es un preajuste (`RONIN_PRESET=personal`, que pone `local.sh`): una persona, que toma solo lo delegado, sin webhooks y con las consultas periódicas, y con las previews en esta máquina. Cada uno de esos ajustes se puede cambiar por separado ([Los ajustes de la instalación](/ronin/referencia/entorno/#los-ajustes-de-la-instalación)).
+El modo personal es un preajuste (`RONIN_PRESET=personal`, que pone `local.sh`): una persona, que toma solo lo delegado, y con las previews en esta máquina. Cada uno de esos ajustes se puede cambiar por separado ([Los ajustes de la instalación](/ronin/referencia/entorno/#los-ajustes-de-la-instalación)).
 
 - **Con un token tuyo, como tú:** los pull requests, los commits y los comentarios salen de tu cuenta. Quien los lee en GitHub no ve que los escribió ronin; solo lo dicen la rama, que empieza con `ronin/`, y la línea `Ronin-Run: <id>` al final de cada commit de un agente. Si prefieres que se note, usa una App.
 - **Solo lo que delegas:** ronin no toma los issues asignados a tu cuenta ni lee órdenes en comentarios. Si alguien te menciona, no le está pidiendo nada a ronin. Todo se pide desde el tablero.
@@ -166,7 +165,7 @@ El modo personal es un preajuste (`RONIN_PRESET=personal`, que pone `local.sh`):
   - Se puede desactivar en uno, o en todo el repositorio.
   - A los de un ronin de equipo en el mismo repositorio no se lo activa.
   - Los que ya estaban abiertos la primera vez que se enciende no lo reciben solos: se activa al aprobarlos desde el tablero.
-- **Sin webhooks:** ronin le pregunta a GitHub si algo cambió, cada 15 a 30 segundos con el tablero abierto, y cada 1 a 2 minutos con el tablero cerrado. Si nada cambió, la pregunta no cuenta en tu límite de la API. Ver [el entorno](/ronin/referencia/entorno/#en-modo-personal).
+- **Lo que cambia en GitHub:** ronin le pregunta a GitHub si algo cambió, cada 15 a 30 segundos con el tablero abierto, y cada 1 a 2 minutos con el tablero cerrado. Si nada cambió, la pregunta no cuenta en tu límite de la API. Ver [el entorno](/ronin/referencia/entorno/#las-consultas-periódicas).
 - **El pull request aparece en su issue** apenas ronin lo abre: la pestaña del **pull request** lo toma del pull request que cierra el issue, sin esperar a que la pasada siguiente lo anote en la lista de **Partes**.
 - **Los bloqueos** se ven en el tablero. No hay correo.
 - **Eres el administrador** de tu tablero: ves todo Ajustes, también Workspaces, sin configurar nada.
@@ -177,7 +176,7 @@ Una preview es la aplicación de un pull request levantada para probarla ([Proba
 
 - **Dónde corre:** la aplicación, sus servidores de desarrollo y sus servicios corren adentro del contenedor de ronin y de su Docker. ronin publica cada puerto de la aplicación en uno del rango `RONIN_PREVIEW_PORTS` (`20000-20009`), solo en el `127.0.0.1` de tu máquina. Si ya usas esos puertos, cámbialo (ver arriba).
 - **Cuántas a la vez:** 2 arriba por workspace y 4 en total, como con servidor; se cambia en Ajustes → Previews. Con el cupo lleno, la más vieja se pausa, con sus datos. La máquina es la tuya: si una aplicación con su base pesa mucho, se puede bajar a 1.
-- **Sigue al pull request:** con cada commit nuevo se actualiza sola, cuando ronin ve el cambio (1 minuto como mucho, ver *Sin webhooks*). Se baja sola cuando el pull request se mergea o se cierra, o con **Bajar la preview**. Una hora después de levantarse (cuánto vive una preview, en Ajustes → Previews) se pausa con sus datos, sin comentar en el pull request: el chip de la preview lo dice y su panel ofrece **Reanudar la preview**.
+- **Sigue al pull request:** con cada commit nuevo se actualiza sola, cuando ronin ve el cambio (1 minuto como mucho, ver *Lo que cambia en GitHub*). Se baja sola cuando el pull request se mergea o se cierra, o con **Bajar la preview**. Una hora después de levantarse (cuánto vive una preview, en Ajustes → Previews) se pausa con sus datos, sin comentar en el pull request: el chip de la preview lo dice y su panel ofrece **Reanudar la preview**.
 - **Al reiniciar ronin** (`scripts/local.sh` sobre uno que corre, o `stop`), las previews que estaban arriba se pausan: sus procesos corrían en el contenedor que se detuvo. Sus datos quedan, y vuelven con **Reanudar la preview**.
 - **Cuánto cuesta:** preparar los datos que pide el pull request es una respuesta corta de un agente la primera vez, por lo general en menos de medio minuto, de la cuota de tu cuenta de Claude, y solo cuando **Cómo probar** pide algo más que los seeds base. Con *Preparar los datos* apagado en Ajustes → Previews, la preview es solo la aplicación con sus seeds, sin agente.
 - **En `preview.localhost`, no en `localhost`:** Chrome y Firefox llevan cualquier `*.localhost` a tu máquina, también por el túnel SSH. Es otro host que el del tablero, así que la aplicación del pull request no recibe tu sesión del tablero: las cookies no distinguen puertos.

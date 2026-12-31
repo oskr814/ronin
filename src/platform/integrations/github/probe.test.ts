@@ -3,7 +3,7 @@ import { GithubClient } from './client.js';
 import { NO_LIST, NO_RELEASES, NO_RUNS, probeChanges, probeCheckTimes, probeList, probeReleases, probeRuns, type ChangeSeen, type ListSeen } from './probe.js';
 import { startGithubSimulator, type RunningSimulator } from './simulator/server.js';
 
-// Whether something changed in a repository, without webhooks (#503, #1293),
+// Whether something changed in a repository (#503, #1293),
 // against the simulated GitHub over HTTP.
 describe('the probes of a repository', () => {
   const REPO = 'contoso/contoso';

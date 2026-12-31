@@ -234,7 +234,7 @@ beforeEach(() => {
       if (path === '/api/settings/integrations/issues/github') return json(CHOSEN);
       if (path === '/api/settings/integrations/issues/remove') return json(INTEGRATIONS);
       if (path === '/api/settings/integrations/code/token') return json(INTEGRATIONS);
-      if (path === '/api/settings/connections') return json({ webhookSecret: true, connectionsKey: false, sessions: { dashboard: true } });
+      if (path === '/api/settings/connections') return json({ connectionsKey: false, sessions: { dashboard: true } });
       if (path === '/api/settings/accounts/acme/token') return json({ cuenta: { ...ACCOUNTS.cuentas[0], tokenSet: true } });
       if (path === '/api/settings/accounts/acme/token/remove') return json({ cuenta: { ...ACCOUNTS.cuentas[0], tokenSet: false } });
       return json({ ok: true });
@@ -902,7 +902,7 @@ describe('Ajustes, in React', () => {
         if (path.startsWith('/api/settings/workspaces/default/models')) return json(MODELS_PAGE);
         return json(
           path === '/api/settings/integrations'
-            ? { ...INTEGRATIONS, personal: true, webhooks: false, code: { ...INTEGRATIONS.code, credential: false, github: null } }
+            ? { ...INTEGRATIONS, personal: true, code: { ...INTEGRATIONS.code, credential: false, github: null } }
             : path === '/api/settings/accounts'
               ? ACCOUNTS
               : PAGE.admin,

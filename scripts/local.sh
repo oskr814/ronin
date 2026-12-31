@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ronin in personal mode (#503): on this machine, for you, with your Claude
 # account and the GitHub token or App you choose in the dashboard (#1393).
-# No server and no webhooks; on the tailnet only if you ask for it.
+# No server; on the tailnet only if you ask for it.
 #
 #   scripts/local.sh [up]        sets it up the first time (asks only what's
 #                                missing) and starts it, or starts it again

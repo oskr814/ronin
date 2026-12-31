@@ -5,8 +5,7 @@ import { sameLogin } from '@platform/integrations/contract/login.js';
 import { getProcessedComments, recordProcessedComment } from './local-state.js';
 
 // Which mentions ronin is done with. ronin's 👀 on a comment only says "got
-// it": the webhook server puts it there the moment the comment arrives
-// (apps/api/webhooks/github.ts). Done is recorded here, in the local state, once the
+// it". Done is recorded here, in the local state, once the
 // work went through — a failure records nothing and is retried, as before.
 //
 // Before this, the 👀 itself meant done. A comment from back then still
@@ -15,7 +14,7 @@ import { getProcessedComments, recordProcessedComment } from './local-state.js';
 // be pruned.
 const MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 
-// When the webhook server started putting 👀 as "got it" (the #70 deploy on
+// When ronin started putting 👀 as "got it" (the #70 deploy on
 // the runner). A fixed date, not "when the local tracking started": the
 // server's 👀 lands seconds before any handler reads the state, so a start
 // taken from that first read came after the 👀 of the very comment it was
@@ -60,8 +59,7 @@ export async function isProcessed(comment: TrackedComment): Promise<boolean> {
   return (await unprocessed([comment])).length === 0;
 }
 
-// Done with it: recorded, and its 👀 made sure of — the server's may be
-// missing when the webhook never arrived and the tick found the comment.
+// Done with it: recorded, and its 👀 made sure of.
 export async function markProcessed(comment: Pick<TrackedComment, 'id' | 'kind'>): Promise<void> {
   await recordProcessedComment(keyOf(comment), MAX_AGE_MS);
   await react(comment).catch(() => {});

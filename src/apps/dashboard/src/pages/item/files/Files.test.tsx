@@ -634,7 +634,6 @@ describe('Archivos', () => {
         'acme/tienda': {
           nativeAutoMerge: true,
           requiredChecks: true,
-          webhooks: true,
           pendingReview: false,
           viewedFiles: false,
           reactions: true,

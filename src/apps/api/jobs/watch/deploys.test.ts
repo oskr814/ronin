@@ -36,7 +36,7 @@ function world(over: Partial<DeployWatchDeps> = {}) {
   return { watch, state, asked, queued, clear: () => asked.splice(0) };
 }
 
-describe('the releases and the deploys, without webhooks (#1476)', () => {
+describe('the releases and the deploys (#1476)', () => {
   it('asks for nothing where no repository deploys', async () => {
     const { watch, state, asked } = world({ repos: async () => [] });
     state.followed = [going];

@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
-import { BodyBudget, readCapped } from './read-body.js';
+import { readCapped } from './read-body.js';
 
 function request(chunks: string[], headers: Record<string, string> = {}, opts: { hangs?: boolean } = {}) {
   let read = 0;
@@ -43,16 +43,5 @@ describe('readCapped', () => {
     const { req } = request(['a'], {}, { hangs: true });
 
     await expect(readCapped(req, { max: 4, timeoutMs: 20 })).rejects.toMatchObject({ status: 408 });
-  });
-
-  it('shares a budget between the ones being read, and gives it back', async () => {
-    const budget = new BodyBudget(5);
-    const slow = readCapped(request(['abc'], {}, { hangs: true }).req, { max: 4, timeoutMs: 30, budget }).catch((error: unknown) => error);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-
-    await expect(readCapped(request(['abc']).req, { max: 4, budget })).rejects.toMatchObject({ status: 503 });
-    expect(await slow).toMatchObject({ status: 408 });
-
-    expect((await readCapped(request(['abc']).req, { max: 4, budget })).toString()).toBe('abc');
   });
 });

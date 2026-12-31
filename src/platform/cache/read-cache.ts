@@ -10,7 +10,7 @@ import { log } from '../logger.js';
 // - After a write, it isn't dropped (#368): `expire` reads it again right
 //   away, without waiting for the next request. With `wait`, the next
 //   request waits for that read: the person who just wrote expects to see
-//   it. Without it (a webhook, the sidebar), what's there is served
+//   it. Without it (a change on GitHub, the sidebar), what's there is served
 //   meanwhile.
 // - What the write already knows (the comment just posted) goes straight
 //   in with `update`, so nobody waits for it at all.
@@ -26,7 +26,7 @@ import { log } from '../logger.js';
 //   was down. Each read, and each `update`, goes back to the base.
 //
 // Each entry has tags (the repo, "<repo>#<number>" of each issue or PR it
-// shows) that a write or a webhook expires it by.
+// shows) that a write or a change on GitHub expires it by.
 
 export interface ReadStore<T> {
   load: (key: string) => Promise<T | null>;
@@ -88,8 +88,8 @@ interface Entry<T> {
   generation: number;
   // Written since its last read, by someone who'll ask for it next.
   behind: boolean;
-  // Changed while a read was on its way (a burst of webhooks): one more
-  // read once that one lands, not one per webhook.
+  // Changed while a read was on its way (a burst of changes): one more
+  // read once that one lands, not one per change.
   again: boolean;
   read: () => Promise<T>;
   failed: (previous: T | undefined, message: string, error: unknown) => T;
@@ -113,7 +113,7 @@ export interface GetOptions<T> {
   looked?: boolean;
 }
 
-// Something asked for in this long is open on someone's screen: a webhook
+// Something asked for in this long is open on someone's screen: a change on GitHub
 // about it reads it again right away. One that isn't waits for its next request.
 const IN_USE_MS = 2 * 60_000;
 
@@ -193,7 +193,7 @@ export class ReadCache<T> {
     return true;
   }
 
-  // After a write to, or a webhook about, what's tagged `tag`: read again
+  // After a write to, or a change on GitHub about, what's tagged `tag`: read again
   // now. `wait`: the next request waits for that read.
   expire(tag: string, { wait = false, now = Date.now() }: { wait?: boolean; now?: number } = {}): void {
     for (const [key, entry] of this.entries) {

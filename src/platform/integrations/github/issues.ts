@@ -93,8 +93,6 @@ export interface GithubIssuesOptions {
   // Crear issue, one the model imported) is still a work it writes to, but
   // its feed and its open issues don't read them.
   writable?: string[];
-  // Whether the core gets the repos' webhooks; on by default.
-  webhooks?: boolean;
   // Items per REST page when reading what changed.
   pageSize?: number;
   // A person's own token, for what they write from the dashboard (createAs,
@@ -140,7 +138,6 @@ export class GithubIssues implements IssuesIntegration, GithubIssuesCore {
       subWorks: true,
       customStates: false,
       transitions: false,
-      webhooks: opts.webhooks ?? true,
       proposals: false,
       planning: false,
       personWrites: this.clientFor !== null,

@@ -23,7 +23,7 @@ vi.mock('@platform/integrations/github/rest.js', () => ({
     }),
 }));
 
-const { appCreated, appInstalled, appManifest, readState, signState, APP_EVENTS, APP_PERMISSIONS } = await import('../github-app.js');
+const { appCreated, appInstalled, appManifest, readState, signState, APP_PERMISSIONS } = await import('../github-app.js');
 const { integrationsView } = await import('../integrations.js');
 const { checkIntegrations } = await import('../integration-checks.js');
 
@@ -55,7 +55,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the GitHub App from Ajustes', () => {
     if (url.endsWith('/app-manifests/abc123/conversions'))
       return {
         status: 201,
-        text: async () => JSON.stringify({ id: 42, slug: 'ronin-tienda', pem: privateKey, webhook_secret: 'whs', client_id: 'Iv1.x', client_secret: 'cs' }),
+        text: async () => JSON.stringify({ id: 42, slug: 'ronin-tienda', pem: privateKey, client_id: 'Iv1.x', client_secret: 'cs' }),
       };
     if (url.endsWith('/app/installations/777/access_tokens'))
       return { status: 201, text: async () => '{"token":"ghs_prueba","expires_at":"2099-01-01T00:00:00Z"}' };
@@ -91,40 +91,26 @@ describe.skipIf(!TEST_DATABASE_URL)('the GitHub App from Ajustes', () => {
     vi.restoreAllMocks();
     Object.assign(mutable, { connectionsKey: saved.key, mode: saved.mode, githubToken: saved.token, githubLogin: saved.login });
     mutable.dashboard.url = saved.dashboard;
-    Object.assign(config.githubApp, { login: '', webhookSecret: '' });
+    Object.assign(config.githubApp, { login: '' });
     for (const k of Object.keys(process.env)) if (!(k in saved.env)) delete process.env[k];
     Object.assign(process.env, saved.env);
   });
 
-  it("gives the form for GitHub: the manifest with ronin's permissions, events and ways back, and a signed state", async () => {
-    const { action, manifest } = await appManifest('ana', { owner: 'northwind', name: 'ronin tienda', hooks: 'https://ronin.example.com/' }, null);
+  it("gives the form for GitHub: the manifest with ronin's permissions and ways back, without webhooks, and a signed state", async () => {
+    const { action, manifest } = await appManifest('ana', { owner: 'northwind', name: 'ronin tienda' }, null);
 
     expect(action).toMatch(/^https:\/\/github\.com\/organizations\/northwind\/settings\/apps\/new\?state=/);
     expect(readState(decodeURIComponent(action.split('state=')[1]!), 'ana')).toMatchObject({ workspace: null, by: 'ana' });
     expect(JSON.parse(manifest)).toEqual({
       name: 'ronin tienda',
       url: 'https://tablero.example.com',
-      hook_attributes: { url: 'https://ronin.example.com/api/webhooks/github', active: true },
       redirect_url: 'https://tablero.example.com/api/settings/integrations/code/app/created',
       setup_url: 'https://tablero.example.com/api/settings/integrations/code/app/installed',
       setup_on_update: true,
       public: false,
       default_permissions: APP_PERMISSIONS,
-      default_events: APP_EVENTS,
     });
-    await expect(appManifest('ana', { name: 'x', hooks: 'http://sin-tls' }, null)).rejects.toThrow('empieza con https://');
-    await expect(appManifest('ana', { owner: 'no es/una org', name: 'x', hooks: 'https://a.example.com' }, null)).rejects.toThrow('la organización');
-  });
-
-  // #1393: nothing reaches a personal installation, so the App has no webhooks.
-  it('without webhooks, asks for no public address and leaves them out of the manifest', async () => {
-    mutable.mode = 'personal';
-
-    const { manifest } = await appManifest('ana', { name: 'ronin de ana' }, null);
-
-    expect(JSON.parse(manifest)).toMatchObject({ name: 'ronin de ana', default_permissions: APP_PERMISSIONS });
-    expect(Object.keys(JSON.parse(manifest))).not.toEqual(expect.arrayContaining(['hook_attributes']));
-    expect(JSON.parse(manifest).default_events).toBeUndefined();
+    await expect(appManifest('ana', { owner: 'no es/una org', name: 'x' }, null)).rejects.toThrow('la organización');
   });
 
   it('takes the state back only from whoever started it, untouched and within the hour', () => {
@@ -159,7 +145,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the GitHub App from Ajustes', () => {
       config: { app: { appId: '42', slug: 'ronin-tienda', installationId: '777', botId: '9001' }, login: 'ronin-tienda[bot]', userId: '9001' },
     });
     expect(config.githubLogin).toBe('ronin-tienda[bot]');
-    expect(config.githubApp.webhookSecret).toBe('whs');
     expect(process.env.GH_TOKEN).toBe('ghs_prueba');
     expect(asked).toEqual([
       'POST https://api.github.com/app-manifests/abc123/conversions',
