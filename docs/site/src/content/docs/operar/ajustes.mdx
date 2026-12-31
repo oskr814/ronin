@@ -84,6 +84,7 @@ En una instalación con Docker, una regla de red impide además que un programa 
 
 - **La aplicación de una preview** y la preparación del entorno (`agent.setup`) salen sin restricción, para instalar sus dependencias y llamar a sus servicios.
 - **Un pull request o una preview que ya tenía su copia del código** cuando prendes el bloqueo usa el proxy, pero no la regla de red, hasta que esa copia se renueve.
+- **Los puertos de la propia máquina,** como el de otra preview activa, siguen al alcance del agente.
 - **Las corridas en un [runner](/ronin/operar/runners/) de otra máquina** no se anotan ni se bloquean.
 - **En una instalación a mano,** sin Docker, no hay regla de red: solo el proxy.
 
