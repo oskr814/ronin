@@ -48,7 +48,7 @@ export interface ChangeDeps {
 
 type Done = 'done' | 'busy';
 
-export { BUILD_COMMANDS, HOOK_RETRIES } from './commit.js';
+export { HOOK_RETRIES } from './commit.js';
 
 const firstLine = (error: unknown) => (error as Error).message.split('\n')[0]!.slice(0, 300);
 

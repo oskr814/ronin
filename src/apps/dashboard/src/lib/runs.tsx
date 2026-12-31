@@ -1,5 +1,6 @@
 import { Glyph } from '@ui/components/Glyph.js';
 import { useLayoutEffect, useRef } from 'react';
+import { RunActions } from './RunAction.js';
 import { useCommonWords } from '@apps/dashboard/src/shell/hooks.js';
 
 // An agent's run as the pages that list them show it (a portal request's,
@@ -198,6 +199,14 @@ export interface RunLine {
   text?: string;
   name?: string;
   summary?: unknown;
+  // An action's (RunAction.tsx).
+  outcome?: string;
+  error?: string;
+  reads?: boolean;
+  about?: string;
+  url?: string;
+  // On its first line: who asked for the run.
+  askedBy?: string;
 }
 
 // What's between backticks, as code: what an agent says is short Markdown,
@@ -232,14 +241,14 @@ export function Steps({ lines, root, ended = false }: { lines: RunLine[]; root?:
   const last = said.at(-1);
   const shown = ended && last?.type === 'text' && ANSWER.test(last.text ?? '') ? said.slice(0, -1) : said;
 
-  return shown.length ? (
+  return (
     <>
+      <RunActions lines={lines} by={lines.find((line) => line.type === 'run_start')?.askedBy} />
       {shown.map((line, i) => (
         <Step key={i} line={line} root={root} />
       ))}
+      {!shown.length && <div className="empty">{ended ? 'El agente no dejó pasos.' : 'El agente todavía no hizo nada.'}</div>}
     </>
-  ) : (
-    <div className="empty">{ended ? 'El agente no dejó pasos.' : 'El agente todavía no hizo nada.'}</div>
   );
 }
 

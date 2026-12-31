@@ -22,7 +22,6 @@ import { agentDirOf, sessionKept } from '@platform/agents/conversation/session.j
 import { quotaWait, answersWhen } from '@platform/quotas/gate.js';
 import { runWorker, withProductRepo, workerRequest } from '@platform/workers/run.js';
 import { failChatChanges } from '@domains/review/companion/chat-changes.js';
-import { BUILD_COMMANDS } from '@domains/review/companion/commit.js';
 import { runServices } from '@domains/runtime/services.js';
 import { aboutOf } from './about.js';
 import { partsTalk, placeOfTurn } from './parts-talk.js';
@@ -31,7 +30,7 @@ import { changeOps } from './change-ops.js';
 import { execOnItem, logsOnItem, restartOnItem, type PreviewExec, type PreviewLogs, type PreviewRestart } from './actions/preview.js';
 import { CHAT_COMMANDS, chatActionNews, startChatActions, type ChatBy } from './actions/session.js';
 import { waitPlace } from './capacity.js';
-import { baseBranch, readyCheckout, type ChatCheckout } from './checkout.js';
+import { baseBranch, readyCheckout, runsAnything, type ChatCheckout, type ChatFolder } from './checkout.js';
 import { CHAT_CONTROL, CHAT_EVENT } from './constants.js';
 import { ChatConversation } from './conversation.js';
 import { quotaText, refuse, waitFor } from './lines.js';
@@ -41,7 +40,7 @@ import { blockedText, introOf } from './turn.js';
 import { blockOf } from './blocked.js';
 import { keepsSession } from './switch.js';
 import { agentModelsOf } from '@platform/agents/agent-models.js';
-import type { ChatControl, ChatDaemonRequest, Conversation } from './types.js';
+import type { ChatControl, ChatDaemonRequest, ChatMode, Conversation } from './types.js';
 
 const request = workerRequest<ChatDaemonRequest>();
 const { login } = request;
@@ -181,11 +180,10 @@ async function converse(
   const session = (await getSession(db, conversation.id, login))!;
   const kind = repoAgent().kind;
   // Its agent, and which connection (#1302): the kind alone, the workspace's default.
-  const place = { agent: chosen ? `${kind}:${chosen}` : kind, checkout: checkout.dir };
-  // Only with the same agent in the same folder. An issue that got its
-  // branch reads another one, and whether `--resume` goes on with a session
-  // made in another folder is still to be checked (#1079): until then it
-  // starts a new context with what was said, which always works.
+  // The folder says what it was told it reads: a branch's workshop, or the base.
+  const place = { agent: chosen ? `${kind}:${chosen}` : kind, checkout: (checkout.workshop ?? checkout).dir };
+  // Only with the same agent, on the same branch: an issue that got its
+  // branch starts a new context, with what was said and what it reads now.
   // Another connection goes on with it when the same CLI runs it with a model of Anthropic's (#1302).
   const kept =
     session.agentSession !== null &&
@@ -200,7 +198,7 @@ async function converse(
   const by: ChatBy = { agent: kind, model: null };
   // The compose's services, for the tests of a turn in Cambiar (#1190): up
   // on the first services.up, down when the conversation ends.
-  const services = branch !== null && checkout.workshop ? runServices({ checkoutDir: checkout.dir, owner: checkout.user }) : undefined;
+  const services = checkout.workshop ? runServices({ checkoutDir: checkout.workshop.dir, owner: checkout.workshop.user }) : undefined;
   const acting = await startChatActions({
     conversation: conversation.id,
     repo,
@@ -217,6 +215,10 @@ async function converse(
       : {}),
     ...(services ? { services } : {}),
   });
+  // Where the turn under way goes: Preguntar in the conversation's clone,
+  // Cambiar in the workshop. The agent's session is in its home, and goes on
+  // in either (real-agents.pg.test.ts).
+  let folder: ChatFolder & { mode: ChatMode } = { ...checkout, mode: 'ask' };
   const chat = new ChatConversation({
     db,
     conversation,
@@ -224,19 +226,19 @@ async function converse(
     agent: (resume, choice) => {
       // The last chosen, for what it couldn't do (#1143).
       by.model = (choice.model ?? agentModelFor('chat')) || null;
+      const { dir, user } = (choice.mode === 'change' && checkout.workshop) || checkout;
+      folder = { dir, user, mode: choice.mode ?? 'ask' };
 
       return new TurnAgent(
         {
-          cwd: checkout.dir,
-          user: checkout.user,
+          cwd: dir,
+          user,
           model: by.model ?? undefined,
           effort: (choice.effort ?? agentEffortFor('chat')) || undefined,
           pluginDir: PLUGIN_DIR,
           label: `chat ${conversation.id}`,
-          // In Cambiar, also the repository's build tools, as the companion's changes (#1079).
           access: choice.mode === 'change' ? 'edit' : 'read',
-          // In both, git only to read (`ronin-git`, #959).
-          commands: choice.mode === 'change' ? [...BUILD_COMMANDS, 'git rm', ...CHAT_COMMANDS] : CHAT_COMMANDS,
+          commands: choice.mode === 'change' || runsAnything(checkout) ? 'any' : CHAT_COMMANDS,
           // In Preguntar, also the web: to answer, not to change anything.
           web: choice.mode !== 'change',
           env: acting.env,
@@ -253,8 +255,13 @@ async function converse(
     resume: kept ? session.agentSession : null,
     place,
     ops: {
-      hand: (messages) => handFiles(home, checkout.user, messages),
-      refresh: checkout.refresh,
+      hand: (messages) => handFiles(home, folder.user, messages),
+      refresh: async () => {
+        // The attachments of before, for the user of this turn.
+        await ownFiles(home, folder.user);
+
+        return checkout.refresh(folder.mode);
+      },
     },
     intro: async () =>
       introOf({
@@ -263,6 +270,7 @@ async function converse(
         base: baseBranch(),
         about: await aboutOf(db, conversation, branch),
         acts: true,
+        free: runsAnything(checkout),
         workspace: conversation.kind === 'workspace',
       }),
     actions: { asking: acting.asking, news: (since) => chatActionNews(db, conversation.id, since, { heard: acting.heard }) },
@@ -280,9 +288,9 @@ async function converse(
           page: () => placeOfTurn(db, conversation),
         }
       : {}),
-    // Cambiar, in the branch's workshop: the one its checkout is.
+    // Cambiar, in the branch's workshop.
     ...(branch !== null && checkout.workshop
-      ? { change: changeOps({ db, repo, branch, dir: checkout.dir, user: checkout.user, conversation: conversation.id, label: `chat ${conversation.id}` }) }
+      ? { change: changeOps({ db, repo, branch, ...checkout.workshop, conversation: conversation.id, label: `chat ${conversation.id}` }) }
       : {}),
     quotaWait: quotaUntil,
     // Chosen in the page while it's up (PATCH /api/chat/session): from the next turn.

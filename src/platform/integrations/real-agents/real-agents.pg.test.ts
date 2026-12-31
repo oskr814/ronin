@@ -181,6 +181,43 @@ describe.skipIf(!ROOT).each(AGENTS)('the real $kind', ({ kind, model, make }) =>
     expect(resumed.stats.sessionId).toBe(id);
   });
 
+  // The chat reads a copy of the branch's code and changes the workshop's, on one session.
+  it('goes on with a session from another folder, and back', async () => {
+    // Arrange
+    const configDir = temp('chat');
+    const talk = async (cwd: string, text: string, resume?: string) => {
+      const env = { ...QUIET, HOME: temp('home'), PATH: process.env.PATH! };
+      live = agent.live({
+        cwd,
+        user: null,
+        model,
+        pluginDir: PLUGIN,
+        label: 'chat de prueba',
+        access: 'read',
+        commands: 'any',
+        configDir,
+        env,
+        ...(resume ? { resume } : {}),
+      });
+      await live.start();
+      const said = await live.ask(text, () => {});
+      const id = live.sessionId!;
+      await live.stop();
+
+      return { said, id };
+    };
+    const [copy, workshop] = [temp('copia'), temp('taller')];
+
+    // Act
+    const first = await talk(copy, 'Guarda dato-primero');
+    const second = await talk(workshop, 'Sigue con dato-segundo', first.id);
+    const third = await talk(copy, 'Sigue con dato-tercero', second.id);
+
+    // Assert
+    expect(second.said).toMatchObject({ ok: true, reply: 'Vi: dato-primero, dato-segundo' });
+    expect(third.said).toMatchObject({ ok: true, reply: 'Vi: dato-primero, dato-segundo, dato-tercero' });
+  });
+
   it("gets ronin's skills and the task's subagents", async () => {
     // Arrange
     const subagentsFile = join(temp('subagents'), 'agents.json');

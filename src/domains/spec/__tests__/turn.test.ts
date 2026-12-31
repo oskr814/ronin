@@ -199,6 +199,8 @@ describe('the text of a turn', () => {
     expect(fresh).toContain('`read.item`');
     expect(fresh).toContain('`ronin-git log --oneline -5`');
     expect(fresh).toContain('Busca en internet cuando te lo piden');
+    // With a user of its own, any command.
+    expect(turnText({ ...asked, acts: true, free: true, key: 'k3', newKey: true })).toContain('cualquier comando con Bash');
     expect(next).not.toContain('`ronin-act`');
     expect(next).toContain('Desde tu última respuesta:\n- La tarjeta «Aprobar el spec» se hizo desde la página, por ana.');
     expect(without).not.toContain('`ronin-act`');

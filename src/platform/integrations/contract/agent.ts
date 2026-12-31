@@ -130,8 +130,8 @@ export interface AgentResult {
 }
 
 // What a conversation's agent may do in its checkout (LiveAgent): read it,
-// or also change its files. Never anything else, unless `commands` names
-// the only commands it may run (`ronin-act`).
+// or also change its files. Never anything else, unless `commands` says
+// which commands it may run.
 export type LiveAccess = 'read' | 'edit';
 
 export interface LiveAgentOptions {
@@ -158,8 +158,10 @@ export interface LiveAgentOptions {
   // it ends, and nothing to resume.
   configDir?: string;
   // The only commands it may run, by their first word (`ronin-act`):
-  // anything else is refused. Without them, it runs no command.
-  commands?: string[];
+  // anything else is refused. Without them, it runs no command. 'any': all of
+  // them, as a run of ronin, for an agent whose folder nothing else is using:
+  // what holds it is its user, its way out and what ronin does for it.
+  commands?: string[] | 'any';
   // Also search the web and read a page of it: the chat in Preguntar.
   web?: boolean;
   // More of its environment, like the actions' URL and credential.

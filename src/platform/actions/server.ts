@@ -10,6 +10,7 @@ import {
   type ValidAction,
 } from './catalog.js';
 import type { ActionResult } from './executors.js';
+import { traceOf, type ActionTrace } from './trace.js';
 import { ACTION_FAILED, startLoopback, type ActionAnswer, type ActionListing, type Loopback, type LoopbackOptions } from './loopback.js';
 
 // The supervisor's side of the actions (#257): a small HTTP server on
@@ -40,6 +41,8 @@ export interface ActionsServerOptions {
   checkout: () => Promise<CheckoutState>;
   execute: (action: ValidAction) => Promise<ActionResult>;
   label: string;
+  // Each call once it's answered, for the run's record (trace.ts).
+  onCall?: (trace: ActionTrace) => void;
   // An action asked for that doesn't exist or isn't the run's, by its name (#1143).
   onNotAllowed?: (name: string) => Promise<void>;
   fromRun?: LoopbackOptions['fromRun'];
@@ -58,11 +61,13 @@ export async function startActionsServer(opts: ActionsServerOptions): Promise<Ac
       const result = await opts.execute(action);
       if (action.name === 'result.report') report = action.input;
       log.info(`[${opts.label}] acción ${name}: ok`);
+      opts.onCall?.(traceOf(call, raw, result));
       return { status: 200, payload: { ok: true, ...result } };
     } catch (error) {
       const refused = error instanceof ActionRefused;
       call.outcome = refused ? 'refused' : 'error';
       call.error = (error as Error).message;
+      opts.onCall?.(traceOf(call, raw));
       if (error instanceof ActionNotAllowed) await opts.onNotAllowed?.(name);
       if (refused) log.info(`[${opts.label}] acción ${name} rechazada: ${call.error}`);
       else log.error(`[${opts.label}] acción ${name} falló`, error);

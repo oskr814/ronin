@@ -112,9 +112,9 @@ async function converse(
       pluginDir: PLUGIN_DIR,
       label: `spec ${row.issueKey}`,
       access: 'edit',
-      // git only to read, and the web, as the chat in Preguntar (#1146): it
-      // writes only the spec, which the team reads before anything is built.
-      commands: CHAT_COMMANDS,
+      // Any command and the web, in a clone of its own: only the spec goes
+      // out of it, which the team reads before anything is built.
+      commands: checkout.user ? 'any' : CHAT_COMMANDS,
       web: true,
       env: acting.env,
       onSpawn: acting.server.bind,
@@ -162,6 +162,7 @@ async function converse(
     agent,
     change: await changeWord(db, request.repo),
     ops,
+    free: checkout.user !== null,
     intro: () => introFor(db, row),
     quotaWait: async () => {
       const waiting = await quotaWait();

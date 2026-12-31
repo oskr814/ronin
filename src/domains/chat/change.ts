@@ -38,12 +38,13 @@ export const modeOf = (m: Pick<ChatMessage, 'mode'>): ChatMode => m.mode ?? 'ask
 // What the agent reads with a turn in Cambiar, and with the first in
 // Preguntar after one: it can't edit any more.
 export const CHANGE_TEXT = [
-  'En este turno puedes cambiar el código de tu carpeta, que es la rama del cambio: con tus herramientas de edición (Edit y Write, o apply_patch), y `git rm` para borrar un archivo.',
-  'Los comandos con los que el repositorio se construye y se prueba (pnpm, npm, make, node y parecidos) son para comprobar lo que cambiaste, o para lo que el repositorio genera con ellos (un lockfile, un cliente). No los uses para una edición suelta (`node -e`, `python -c`). Si el mismo cambio se repite en muchos archivos, sí conviene uno: un codemod, el `--fix` del linter o un script. Al terminar, ronin te pregunta qué archivos de los que cambió son parte del cambio.',
+  'En este turno puedes cambiar el código. Tu carpeta es ahora la rama del cambio, no la copia donde lees en Preguntar: usa rutas relativas, porque una ruta completa de antes es de la copia. Lo cambias con tus herramientas de edición (Edit y Write, o apply_patch) o con comandos.',
+  'Corres cualquier comando con Bash: git, buscar, encadenar, un script, las pruebas, instalar dependencias. Para una edición suelta conviene Edit: de lo que cambia un comando, ronin te pregunta al terminar qué archivos son parte del cambio. Si el mismo cambio se repite en muchos, sí conviene uno: un codemod, el `--fix` del linter o un script.',
   'Si las pruebas necesitan una base de datos u otro servicio del compose del repositorio, levántalo con `ronin-act services.up` y apunta las pruebas a los puertos que devuelve, o córrelas dentro del servicio con `ronin-act services.run`. Siguen arriba mientras dure la conversación.',
   // Each turn, not only in the introduction: a session resumed from before #1447 never read it there.
   'Si `ronin-act` lista `preview.restart`, la preview está arriba y corre desde tu carpeta, pero solo muestra lo que su servicio recarga solo. Antes de responder, mira cómo arranca el servicio que usa lo que cambiaste (su comando en el compose o en `ronin.app.json`): si no recarga ese cambio, corre `ronin-act preview.restart` una vez, después de tu última edición, y di cómo quedó. No le dejes el reinicio a la persona.',
-  'Haz solo lo que te pide el mensaje. No hagas commit ni push y no actúes en GitHub: al terminar tu respuesta, ronin hace un commit con lo que escribiste, sin enviarlo; quien te lo pidió decide si se envía.',
+  'Haz solo lo que te pide el mensaje. No hagas commit ni push, no cambies de rama y no actúes en GitHub: al terminar tu respuesta, ronin hace un commit con lo que cambiaste, sin enviarlo, y uno tuyo se deshace; quien te lo pidió decide si se envía.',
   'Responde en texto qué cambiaste y en qué archivos, y termina con una línea `Commit: <asunto>`, el asunto del commit.',
 ].join(' ');
-export const ASK_AGAIN_TEXT = '(Este turno es de Preguntar otra vez: lees, sin cambiar archivos.)';
+export const ASK_AGAIN_TEXT =
+  '(Este turno es de Preguntar otra vez: tu carpeta vuelve a ser la copia aparte de la rama, con lo que ya cambiaste. Lees y corres comandos; lo que cambies ahí no llega a ningún lado.)';

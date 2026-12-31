@@ -1457,6 +1457,25 @@ export interface RunnerRunsTable {
   ended: ColumnType<RunEnd | null, string | null | undefined, string | null>;
 }
 
+// What an agent did outside its folder (0145, actions/action-log.ts).
+export interface AgentActionsTable {
+  id: Generated<string>;
+  at: ColumnType<Date, string | undefined, never>;
+  repo: string;
+  source: 'run' | 'companion' | 'chat';
+  run_id: string | null;
+  conversation_id: string | null;
+  issue_number: number | null;
+  pr_number: number | null;
+  work_id: string | null;
+  asked_by: string | null;
+  name: string;
+  outcome: string;
+  error: string | null;
+  about: string | null;
+  url: string | null;
+}
+
 // What a run going on has changed so far (#1345): its last look at its checkout.
 export interface RunChangesTable {
   run_id: string;
@@ -1613,4 +1632,5 @@ export interface Database {
   runner_run_events: RunnerRunEventsTable;
   runner_run_calls: RunnerRunCallsTable;
   run_changes: RunChangesTable;
+  agent_actions: AgentActionsTable;
 }

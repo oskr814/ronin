@@ -12,7 +12,7 @@ import { withClaudeConfig } from './claude-config.js';
 // the whole session and takes each message as a new turn (spawnClaudeStream).
 // Its access is its tools, and nothing else: no Bash, so it runs no command,
 // makes no commit and pushes nothing, unless it's given `commands`: then
-// Bash, for those alone (the companion's `ronin-act`).
+// Bash, for those alone (the companion's `ronin-act`), or for any.
 
 // The tools of each access, besides the skill.
 export const ACCESS_TOOLS: Record<LiveAccess, string[]> = {
@@ -132,10 +132,11 @@ export function liveArgs(
 ): string[] {
   const tools = [...ACCESS_TOOLS[opts.access], 'Skill', ...(opts.web ? WEB_TOOLS : [])];
   const commands = opts.commands ?? [];
-  // With commands, Bash only for them: what isn't allowed is refused, not asked.
-  const permissions = commands.length
-    ? ['--permission-mode', 'dontAsk', '--allowedTools', [...tools, ...commands.map((c) => `Bash(${c} *)`)].join(',')]
-    : ['--permission-mode', 'bypassPermissions'];
+  // With a list, Bash only for them: what isn't allowed is refused, not asked.
+  const permissions =
+    commands !== 'any' && commands.length
+      ? ['--permission-mode', 'dontAsk', '--allowedTools', [...tools, ...commands.map((c) => `Bash(${c} *)`)].join(',')]
+      : ['--permission-mode', 'bypassPermissions'];
 
   return [
     '-p',

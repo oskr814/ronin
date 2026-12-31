@@ -212,6 +212,13 @@ export async function lastRunDb(db: Db, of: RunOf): Promise<IndexedRun | null> {
   return row ? { summary: toSummary(row), pid: row.pid, host: row.host } : null;
 }
 
+// One run, by its id: also one whose file is gone.
+export async function runById(db: Db, runId: string): Promise<RunSummary | null> {
+  const row = await db.selectFrom('runs').selectAll().where('run_id', '=', runId).executeTakeFirst();
+
+  return row ? toSummary(row) : null;
+}
+
 // The slices of a work that a run is on now, by their index. One whose
 // process is gone, on this machine, isn't.
 export async function liveSlices(db: Pick<Db, 'selectFrom'>, workId: string): Promise<Set<number>> {

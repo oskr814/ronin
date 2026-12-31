@@ -62,10 +62,10 @@ describe.skipIf(!TEST_DATABASE_URL)('what the chat keeps on disk', () => {
     const checkout = await inRepo(() => readyCheckout(conversation, null));
     const first = read(checkout.dir);
     commit('nuevo');
-    const soon = await inRepo(() => checkout.refresh());
+    const soon = await inRepo(() => checkout.refresh('ask'));
     const now = Date.now();
     vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
-    const later = await inRepo(() => checkout.refresh());
+    const later = await inRepo(() => checkout.refresh('ask'));
     vi.restoreAllMocks();
     const second = read(checkout.dir);
     const again = await inRepo(() => readyCheckout(conversation, null));

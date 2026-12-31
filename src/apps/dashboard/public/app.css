@@ -1649,6 +1649,26 @@ select,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* What it did outside, over its steps. */
+.tx .did {
+  max-width: 78ch;
+  margin-bottom: var(--s-4);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--rule);
+}
+.tx .did h3 {
+  margin: 0;
+  font-family: 'Schibsted Grotesk', sans-serif;
+  font-size: 13.5px;
+}
+.tx .did .out {
+  margin-top: var(--s-2);
+  padding-left: 0;
+}
+.tx .did .m {
+  margin-top: var(--s-2);
+  color: var(--muted);
+}
 .tx .end {
   margin-top: var(--s-4);
   padding: var(--s-3) var(--s-3);

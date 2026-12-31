@@ -19,7 +19,8 @@ export { allowedCommand, commandDecision, innerCommand } from './commands.js';
 // before anything that isn't a known read-only command ("untrusted"), and
 // ronin answers. It may read and search; change files (a patch) only with
 // access 'edit', inside its checkout; and run a command only when it's one
-// of `commands` (`ronin-act …`), alone. Everything else is declined.
+// of `commands` (`ronin-act …`), alone, or any with 'any'. Everything else is
+// declined.
 
 export interface LiveCodexOptions extends LiveAgentOptions {
   command: string;
@@ -360,7 +361,7 @@ export class LiveCodex implements LiveAgent {
   private answer(method: string, params: any): unknown {
     const { opts } = this;
     if (method === 'item/commandExecution/requestApproval') {
-      const decision = commandDecision(params, opts.commands ?? []);
+      const decision = opts.commands === 'any' ? 'accept' : commandDecision(params, opts.commands ?? []);
       if (decision === 'decline') log.info(`[${opts.label}] no se deja correr: ${String(params?.command ?? '')}`);
       return { decision };
     }

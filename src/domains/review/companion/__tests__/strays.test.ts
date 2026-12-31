@@ -109,6 +109,49 @@ describe('the files a command of the agent changed', () => {
     expect(git('status', '--porcelain')).toBe('');
   });
 
+  it("go in one commit of ronin's when the agent made its own, on another branch too", async () => {
+    const base = git('rev-parse', 'HEAD');
+    const turn = await startTurn(checkout());
+    write('app.ts', 'después\n');
+    git('commit', '--quiet', '-am', 'mío');
+    git('checkout', '--quiet', '-b', 'otra');
+    write('nuevo.ts', 'nuevo\n');
+    git('add', '-A');
+    git('commit', '--quiet', '-m', 'mío también');
+
+    const { made } = await commit(turn, 'Incluir: todos');
+
+    expect(made?.files.sort()).toEqual(['app.ts', 'nuevo.ts']);
+    expect(git('rev-parse', 'HEAD^')).toBe(base);
+    expect(git('log', '-1', '--format=%s')).toBe('Texto nuevo');
+    expect(git('status', '--porcelain')).toBe('');
+    expect(() => git('symbolic-ref', '--quiet', 'HEAD')).toThrow();
+  });
+
+  it('stay out when it staged them and says they are not its change', async () => {
+    const turn = await startTurn(checkout());
+    write('app.ts', 'después\n');
+    write('reporte.txt', 'de una prueba\n');
+    git('add', '-A');
+
+    await commit(turn, 'Incluir: app.ts\nDescartar: reporte.txt');
+
+    expect(committed()).toEqual(['app.ts']);
+    expect(existsSync(join(dir, 'reporte.txt'))).toBe(false);
+  });
+
+  it('are undone with the commit the agent made, when the turn is dropped', async () => {
+    const base = git('rev-parse', 'HEAD');
+    const turn = await startTurn(checkout());
+    write('app.ts', 'después\n');
+    git('commit', '--quiet', '-am', 'mío');
+
+    await dropTurn(checkout(), turn);
+
+    expect(git('rev-parse', 'HEAD')).toBe(base);
+    expect(read('app.ts')).toBe('antes\n');
+  });
+
   it("aren't the ones changed before the turn, which stay as they were", async () => {
     write('routes.gen.ts', 'de la aplicación\n');
     write('suelto.txt', 'de antes\n');

@@ -76,6 +76,22 @@ describe('actions server + ronin-act', () => {
     expect(executed).toEqual([{ name: 'pr.reply', input: { commentId: 100, body: 'Listo: lo cambié.' } }]);
   });
 
+  it("tells each call once it is answered, one that is not the run's too", async () => {
+    const told: string[] = [];
+    server = await startActionsServer({
+      scope,
+      label: 'test',
+      checkout: () => Promise.reject(new Error('sin git')),
+      execute: async () => ({}),
+      onCall: ({ name, outcome }) => void told.push(`${name} ${outcome}`),
+    });
+
+    await server.call('pr.comment', { body: 'Listo' });
+    await server.call('pr.merge', {});
+
+    expect(told).toEqual(['pr.comment ok', 'pr.merge refused']);
+  });
+
   it('says why an action was refused, and does nothing', async () => {
     const s = await start();
     const refused = await act(s, ['pr.comment', '--body', 'Como dijo @persona']);

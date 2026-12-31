@@ -4,26 +4,37 @@ import { activeRepo } from '@platform/agents/repo-context.js';
 import { agentUsersOn, asAgent, checkoutLease, releaseCheckout, type AgentUser } from '@platform/agents/agent-user.js';
 import { openWorkshop, refreshWorkshop, touchWorkshop } from '@platform/agents/workshop.js';
 import { leasedCloneAt, resolveCloneRef } from '@platform/git/agent-clones.js';
+import { headSha } from '@platform/git/live-checkout.js';
+import { copyWorkshop, photoToCopy, type CopyPhoto } from '@platform/git/workshop-copy.js';
 import { host } from '@platform/host/host.js';
 import { withResourceLock } from '@platform/locks/locks.js';
 import { cloneDirFor } from './paths.js';
-import type { Conversation } from './types.js';
+import type { ChatMode, Conversation } from './types.js';
 
-// The code a session of the chat reads (#1079). With an open branch, its
-// workshop's clone, the one ronin works in, without taking it: a run may be
-// changing it meanwhile. Without one, a clone of the conversation's own on
-// the repo's base, the same for everyone who writes in it.
+// The code a session of the chat works with (#1079): a clone of the
+// conversation's own, the same for everyone who writes in it, where a turn in
+// Preguntar reads and runs any command. On the repo's base; with an open
+// branch, a copy of its workshop as it is when the turn starts, unsent commits
+// and what a run is writing included. A turn in Cambiar goes in the workshop itself.
 
-export interface ChatCheckout {
+export interface ChatFolder {
   dir: string;
   user: AgentUser | null;
-  // It's the branch's workshop: the one a turn in Cambiar changes (#1079).
-  workshop: boolean;
-  // The code up to date with origin, if a while went by: whether it moved.
-  refresh(): Promise<boolean>;
+}
+
+export interface ChatCheckout extends ChatFolder {
+  // The branch's workshop, the one a turn in Cambiar changes (#1079); null without an open branch.
+  workshop: ChatFolder | null;
+  // The code of a turn up to date: whether it moved.
+  refresh(mode: ChatMode): Promise<boolean>;
   // Still in use: the tick's sweep leaves it alone.
   touch(): Promise<void>;
 }
+
+// Whether a turn in Preguntar runs any command: as a user of its own, which
+// opens neither the workshop nor another run's clone. Without agents' users
+// it would run as whoever installed ronin.
+export const runsAnything = ({ user }: Pick<ChatCheckout, 'user'>): boolean => user !== null;
 
 const REFRESH_MS = 60_000;
 
@@ -32,30 +43,53 @@ export const baseBranch = (): string => (activeRepo().worktreeBaseRef ?? config.
 export async function readyCheckout(conversation: Conversation, branch: string | null): Promise<ChatCheckout> {
   const purpose = `chat ${conversation.id}`;
   const ref = `origin/${branch ?? baseBranch()}`;
-  if (branch !== null && agentUsersOn()) {
-    const { dir, user } = await openWorkshop(branch, purpose);
-
-    return {
-      dir,
-      user,
-      workshop: true,
-      refresh: refresher(dir, user, ref, () => refreshWorkshop(dir, branch, purpose)),
-      touch: () => touchWorkshop(dir),
-    };
-  }
-
   const dir = cloneDirFor(conversation.id);
+  // Before the clone: the first one on a branch fetches it.
+  const workshop = branch !== null && agentUsersOn() ? await openWorkshop(branch, purpose) : null;
   let user: AgentUser | null = null;
   await whileCloneMoves(conversation.id, 'wait', async () => {
     user = await ownClone(dir, ref, purpose);
   });
+  if (workshop && branch !== null) return onBranch(conversation, branch, { dir, user }, workshop);
+
+  const refresh = refresher(dir, user, ref, () => whileCloneMoves(conversation.id, 'wait', () => moveTo(dir, user, ref)));
+
+  return { dir, user, workshop: null, refresh, touch: async () => {} };
+}
+
+async function onBranch(conversation: Conversation, branch: string, own: ChatFolder, workshop: ChatFolder): Promise<ChatCheckout> {
+  const { dir, user } = workshop;
+  const repo = activeRepo().productRepoPath;
+  const [from, to] = [
+    { dir, user, repo },
+    { ...own, repo },
+  ];
+  const latest = refresher(dir, user, `origin/${branch}`, () => refreshWorkshop(dir, branch, `chat ${conversation.id}`));
+  let had: CopyPhoto | null = null;
+  // Only when the workshop has something else: a command of someone else's
+  // turn may be running in the copy. Another session may also have moved it.
+  const copy = async (): Promise<boolean> => {
+    const photo = await photoToCopy(from);
+    const same = had?.head === photo.head && had.tree === photo.tree;
+    if (same && (await headSha(to).catch(() => null)) === photo.head) return false;
+
+    await whileCloneMoves(conversation.id, 'wait', () => copyWorkshop(from, to, photo));
+    const moved = had !== null;
+    had = photo;
+
+    return moved;
+  };
+  await copy();
 
   return {
-    dir,
-    user,
-    workshop: false,
-    refresh: refresher(dir, user, ref, () => whileCloneMoves(conversation.id, 'wait', () => moveTo(dir, user, ref))),
-    touch: async () => {},
+    ...own,
+    workshop: { dir, user },
+    refresh: async (mode) => {
+      const moved = await latest();
+
+      return mode === 'change' ? moved : copy();
+    },
+    touch: () => touchWorkshop(dir),
   };
 }
 
@@ -96,6 +130,8 @@ async function moveTo(dir: string, user: AgentUser | null, ref: string): Promise
   // A worktree of ronin's own already has the shared repo's refs.
   if (user) await git(['fetch', '--quiet', '--no-tags', repo, '+refs/remotes/origin/*:refs/remotes/origin/*']);
   await git(['checkout', '--quiet', '--force', '--detach', await resolveCloneRef(git, ref, repo)]);
+  // What a command of a turn left there, but not what git ignores (its dependencies).
+  if (user) await git(['clean', '--quiet', '-fd']);
 }
 
 export async function removeClone(dir: string): Promise<void> {
