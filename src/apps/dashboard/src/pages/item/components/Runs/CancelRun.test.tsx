@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.js';
 import { Item } from '@apps/dashboard/src/pages/item/Item.js';
-import { detail, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
+import { detail, itemRead, transcriptOpen } from '@apps/dashboard/src/pages/item/test-view.js';
 
 // Cancelar la corrida (#1192), where the run is watched: its transcript and
 // the Corridas tab. Invented data.
@@ -71,6 +71,7 @@ describe('cancelling a run where it is watched', () => {
     // Arrange
     const { container } = show({ runs: [run], run: { runId: 'r1', summary: run, lines: [{ type: 'text', text: 'Busco el total.' }] } });
     fireEvent.click(container.querySelector('.head .run-l')!);
+    await transcriptOpen();
 
     // Act
     fireEvent.click(button()!);
@@ -86,20 +87,22 @@ describe('cancelling a run where it is watched', () => {
     await waitFor(() => expect(posts).toEqual([{ action: 'cancel-run', text: 'va por otro camino' }]));
   });
 
-  it("is in Corridas too, and not on a run the action doesn't cut", () => {
+  it("is in Corridas too, and not on a run the action doesn't cut", async () => {
     show({ doc: 'corridas', runs: [run], run: { runId: 'r1', summary: run, lines: [] } });
     fireEvent.click(document.querySelector('.hist .hrow')!);
+    await transcriptOpen();
     const own = button();
     cleanup();
     resetShell();
     show({ doc: 'corridas', runs: [{ ...run, runId: 'r2', taskType: 'prepare-preview-data' }] });
     fireEvent.click(document.querySelector('.hist .hrow')!);
+    await transcriptOpen();
 
     expect(own).not.toBeNull();
     expect(button()).toBeNull();
   });
 
-  it('says who cancelled one and what it left', () => {
+  it('says who cancelled one and what it left', async () => {
     const ended = {
       ...run,
       state: 'cancelled' as const,
@@ -111,6 +114,7 @@ describe('cancelling a run where it is watched', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /^Corridas/ }));
     fireEvent.click(container.querySelector('.hist .hrow')!);
+    await transcriptOpen();
 
     expect(document.body.textContent).toContain('Cancelada. La canceló ana-dev. Quedó sin subir: 2 commits.');
   });

@@ -6,7 +6,17 @@ import { config } from '@platform/config/config.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { overBudget, tickMetricsOf, type SlowTicks } from '@platform/timing-report.js';
 import { pidAlive } from '@platform/workers/process.js';
-import { lastRunDb, listRunsDb, putRun, thisHost, workRunsGoing, type IndexedRun, type RunningOf, type RunOf } from '@platform/agents/runs-store.js';
+import {
+  lastRunDb,
+  listRunsDb,
+  olderRunsDb,
+  putRun,
+  thisHost,
+  workRunsGoing,
+  type IndexedRun,
+  type RunningOf,
+  type RunOf,
+} from '@platform/agents/runs-store.js';
 import { stepText, type RunLine, type RunOutcome, type RunSummary } from '@platform/agents/run-record.js';
 
 // What the dashboard reads from this runner's own files (#65): the per-run
@@ -85,10 +95,28 @@ export function summarizeRun(lines: RunLine[]): RunSummary | null {
 // see whether its process is still there. One the file says ended — its end
 // never reached the index — is caught up from the file.
 export async function listRuns(days: number, now = new Date()): Promise<RunSummary[]> {
-  const wanted = new Set(Array.from({ length: days }, (_, i) => localDay(new Date(now.getTime() - i * 24 * 60 * 60 * 1000))));
   const db = getDb();
 
-  return Promise.all((await listRunsDb(db, [...wanted])).map((run) => asItIs(db, run)));
+  return Promise.all((await listRunsDb(db, lastDays(days, now))).map((run) => asItIs(db, run)));
+}
+
+// The last days, today first.
+const lastDays = (days: number, now: Date) => [...new Set(Array.from({ length: days }, (_, i) => localDay(new Date(now.getTime() - i * 24 * 60 * 60 * 1000))))];
+
+// The runs of a repo from before HISTORY_DAYS with one of these keys
+// (itemKey), newest first. One without an end was cut: nothing goes on for days.
+export async function olderRuns(repo: string, keys: string[], now = new Date()): Promise<RunSummary[]> {
+  const wanted = new Set(keys);
+  const after = (prefix: string) => keys.flatMap((key) => (key.startsWith(prefix) ? [key.slice(prefix.length)] : []));
+  const runs = await olderRunsDb(getDb(), {
+    repo,
+    before: lastDays(HISTORY_DAYS, now).at(-1)!,
+    numbers: after(`${repo}#`).map(Number).filter(Number.isInteger),
+    workIds: after(workRunKey('')),
+    named: after(`${repo}:`),
+  });
+
+  return runs.filter((run) => wanted.has(itemKey(run))).map((run) => (run.state === 'running' ? { ...run, state: 'cut' } : run));
 }
 
 // An indexed run as it is now: ended, still going, or cut.

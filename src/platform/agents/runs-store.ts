@@ -195,6 +195,35 @@ export async function listRunsDb(db: Db, days: string[]): Promise<IndexedRun[]> 
   return rows.map((row) => ({ summary: toSummary(row), pid: row.pid, host: row.host }));
 }
 
+export interface OlderRunsOf {
+  repo: string;
+  // The first day that isn't older.
+  before: string;
+  // Of its issues and pull requests, its works, and `task:label` of the runs about neither.
+  numbers: number[];
+  workIds: string[];
+  named: string[];
+}
+
+export async function olderRunsDb(db: Db, { repo, before, numbers, workIds, named }: OlderRunsOf): Promise<RunSummary[]> {
+  const rows = await db
+    .selectFrom('runs')
+    .selectAll()
+    .where('repo', '=', repo)
+    .where('day', '<', before)
+    .where(({ or, eb }) =>
+      or([
+        ...(numbers.length ? [eb('issue_number', 'in', numbers), eb('pr_number', 'in', numbers)] : []),
+        ...(workIds.length ? [eb('work_id', 'in', workIds)] : []),
+        ...(named.length ? [eb(sql<string>`task_type || ':' || label`, 'in', named)] : []),
+      ]),
+    )
+    .orderBy('started_at', 'desc')
+    .execute();
+
+  return rows.map(toSummary);
+}
+
 // The last run of a type on a work: by its id in the model, or by its GitHub
 // issue, as the run's context had it.
 export async function lastRunDb(db: Db, of: RunOf): Promise<IndexedRun | null> {

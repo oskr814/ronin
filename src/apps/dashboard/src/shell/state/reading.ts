@@ -77,11 +77,16 @@ async function readRuns(id: string): Promise<ItemRun[]> {
   }
   const index = S.runIdx[id] ?? 0;
   // With a transcript open, it's that run that stays, also the latest one.
-  if (before && (index > 0 || S.view[id] === 'tx'))
-    S.runIdx[id] = Math.max(
-      0,
-      runs.findIndex((run) => run.runId === before[index]?.runId),
-    );
+  // One of the older ones (pages/item/components/Runs/older.ts) goes after these, and moves with them.
+  if (before && (index > 0 || S.view[id] === 'tx')) {
+    const open = before[index];
+    S.runIdx[id] = open
+      ? Math.max(
+          0,
+          runs.findIndex((run) => run.runId === open.runId),
+        )
+      : index + runs.length - before.length;
+  }
   if (S.pendingRun) {
     const at = runs.findIndex((run) => run.runId === S.pendingRun);
     // A run picked on Hoy's timeline opens as its transcript.
