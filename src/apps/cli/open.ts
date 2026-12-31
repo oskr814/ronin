@@ -4,7 +4,7 @@
 //   docker compose exec ronin node dist/apps/cli/open.js
 import { resolve } from 'node:path';
 import { config } from '@platform/config/config.js';
-import { issueLoginLink } from '../api/http/local-login.js';
+import { issueLoginLink, tailnetLink } from '../api/http/local-login.js';
 import { install } from '@platform/config/reach.js';
 
 if (install().people !== 'one') {
@@ -14,3 +14,5 @@ if (install().people !== 'one') {
 
 const link = await issueLoginLink(config.dashboard, { dataDir: resolve(process.env.RONIN_DATA_DIR || '.') });
 console.log(`Para entrar al tablero, abre (vale 10 minutos y una sola vez):\n${link}`);
+const elsewhere = tailnetLink(config.dashboard, link);
+if (elsewhere) console.log(`Desde otro equipo de la tailnet, el mismo enlace:\n${elsewhere}`);

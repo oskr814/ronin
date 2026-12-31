@@ -26,7 +26,7 @@ const at = (...path: string[]) => join(root, ...path);
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'ronin-uninstall-'));
   for (const dir of ['scripts', 'bin', 'out', 'updates-personal/inbox', 'backups/2026-12-24']) mkdirSync(at(dir), { recursive: true });
-  for (const script of ['image.sh', 'uninstall.sh']) copyFileSync(join(ROOT, 'scripts', script), at('scripts', script));
+  for (const script of ['image.sh', 'tailnet.sh', 'uninstall.sh']) copyFileSync(join(ROOT, 'scripts', script), at('scripts', script));
   writeFileSync(at('scripts', 'updates.sh'), 'echo "updates.sh $*" >> "$OUT/calls"\n');
   writeFileSync(at('scripts', 'backup.sh'), 'echo "backup.sh $*" >> "$OUT/calls"\n');
   writeFileSync(at('bin', 'docker'), FAKE_DOCKER);
@@ -87,6 +87,30 @@ describe('taking ronin out of a machine', () => {
 
     expect(calls).toContain('updates.sh disable --personal');
     expect(calls.indexOf('updates.sh disable')).toBeLessThan(calls.indexOf(' down'));
+  });
+
+  it('takes the dashboard off the tailnet, and only what is its own', () => {
+    const tailscale = (target: string) => {
+      const served = { TCP: { 8443: { HTTPS: true } }, Web: { 'mac.ejemplo.ts.net:8443': { Handlers: { '/': { Proxy: target } } } } };
+      writeFileSync(
+        at('bin', 'tailscale'),
+        `#!/usr/bin/env bash\necho "tailscale $*" >> "$OUT/calls"\n[ "$2" != status ] || echo '${JSON.stringify(served)}'\n`,
+      );
+      chmodSync(at('bin', 'tailscale'), 0o755);
+      writeFileSync(at('.env.personal'), 'RONIN_TAILNET_URL=https://mac.ejemplo.ts.net:8443\n');
+      writeFileSync(at('out', 'calls'), '');
+    };
+
+    tailscale('http://127.0.0.1:3940');
+    const own = run(['--yes']);
+    const env = readFileSync(at('.env.personal'), 'utf8');
+    tailscale('http://127.0.0.1:5000');
+    const other = run(['--yes']);
+
+    expect(own.calls).toContain('tailscale serve --https=8443 off');
+    expect(env).not.toContain('RONIN_TAILNET_URL');
+    expect(other.calls).not.toContain(' off');
+    expect(other.out).toContain('ya no es este tablero');
   });
 
   it('takes out the daily backup too', () => {

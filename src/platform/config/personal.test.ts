@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startGithubSimulator, type RunningSimulator } from '@platform/integrations/github/simulator/server.js';
-import { personalFile, personalIdentity, roninMode } from './personal.js';
+import { personalFile, personalIdentity, roninMode, tailnetUrl } from './personal.js';
 
 describe('roninMode', () => {
   it('is team when unset, as every installation until now', () => {
@@ -16,6 +16,18 @@ describe('roninMode', () => {
     const read = () => roninMode('solo');
 
     expect(read).toThrow(/RONIN_MODE inválido/);
+  });
+});
+
+describe('the address on the tailnet', () => {
+  it('is an https origin, or none', () => {
+    const urls = [tailnetUrl(undefined), tailnetUrl(''), tailnetUrl('https://Mac.ejemplo.ts.net:8443/')];
+
+    expect(urls).toEqual(['', '', 'https://mac.ejemplo.ts.net:8443']);
+  });
+
+  it.each(['http://mac.ejemplo.ts.net:8443', 'https://mac.ejemplo.ts.net/tablero', 'mac.ejemplo.ts.net'])('refuses %s', (value) => {
+    expect(() => tailnetUrl(value)).toThrow(/RONIN_TAILNET_URL inválida/);
   });
 });
 
