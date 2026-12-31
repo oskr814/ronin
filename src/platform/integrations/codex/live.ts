@@ -3,10 +3,11 @@ import { log } from '@platform/logger.js';
 import { APP_PROCESS_ENV } from '@platform/workers/process.js';
 import { declinedStep, failedStep, ranStep, textStep } from '@platform/agents/live-steps.js';
 import type { AgentStats, LiveAgent, LiveAgentOptions, TurnHooks, TurnResult } from '../contract/agent.js';
-import { withCodexHome, CodexLoginMissingError } from './home.js';
+import { withCodexHome, CodexLoginMissingError, GATEWAY_KEY_ENV } from './home.js';
 import { CODEX_LIMIT_PATTERN, CODEX_LOGIN_PATTERN, codexEnv, codexLimitReset, spawnCodexProcess, type CodexChild } from './process.js';
 import { codexRateLimitsOf, recordCodexLimit, recordCodexUsage } from './quota.js';
 import { commandDecision, innerCommand } from './commands.js';
+import { fullText, isFull, ModelSilence } from './silence.js';
 
 export { allowedCommand, commandDecision, innerCommand } from './commands.js';
 
@@ -120,6 +121,7 @@ type Turn = {
   text: string;
   said: string;
   context: TurnResult['context'];
+  silence: ModelSilence;
 };
 
 export class LiveCodex implements LiveAgent {
@@ -129,6 +131,8 @@ export class LiveCodex implements LiveAgent {
   private exitListeners: Array<(why: string) => void> = [];
   private thread: string | null;
   private model: string | undefined;
+  // Who answers for the model: OpenAI, or the gateway in front of it (#1302).
+  private who = 'OpenAI';
   private nextId = 0;
   private pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>();
   // The changes each patch it asked for, by item: what the approval decides on.
@@ -168,6 +172,7 @@ export class LiveCodex implements LiveAgent {
             ...(opts.configDir ? { keep: { dir: opts.configDir } } : {}),
           },
           async (codexHome, extra) => {
+            if (GATEWAY_KEY_ENV in extra) this.who = 'el gateway';
             const env = codexEnv(
               opts.run?.baseEnv ?? process.env,
               {
@@ -230,6 +235,7 @@ export class LiveCodex implements LiveAgent {
         text: '',
         said: '',
         context: undefined,
+        silence: new ModelSilence(this.who, onStep),
       };
       this.turn = turn;
       this.call('turn/start', {
@@ -385,6 +391,7 @@ export class LiveCodex implements LiveAgent {
       if (limits) void recordCodexUsage(this.opts.account, limits, 'codex-app-server', { sparse: true });
     }
     if (!turn) return;
+    turn.silence.notice(method, params);
     if (method === 'turn/started' && params.turn?.id) turn.id ??= params.turn.id;
 
     // Its own thread's: a subagent's has another context.
@@ -416,7 +423,7 @@ export class LiveCodex implements LiveAgent {
     else if (method === 'error' && params.willRetry === false) turn.error = String(params.error?.message ?? '');
     else if (method === 'turn/completed') {
       const done = params.turn ?? {};
-      const error = String(done.error?.message ?? turn.error ?? '');
+      const error = isFull(done.error) ? fullText(this.who) : String(done.error?.message ?? turn.error ?? '');
       const ok = done.status === 'completed';
       if (!ok && (done.error?.codexErrorInfo === 'usageLimitExceeded' || CODEX_LIMIT_PATTERN.test(error))) {
         const resetAt = codexLimitReset(error);
@@ -445,6 +452,7 @@ export class LiveCodex implements LiveAgent {
     if (!turn) return;
 
     this.turn = null;
+    turn.silence.end();
     turn.resolve({
       ok: r.ok,
       reply: r.reply,
