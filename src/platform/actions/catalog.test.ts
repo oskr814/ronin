@@ -215,14 +215,17 @@ describe('tasks.set (#501, B3)', () => {
 
   it('refuses the same in a part changed or added from the chat (#1355)', () => {
     // Act
-    const added = PLAN_CHAT_ACTIONS['plan.add-part'].input.safeParse({ title: 'El buscador (R4)', body: 'Busca por número' });
-    const edited = PLAN_CHAT_ACTIONS['plan.edit-part'].input.safeParse({ part: 2, body: 'Según el spec, busca por número.' });
-    const covers = PLAN_CHAT_ACTIONS['plan.edit-part'].input.safeParse({ part: 2, covers: ['R4'] });
+    const asked = (...changes: object[]) => PLAN_CHAT_ACTIONS['plan.change'].input.safeParse({ plan: '0123456789ab', changes });
+    const added = asked({ kind: 'add', title: 'El buscador (R4)', body: 'Busca por número' });
+    const edited = asked({ kind: 'edit', part: 2, body: 'Según el spec, busca por número.' });
+    const covers = asked({ kind: 'edit', part: 2, covers: ['R4'] });
+    const empty = asked({ kind: 'remove', part: 3 }, { kind: 'edit', part: 2 });
 
     // Assert
     expect(added.error?.issues[0]?.message).toContain('«R4»');
     expect(edited.error?.issues[0]?.message).toContain('«Según el spec»');
     expect(covers.success).toBe(true);
+    expect(empty.error?.issues[0]).toMatchObject({ path: ['changes', 1], message: expect.stringContaining('falta qué cambia') });
   });
 
   it('refuses a title or a detail that cites the spec, saying how to fix it, and keeps what it covers apart (#1355)', async () => {

@@ -58,9 +58,7 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
     ...(creates.length
       ? [
           { id: 'plan-read' as const, label: 'Leer las partes de un plan' },
-          { id: 'plan-edit-part' as const, label: 'Cambiar una parte' },
-          { id: 'plan-add-part' as const, label: 'Agregar una parte' },
-          { id: 'plan-remove-part' as const, label: 'Quitar una parte' },
+          { id: 'plan-change' as const, label: 'Cambiar las partes de un plan' },
         ]
       : []),
   ];
