@@ -19,7 +19,6 @@ let compose: object | null = null;
 vi.mock('@domains/runtime/app.js', () => ({ checkoutAgent: async () => null, appComposeFile: async () => (compose ? '/compose.json' : null) }));
 const runAgentTask = vi.fn();
 vi.mock('@platform/agents/agent-task.js', () => ({ runAgentTask: (...args: unknown[]) => runAgentTask(...args) }));
-vi.mock('@domains/knowledge/knowledge.js', () => ({ knowledgeForRun: async () => null, parseLearned: () => null, saveLearned: async () => {} }));
 vi.mock('@platform/agents/workshop.js', () => ({ refreshWorkshop: async () => true }));
 
 const { prepareData } = await import('../preview/data.js');

@@ -56,7 +56,7 @@ describe('a write of GitHub', () => {
     const run: RunScope = { threads: [], triggers: [], allowed: ['github'] };
     const input = { method: 'POST', path: `${REPO}/issues/27/labels`, body: { labels: ['bug'] } };
 
-    await expect(validateAction(run, 'github', input)).rejects.toThrow('una corrida solo lee');
+    await expect(validateAction(run, 'github', input)).rejects.toThrow('esta corrida solo lee');
     await expect(validateAction({ ...run, chat: true }, 'github', input)).resolves.toMatchObject({ name: 'github' });
   });
 

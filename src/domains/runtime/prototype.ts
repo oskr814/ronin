@@ -16,8 +16,7 @@ export interface PrototypeImage {
   nota?: string;
 }
 
-export type PrototypeOutput =
-  { resumen: string; mensaje?: string; equipo?: TeamNotes; bitacora?: unknown; antes: PrototypeImage[]; despues: PrototypeImage[] } | { error: string };
+export type PrototypeOutput = { resumen: string; mensaje?: string; equipo?: TeamNotes; antes: PrototypeImage[]; despues: PrototypeImage[] } | { error: string };
 
 const MAX_IMAGES = 3;
 
@@ -44,13 +43,10 @@ export function parsePrototypeResult(raw: string, outDir: string): PrototypeOutp
   const summary = typeof obj.resumen === 'string' && obj.resumen.trim() ? obj.resumen.trim().slice(0, 2_000) : 'Prototipo del cambio pedido.';
   const mensaje = typeof obj.mensaje === 'string' && obj.mensaje.trim() ? obj.mensaje.trim().slice(0, 2_000) : undefined;
   const equipo = parseTeamNotes(obj.equipo);
-  // What it learned is the bitácora's to read (domains/knowledge's parseLearned).
-  const bitacora = obj.bitacora ?? undefined;
   return {
     resumen: summary,
     ...(mensaje ? { mensaje } : {}),
     ...(equipo ? { equipo } : {}),
-    ...(bitacora !== undefined ? { bitacora } : {}),
     antes: images(obj.antes, outDir),
     despues: after,
   };
@@ -81,7 +77,6 @@ export function makePrototype<T>(target: PrototypeTarget, deliver: (draft: Proto
       ...shots,
       patch: await run.diff(),
       ...(script ? { script } : {}),
-      ...(output.bitacora !== undefined ? { learned: output.bitacora } : {}),
     });
   });
 }

@@ -327,8 +327,6 @@ export interface RepoApp {
   portal: boolean;
   name?: string;
   description?: string;
-  knowledgePortal: boolean;
-  knowledgePreviews: boolean;
 }
 export interface Repo {
   repo: string;
@@ -341,7 +339,6 @@ export interface Repo {
   deploy: { prerelease: boolean; selective: boolean; auto: string | null } | null;
   autoMerge: boolean | null;
   mergeAsAdmin: boolean;
-  knowledgeCode: boolean;
   concurrency: number | null;
   // Who reviews what the agent opens; `max`, the default. Null with Reviews off.
   reviewers: { chosen: { team: string; max: number; exclude: string[] } | null; max: number } | null;

@@ -103,10 +103,10 @@ describe('runAgentTask — spike', () => {
     expect(built.checkout).toEqual({ kind: 'branch', baseBranch: 'origin/main' });
   });
 
-  it('may only append to its issue and comment on it: no push, no PR', async () => {
+  it('may only append to its issue: no push, no PR', async () => {
     const { actions } = await buildTask(task);
 
-    expect(actions).toMatchObject({ issue: { number: 571, body: 'append' }, allowed: ['issue.update-body', 'issue.comment', 'result.report', ...RUN_READS] });
+    expect(actions).toMatchObject({ issue: { number: 571, body: 'append' }, allowed: ['issue.update-body', 'result.report', ...RUN_READS] });
     expect(actions).not.toHaveProperty('pr');
   });
 

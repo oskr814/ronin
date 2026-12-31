@@ -3,6 +3,7 @@ import type { RunLine } from './runs.js';
 // What a run did outside its folder, as ronin noted it when it did it: also
 // what a script of the agent's asked for, whose command doesn't say it.
 
+// Some are of actions there no longer are: the runs of then still show them.
 const DID: Record<string, string> = {
   'git.push': 'Subió los commits',
   'pr.create': 'Abrió el cambio',
@@ -10,6 +11,7 @@ const DID: Record<string, string> = {
   'pr.reply': 'Respondió un comentario',
   'pr.resolve-thread': 'Resolvió una conversación',
   'pr.update-body': 'Editó la descripción del cambio',
+  github: 'Escribió en GitHub',
   'issue.comment': 'Comentó en el issue',
   'issue.create': 'Creó un issue',
   'issue.update-body': 'Editó la descripción del issue',
@@ -22,6 +24,9 @@ const DID: Record<string, string> = {
   'work.propose': 'Dejó la propuesta técnica',
   'result.report': 'Reportó el resultado',
 };
+
+// A general comment goes by GitHub's own path.
+const didOf = (name: string, about = '') => (name === 'github' && /^POST .*\/issues\/\d+\/comments$/.test(about) ? DID['pr.comment'] : (DID[name] ?? name));
 
 // What it did, over its steps. What only read is a number: the steps say what.
 export function RunActions({ lines, by }: { lines: RunLine[]; by?: string }) {
@@ -56,7 +61,7 @@ function Action({ line }: { line: RunLine }) {
 
   return (
     <div className="step">
-      <b>{DID[name] ?? name}</b>{' '}
+      <b>{didOf(name, line.about)}</b>{' '}
       <span className="arg">
         {line.url ? (
           <a href={line.url} target="_blank" rel="noreferrer">

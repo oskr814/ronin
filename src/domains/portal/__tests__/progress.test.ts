@@ -37,8 +37,6 @@ vi.mock('@platform/integrations/registry/code-of.js', async (importOriginal) => 
   codeOf: async (repo: string) => repoCodeOf(code, repo),
   personIdentity: (login: string) => personIdentity(login),
 }));
-const saveResolved = vi.fn(async (..._args: unknown[]) => {});
-vi.mock('@domains/knowledge/knowledge.js', () => ({ saveResolved: (...args: unknown[]) => saveResolved(...args) }));
 const noteMergedChange = vi.fn(async (..._args: unknown[]) => null);
 vi.mock('@domains/develop/autonomy/outcomes.js', () => ({ noteMergedChange: (...args: unknown[]) => noteMergedChange(...args) }));
 const team: { notifyTo?: string[] } = {};
@@ -86,7 +84,7 @@ async function approvedRequest(over: Partial<PortalRequest> = {}): Promise<numbe
 beforeEach(async () => {
   await rm(config.portal.dataDir, { recursive: true, force: true });
   model.clear();
-  for (const fn of [sendMail, personIdentity, saveResolved, noteMergedChange]) fn.mockClear();
+  for (const fn of [sendMail, personIdentity, noteMergedChange]) fn.mockClear();
   code = new FakeCode();
   await pr(code, REPO, 950, { 'O.tsx': '<b>total</b>' });
   await pr(code, REPO, 951);
@@ -142,7 +140,7 @@ describe('a portal request, by its work in the model (#838)', () => {
     expect(r.messages.at(-1)?.text).toBe(PR_READY_REPLY);
   });
 
-  it('once merged, tells the person it goes out in the next release, and notes it in the bitácora', async () => {
+  it('once merged, tells the person it goes out in the next release, and notes what came of it', async () => {
     const n = await approvedRequest({ pr: 950 });
     at(901, 'done', [{ pr: 950, state: 'merged' }]);
 
@@ -156,7 +154,6 @@ describe('a portal request, by its work in the model (#838)', () => {
       ['closed', 'done'],
       ['mail', 'person'],
     ]);
-    expect(saveResolved).toHaveBeenCalledWith('backoffice', expect.objectContaining({ request: n, pr: 950, files: ['O.tsx'] }));
     expect(noteMergedChange).toHaveBeenCalledWith(expect.objectContaining({ pr: 950, source: 'portal', requestNumber: n }));
   });
 

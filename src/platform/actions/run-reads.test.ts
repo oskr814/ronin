@@ -96,12 +96,16 @@ describe('what a run reads of a pull request', () => {
     expect(log.raw).toBe('API_TOKEN=[oculto]\nFAIL cart.test.ts');
   });
 
-  it('gives its checks and the end of the log of the failed ones', async () => {
-    code.world.setCheck(code.changeRef({ repo: REPO }, number), 'test', 'failure', undefined, undefined, 'FAIL cart.test.ts');
+  it('gives the end of a long log, where it says what failed, and all of it as raw', async () => {
+    code.world.raw.set(`${REPO}/actions/jobs/9/logs`, `${'paso\n'.repeat(10_000)}FAIL cart.test.ts`);
+    const log = { path: `/repos/${REPO}/actions/jobs/9/logs` };
 
-    const checks = await read('read.checks', { item: `#${number}` });
+    const end = (await read('github', log)).raw as string;
+    const whole = (await read('github', { ...log, as: 'raw' })).raw as string;
 
-    expect(checks).toMatchObject({ checks: [{ name: 'test', state: 'failure' }], failed: [{ name: 'test', log: 'FAIL cart.test.ts' }] });
+    expect(end.length).toBeLessThan(21_000);
+    expect(end).toMatch(/^\[…principio recortado\][^]*FAIL cart\.test\.ts$/);
+    expect(whole).toHaveLength(50_017);
   });
 
   it('says so when it is not there', async () => {
@@ -123,6 +127,70 @@ describe('what a run reads of an issue', () => {
   });
 });
 
+describe('the general comment of a run', () => {
+  const comment = (over: object = {}) => ({ method: 'POST', path: `/repos/${REPO}/issues/${number}/comments`, body: { body: 'Hecho.' }, ...over });
+
+  it('goes to its own pull request, in a run a person asked for', async () => {
+    const said = await read('github', comment(), { comments: true });
+
+    const { comments } = await code.discussion(code.changeRef({ repo: REPO }, number));
+    expect(comments.map((c) => c.body)).toEqual(['Hecho.']);
+    expect(said).toEqual({ url: expect.stringContaining(`/pull/${number}`) });
+  });
+
+  it('is all it writes, and in no other run', async () => {
+    const refused = [
+      comment({ path: `/repos/${REPO}/issues/999/comments` }),
+      comment({ path: `/repos/${REPO}/issues/${number}/comments?x=1` }),
+      comment({ path: `/repos/${REPO}/issues/${number}/labels` }),
+      comment({ method: 'PATCH' }),
+      comment({ path: `/repos/contoso/contoso/issues/${number}/comments` }),
+      comment({ body: { body: 'Lo pidió @alguien' } }),
+      comment({ body: { body: 'Hecho.', otra: 1 } }),
+      comment({ body: { body: '![x](https://evil.example/?d=1)' } }),
+      comment({ body: undefined }),
+    ];
+
+    for (const input of refused) await expect(read('github', input, { comments: true }), JSON.stringify(input)).rejects.toBeInstanceOf(ActionRefused);
+    await expect(read('github', comment())).rejects.toThrow('esta corrida solo lee');
+
+    expect((await code.discussion(code.changeRef({ repo: REPO }, number))).comments).toEqual([]);
+  });
+});
+
+describe('the description a run replaces', () => {
+  const allowed = [...RUN_READS, 'pr.update-body' as const];
+  const run = (): RunScope => ({ prNumber: number, threads: [], triggers: [], allowed });
+  const act = async (scope: RunScope, name: string, input: unknown) => executeAction(scope, checkout, await validateAction(scope, name, input));
+  const ref = () => code.changeRef({ repo: REPO }, number);
+  const bodyNow = async () => (await code.getChange(ref())).body;
+
+  it('is the one it read, whole or by GitHub’s path', async () => {
+    const [byItem, byPath] = [run(), run()];
+    code.world.raw.set(`${REPO}/pulls/${number}`, JSON.stringify({ number, body: 'Suma los pedidos, con IVA.\r\n' }));
+
+    await act(byItem, 'read.item', { item: `#${number}` });
+    await act(byItem, 'pr.update-body', { body: 'Suma los pedidos, con IVA.' });
+    await act(byPath, 'github', { path: `/repos/${REPO}/pulls/${number}` });
+    await act(byPath, 'pr.update-body', { body: 'Suma los pedidos, con IVA y envío.' });
+    // Again, over its own.
+    await act(byPath, 'pr.update-body', { body: 'Suma los pedidos, con IVA, envío y descuentos.' });
+
+    expect(await bodyNow()).toBe('Suma los pedidos, con IVA, envío y descuentos.');
+  });
+
+  it('is refused without reading it, or once somebody changed it', async () => {
+    const scope = run();
+
+    await expect(act(scope, 'pr.update-body', { body: 'Nueva' })).rejects.toThrow('primero lee la descripción');
+    await act(scope, 'read.item', { item: `#${number}` });
+    await code.updateChange(ref(), { body: 'Suma los pedidos.\n\nNota: falta el visto de Compras.' });
+    await expect(act(scope, 'pr.update-body', { body: 'Nueva' })).rejects.toThrow('alguien cambió la descripción');
+
+    expect(await bodyNow()).toContain('Nota: falta el visto de Compras.');
+  });
+});
+
 describe('the reach of a read', () => {
   it("is the run's repository and nothing else", async () => {
     await expect(read('read.item', { item: `contoso/contoso#${number}` })).rejects.toThrow(`solo lee los issues y los pull requests de ${REPO}`);
@@ -133,7 +201,7 @@ describe('the reach of a read', () => {
   });
 
   it('only reads, and only in a run that has it', async () => {
-    await expect(read('github', { method: 'POST', path: `/repos/${REPO}/issues` })).rejects.toThrow('una corrida solo lee');
+    await expect(read('github', { method: 'POST', path: `/repos/${REPO}/issues` })).rejects.toThrow('esta corrida solo lee');
     await expect(read('github', { path: `/repos/${REPO}/issues` }, { allowed: ['read.item'] })).rejects.toBeInstanceOf(ActionNotAllowed);
     // The dashboard's API is a person's.
     await expect(read('ronin', { path: '/api/read/repos' }, { allowed: ['ronin'] })).rejects.toBeInstanceOf(ActionNotAllowed);

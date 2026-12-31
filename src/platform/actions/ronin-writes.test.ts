@@ -10,7 +10,7 @@ vi.mock('../integrations/registry/code-of.js', () => ({ codeOf: async (repo: str
 vi.mock('../integrations/registry/issues-of.js', () => ({ issuesOf: async (repo: string) => repoIssuesOf(issues, repo) }));
 vi.mock('../agents/repo-context.js', () => ({ activeRepo: () => ({ productRepo: REPO }) }));
 
-const { commentAsRonin, commentOnIssueAsRonin, replyAsRonin } = await import('./ronin-writes.js');
+const { commentAsRonin, replyAsRonin } = await import('./ronin-writes.js');
 
 const change = (number: number) => code.changeRef({ repo: REPO }, number);
 const DEV = { id: 'u-dev', login: 'dev' };
@@ -81,16 +81,5 @@ describe('what ronin writes as itself', () => {
 
     expect(reply).not.toHaveBeenCalled();
     expect(comments.map((c) => c.body)).toEqual(['Sin hilo']);
-  });
-
-  it("comments on the repo's issue through its issues integration", async () => {
-    const work = await issues.create({ title: 'Bug', body: '', project: { repo: REPO } }, 'k-1');
-    const number = Number(work.ref.id);
-
-    await commentOnIssueAsRonin(number, 'Falta información.');
-
-    const comments = await issues.comments(work.ref);
-
-    expect(comments.map((c) => c.body)).toEqual(['Falta información.']);
   });
 });

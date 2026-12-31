@@ -34,6 +34,10 @@ export const ITEM_ACTS = {
   'auto-merge-off': { what: 'el pull request espera a que alguien lo mergee' },
   'internal-review': { what: 'vuelve a correr la review interna' },
   'rerun-checks': { what: 'vuelve a correr los checks que fallaron por algo de afuera, sin cambiar el código' },
+  'undo-change': {
+    what: 'deshace el último cambio sin enviar del pull request, si es de la persona: solo si te lo pide, y sin editar archivos en ese turno; se hace apenas termina tu respuesta, y `change` dice cuál es',
+    quiet: true,
+  },
   'preview-stop': { what: 'baja la preview', takes: ['app'], quiet: true },
   spike: { what: 'investiga el issue en solo lectura y le agrega una sección de contexto; con `text`, qué investigar', takes: ['text', 'app'] },
   prototype: { what: 'deja en el issue capturas de un cambio borrador, sin rama; con `text`, qué mostrar', takes: ['text', 'app'] },

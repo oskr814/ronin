@@ -9,7 +9,6 @@ import { baseBranchFor, planBranch, sliceBranch } from '@domains/model/stack.js'
 import type { TaskIssue } from './types.js';
 import { fixIssuePrompt, implementRules, inIssue, issueText, stripOrigin } from './implement/prompts.js';
 import { runServices } from '@domains/runtime/services.js';
-import { withCodeKnowledge } from '@domains/knowledge/code.js';
 import { modelWrites } from '@domains/model/writes.js';
 import { stageChange, stageCommit } from '@domains/model/staged.js';
 import { blockAnswers } from '@domains/model/block-detail.js';
@@ -102,8 +101,7 @@ const proposeFor = (issue: TaskIssue) => async (proposal: TechnicalProposal) => 
 // its base and opens its PR, whose base and draft state ronin decides. The
 // PR opens through the code integration, with the line its issues
 // integration gives on top, closing the work or not (#501, B4). It may
-// comment on the issue only when it's the one that asks. With the bitácora
-// when the repo has it on (#442).
+// comment on the issue only when it's the one that asks.
 function implementTask(task: {
   branch: string;
   base: string;
@@ -115,7 +113,7 @@ function implementTask(task: {
   propose: boolean;
   prompt: string[];
 }): PreparedTask {
-  return withCodeKnowledge({
+  return {
     branch: task.branch,
     checkout: { kind: 'branch', baseBranch: task.base },
     actions: {
@@ -139,7 +137,7 @@ function implementTask(task: {
       change: ({ title, body }) => stageChange(getDb(), activeRepo().productRepo, task.issue.target, task.sliceIndex, { title: title ?? '', body }),
     },
     prompt: [...task.prompt, ...implementRules(task.issue, task.branch)].join('\n\n'),
-  });
+  };
 }
 
 export function sliceTask(task: SliceTask): AgentTask & SliceTask {

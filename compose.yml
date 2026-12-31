@@ -39,7 +39,6 @@ x-ronin-env: &ronin-env
   UPDATES_DIR: /updates
   PORTAL_DATA_DIR: /data/portal-data
   MEETINGS_DATA_DIR: /data/meetings-data
-  KNOWLEDGE_DATA_DIR: /data/knowledge
   PREVIEW_RESERVATIONS_DIR: /data/.preview-reservations
   # The previews' own Tailscale node (tailscale-previews below).
   TAILSCALE_PREVIEWS_SOCKET: /var/run/tailscale-previews/tailscaled.sock

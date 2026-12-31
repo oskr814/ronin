@@ -644,20 +644,9 @@ describe('runAgentTask — fix-comments', () => {
           prNumber: 306,
           headRef: 'ronin/228/slice-1',
           threads: [{ commentId: 55, threadId: 'PRRT_5' }],
-          newIssues: { max: 3 },
-          allowed: [
-            'pr.reply',
-            'pr.comment',
-            'pr.resolve-thread',
-            'pr.update-body',
-            'issue.create',
-            'issue.search',
-            'git.push',
-            'services.up',
-            'services.run',
-            'result.report',
-            ...RUN_READS,
-          ],
+          newIssues: { max: 3, from: [] },
+          comments: true,
+          allowed: ['pr.reply', 'pr.update-body', 'issue.create', 'issue.search', 'git.push', 'services.up', 'services.run', 'result.report', ...RUN_READS],
         }),
       }),
     );
@@ -699,19 +688,9 @@ describe('runAgentTask — fix-findings from a person, on ronin’s PR', () => {
         scope: expect.objectContaining({
           threads: [],
           triggers: [{ id: 1, kind: 'issue' }],
-          newIssues: { max: 3 },
-          allowed: [
-            'pr.reply',
-            'pr.comment',
-            'pr.update-body',
-            'issue.create',
-            'issue.search',
-            'git.push',
-            'services.up',
-            'services.run',
-            'result.report',
-            ...RUN_READS,
-          ],
+          newIssues: { max: 3, from: [] },
+          comments: true,
+          allowed: ['pr.reply', 'pr.update-body', 'issue.create', 'issue.search', 'git.push', 'services.up', 'services.run', 'result.report', ...RUN_READS],
         }),
       }),
     );
@@ -764,9 +743,9 @@ describe('runAgentTask — fix-comments-external', () => {
     await runAgentTask({ ...task, generalComments: general });
 
     const prompt = runAgent.mock.calls[0][0].prompt as string;
-    expect(prompt).toContain('Comentario general de luis-qa (https://example.test/c31)');
-    expect(prompt).toContain('Texto de la review de eva-dev');
-    expect(prompt).toContain('en un solo pr.comment');
+    expect(prompt).toContain('Comentario general 31 de luis-qa (https://example.test/c31)');
+    expect(prompt).toContain('Texto de la review 5 de eva-dev');
+    expect(prompt).toContain("en un solo comentario general del PR (`ronin-act github POST '/repos/");
     // What was asked, and the two: the one written inside a comment doesn't close it.
     expect(prompt.match(/<<<COMMENT_END>>>/g)).toHaveLength(3);
   });
@@ -781,20 +760,10 @@ describe('runAgentTask — fix-comments-external', () => {
           headRef: 'feat/cambio-cliente-pedido-creado',
           startSha: 'start-sha',
           threads: [{ commentId: 55, threadId: 'PRRT_5' }],
-          newIssues: { max: 3 },
+          newIssues: { max: 3, from: [] },
+          comments: true,
           triggers: [{ id: 9, kind: 'issue' }],
-          allowed: [
-            'pr.reply',
-            'pr.comment',
-            'pr.resolve-thread',
-            'issue.create',
-            'issue.search',
-            'git.push',
-            'services.up',
-            'services.run',
-            'result.report',
-            ...RUN_READS,
-          ],
+          allowed: ['pr.reply', 'issue.create', 'issue.search', 'git.push', 'services.up', 'services.run', 'result.report', ...RUN_READS],
         },
       }),
     );
@@ -877,7 +846,7 @@ describe('runAgentTask — fix-comments-external', () => {
     expect(prompt).toContain('primer comentario 55');
     expect(prompt).toContain('No se pidió atender estos hilos: contesta y resuelve solo los que toca lo que se pidió');
     expect(actions?.threads).toEqual([{ commentId: 55, threadId: 'PRRT_5' }]);
-    expect(actions?.allowed).toContain('pr.resolve-thread');
+    expect(actions?.comments).toBe(true);
   });
 
   it('gives the self-review its model and the criteria verbatim', async () => {
@@ -892,7 +861,6 @@ describe('runAgentTask — fix-comments-external', () => {
 
     expect(prompt).not.toContain('hilos de review sin resolver');
     expect(actions?.threads).toEqual([]);
-    expect(actions?.allowed).not.toContain('pr.resolve-thread');
   });
 
   it('leaves the old gh write instructions to the skill and its actions', async () => {
@@ -904,7 +872,8 @@ describe('runAgentTask — fix-comments-external', () => {
 });
 
 describe('runAgentTask — new issues asked for on a PR (#458)', () => {
-  const scopeOf = () => (startActionsServer.mock.calls.at(-1)![0] as { scope: { allowed: string[]; newIssues?: unknown; triggers: unknown[] } }).scope;
+  const scopeOf = () =>
+    (startActionsServer.mock.calls.at(-1)![0] as { scope: { allowed: string[]; newIssues?: unknown; comments?: true; triggers: unknown[] } }).scope;
   const general = { id: 1, kind: 'issue' as const, body: '@ronin-agent abrí un issue con esto', reactionsEyes: 0, authorLogin: 'someone' };
   const inline = { ...general, id: 2, kind: 'review' as const, thread: { path: 'src/a.ts', line: 3, diffHunk: '@@', comments: [] } };
   const tablero = { ...general, id: 3, kind: 'command' as const };
@@ -914,13 +883,13 @@ describe('runAgentTask — new issues asked for on a PR (#458)', () => {
     for (const mention of [general, inline, tablero]) {
       await runAgentTask({ type: 'fix-findings', from: 'person', pr: 'own', issueNumber: 228, prNumber: 229, asked: [mention], openThreads: [] });
       expect(scopeOf().allowed, mention.kind).toContain('issue.create');
-      expect(scopeOf().newIssues).toEqual({ max: 3 });
+      expect(scopeOf().newIssues).toEqual({ max: 3, from: [] });
       expect(scopeOf().triggers).toEqual([{ id: mention.id, kind: mention.kind }]);
     }
     await runAgentTask({ type: 'fix-findings', from: 'person', pr: 'own', issueNumber: 228, prNumber: 229, asked: [general], openThreads: [] });
-    expect(scopeOf().newIssues).toEqual({ max: 3 });
+    expect(scopeOf().newIssues).toEqual({ max: 3, from: [] });
     await runAgentTask({ type: 'fix-findings', from: 'person', pr: 'other', prNumber: 305, headRefName: 'someone-else/x', asked: [tablero], openThreads: [] });
-    expect(scopeOf().newIssues).toEqual({ max: 3 });
+    expect(scopeOf().newIssues).toEqual({ max: 3, from: [] });
   });
 
   it('never where nobody asked: the internal review’s fixes', async () => {
@@ -928,6 +897,8 @@ describe('runAgentTask — new issues asked for on a PR (#458)', () => {
     await runAgentTask({ type: 'fix-findings', from: 'agent', issueNumber: 228, prNumber: 229, findings: [] });
     expect(scopeOf().allowed).not.toContain('issue.create');
     expect(scopeOf().newIssues).toBeUndefined();
+    // Nor a comment on the pull request (#1652).
+    expect(scopeOf().comments).toBeUndefined();
   });
 
   it('the skills that answer send a request for one to the open-issue skill', () => {

@@ -24,7 +24,7 @@ import { EFFORTS, MODELS } from '@platform/config/settings.js';
 // Ajustes → Repos (#174, stage 5), admins only:
 //   GET  /api/settings/repos                  each repo, with what can be changed from here
 //   POST /api/settings/repos/<owner>/<repo>   one change: { baseRef } | { portalName } | { app: { id, portal?, name?, description? } }
-//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { knowledgeCode } | { concurrency } | { egressHosts } | { reviewers: { team, max?, exclude? } | null } | { notifyTo }
+//                                            | { deploy: { on?, prerelease?, selective?, auto? } } | { agent: { model?, effort? } } | { autoMerge } | { mergeAsAdmin } | { concurrency } | { egressHosts } | { reviewers: { team, max?, exclude? } | null } | { notifyTo }
 //                                            | { appManifest: text | null, why? } | { appManifestRevert: at }   the manifest ronin keeps (#925, repo-manifest.ts)
 //
 // Each repo's entry lives in the database (#662), in its project: what
@@ -91,8 +91,6 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
             ...(entry.portal?.apps[id]
               ? { name: entry.portal.apps[id].name, ...(entry.portal.apps[id].description ? { description: entry.portal.apps[id].description } : {}) }
               : {}),
-            knowledgePortal: !(entry.knowledge?.portalOff ?? []).includes(id),
-            knowledgePreviews: (entry.knowledge?.previews ?? []).includes(id),
           })),
           // The tracker's projects, where it plans its issues (Linear).
           linear: await trackerProjects(entry.productRepo).then((projects) => projects && { projects }),
@@ -102,7 +100,6 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
           // Only where the installation has it.
           autoMerge: autoMergeOn() ? entry.autoMerge !== false : null,
           mergeAsAdmin: entry.mergeAsAdmin === true,
-          knowledgeCode: entry.knowledge?.code === true,
           concurrency: entry.concurrency ?? null,
           // Who reviews what the agent opens; only shown with Reviews on.
           reviewers: config.reviewsEnabled ? { chosen: entry.reviewers ?? null, max: DEFAULT_REVIEWS } : null,
@@ -120,18 +117,6 @@ export async function reposView(entries: RepoEntry[]): Promise<unknown> {
       }),
     ),
   };
-}
-
-// The bitácora's switches (#437): each a list of apps in `knowledge`, gone
-// when empty.
-function setKnowledgeList(raw: Raw, key: 'portalOff' | 'previews', id: string, inList: boolean): void {
-  const knowledge = { ...((raw.knowledge as Record<string, string[]> | undefined) ?? {}) };
-  const list = (knowledge[key] ?? []).filter((a) => a !== id);
-  if (inList) list.push(id);
-  if (list.length) knowledge[key] = list;
-  else delete knowledge[key];
-  if (Object.keys(knowledge).length) raw.knowledge = knowledge;
-  else delete raw.knowledge;
 }
 
 const str = (value: unknown) => (typeof value === 'string' ? value.trim() : undefined);
@@ -213,19 +198,6 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
       else delete portalApp[field];
       if (before !== value) changes.push({ what: `${id} · ${field === 'name' ? 'nombre en Pedidos' : 'descripción'}`, from: before || '—', to: value || '—' });
     }
-    // The app's bitácora (#437): its portal runs use it unless turned off,
-    // its previews only once turned on.
-    for (const [field, key, what] of [
-      ['knowledgePortal', 'portalOff', 'bitácora en los pedidos'],
-      ['knowledgePreviews', 'previews', 'bitácora en las previews'],
-    ] as const) {
-      if (app[field] === undefined) continue;
-      if (typeof app[field] !== 'boolean') throw new SettingsError('La bitácora: es sí o no.');
-      const listed = ((raw.knowledge as Record<string, string[]> | undefined)?.[key] ?? []).includes(id);
-      const was = key === 'portalOff' ? !listed : listed;
-      setKnowledgeList(raw, key, id, key === 'portalOff' ? !app[field] : (app[field] as boolean));
-      if (was !== app[field]) changes.push({ what: `${id} · ${what}`, from: yesNo(was), to: yesNo(app[field]) });
-    }
   }
 
   if (body.deploy !== undefined) {
@@ -300,20 +272,6 @@ function apply(raw: Raw, body: Record<string, unknown>, manifest: string[], admi
     else delete raw.mergeAsAdmin;
     if (before !== body.mergeAsAdmin)
       changes.push({ what: 'mergear como administrador lo aprobado en ronin', from: yesNo(before), to: yesNo(body.mergeAsAdmin) });
-  }
-
-  // The bitácora in the runs that change code (#442): for the whole repo,
-  // off by default, so only true is written.
-  if (body.knowledgeCode !== undefined) {
-    if (typeof body.knowledgeCode !== 'boolean') throw new SettingsError('La bitácora en las corridas de código: es sí o no.');
-    const knowledge = { ...((raw.knowledge as Record<string, unknown> | undefined) ?? {}) };
-    const before = knowledge.code === true;
-    if (body.knowledgeCode) knowledge.code = true;
-    else delete knowledge.code;
-    if (Object.keys(knowledge).length) raw.knowledge = knowledge;
-    else delete raw.knowledge;
-    if (before !== body.knowledgeCode)
-      changes.push({ what: 'bitácora en las corridas que cambian código', from: yesNo(before), to: yesNo(body.knowledgeCode) });
   }
 
   if (body.notifyTo !== undefined) {

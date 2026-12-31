@@ -1,6 +1,6 @@
 // Commands on issues (/spike, /spec, /prototype) and the entries in Novedades.
 import { markProcessed } from '@platform/state/processed-comments.js';
-import { claimTableroMentions, isTableroMention, releaseTableroMentions, settleTableroMention } from '@platform/commands/mentions.js';
+import { answerTableroMention, claimTableroMentions, isTableroMention, releaseTableroMentions, settleTableroMention } from '@platform/commands/mentions.js';
 import { runJobs } from '@platform/workers/concurrency.js';
 import { byPriority } from '@platform/workers/priority.js';
 import { runAgentTask } from '@platform/agents/agent-task.js';
@@ -28,16 +28,21 @@ export async function processSpikeCandidate(candidate: SpikeCandidate): Promise<
   const trigger = await claimTableroMentions(candidate.trigger);
   if (!trigger.length) return;
   candidate = { ...candidate, trigger };
+  let said = '';
   try {
-    await runAgentTask(
-      commandTask({
+    await runAgentTask({
+      ...commandTask({
         type: 'spike',
         issueNumber: candidate.issueNumber,
         ...(candidate.appName ? { appName: candidate.appName } : {}),
         instruction: candidate.instruction,
         trigger: candidate.trigger,
       }),
-    );
+      onReport: ({ summary }) => void (said = summary),
+    });
+    // What it reported is the answer to who asked: what it found is already in the issue.
+    for (const m of said ? candidate.trigger.filter(isTableroMention) : [])
+      await answerTableroMention(m.id, said).catch((error) => log.error(`spike issue #${candidate.issueNumber}: no se pudo responder a quien lo pidió`, error));
     // Only after a successful run — not being marked done is what makes
     // findTrustedSpikeCommand treat this same comment as unprocessed and
     // retry it on a later tick, same reasoning as every other command

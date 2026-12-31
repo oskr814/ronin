@@ -253,20 +253,6 @@ export function Repo({ data, repo, workspace }: { data: Data; repo: string; work
           }
         />
       </Sec>
-      <Sec title="Bitácora">
-        <Row
-          label="En las corridas que cambian código"
-          desc={`Al atender una mención o comentarios en ${w.change.a}, arreglar lo que encontró la review interna o implementar un issue o una parte, los agentes leen y completan la bitácora del repositorio (las zonas del código, sus trampas y cómo se prueba) y la de cada aplicación que toca ${w.change.the}.`}
-          ctl={
-            <Switch
-              on={r.knowledgeCode}
-              data-ajknowledgecode=""
-              label="Bitácora en las corridas que cambian código"
-              onToggle={() => void save({ knowledgeCode: !r.knowledgeCode })}
-            />
-          }
-        />
-      </Sec>
       <Sec title="Merge">
         {r.autoMerge === null ? null : (
           <Row

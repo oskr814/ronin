@@ -197,8 +197,7 @@ describe('sliceTask — implementing with the skill (#257)', () => {
     await task.stage!.commit({ sha: 'c3', branch: 'ronin/eng-12/slice-1', lease: null });
 
     expect(task.branch).toBe('ronin/eng-12/slice-1');
-    expect(task.actions?.allowed).not.toContain('issue.comment');
-    expect(task.comment).toBeUndefined();
+    expect(task.actions?.comments).toBeUndefined();
     expect(task.prompt).toContain('el issue ENG-12, para');
     expect(task.prompt).not.toContain('gh issue view');
     expect(task.prompt).toContain('Que sume el IVA');

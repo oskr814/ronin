@@ -59,19 +59,13 @@ function renamed(before: string | null, after: AppFile): Map<string, string> {
   return names;
 }
 
-// Its place in the portal and its bitácora follow the app to its new name.
+// Its place in the portal follows the app to its new name.
 function followNames(raw: Record<string, unknown>, names: Map<string, string>): void {
   if (names.size === 0) return;
 
   const nameOf = (id: string) => names.get(id) ?? id;
   const portal = raw.portal as { apps: Record<string, unknown> } | undefined;
   if (portal) portal.apps = Object.fromEntries(Object.entries(portal.apps).map(([id, app]) => [nameOf(id), app]));
-
-  const knowledge = raw.knowledge as Record<string, unknown> | undefined;
-  for (const key of ['portalOff', 'previews']) {
-    const ids = knowledge?.[key];
-    if (knowledge && Array.isArray(ids)) knowledge[key] = [...new Set((ids as string[]).map(nameOf))];
-  }
 }
 
 export function applyManifestChange(raw: Record<string, unknown>, body: Record<string, unknown>, admin: string, changes: Change[]): void {

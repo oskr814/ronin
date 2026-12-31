@@ -122,7 +122,6 @@ const DONE_STEPS: Record<string, string> = {
   unblock: 'Anotó tu respuesta y retomó el trabajo',
   // Beyond its folder (#959), with what the person sees.
   'read.item': 'Leyó otro issue o pull request',
-  'read.checks': 'Leyó los checks del CI',
   [DASHBOARD_API]: 'Leyó datos del tablero',
 };
 

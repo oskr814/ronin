@@ -77,7 +77,7 @@ describe("the chat's actions", () => {
 
   it("aren't seen nor asked by a run, even listed in its scope", async () => {
     // Arrange
-    const run: RunScope = { ...chat, chat: undefined, allowed: ['pr.comment', 'pr.approve'] };
+    const run: RunScope = { ...chat, chat: undefined, allowed: ['pr.reply', 'pr.approve'] };
 
     // Act
     const listed = describeActions(run).map((a) => a.name);
@@ -85,7 +85,7 @@ describe("the chat's actions", () => {
     const ran = await refusal(executeAction(run, rootCheckout('/tmp/x', 'northwind/shoppingcart'), { name: 'pr.approve', input: {} }));
 
     // Assert
-    expect(listed).toEqual(['pr.comment']);
+    expect(listed).toEqual(['pr.reply']);
     expect(asked).toContain('no puede usar');
     expect(ran).toContain('no puede usar');
   });
@@ -95,7 +95,7 @@ describe("the chat's actions", () => {
     const offered = chatActionsFor(['approve', 'close-pr', 'rerun-checks']);
 
     // Assert
-    expect(offered).toEqual(['pr.approve', 'preview.logs', 'item.act', 'read.item', 'read.checks', 'ronin']);
+    expect(offered).toEqual(['pr.approve', 'preview.logs', 'item.act', 'read.item', 'ronin']);
     expect(Object.keys(CHAT_ACTION_OF)).toEqual(CHAT_ACTION_NAMES);
   });
 

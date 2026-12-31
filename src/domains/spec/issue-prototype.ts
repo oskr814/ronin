@@ -7,7 +7,6 @@ import { launchWorker } from '@platform/workers/worker-launch.js';
 import { evidenceUrl, publishEvidence } from '../runtime/evidence-store.js';
 import { distinctPairs, makePrototype } from '@domains/runtime/prototype.js';
 import type { PrototypeDraft } from '@domains/runtime/types.js';
-import { knowledgeForRun, parseLearned, saveLearned } from '../knowledge/knowledge.js';
 import { issuePrototypeTask } from './prototype-task.js';
 import type { PrototypeWorkerRequest } from './types.js';
 
@@ -121,13 +120,9 @@ export async function runIssuePrototype(request: Pick<PrototypeWorkerRequest, 'i
           title: issue?.title ?? '',
           body: issue?.body ?? '',
           ...(request.instruction ? { instruction: request.instruction } : {}),
-          knowledge: await knowledgeForRun(appName, base.outDir),
         }),
     },
     async (draft) => {
-      await saveLearned(appName, parseLearned(draft.learned), draft.script ? { script: draft.script } : {}).catch((error) =>
-        log.error(`prototipo issue #${issueNumber}: no se pudo guardar la bitácora`, error),
-      );
       return {
         appName,
         resumen: draft.resumen,

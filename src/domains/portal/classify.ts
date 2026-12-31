@@ -41,8 +41,6 @@ import { precedentsOf } from './precedents.js';
 import { existingFor, onlyExisting, parseSimilar, saidNoneIsIt, similarRefs, type ExistingRequest } from './similar.js';
 import { parseTechnical, proposalFacts, scopeOf, type ScopeReading, type TechnicalProposal } from '@platform/agents/scope.js';
 import { readZones } from '@platform/agents/zones.js';
-import { knowledgeForRun, parseLearned, saveLearned } from '../knowledge/knowledge.js';
-import type { Learned } from '@domains/knowledge/types.js';
 
 // ronin reads a portal request (#114) and does one of six things: asks the
 // person something, answers them, or decides it's a small change (the
@@ -80,8 +78,6 @@ export interface PortalResult {
   entendido?: Understood;
   // existe, or responder about other requests: which ones (#1467).
   parecidos?: number[];
-  // Any action: what it learned about the app, for its bitácora (#412).
-  bitacora?: Learned;
   // menor, error, grande: what it plans to touch, before any code (#739),
   // and the scope the rules give it with the repo's zones (set by the
   // supervisor, never by the agent).
@@ -117,8 +113,6 @@ export function parsePortalResult(raw: string, questionsAsked: number, proposals
   if (result.accion === 'menor' && r.prototipo === false) result.prototipo = false;
   const hallazgos = result.accion === 'menor' ? parseFindings(r.hallazgos) : undefined;
   if (hallazgos) result.hallazgos = hallazgos;
-  const bitacora = parseLearned(r.bitacora);
-  if (bitacora) result.bitacora = bitacora;
   const technical = ['menor', 'error', 'grande', 'entrevistar'].includes(result.accion) ? parseTechnical(r.technical) : null;
   if (technical) result.technical = technical;
   if (result.accion === 'existe' || result.accion === 'responder') {
@@ -355,7 +349,6 @@ export async function followUpRequest(n: number): Promise<boolean> {
         analysis: request.verdict!.summary,
         ...(request.verdict!.reason ? { reason: request.verdict!.reason } : {}),
         roundsLeft: Math.max(0, MAX_ROUNDS - (request.interview?.rounds ?? 0)),
-        knowledge: await knowledgeForRun(request.app),
         dir,
         outputPath,
       }),
@@ -426,7 +419,6 @@ export async function classifyRequest(n: number): Promise<void> {
         adjustmentsLeft: Math.max(0, MAX_PROTOTYPES - roundsSinceRedirect(request)),
         ...(request.bug ? { reproductions: request.bug.reproductions.map((t) => ({ reproduced: t.reproduced, summary: t.summary })) } : {}),
         reproductionsLeft: Math.max(0, MAX_REPRODUCTIONS - (request.bug?.reproductions.length ?? 0)),
-        knowledge: await knowledgeForRun(request.app, outDir),
         precedents: precedentsOf(await listRequests(), { repo: request.repo, app: request.app, exclude: n }),
         existing,
         similarAnswered: saidNoneIsIt(request),
@@ -446,7 +438,6 @@ export async function classifyRequest(n: number): Promise<void> {
       request,
       existing,
     );
-    await saveLearned(request.app, result.bitacora);
     if (result.technical) result.estimate = scopeOf(proposalFacts(result.technical), await readZones(dir));
     await settle(n, result, session, existing);
   } catch (error) {

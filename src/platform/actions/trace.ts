@@ -14,7 +14,7 @@ export interface ActionTrace extends Pick<ActionCall, 'name' | 'outcome' | 'erro
   url?: string;
 }
 
-const READS = new Set<string>(['issue.search', 'knowledge.show', 'preview.logs', DASHBOARD_API]);
+const READS = new Set<string>(['issue.search', 'preview.logs', DASHBOARD_API]);
 // An API's call (`github`, `ronin`) reads unless its method says otherwise.
 const onlyReads = (name: string, raw: unknown) => (isRunRead(name) || READS.has(name)) && ((raw as { method?: unknown } | null)?.method ?? 'GET') === 'GET';
 

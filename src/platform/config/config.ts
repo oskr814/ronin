@@ -368,12 +368,6 @@ export const config = {
   meetings: {
     dataDir: resolve(process.env.MEETINGS_DATA_DIR || 'meetings-data'),
   },
-  // What the agents learned about each app (#412), per repo and app — see
-  // domains/knowledge/knowledge.ts. ronin's own: it can be deleted, and the
-  // agents start again from the code.
-  knowledge: {
-    dataDir: resolve(process.env.KNOWLEDGE_DATA_DIR || 'knowledge-data'),
-  },
   // Per task type, the model and effort chosen in Ajustes → Workspaces (#174),
   // put in place by applySettings below.
 } as const;

@@ -28,7 +28,7 @@ const db = {} as never;
 const person = { access: {}, session: { login: 'persona' } } as unknown as Person;
 const row = { repo: REPO, item: `${REPO}#27`, askedBy: 'persona', input: {} } as unknown as ChatAction;
 
-describe('changes.undo', () => {
+describe('undo-change', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.acciones = true;

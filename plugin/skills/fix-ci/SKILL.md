@@ -11,7 +11,7 @@ Lo que cambia algo fuera de este checkout lo haces solo con las acciones de roni
 
 ## Pasos
 
-1. **Mira qué falla:** `ronin-act read.checks --item '#<PR>'` da los checks y el final del log de los que fallaron.
+1. **Mira qué falla:** `ronin-act github GET '/repos/dueño/nombre/pulls/<PR>'` da el commit del PR en `head.sha`; `ronin-act github GET '/repos/dueño/nombre/commits/<sha>/check-runs?per_page=100'`, sus checks; y `ronin-act github GET '/repos/dueño/nombre/actions/jobs/<id del check>/logs'`, el final del log de cada uno que falló (entero, con `--as raw`).
 
 2. **Encuentra la causa** en el código, con evidencia. Reproduce el fallo corriendo el mismo test o el mismo paso aquí cuando se pueda. Si el fallo no es del PR (un servicio externo caído, un test que falla igual en la base), no cambies código: dilo en el reporte.
 

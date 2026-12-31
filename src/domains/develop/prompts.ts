@@ -45,13 +45,12 @@ async function buildCommandTask(task: CommandTask): Promise<PreparedTask> {
         branch: spikeBranch(task.issueNumber),
         checkout: { kind: 'branch', baseBranch: activeRepo().worktreeBaseRef ?? config.worktreeBaseRef },
         // Reads the code and writes only to its issue (#257): what it found,
-        // at the end of the body, and one reply per comment that asked.
+        // at the end of the body. Its report goes to who asked (issue-commands.ts).
         actions: {
           issue: { number: task.issueNumber, body: 'append' },
           threads: [],
-          // Asked from the tablero (#446): its answer goes there (actions/executors.ts).
           triggers: task.trigger.filter((m) => m.kind === 'command').map((m) => ({ id: m.id, kind: m.kind })),
-          allowed: ['issue.update-body', 'issue.comment', 'result.report', ...RUN_READS],
+          allowed: ['issue.update-body', 'result.report', ...RUN_READS],
         },
         remote: true,
         prompt: [

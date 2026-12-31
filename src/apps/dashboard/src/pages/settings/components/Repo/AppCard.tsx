@@ -1,11 +1,11 @@
 import type { Repo, RepoApp } from '@apps/dashboard/src/pages/settings/model.js';
 import { onCommit, Row, Switch } from '@apps/dashboard/src/pages/settings/parts.js';
 
-// What's set for one application, outside its manifest: the portal and its
-// bitácora. In its fold of the manifest's form.
+// What's set for one application, outside its manifest: its place in
+// the portal. In its fold of the manifest's form.
 export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: Repo; save: (body: Record<string, unknown>) => Promise<void> }) {
   const lastInPortal = a.portal && r.apps.filter((x) => x.portal).length === 1;
-  const toggle = (key: 'portal' | 'knowledgePortal' | 'knowledgePreviews', on: boolean) => save({ app: { id: a.id, [key]: !on } });
+  const toggle = (on: boolean) => save({ app: { id: a.id, portal: !on } });
   const text = (key: 'name' | 'description') => onCommit<HTMLInputElement>((el) => void save({ app: { id: a.id, [key]: el.value } }));
 
   return (
@@ -22,7 +22,7 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
             data-f="portal"
             label={`${a.id} en Pedidos`}
             disabled={lastInPortal || (!a.inManifest && !a.portal)}
-            onToggle={() => void toggle('portal', a.portal)}
+            onToggle={() => void toggle(a.portal)}
           />
         }
       />
@@ -60,35 +60,8 @@ export function AppCard({ a, r, alias, save }: { alias?: string; a: RepoApp; r: 
               />
             }
           />
-          <Row
-            sub
-            label="Bitácora"
-            desc="Los agentes de sus pedidos leen y completan lo que aprendieron de la aplicación en pedidos anteriores."
-            ctl={
-              <Switch
-                on={a.knowledgePortal}
-                data-ajapp={a.id}
-                data-f="knowledgePortal"
-                label={`Bitácora de ${a.id} en los pedidos`}
-                onToggle={() => void toggle('knowledgePortal', a.knowledgePortal)}
-              />
-            }
-          />
         </>
       ) : null}
-      <Row
-        label="Bitácora en las previews"
-        desc="Los agentes que preparan los datos de una preview leen y completan la bitácora de la aplicación."
-        ctl={
-          <Switch
-            on={a.knowledgePreviews}
-            data-ajapp={a.id}
-            data-f="knowledgePreviews"
-            label={`Bitácora de ${a.id} en las previews`}
-            onToggle={() => void toggle('knowledgePreviews', a.knowledgePreviews)}
-          />
-        }
-      />
     </>
   );
 }

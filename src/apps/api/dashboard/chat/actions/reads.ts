@@ -9,7 +9,6 @@ import { issuesOf } from '@platform/integrations/registry/issues-of.js';
 import { isTrackerKey } from '@platform/actions/catalog/chat.js';
 import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
 import { filesIn } from './repo-files.js';
-import { readChecks } from './checks.js';
 import { readApi } from './dashboard-api.js';
 import { rootBranchOf } from '@apps/api/dashboard/items/actions/branches.js';
 import { itemContext } from '@apps/api/dashboard/items/service.js';
@@ -17,12 +16,12 @@ import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import type { Discussion } from '@apps/api/dashboard/items/types.js';
 
 // What a session of the chat reads beyond its folder (#959, #1652): an issue
-// or a pull request whole, its checks, and the dashboard's API
+// or a pull request whole, and the dashboard's API
 // (dashboard-api.ts). The API reads it with the access of who wrote the
 // message (personOf), through the same reads as the page: an item or a
 // repository they don't see in ronin is one that isn't there. Nothing here writes.
 
-export const READ_ACTIONS = new Set<string>(['read.item', 'read.checks', DASHBOARD_API]);
+export const READ_ACTIONS = new Set<string>(['read.item', DASHBOARD_API]);
 
 export type Read = { result: Record<string, unknown> } | { why: string };
 
@@ -195,7 +194,6 @@ export async function readFiles(person: Person, input: { repo: string; path?: st
 // What it read, or why not.
 export async function readFor(person: Person, row: Pick<ChatAction, 'name' | 'repo' | 'item' | 'input'>): Promise<Read> {
   if (row.name === DASHBOARD_API) return readApi(person, row);
-  if (row.name === 'read.checks') return readChecks(person, itemId(row.input.item, row.repo));
 
   const item = String(row.input.item);
 

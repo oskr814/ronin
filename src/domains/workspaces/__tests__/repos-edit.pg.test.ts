@@ -95,27 +95,6 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
     expect((await file())[0].deploy).toBeUndefined();
   });
 
-  it('turns the bitácora off in the portal and on in the previews, app by app (#437)', async () => {
-    await edit({ app: { id: 'backoffice', knowledgePortal: false, knowledgePreviews: true } });
-    expect((await file())[0].knowledge).toEqual({ portalOff: ['backoffice'], previews: ['backoffice'] });
-    await edit({ app: { id: 'backoffice', knowledgePortal: true } });
-    expect((await file())[0].knowledge).toEqual({ previews: ['backoffice'] });
-    await edit({ app: { id: 'backoffice', knowledgePreviews: false } });
-    expect((await file())[0].knowledge).toBeUndefined();
-    await expect(edit({ app: { id: 'backoffice', knowledgePreviews: 'sí' } })).rejects.toThrow(/sí o no/);
-  });
-
-  it('turns the bitácora on in the runs that change code, for the whole repo (#442)', async () => {
-    await edit({ app: { id: 'backoffice', knowledgePreviews: true } });
-    await edit({ knowledgeCode: true });
-    expect((await file())[0].knowledge).toEqual({ previews: ['backoffice'], code: true });
-    await edit({ app: { id: 'backoffice', knowledgePreviews: false } });
-    expect((await file())[0].knowledge).toEqual({ code: true });
-    await edit({ knowledgeCode: false });
-    expect((await file())[0].knowledge).toBeUndefined();
-    await expect(edit({ knowledgeCode: 'sí' })).rejects.toThrow(/sí o no/);
-  });
-
   it("sets the automatic deploy's tag pattern (#353), only with picked PRs and a pattern that works", async () => {
     await edit({ deploy: { on: true } });
     await expect(edit({ deploy: { auto: 'v{major}.{minor}.{patch+1}' } })).rejects.toThrow(/Solo lo que elijas/);
@@ -196,7 +175,6 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
     await edit({
       appManifest: manifest({ run: 'npm run dev', url: 'http://localhost:3000', alias: 'backoffice' }, { run: 'npm start', url: 'http://localhost:4000' }),
     });
-    await edit({ app: { id: 'backoffice', knowledgePreviews: true } });
 
     await edit({
       appManifest: manifest({ run: 'cd web && npm run dev', url: 'http://localhost:3000/login' }, { run: 'npm start', url: 'http://localhost:4000' }),
@@ -204,7 +182,6 @@ describe.runIf(TEST_DATABASE_URL)('editRepo', () => {
 
     const saved = (await file())[0];
     expect(saved.portal.apps).toEqual({ 'npm run dev': { name: 'Backoffice' } });
-    expect(saved.knowledge.previews).toEqual(['npm run dev']);
   });
 
   it('does not go back to a version of the format before this one (#1586)', async () => {

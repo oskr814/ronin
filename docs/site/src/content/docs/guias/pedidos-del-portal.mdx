@@ -140,40 +140,6 @@ Cuando ronin lee un pedido nuevo, recibe lo que el equipo ya decidió sobre otro
 
 También sigue los [lineamientos del producto](/ronin/referencia/lineamientos/): si alguien pide un botón «llamativo», ronin propone lo que el sistema de diseño ya tiene para destacar una acción, no un color nuevo.
 
-## La bitácora de cada aplicación
-
-ronin guarda una bitácora por repositorio y aplicación, con lo que aprendieron sus agentes al leer pedidos y armar prototipos. Así el pedido siguiente no explora el repositorio de cero. Guarda:
-
-- **Las pantallas:** su ruta, los componentes, los endpoints y las entidades, y cómo llegar a cada una en la aplicación de prototipo, con el guion de capturas que funcionó.
-- **Las trampas:** lo que costó la vez anterior, como un dato que el seed no trae o un flag que hay que prender.
-- **Los pedidos resueltos:** de qué se trataba cada uno, en una línea, y qué archivos tocó su pull request. Se anota solo, al mergearse.
-
-Los agentes reciben un índice corto y abren el detalle cuando lo necesitan. Se apaga por aplicación en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/) (*Bitácora*, debajo de la aplicación). Las [previews](/ronin/guias/probar-con-preview/) también la pueden usar, si se prende *Bitácora en las previews*. Cada entrada guarda el commit en el que se basa. Si sus archivos cambiaron desde entonces, el agente la ve como *a verificar* y la confirma antes de usarla. Lo que nadie usa en 30 días se borra solo.
-
-### En las corridas que cambian código
-
-Con *Bitácora en las corridas que cambian código* prendido en [Ajustes → Workspaces → el repositorio](/ronin/operar/ajustes/), los agentes que cambian código también la leen y la completan: cuando atienden una mención o comentarios en un pull request, cuando arreglan lo que encontró la review interna y cuando implementan un issue o una parte. Viene apagado.
-
-- **Antes de buscar en el código,** el agente mira el índice de la bitácora del repositorio y el de cada aplicación que toca el pull request, y abre el detalle de lo que le sirve.
-- **Antes de terminar,** deja lo que le costó encontrar.
-- **Las zonas del código:** además de pantallas y trampas, guardan las partes del código (un módulo, un servicio, un paquete): qué hacen, sus archivos de entrada, con qué se conectan y cómo se prueban.
-- **La bitácora del repositorio:** lo que no es de una aplicación (una API, un paquete compartido, los hooks o cómo correr los tests) va en una bitácora del repositorio, junto a las de sus aplicaciones. Las pantallas siguen siendo de cada aplicación.
-
-Lo que aprende una corrida de código les sirve también a los pedidos y a las previews de esa aplicación, y al revés. Lo que escribe se basa en el commit del pull request: lo que el pull request cambió queda *a verificar* hasta que se mergea.
-
-### Qué guarda y dónde
-
-La bitácora describe el código y la aplicación, no a las personas: no guarda el texto de los pedidos ni datos de clientes.
-
-Vive en el directorio de datos de ronin (`KNOWLEDGE_DATA_DIR`, `/data/knowledge` con Docker): un `bitacora.json` por repositorio y aplicación, y el del repositorio en la carpeta del repositorio. Si quedó mal, se puede borrar entera o la de una aplicación, y los agentes vuelven a partir del código:
-
-```sh
-docker compose exec runner rm /data/knowledge/<repo>/<app>/bitacora.json
-docker compose exec runner rm /data/knowledge/<repo>/bitacora.json   # la del repo
-```
-
-`<repo>` es el nombre del repositorio en minúsculas, con guiones en lugar de `/` (`northwind-shoppingcart`, por ejemplo).
-
 ## Los correos
 
 - **A la persona:** lo que eligió en **Correos**, al pie del menú, en tres grupos. La invitación y el cambio de contraseña llegan siempre.
