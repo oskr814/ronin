@@ -5,7 +5,7 @@ import { resolveIntegration } from '@platform/integrations/registry/registry.js'
 import type { ExternalWork } from '@platform/integrations/contract/issues.js';
 import { applyTracked } from '@domains/model/ingest.js';
 import { branchIdOf } from '@domains/model/stack.js';
-import { PR_CLOSED } from '@apps/api/webhooks/events.js';
+import { PR_CLOSED } from '@apps/api/events/flows.js';
 import { ActionError } from '../actions.js';
 import { expireWorkDetails, itemDetail, refIssue } from '../detail.js';
 import { expireItem } from '../freshness.js';

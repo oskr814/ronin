@@ -35,7 +35,7 @@ import type { GithubState, IssueView, OpenIssue, OpenPr, RepoGithub, PreviewView
 // Cached (platform/cache/read-cache.ts): several open tabs, each polling,
 // never multiply GitHub's calls. A repo is read again every now and then
 // (reconcile.ts), or sooner when the periodic queries saw it change, one of its runs started or
-// ended since the last read, or when a write from the dashboard or a webhook
+// ended since the last read, or when a write from the dashboard or a query
 // changed it (expireGithub). While a read is on its way, the previous one is
 // served — the sidebar never waits for a whole read of the repo, only its
 // very first one, and not after a restart: the last read is kept in the

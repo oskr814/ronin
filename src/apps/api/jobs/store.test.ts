@@ -38,20 +38,10 @@ describe.skipIf(!TEST_DATABASE_URL)('the job queue', () => {
     const pr12 = queued.find((j) => j.id === first.id)!;
     expect((pr12.payload as { scope: { flows: string[] } }).scope.flows).toEqual(['auto-merge', 'issues']);
 
-    // And the comments each one brought, both (#370).
-    const withComment = (id: number) => ({
-      ...event(['review'], ['pr-14']),
-      payload: { repo: 'acme/app', scope: { flows: ['review'], resources: ['pr-14'], comments: [{ number: 14, comment: { id } }] } },
-    });
-    await enqueueEvent(db, withComment(1));
-    await enqueueEvent(db, withComment(2));
-    const pr14 = (await listJobs(db)).find((j) => (j.payload as { scope: { resources: string[] } }).scope.resources[0] === 'pr-14')!;
-    expect((pr14.payload as { scope: { comments: Array<{ comment: { id: number } }> } }).scope.comments.map((c) => c.comment.id)).toEqual([1, 2]);
-
     // Once it's running, a new one for that PR is queued apart.
     while (await claimNext(db, 'event', 5, 'r'));
     expect((await enqueueEvent(db, event(['issues']))).joined).toBe(false);
-    expect(await listJobs(db)).toHaveLength(4);
+    expect(await listJobs(db)).toHaveLength(3);
   });
 
   it('never queues twice what has the same key, but does once the first one left the queue', async () => {
@@ -110,8 +100,8 @@ describe.skipIf(!TEST_DATABASE_URL)('the job queue', () => {
     expect(started.map((j) => j.kind)).toEqual(['tick', 'event']);
     expect(launch.mock.calls.map(([script, args]) => [script, args.length])).toEqual([
       ['apps/api/tick/main', 0],
-      ['apps/api/webhooks/handler', 1],
-      ['apps/api/webhooks/handler', 1],
+      ['apps/api/events/handler', 1],
+      ['apps/api/events/handler', 1],
     ]);
     expect(JSON.parse(launch.mock.calls[1][1][0]).scope.resources).toEqual(['issue-1']);
     expect((await listJobs(db, { status: ['failed'] }))[0].error).toBe('el proceso no arrancó');
@@ -152,17 +142,5 @@ describe.skipIf(!TEST_DATABASE_URL)('the job queue', () => {
     expect(await scheduleTick(db)).toBe(false);
     expect((await listJobs(db)).filter((j) => j.kind === 'tick')).toHaveLength(1);
     expect(await lastQueuedOrStarted(db, 'tick')).not.toBeNull();
-  });
-
-  it('tells an event a webhook brought from one the periodic queries queued (#1476)', async () => {
-    const repo = 'acme/app';
-    await enqueue(db, 'event', { repo, payload: { repo, probed: true } });
-    const probed = await lastQueuedOrStarted(db, 'event', { repo, delivered: true });
-    await enqueue(db, 'event', { repo, payload: { repo } });
-
-    const brought = await lastQueuedOrStarted(db, 'event', { repo, delivered: true });
-
-    expect(probed).toBeNull();
-    expect(brought).not.toBeNull();
   });
 });

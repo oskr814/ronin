@@ -5,8 +5,8 @@ import { getDb } from '../db/db.js';
 import { aheadOf, clearWaiting, freeSlots, markWaiting, queueForSlot, release as releaseInDb, tryTake } from './locks-db.js';
 
 // Who works on what, across every ronin process on this runner: the cron
-// tick and the event handlers the webhook server starts
-// (apps/api/webhooks/handler.ts) can run at the same time, so two of them must never
+// tick and the runs of what changed
+// (apps/api/events/handler.ts) can run at the same time, so two of them must never
 // take the same issue or PR at once. Each lock is a row in Postgres with a
 // lease its process renews (locks-db.ts, #235 stage 3.2), so one left behind
 // by a process that died is taken over instead of blocking forever. See

@@ -120,11 +120,9 @@ export const config = {
   githubApp: {
     appId: process.env.RONIN_GITHUB_APP_ID ?? '',
     privateKeyPath: process.env.RONIN_GITHUB_APP_KEY_PATH ?? '',
-    // With the App as the code connection (#610): its bot's login and the
-    // secret its webhooks are signed with, set at startup from the
-    // connection (registry/boot.ts).
+    // With the App as the code connection (#610): its bot's login, set at
+    // startup from the connection (registry/boot.ts).
     login: '',
-    webhookSecret: '',
   },
   // Ref every new task branch is created from. Defaults to the
   // remote-tracking origin/main (kept fresh by a `git fetch` before each
@@ -138,8 +136,7 @@ export const config = {
   // see docs/DESIGN.md §7.1. Containment relies on every task running
   // inside its own disposable git worktree, never the main checkout.
   agentTaskTimeoutMs: 30 * 60_000,
-  // The whole run of one webhook event's handler (apps/api/webhooks/
-  // handler.ts): waiting for its turn and a slot, and every agent its flows
+  // The whole run of what changed on GitHub (apps/api/events/handler.ts): waiting for its turn and a slot, and every agent its flows
   // start. Past it, the handler ends itself and the agent it's running.
   // Restarting the server no longer stops handlers (KillMode=process), so
   // this is what keeps one stuck on something other than an agent (a `gh`
@@ -277,30 +274,13 @@ export const config = {
   // Base path for the per-machine claim/checks-pending cache — namespaced
   // per active repo by local-state.ts, never read directly as a file path
   // here anymore.
-  // The following three are only read by the ronin server (src/server/) —
-  // deliberately not requireEnv'd here so `pnpm tick`/the cron path keeps
-  // working for anyone who never sets it up. The server validates
-  // webhookSecret itself at startup.
-  webhookSecret: process.env.WEBHOOK_SECRET ?? '',
-  // The public listener's port, where GitHub's deliveries arrive.
-  // WEBHOOK_PORT is its old name, still read when SERVER_PORT isn't set.
-  serverPort: Number(process.env.SERVER_PORT ?? process.env.WEBHOOK_PORT ?? 3939),
   // Whose X-Forwarded-For is believed (platform/http/client-ip.ts): the
-  // proxies in front of the listeners. Empty, the private networks.
+  // proxies in front of the listener. Empty, the private networks.
   trustedProxies: process.env.RONIN_TRUSTED_PROXIES ?? '',
-  // How long to coalesce a burst of webhook deliveries about the same issue
-  // or PR (e.g. a review's several inline comments) into a single event
-  // handler — see apps/api/webhooks/github.ts's scheduleHandler. Short: whatever
-  // lands after the window is coalesced anyway, by handler.ts keeping at
-  // most one handler waiting per scope.
-  webhookDebounceMs: Number(process.env.WEBHOOK_DEBOUNCE_MS ?? 1000),
-  // For the deliveries that come in bursts, check_suite and workflow_run
-  // (#370): mostly 5 to 15 s apart, one per workflow.
-  webhookBurstDebounceMs: Number(process.env.WEBHOOK_BURST_DEBOUNCE_MS ?? 15000),
-  // The dashboard (#65): the web app and the rest of the API, on a second
-  // listener that only the tailnet reaches (127.0.0.1, published with
+  // The dashboard (#65): the web app and the API, on a listener
+  // that only the tailnet reaches (127.0.0.1, published with
   // `tailscale serve` by scripts/setup-server-service.sh). Off unless its URL
-  // and session secret are set: without them the server only takes webhooks.
+  // and session secret are set: without them the server only runs the queue.
   dashboard: {
     tailnetPort: Number(process.env.SERVER_TAILNET_PORT ?? 3940),
     // Where people open it, e.g. https://<host>.<tailnet>.ts.net:8443: the

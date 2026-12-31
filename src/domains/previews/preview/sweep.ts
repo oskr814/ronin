@@ -39,7 +39,7 @@ export async function stopLeftoverPreviews(): Promise<void> {
 // A preview lives as long as its PR: once it's merged or closed, its app,
 // its data and its tailnet ports go. Runs every tick, and a merge starts an
 // event handler that runs it (pull_request closed: see
-// apps/api/webhooks/events.ts), so it goes right after. Costs nothing
+// apps/api/events/flows.ts), so it goes right after. Costs nothing
 // without previews: the PR list is only read when there's one. A preview
 // whose worker is still running waits for the next tick.
 //
@@ -149,7 +149,7 @@ function launchUpdate(prNumber: number): void {
 }
 
 // New commits on `prs` (pull_request.synchronize: see
-// apps/api/webhooks/handler.ts): each one with a preview up gets its
+// apps/api/events/handler.ts): each one with a preview up gets its
 // update; a paused one moves when it comes back. The worker compares the
 // SHA itself, so this reads nothing from the code host. One whose worker is busy
 // is skipped: an update reads the PR's head again before it ends, and a

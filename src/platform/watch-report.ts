@@ -2,9 +2,8 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { localDay, logsDir } from './agents/run-files.js';
 
-// How late ronin would hear of what changes on GitHub without webhooks
-// (#1476): what the periodic queries (apps/api/jobs/watch/) see, also what a
-// delivery had already brought. A file of its own, because those run in the
+// How late ronin hears of what changes on GitHub (#1476): what the periodic
+// queries (apps/api/jobs/watch/) see. A file of its own, because those run in the
 // server or the runner, whose output isn't in the tick log.
 
 // `pull`: one of the model's pull requests changed (a review, a comment, a
@@ -12,11 +11,11 @@ import { localDay, logsDir } from './agents/run-files.js';
 export type WatchedMove = 'pull' | 'checks' | 'opened';
 
 export type WatchLine =
-  // `lateMs`: since it happened on GitHub. `delivered`: a webhook came first.
+  // `lateMs`: since it happened on GitHub.
   // `viewed`: with the repository or the pull request open in a dashboard.
-  | { kind: 'seen'; repo: string; what: WatchedMove; lateMs: number; delivered: boolean; viewed: boolean }
-  // A tick of the repository, asked for or, if a webhook came first, not.
-  | { kind: 'tick'; repo: string; delivered: boolean }
+  | { kind: 'seen'; repo: string; what: WatchedMove; lateMs: number; viewed: boolean }
+  // A tick of the repository, asked for.
+  | { kind: 'tick'; repo: string }
   // How long a repository's tick, or the run of what moved, waited for its
   // turn. Without `job`, from before there were both: a tick.
   | { kind: 'started'; job?: 'tick' | 'event'; repo: string; waitMs: number }
@@ -57,12 +56,11 @@ export interface Lateness {
 export interface MoveSummary extends Lateness {
   what: WatchedMove;
   viewed: boolean;
-  delivered: number;
 }
 
 export interface WatchSummary {
   moves: MoveSummary[];
-  ticks: { asked: number; silenced: number };
+  ticks: number;
   wait: Lateness | null;
   // The same, of the runs of what moved.
   runWait: Lateness | null;
@@ -90,14 +88,13 @@ export function summarizeWatch(lines: WatchLine[]): WatchSummary {
       const mine = seen.filter((l) => l.what === what && l.viewed === viewed);
       const late = latenessOf(mine.map((l) => l.lateMs));
 
-      return late ? [{ what, viewed, delivered: mine.filter((l) => l.delivered).length, ...late }] : [];
+      return late ? [{ what, viewed, ...late }] : [];
     }),
   );
-  const silenced = ticks.filter((l) => l.delivered).length;
 
   return {
     moves,
-    ticks: { asked: ticks.length - silenced, silenced },
+    ticks: ticks.length,
     wait: latenessOf(waits.filter((l) => l.job !== 'event').map((l) => l.waitMs)),
     runWait: latenessOf(waits.filter((l) => l.job === 'event').map((l) => l.waitMs)),
     calls: [...new Set(calls.map((l) => l.integration))].sort().map((integration) => {

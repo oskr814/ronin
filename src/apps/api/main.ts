@@ -3,11 +3,10 @@
 // (scripts/setup-server-service.sh) because it has to stay up, while tick()
 // is a one-shot cron runs every N minutes.
 //
-// Its API lives under /api (api/), GitHub's webhooks included. Two
-// listeners: the public one, the one the domain's proxy reaches, serves only
-// the webhooks (public.ts); the tailnet one serves the dashboard — the web app and the
-// whole API, behind a GitHub login (tailnet.ts). The second one only starts
-// once the dashboard is configured.
+// Its API lives under /api (api/). One listener, for the tailnet: the
+// dashboard — the web app and the whole API, behind a login (tailnet.ts). It
+// only starts once the dashboard is configured. Nothing is served to the
+// Internet (#1476).
 import { agentUsersOn, NO_AGENT_USERS } from '@platform/agents/agent-user.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { resolve } from 'node:path';
@@ -16,7 +15,6 @@ import { isOwner } from '@platform/config/reach.js';
 import { log } from '@platform/logger.js';
 import { missingAuthConfig } from './http/auth.js';
 import { issueLoginLink } from './http/local-login.js';
-import { createPublicHandler } from './http/public.js';
 import { createTailnetHandler } from './http/tailnet.js';
 import { alignWithAccounts, linkByEmail } from '@domains/access/dashboard-accounts.js';
 import { forgetLeavers } from '@domains/access/my-accounts.js';
@@ -45,9 +43,8 @@ import { handWorkersTo } from '@platform/workers/worker-launch.js';
 import { startPreviewGate } from '@domains/previews/gate/index.js';
 import { startLocalPublisher } from '@domains/previews/local-publisher.js';
 
-// What the installation reaches (#617): without webhooks (the personal
-// preset) there's no public listener; one person enters
-// by a link; previews on this machine go through this process.
+// What the installation reaches (#617): one person enters by a link;
+// previews on this machine go through this process.
 const { install } = config;
 
 // The database (#235, stage 2) is brought up to date before anything is
@@ -70,11 +67,6 @@ await prepareInstallation(db).catch((error) => log.error('integraciones: no se p
 await bootCredentials(db).catch((error) => log.error('integraciones: no se pudieron leer las credenciales', error));
 watchGithubToken(db);
 
-// The repos' webhooks are signed with WEBHOOK_SECRET; with ronin's GitHub
-// App (#610), with its own secret, which the connection brings.
-if (install.webhooks && !config.webhookSecret && !config.githubApp.webhookSecret) {
-  throw new Error('WEBHOOK_SECRET no está seteado — ver .env.example. El servidor no puede arrancar sin validar las firmas de GitHub.');
-}
 if (!install.ownAccount && !config.githubToken)
   log.error('integraciones: ronin no tiene con qué trabajar en GitHub: ni RONIN_GITHUB_TOKEN ni una GitHub App en su conexión de código');
 if (!agentUsersOn() && !config.agentsShareUser) log.error(`agentes: ${NO_AGENT_USERS}`);
@@ -87,7 +79,7 @@ const programs = startPrograms(db);
 watchReleases();
 // The job queue (#235, stage 3): the scheduler queues the tick at its
 // times, and the local runner starts every job — the tick and the
-// webhooks' handlers — in its own process. Cron isn't needed anymore.
+// runs of what changed — in its own process. Cron isn't needed anymore.
 // Started as `api` (RONIN_ROLE, #325), the runner is a container of its own
 // (apps/api/jobs/main.ts): this one only queues, workers included, so
 // redeploying it doesn't cut anything.
@@ -133,13 +125,7 @@ function serve(handle: (req: IncomingMessage, res: ServerResponse) => Promise<vo
   });
 }
 
-if (!install.webhooks) {
-  log.info(`sin webhooks: ronin trabaja como ${config.githubLogin}, y las consultas periódicas le traen los cambios de GitHub`);
-} else {
-  serve(timedRequests('público', createPublicHandler())).listen(config.serverPort, () => {
-    log.info(`ronin-server escuchando en :${config.serverPort} (público: los webhooks de GitHub)`);
-  });
-}
+log.info(`ronin trabaja como ${config.githubLogin}${install.probe ? ', y las consultas periódicas le traen los cambios de GitHub' : ''}`);
 
 const missing = missingAuthConfig(config.dashboard, { personal: install.people === 'one' });
 if (missing.length > 0) {

@@ -9,8 +9,7 @@
 //   pnpm connections set-github-token    the code connection's token, from stdin, sealed
 //   pnpm connections set-github-app      ronin's GitHub App as the code connection (#610):
 //                                        --app-id, --slug, --installation, --key-file
-//                                        (its private key) and, from stdin, the secret its
-//                                        webhooks are signed with (may be empty)
+//                                        (its private key)
 //   pnpm connections use-codex           a Codex account as the workspace's agent (#921):
 //                                        --account <name> and, optionally, --codex-home
 //                                        <dir>, where its `codex login` is (CODEX_HOME's
@@ -208,16 +207,13 @@ switch (positionals[0]) {
     if (!code) throw new Error('Todavía no hay una conexión de GitHub: ronin la arma al arrancar.');
     const { 'app-id': appId, slug: appSlug, installation, 'key-file': keyFile, 'bot-id': botId } = values;
     if (!appId || !appSlug || !installation || !keyFile)
-      throw new Error('Uso: … | pnpm connections set-github-app --app-id <id> --slug <slug> --installation <id> --key-file <clave.pem> [--bot-id <id>]');
+      throw new Error('Uso: pnpm connections set-github-app --app-id <id> --slug <slug> --installation <id> --key-file <clave.pem> [--bot-id <id>]');
     const privateKey = await readFile(keyFile, 'utf8');
-    const webhookSecret = await readStdin();
     const app = { appId, slug: appSlug, installationId: installation, ...(botId ? { botId } : {}) };
     // It has to work before it's saved: a token of the installation, now.
     await mintInstallationToken(app, privateKey);
-    await setGithubApp(db, code.id, app, { privateKey, ...(webhookSecret ? { webhookSecret } : {}) }, key, by);
-    console.log(
-      `Listo: ronin trabaja en GitHub como ${botLogin(appSlug)}, la App ${appSlug}. Lo toma dentro de un minuto; el servidor necesita reiniciarse para los webhooks de la App.`,
-    );
+    await setGithubApp(db, code.id, app, { privateKey }, key, by);
+    console.log(`Listo: ronin trabaja en GitHub como ${botLogin(appSlug)}, la App ${appSlug}. Lo toma dentro de un minuto, sin reiniciar.`);
     break;
   }
   default:

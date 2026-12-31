@@ -7,9 +7,9 @@ Si no está aquí y parece un error de ronin, se puede [reportar desde el tabler
 
 ## El runner
 
-- **No toma un issue asignado:** revisa el log del día (`logs/tick-$(date +%F).log`) y que el cron esté instalado (`crontab -l`). Sin webhooks, lo toma en el próximo tick.
+- **No toma un issue asignado:** revisa el log del día (`logs/tick-$(date +%F).log`) y que el cron esté instalado (`crontab -l`). Lo toma en el próximo tick.
 - **Corre una versión vieja:** el cron y el servidor corren `dist/`. Después de un `git pull`, `pnpm build` (y reiniciar el servidor).
-- **Un pedido del tablero no avanza:** su estado está en la conversación del ítem. Si espera, ronin lo toma en el tick siguiente. Con webhooks, mira *Recent Deliveries* del webhook en el repositorio: tienen que dar 202.
+- **Un pedido del tablero no avanza:** su estado está en la conversación del ítem. Si espera, ronin lo toma en el tick siguiente.
 - **Un pedido del tablero dice «Se interrumpió. Vuelve a pedirlo»:** el proceso que lo atendía murió antes de terminar, por ejemplo porque se reinició la máquina. Al pedirlo otra vez empieza uno nuevo.
 
 ## El tablero
@@ -43,6 +43,6 @@ Si no está aquí y parece un error de ronin, se puede [reportar desde el tabler
 ## Despliegues
 
 - **No aparece *Despliegues*:** la ven los administradores y quien tenga permiso de desplegar, y solo si algún repositorio se despliega desde ronin (Ajustes → Repositorios).
-- **Un release quedó *en curso* mucho tiempo:** ronin espera hasta 2 horas a que aparezca un run del workflow con ese tag; si no aparece, lo marca *sin workflow*. Sin el webhook `workflow_run`, el estado se actualiza en 1 minuto como mucho desde que el workflow termina.
-- **Dice *falló*, pero lo volviste a correr y terminó bien:** se actualiza con el webhook del re-run, o con el tick. Pasados 30 días del fallo, ronin deja de mirarlo.
+- **Un release quedó *en curso* mucho tiempo:** ronin espera hasta 2 horas a que aparezca un run del workflow con ese tag; si no aparece, lo marca *sin workflow*. El estado se actualiza en 1 minuto como mucho desde que el workflow termina.
+- **Dice *falló*, pero lo volviste a correr y terminó bien:** se actualiza solo, en 10 minutos como mucho. Pasados 30 días del fallo, ronin deja de mirarlo.
 - **«Se subió el tag, pero no se pudo crear el release»:** el tag ya está en GitHub, y un workflow que corre con tags puede estar desplegando. Crea el release a mano sobre ese tag, o borra el tag si no querías desplegar.

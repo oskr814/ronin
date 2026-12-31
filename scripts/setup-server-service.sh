@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Installs (or removes) the ronin server (src/apps/api/main.ts) as a systemd
 # --user service — unlike tick (a one-shot cron job, see setup-cron.sh), this
-# has to stay up permanently to accept incoming webhook deliveries. Safe to
-# re-run.
+# has to stay up permanently: it serves the dashboard and runs the queue.
+# Safe to re-run.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

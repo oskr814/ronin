@@ -128,7 +128,6 @@ Lo que estaba corriendo cuando se hizo el respaldo vuelve a la cola cuando vence
 
 **En otra máquina,** además:
 - **Tailscale:** el estado del nodo no viaja. Si el nodo viejo sigue en la tailnet con el mismo nombre, bórralo desde la consola de Tailscale antes de levantar, o el nuevo toma otro nombre y cambia la URL del tablero. Hace falta una `TS_AUTHKEY` vigente en `.env`.
-- **El listener público:** el proxy o el túnel que llegaba al viejo tiene que apuntar al nuevo.
 
 <Aside type="tip" title="Pruébalo antes de necesitarlo">
 Un respaldo que nunca se restauró no está probado. Una vez, restáuralo en otra máquina **sin levantar `ronin`** y mira que estén los datos:

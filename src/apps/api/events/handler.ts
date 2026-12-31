@@ -1,5 +1,5 @@
-// One webhook event's run, in its own process — started the moment the
-// event arrives, instead of waiting for a whole tick: by the job queue's
+// The run of what changed on GitHub, in its own process — started as soon as
+// it's seen, instead of waiting for a whole tick: by the job queue's
 // runner (apps/api/jobs/runner.ts). Runs tick.ts's flows for the event's scope only (runScoped): the
 // issue or PR it's about, the flows that event can move. The cron tick keeps
 // running everything as the reconciliation pass. See docs/DESIGN.md §14.
@@ -17,15 +17,13 @@ import { runWorker, withProductRepo, workerRequest } from '@platform/workers/run
 export interface EventHandlerRequest {
   repo: string;
   scope: Scope;
-  // When the server got the event (epoch ms), to log how long it took to act.
+  // When it was seen (epoch ms), to log how long it took to act.
   receivedAt: number;
-  // Queued by the periodic queries (jobs/watch/, #1476), not by a delivery.
-  probed?: true;
 }
 
 const request = workerRequest<EventHandlerRequest>();
 
-// A comment on a PR arrives without its branch (see events.ts): a slice PR's
+// What moved is named by its PR's number, without its branch: a slice PR's
 // issue is added here, so the run takes — and waits for — the issue, which is
 // what the tick's job for that PR holds.
 async function withSliceIssues(scope: Scope): Promise<Scope> {

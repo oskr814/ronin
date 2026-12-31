@@ -54,7 +54,7 @@ export async function replacePr(db: Db, repo: string, target: ExternalRef, old: 
   if (!work?.projectId) throw new LinkError('El issue no está en el modelo de ronin.');
 
   await db.transaction().execute(async (trx) => {
-    // Already closed is fine: GitHub's webhook may have got here first.
+    // Already closed is fine: a query may have got here first.
     const row = await linkedOf(trx, work, repo, old);
     if (!row || row.state === 'merged') throw new LinkError(`#${old} no es un pull request abierto de este issue.`);
 

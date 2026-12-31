@@ -15,10 +15,9 @@ echo "$*" >> "$OUT"
 case "$*" in
   *"config ronin"*)
     [ -z "$NO_CONFIG" ] || exit 1
-    printf 'name: ronin\\nservices:\\n  postgres:\\n    environment:\\n      WEBHOOK_SECRET: de-otro\\n  ronin:\\n    command:\\n      - api\\n    environment:\\n'
+    printf 'name: ronin\\nservices:\\n  postgres:\\n    environment:\\n      RUNNER_ID: de-otro\\n  ronin:\\n    command:\\n      - api\\n    environment:\\n'
     sed -nE 's/^([A-Z_]+)=$/      \\1: ""/p; s/^([A-Z_]+)=(.+)/      \\1: \\2/p' .env
     printf '    image: ronin\\nvolumes:\\n  ronin-files:\\n    name: x\\n' ;;
-  *"select credential_kind"*) echo "$CODE" ;;
 esac
 `;
 
@@ -30,7 +29,6 @@ const FULL = {
   GMAIL_USER: 'persona@gmail.com',
   GMAIL_APP_PASSWORD: 'x',
   NOTIFY_TO: 'persona@gmail.com',
-  WEBHOOK_SECRET: 'x',
   DASHBOARD_URL: 'https://ronin.example.com',
   DASHBOARD_SESSION_SECRET: 'x',
   BACKUP_AGE_RECIPIENTS: 'age1x',
@@ -69,7 +67,7 @@ describe('scripts/deploy.sh, before replacing what runs', () => {
     expect(done.out).not.toContain('aviso');
   });
 
-  it.each(['RONIN_CONNECTIONS_KEY', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'WEBHOOK_SECRET'])('does not deploy without %s', (key) => {
+  it.each(['RONIN_CONNECTIONS_KEY', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO'])('does not deploy without %s', (key) => {
     const done = deploy({ [key]: '' });
 
     expect(done).toMatchObject({ code: 1, deployed: false });
@@ -84,9 +82,8 @@ describe('scripts/deploy.sh, before replacing what runs', () => {
   });
 
   it.each([
-    ['a GitHub App, whose webhooks bring their secret', { WEBHOOK_SECRET: '' }, { CODE: 'app' }],
     ['the emails kept in files', { GMAIL_USER: '', GMAIL_APP_PASSWORD: '', NOTIFY_TO: '', RONIN_MAIL_DIR: '/tmp/mail' }, {}],
-    ['one person', { RONIN_MODE: 'personal', RUNNER_ID: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '', NOTIFY_TO: '', WEBHOOK_SECRET: '' }, {}],
+    ['one person', { RONIN_MODE: 'personal', RUNNER_ID: '', GMAIL_USER: '', GMAIL_APP_PASSWORD: '', NOTIFY_TO: '' }, {}],
   ])('asks for less with %s', (_, values, extra) => {
     expect(deploy(values, extra as Record<string, string>)).toMatchObject({ code: 0, deployed: true });
   });

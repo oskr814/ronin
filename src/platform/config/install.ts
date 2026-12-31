@@ -8,8 +8,7 @@
 // | people       | one: the dev              | many, each with a login       |
 // | ownAccount   | yes: the dev's (default)  | no: ronin's own account (App) |
 // | takes        | only what's delegated     | everything ronin is given     |
-// | webhooks     | no: nothing reaches here  | yes, on a public listener     |
-// | probe        | yes, every 15 s to 2 min | yes, a safety net (#617)      |
+// | probe        | yes, every 15 s to 2 min | yes, the same                 |
 // | previews     | on this machine           | on the tailnet                |
 
 export type Preset = 'personal' | 'team';
@@ -30,17 +29,16 @@ export interface InstallSettings {
   // it's given on GitHub (orders in comments, other people's pull requests
   // to review, specs, requests, deploys).
   takes: 'delegated' | 'everything';
-  // How GitHub's changes reach it: webhooks, on a public listener, and the
-  // probe of each repo (with webhooks, a safety net for a lost delivery).
-  webhooks: boolean;
+  // How GitHub's changes reach it: the periodic queries of each repo
+  // (apps/api/jobs/watch/). Without them, only the tick reads it.
   probe: boolean;
   // Where a preview opens: on this machine (preview.localhost), or on the tailnet.
   previews: 'local' | 'tailnet';
 }
 
 export const PRESETS: Record<Preset, Omit<InstallSettings, 'preset'>> = {
-  personal: { people: 'one', ownAccount: true, takes: 'delegated', webhooks: false, probe: true, previews: 'local' },
-  team: { people: 'many', ownAccount: false, takes: 'everything', webhooks: true, probe: true, previews: 'tailnet' },
+  personal: { people: 'one', ownAccount: true, takes: 'delegated', probe: true, previews: 'local' },
+  team: { people: 'many', ownAccount: false, takes: 'everything', probe: true, previews: 'tailnet' },
 };
 
 function choice<T extends string>(name: string, value: string | undefined, allowed: readonly T[]): T | undefined {
@@ -66,7 +64,6 @@ export function settingsFrom(env: Record<string, string | undefined> = process.e
     people: choice('RONIN_PEOPLE', env.RONIN_PEOPLE, ['one', 'many'] as const) ?? base.people,
     ownAccount: yesNo('RONIN_OWN_ACCOUNT', env.RONIN_OWN_ACCOUNT) ?? base.ownAccount,
     takes: choice('RONIN_TAKES', env.RONIN_TAKES, ['delegated', 'everything'] as const) ?? base.takes,
-    webhooks: yesNo('RONIN_WEBHOOKS', env.RONIN_WEBHOOKS) ?? base.webhooks,
     probe: yesNo('RONIN_PROBE', env.RONIN_PROBE) ?? base.probe,
     previews: choice('RONIN_PREVIEWS', env.RONIN_PREVIEWS, ['local', 'tailnet'] as const) ?? base.previews,
   };

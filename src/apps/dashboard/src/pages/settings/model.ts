@@ -53,7 +53,6 @@ export interface LogEntry {
 
 // Instalación (#501): what isn't an integration, only whether it's set.
 export interface Connections {
-  webhookSecret: boolean;
   connectionsKey: boolean;
   sessions: { dashboard: boolean };
   // The installation's mail (#501): one sender for every workspace.
@@ -81,7 +80,6 @@ export interface Integrations {
   worked?: boolean;
   key?: boolean;
   personal?: boolean;
-  webhooks?: boolean;
   code: {
     name: string;
     integration: string;

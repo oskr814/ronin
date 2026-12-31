@@ -19,13 +19,11 @@ export interface RepoIdentity {
   connectionId: string;
   token: string;
   login: string;
-  // With an App: its bot's commit address and the secret its webhooks are signed with.
-  app?: { email: string; webhookSecret: string | null };
+  // With an App: its bot's commit address.
+  app?: { email: string };
 }
 
 let byRepo = new Map<string, RepoIdentity>();
-// Every App's webhook secret, the default's included: a delivery is good with any of them.
-let secrets: string[] = [];
 // The default connection's App bot, when it's an App: who the commits of
 // the repos without a GitHub of their own go as.
 let defaultBot: CommitIdentity | null = null;
@@ -39,10 +37,6 @@ export function identityOf(repo: string | null | undefined): RepoIdentity | null
   return repo ? (byRepo.get(repo.toLowerCase()) ?? null) : null;
 }
 
-export function appWebhookSecrets(): string[] {
-  return secrets;
-}
-
 // Who the commits in a repo go as, when it's an App's bot (#610): its
 // workspace's App, or the default one's for a repo without a GitHub of its
 // own. Null with a token: the clone keeps the host's git user.
@@ -53,9 +47,8 @@ export function commitIdentity(repo: string | null | undefined): CommitIdentity 
 }
 
 // For tests.
-export function setIdentities(entries: Array<[string, RepoIdentity]>, webhookSecrets: string[] = [], bot: CommitIdentity | null = null): void {
+export function setIdentities(entries: Array<[string, RepoIdentity]>, bot: CommitIdentity | null = null): void {
   byRepo = new Map(entries.map(([repo, identity]) => [repo.toLowerCase(), identity]));
-  secrets = webhookSecrets;
   defaultBot = bot;
 }
 
@@ -74,7 +67,6 @@ export async function loadIdentities(db: Querier, key: string): Promise<number> 
 
   const next = new Map<string, RepoIdentity>();
   const found = new Map<string, RepoIdentity | null>();
-  const webhookSecrets = new Set<string>();
   const appOf = async (row: (typeof rows)[number]): Promise<RepoIdentity | null> => {
     const opened = openCredential(row.credential_sealed, key);
     if (!opened) return null;
@@ -85,13 +77,12 @@ export async function loadIdentities(db: Querier, key: string): Promise<number> 
     const app = appConfigOf(row.config);
     const sealed = appSecretsOf(opened);
     if (!app || !sealed) return null;
-    if (sealed.webhookSecret) webhookSecrets.add(sealed.webhookSecret);
     const token = await installationTokens.token(row.id, app, sealed.privateKey);
     return {
       connectionId: row.id,
       token,
       login: botLogin(app.slug),
-      app: { email: botEmail(app.slug, app.botId), webhookSecret: sealed.webhookSecret ?? null },
+      app: { email: botEmail(app.slug, app.botId) },
     };
   };
 
@@ -107,16 +98,13 @@ export async function loadIdentities(db: Querier, key: string): Promise<number> 
     const identity = found.get(row.id);
     if (identity && row.id !== fallback?.id) next.set(row.repo.toLowerCase(), identity);
   }
-  // The default's App secret too, when it's one (it's not in a repo's map), and its bot.
+  // The default's App bot, when it's one (it's not in a repo's map).
   let bot: CommitIdentity | null = null;
   if (fallback?.credential_kind === 'app') {
-    const sealed = appSecretsOf(openCredential(fallback.credential_sealed, key) ?? '');
-    if (sealed?.webhookSecret) webhookSecrets.add(sealed.webhookSecret);
     const app = appConfigOf(fallback.config);
     if (app) bot = { name: botLogin(app.slug), email: botEmail(app.slug, app.botId) };
   }
   byRepo = next;
-  secrets = [...webhookSecrets];
   defaultBot = bot;
   return next.size;
 }

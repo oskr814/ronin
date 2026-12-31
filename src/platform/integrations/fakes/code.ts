@@ -40,7 +40,6 @@ export type FakeCodeOptions = FakeOptions<CodeCapabilities>;
 const DEFAULT_CAPS: CodeCapabilities = {
   nativeAutoMerge: true,
   requiredChecks: true,
-  webhooks: true,
   pendingReview: true,
   viewedFiles: true,
   reactions: true,

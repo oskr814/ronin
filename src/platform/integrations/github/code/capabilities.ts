@@ -4,7 +4,6 @@ import type { CodeCapabilities } from '@platform/integrations/contract/code.js';
 export const DEFAULT_CAPS: CodeCapabilities = {
   nativeAutoMerge: true,
   requiredChecks: true,
-  webhooks: true,
   pendingReview: true,
   viewedFiles: true,
   reactions: true,

@@ -135,21 +135,21 @@ describe.skipIf(!TEST_DATABASE_URL)('bootCredentials', () => {
     afterEach(() => {
       vi.restoreAllMocks();
       (config as { githubLogin: string }).githubLogin = before.login;
-      Object.assign(config.githubApp, { login: '', webhookSecret: '' });
+      Object.assign(config.githubApp, { login: '' });
       for (const k of env)
         if (before.env[k] === undefined) delete process.env[k];
         else process.env[k] = before.env[k];
     });
 
-    it("works as the App's bot, with its installation's token, and its webhooks' secret", async () => {
-      await setGithubApp(db, github, app, { privateKey, webhookSecret: 'whs' }, KEY, 'test');
+    it("works as the App's bot, with its installation's token", async () => {
+      await setGithubApp(db, github, app, { privateKey }, KEY, 'test');
 
       await bootCredentials(db);
 
       expect(config.githubToken).toBe('ghs_1');
       expect(process.env.GH_TOKEN).toBe('ghs_1');
       expect(config.githubLogin).toBe('ronin-tienda[bot]');
-      expect(config.githubApp).toMatchObject({ login: 'ronin-tienda[bot]', webhookSecret: 'whs' });
+      expect(config.githubApp).toMatchObject({ login: 'ronin-tienda[bot]' });
       expect(process.env.GIT_AUTHOR_EMAIL).toBe('789+ronin-tienda[bot]@users.noreply.github.com');
       const row = await db.selectFrom('connections').select(['credential_kind', 'actor_profile', 'config']).where('id', '=', github).executeTakeFirstOrThrow();
       expect(row).toEqual({ credential_kind: 'app', actor_profile: 'app', config: { app, login: 'ronin-tienda[bot]', userId: '789' } });

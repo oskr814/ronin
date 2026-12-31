@@ -165,7 +165,7 @@ describe('an installation without the repository', () => {
     install();
     run(join(dir, 'scripts', 'init.sh'), ['--yes']);
     // What init would have asked for (scripts/env-check.sh).
-    for (const key of ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'WEBHOOK_SECRET'])
+    for (const key of ['RONIN_CONNECTIONS_KEY', 'DATABASE_URL', 'RUNNER_ID', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO'])
       appendFileSync(join(dir, '.env'), `${key}=x\n`);
     nextFiles();
 

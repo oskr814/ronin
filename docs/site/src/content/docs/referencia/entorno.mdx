@@ -36,9 +36,14 @@ Cada preajuste completa estos ajustes. Cada uno se puede cambiar en `.env` sin c
 | `RONIN_PEOPLE` | `one` | `many` | Quién lo usa: una persona, que entra con el enlace de `local.sh open`, o un equipo, cada uno con su login. |
 | `RONIN_OWN_ACCOUNT` | `true` | `false` | Si la cuenta de ronin en GitHub puede ser la de una persona (un token suyo): lo que escribe sale a su nombre, ella es la responsable de cada trabajo y no hay auto-merge. En un workspace con una GitHub App o una cuenta de ronin puede haberlo, si se enciende en *Ajustes → General → Experimental*. |
 | `RONIN_TAKES` | `delegated` | `everything` | Qué toma: solo lo delegado desde el tablero, o también lo que se le da en GitHub (órdenes en comentarios, reviews de pull requests de otros, specs, despliegues). |
-| `RONIN_WEBHOOKS` | `false` | `true` | Si recibe webhooks, en un listener público. |
-| `RONIN_PROBE` | `true` | `true` | Si pregunta a GitHub cada 15 segundos a 2 minutos qué cambió en cada repositorio. Con webhooks es una red de seguridad: un webhook que GitHub no entregó espera 2 minutos como mucho, no hasta la pasada siguiente. Un cambio que ya trajo un webhook no pide otra pasada. |
+| `RONIN_PROBE` | `true` | `true` | Si pregunta a GitHub cada 15 segundos a 2 minutos qué cambió en cada repositorio. Es como se entera de lo que cambia fuera del tablero; apagado, espera a la pasada siguiente. Ver [Las consultas periódicas](#las-consultas-periódicas). |
 | `RONIN_PREVIEWS` | `local` | `tailnet` | Dónde se abren las previews: en esta máquina (`preview.localhost`) o en la tailnet. |
+
+### Las consultas periódicas
+
+ronin pregunta a GitHub, Linear o JIRA si algo cambió, más seguido cuando es probable que cambie. Con el tablero abierto, lo que pasa fuera de ronin (una review, un merge, un comentario) llega en unos 30 segundos, o en 15 en la página que tienes abierta. Los checks de los demás pull requests llegan en un minuto mientras corren. Al abrir o recargar una página, se lee en el momento. Al volver a la pestaña también, si la última lectura tiene más de un minuto. Mientras tanto se ve lo que ya había, con una barra fina de carga sobre la cabecera si tarda más de 2 segundos. Con el tablero cerrado, lo que ronin está trabajando se sigue consultando cada minuto como mucho, un pull request nuevo de otra persona se ve en 2, y las páginas que abriste en las últimas 12 horas se ponen al día cada 30 minutos como mucho. Cuando algo cambió, el tablero vuelve a leerlo sin recargar la página y, si un trabajo lo esperaba, ronin atiende ese pull request en el momento en que lo ve, aunque haya otra pasada en marcha. La pasada completa de todos sigue con el intervalo del tick (30 minutos, en Ajustes → General). Lo que delegas lo toma en el momento.
+
+Las consultas son baratas: en GitHub, una sola por repositorio trae todos sus pull requests abiertos, y la de su lista responde «sin cambios» (un 304), que no cuenta en tu límite por hora. En Linear y JIRA una sola consulta por workspace trae lo que cambió. El log dice cada hora cuántas salieron a cada integración.
 
 ### En modo personal
 
@@ -48,7 +53,6 @@ Con `RONIN_PRESET=personal` ronin trabaja para una persona, con el token o la Gi
 - **El secreto de sesión** (`DASHBOARD_SESSION_SECRET`) se genera una vez.
 - **La clave de las conexiones** (`RONIN_CONNECTIONS_KEY`), que cifra tus credenciales en la base, la genera `local.sh` en `.env.personal`.
 - Tu usuario y el secreto de sesión quedan en `personal.json`, en `RONIN_DATA_DIR`, que solo lee el usuario de ronin.
-- **Sin webhooks:** no hay listener público, así que `WEBHOOK_SECRET` no hace falta.
 - **Sin correo:** `GMAIL_USER`, `GMAIL_APP_PASSWORD` y `NOTIFY_TO` son opcionales. Sin ellos los bloqueos se ven solo en el tablero.
 - **El tablero**, sin cuentas: en `http://ronin.localhost:<SERVER_TAILNET_PORT>`, con un enlace de un solo uso ([Entrar en modo personal](/ronin/operar/tablero/#en-modo-personal)). Con `scripts/local.sh tailnet`, también en la dirección de `RONIN_TAILNET_URL`.
 
@@ -56,10 +60,6 @@ Con `RONIN_PRESET=personal` ronin trabaja para una persona, con el token o la Gi
 - **Sin** reviews de pull requests de otros, specs, prototipos ni despliegues. Los issues pueden venir de Linear o de JIRA.
 - **Las previews, en `127.0.0.1`:** ronin publica cada una con un proxy propio en vez de `tailscale serve`, en `http://preview.localhost:<puerto>`. `compose.local.yml` fija `PREVIEW_PORT_RANGE` en el rango que publica (`RONIN_PREVIEW_PORTS`, `20000-20009`). Cuántas arriba a la vez, por workspace y en total, lo dicen los ajustes de [Ajustes → Previews](/ronin/operar/ajustes/#administración) (2 y 4 si no se cambian). `TAILSCALE_PREVIEWS_SOCKET` no se usa ([Previews en modo personal](/ronin/operar/modo-personal/#previews)).
 - **Con un token tuyo, lo que escribe ronin sale de tu cuenta** y no lleva firma. Cada commit de un agente termina con la línea `Ronin-Run: <id>`.
-
-- **Sin webhooks, consultas periódicas:** ronin pregunta a GitHub, Linear o JIRA si algo cambió, más seguido cuando es probable que cambie. Con el tablero abierto, lo que pasa fuera de ronin (una review, un merge, un comentario) llega en unos 30 segundos, o en 15 en la página que tienes abierta. Los checks de los demás pull requests llegan en un minuto mientras corren. Al abrir o recargar una página, se lee en el momento. Al volver a la pestaña también, si la última lectura tiene más de un minuto. Mientras tanto se ve lo que ya había, con una barra fina de carga sobre la cabecera si tarda más de 2 segundos. Con el tablero cerrado, lo que ronin está trabajando se sigue consultando cada minuto como mucho, un pull request nuevo de otra persona se ve en 2, y las páginas que abriste en las últimas 12 horas se ponen al día cada 30 minutos como mucho. Cuando algo cambió, el tablero vuelve a leerlo sin recargar la página y, si un trabajo lo esperaba, ronin atiende ese pull request en el momento en que lo ve, aunque haya otra pasada en marcha. La pasada completa de todos sigue con el intervalo del tick (30 minutos, en Ajustes → General). Lo que delegas lo toma en el momento.
-
-  Las consultas son baratas: en GitHub, una sola por repositorio trae todos sus pull requests abiertos, y la de su lista responde «sin cambios» (un 304), que no cuenta en tu límite por hora. En Linear y JIRA una sola consulta por workspace trae lo que cambió. El log dice cada hora cuántas salieron a cada integración.
 
 ## Los agentes
 
@@ -84,11 +84,7 @@ Ver [Cuándo se bloquea](/ronin/referencia/bloqueos/).
 
 | Variable | Por defecto | Qué es |
 |---|---|---|
-| `WEBHOOK_SECRET` | — | El secreto de los webhooks de GitHub. Sin él, no hay servidor, salvo en modo personal, que no recibe webhooks. |
-| `SERVER_PORT` | `3939` | El listener público, el de los webhooks. |
 | `RONIN_TRUSTED_PROXIES` | las redes privadas | Los proxies que dicen la IP de quien entra (`X-Forwarded-For`), de la que salen los límites de intentos: IPs o rangos, separados por comas. Lo que se ponga reemplaza a las redes privadas; la propia máquina siempre cuenta. |
-| `WEBHOOK_DEBOUNCE_MS` | `1000` | Cuánto esperar para juntar una ráfaga de eventos sobre el mismo issue o pull request: un comentario, un comando, una aprobación. |
-| `WEBHOOK_BURST_DEBOUNCE_MS` | `15000` | Lo mismo para los eventos que llegan en ráfaga (`check_suite`, `workflow_run`). Si llega un comentario sobre el mismo pull request, se lanza con la espera corta. |
 | `SLOW_REQUEST_MS` | `500` | Desde cuántos ms un request de la API queda en el log como lento. |
 | `DASHBOARD_SESSION_SECRET` | — | Firma las sesiones. Cambiarlo las cierra todas. |
 | `RONIN_CONNECTIONS_KEY` | — | Abre las credenciales de las integraciones, guardadas cifradas en la base. La generan `init` y `local.sh`. Sin ella, ronin no toma trabajo; si se pierde, hay que volver a conectar GitHub y Claude. No se edita a mano: ver [Cambiar la clave de las conexiones](#cambiar-la-clave-de-las-conexiones). |
@@ -105,7 +101,7 @@ Ver [Cuándo se bloquea](/ronin/referencia/bloqueos/).
 | `RONIN_PG_PASSWORD`, `RONIN_PG_PORT` | — | La contraseña y el puerto local del Postgres de `compose.postgres.yml`. |
 | `TEST_DATABASE_URL` | — | Solo para las pruebas que necesitan un Postgres real. |
 
-Ver [El servidor y los webhooks](/ronin/operar/servidor/) y [El tablero](/ronin/operar/tablero/).
+Ver [El servidor](/ronin/operar/servidor/) y [El tablero](/ronin/operar/tablero/).
 
 ## Pedidos, reuniones y despliegues
 
@@ -138,7 +134,6 @@ Solo las lee `compose.yml`, en una [instalación con Docker](/ronin/operar/docke
 | `TS_PREVIEWS_AUTHKEY` | — | La auth key del nodo de las previews, con su propio tag. Solo hace falta la primera vez. |
 | `TS_PREVIEWS_HOSTNAME` | `<TS_HOSTNAME>-previews` | El nombre del nodo de las previews: el host de sus URLs. |
 | `TS_PREVIEWS_EXTRA_ARGS` | — | Flags extra para `tailscale up` en el nodo de las previews. |
-| `RONIN_PUBLIC_BIND` | `127.0.0.1` | Dónde publica la máquina el listener público (`SERVER_PORT`). `0.0.0.0` si el proxy llega por la red: corre en otro contenedor o en otra máquina. |
 | `RONIN_PG_PASSWORD` | — | La contraseña de Postgres. `scripts/init.sh` la genera. |
 | `BACKUP_DIR` | `./backups` | Dónde deja sus respaldos `scripts/backup.sh`. |
 | `BACKUP_AGE_RECIPIENTS` | — | La clave pública de age (`age1…`, o varias separadas por espacios) con la que se cifran los respaldos. Sin ella, `scripts/backup.sh` no respalda. Ver [Respaldar y recuperar](/ronin/operar/respaldos/#la-clave). |

@@ -103,7 +103,7 @@ describe("the dashboard's read cache (#368)", () => {
     expect(await next).toEqual({ v: 2 });
   });
 
-  it('after a webhook, reads again at once but keeps serving what it has', async () => {
+  it('after a change on GitHub, reads again at once but keeps serving what it has', async () => {
     const cache = newCache();
     const { read, answer } = reads();
     const first = cache.get('k', read, { tags: ['acme/tienda'] });
@@ -133,7 +133,7 @@ describe("the dashboard's read cache (#368)", () => {
     expect(await cache.get('k', read, { tags: ['t'] })).toEqual({ v: 3 });
   });
 
-  it('reads once more after a burst of webhooks during a read, not once per webhook', async () => {
+  it('reads once more after a burst of changes during a read, not once per change', async () => {
     const cache = newCache();
     const { read, answer } = reads();
     const first = cache.get('k', read, { tags: ['r'] });
@@ -161,7 +161,7 @@ describe("the dashboard's read cache (#368)", () => {
     await b;
     cache.expire('r#1', { now: T + 1000 });
     expect(read).toHaveBeenCalledTimes(3);
-    // Nobody asked for either in a while: a webhook leaves them for their next request.
+    // Nobody asked for either in a while: a change on GitHub leaves them for their next request.
     await answer(1);
     cache.expire('r', { now: T + 10 * 60_000 });
     expect(read).toHaveBeenCalledTimes(3);

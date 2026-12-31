@@ -134,8 +134,6 @@ export async function integrationsView(slug?: string | null): Promise<unknown> {
     worked: workspace ? await hasWorked(db, workspace.id) : false,
     key: Boolean(key),
     personal: install().ownAccount,
-    // Whether GitHub's webhooks reach it: an App made here brings them, or not.
-    webhooks: install().webhooks,
     code: code && {
       name: code.name,
       integration: code.integration,

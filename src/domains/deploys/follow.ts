@@ -10,7 +10,7 @@ import { listDeploys, updateDeploy } from './store.js';
 import type { DeployRecord } from './types.js';
 import { isFollowed } from './watched.js';
 
-// The tick, the workflow_run webhook, the periodic queries (#1476) and
+// The tick, the periodic queries (#1476) and
 // Despliegues while it's open (#158), inside withActiveRepo: follow the workflow runs of each release until
 // they end — the ones ronin published and, since #462, the ones someone
 // made on GitHub, which the tick finds. How it ended goes to the model

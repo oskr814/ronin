@@ -30,7 +30,7 @@ export async function linkImportedPrs(): Promise<void> {
 // issue (#956), the issue goes one status forward in its tracker; closed
 // without merging, it only stays closed. Open, its head is followed (#955):
 // commits pushed outside ronin (from the person's own machine) move it, and
-// the dashboard reads its files and commits again, as after a webhook. One
+// the dashboard reads its files and commits again, as after a change seen. One
 // read per open linked pull request, the one that already told its state.
 export async function followLinkedPrs(): Promise<void> {
   const db = getDb();

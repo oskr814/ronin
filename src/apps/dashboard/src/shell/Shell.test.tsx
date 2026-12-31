@@ -897,7 +897,7 @@ describe('the shell, in React', () => {
   });
 
   it('in personal mode, delegates the new issue and offers no /spike or /spec (#503)', async () => {
-    snap = { ...SNAP, install: { preset: 'personal', people: 'one', ownAccount: true, takes: 'delegated', webhooks: false, probe: true, previews: 'local' } };
+    snap = { ...SNAP, install: { preset: 'personal', people: 'one', ownAccount: true, takes: 'delegated', probe: true, previews: 'local' } };
     const { container } = await open('/');
     fireEvent.click(container.querySelector('[data-new="acme/tienda"]')!);
     // The dialog is its own file (#504).

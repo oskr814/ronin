@@ -10,7 +10,7 @@ export type { AutoDeployState, BlockCheck, BlockRecord, LabelsImported, LocalSta
 
 // Serializes the read-modify-write span of a repo's state: tick() runs
 // several issues' pipelines concurrently (see concurrency.ts), and the event
-// handlers (apps/api/webhooks/handler.ts) are other processes writing it
+// handlers (apps/api/events/handler.ts) are other processes writing it
 // alongside the tick. Two callers could both read before either writes, and
 // the second write would clobber the first's update. Inside the process a
 // promise queue; across processes a row of the locks table (one per repo,

@@ -97,7 +97,7 @@ function cachedPending(read: RepoRead, prerelease: boolean): Promise<Pending> {
 }
 
 // A deploy still going is followed from here too, so the page sees it end
-// without waiting for the tick or the webhook. In the background, and at
+// without waiting for the tick or the queries. In the background, and at
 // most every FOLLOW_EVERY_MS per repo (#504): the card
 // answers with what's recorded, and the page's next ask, 10 to 30 s later,
 // sees what the follow found. It used to wait for it, GitHub's runs of the

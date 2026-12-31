@@ -106,13 +106,12 @@ export function readSettingsLog(): Promise<SettingsLogEntry[]> {
 }
 
 // GET /api/settings/connections, Ajustes → Instalación: what ronin itself
-// needs from .env, which isn't an integration (#501): the webhooks' secret, the signatures and the integrations' key. Never the
+// needs from .env, which isn't an integration (#501): the signatures and the integrations' key. Never the
 // values: only whether they're set. GitHub, the mail and the agents are in
 // Integraciones (integrations.ts).
 export async function connectionsView(): Promise<unknown> {
   const set = (value: string) => Boolean(value);
   return {
-    webhookSecret: set(config.webhookSecret),
     connectionsKey: set(config.connectionsKey),
     sessions: { dashboard: set(config.dashboard.sessionSecret) },
     urls: { dashboard: config.dashboard.url },

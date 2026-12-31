@@ -95,7 +95,6 @@ describe('JiraIssues', () => {
       subWorks: true,
       customStates: true,
       transitions: true,
-      webhooks: false,
       proposals: false,
       planning: false,
       personWrites: false,

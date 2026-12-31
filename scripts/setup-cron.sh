@@ -57,7 +57,7 @@ find "\$LOG_DIR/runs" -mindepth 1 -maxdepth 1 -type d -mtime +$RETENTION_DAYS -e
 # run a second tick concurrently against the same local state
 # (.ronin-state.json) — see docs/DESIGN.md §9. The trigger is not dropped
 # either: it leaves a pending mark that the running tick picks up when it
-# ends. (Webhook events don't come through here anymore: each one gets its
+# ends. (What changed on GitHub doesn't come through here: it gets its
 # own handler process — see docs/DESIGN.md §14.)
 PENDING="$REPO_DIR/.tick.pending"
 exec 200>"$REPO_DIR/.tick.lock"

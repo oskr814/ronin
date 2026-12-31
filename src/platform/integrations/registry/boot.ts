@@ -34,7 +34,7 @@ export async function bootCredentials(db: Querier): Promise<void> {
   });
   if (moved.length) log.info(`integraciones: credenciales guardadas en la base: ${moved.join(', ')}`);
 
-  if (!(await applyGithubApp(db, key))) await applyTokenLogin(db);
+  if (!(await applyGithubApp(db))) await applyTokenLogin(db);
   useRepoIdentities();
   await loadIdentities(db, key).catch((error) => log.error('integraciones: no se pudo leer el GitHub de cada workspace', error));
   const token = await codeCredential(db, key);
@@ -61,17 +61,15 @@ export function applyGithubToken(token: string): void {
 
 // With ronin's GitHub App as its code connection (#610), who ronin is: the
 // App's bot is its login, the author of its commits (git reads it from the
-// environment, in this process and the ones it starts), and its webhooks
-// come signed with the App's secret. Without it, the .env's login and
+// environment, in this process and the ones it starts). Without it, the .env's login and
 // git's own config, as before.
-export async function applyGithubApp(db: Querier, key: string): Promise<boolean> {
-  const app = await codeApp(db, key);
+export async function applyGithubApp(db: Querier): Promise<boolean> {
+  const app = await codeApp(db);
   if (!app) return false;
-  const c = config as { githubLogin: string; githubApp: { login: string; webhookSecret: string } };
+  const c = config as { githubLogin: string; githubApp: { login: string } };
   if (c.githubLogin !== app.login) log.info(`integraciones: ronin trabaja en GitHub como su App, ${app.login}`);
   c.githubLogin = app.login;
   c.githubApp.login = app.login;
-  c.githubApp.webhookSecret = app.webhookSecret ?? '';
   process.env.RONIN_GITHUB_LOGIN = app.login;
   for (const who of ['AUTHOR', 'COMMITTER']) {
     process.env[`GIT_${who}_NAME`] = app.login;
@@ -95,10 +93,9 @@ export function forgetGithubCredential(): void {
 }
 
 export function forgetGithubApp(login: string): void {
-  const c = config as { githubLogin: string; githubApp: { login: string; webhookSecret: string } };
+  const c = config as { githubLogin: string; githubApp: { login: string } };
   c.githubLogin = login;
   c.githubApp.login = '';
-  c.githubApp.webhookSecret = '';
   process.env.RONIN_GITHUB_LOGIN = login;
   for (const who of ['AUTHOR', 'COMMITTER']) {
     delete process.env[`GIT_${who}_NAME`];
@@ -141,7 +138,7 @@ export async function refreshGithubToken(db: Querier): Promise<boolean> {
   gitWithRepoToken();
   const key = config.connectionsKey;
   if (!key) return false;
-  if (!(await applyGithubApp(db, key))) await applyTokenLogin(db);
+  if (!(await applyGithubApp(db))) await applyTokenLogin(db);
   useRepoIdentities();
   await loadIdentities(db, key).catch((error) => log.error('integraciones: no se pudo leer el GitHub de cada workspace', error));
   const token = await codeCredential(db, key);

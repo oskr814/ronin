@@ -5,7 +5,7 @@ description: "Poner en marcha un runner de ronin: la cuenta de GitHub, la config
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 
-Un runner es una máquina que corre ronin para unos repositorios. Corre por cron, sin sesión abierta, y opcionalmente con un [servidor](/ronin/operar/servidor/) que reacciona a los webhooks y sirve el [tablero](/ronin/operar/tablero/).
+Un runner es una máquina que corre ronin para unos repositorios. Corre por cron, sin sesión abierta, y opcionalmente con un [servidor](/ronin/operar/servidor/) que reacciona a lo que cambia en GitHub y sirve el [tablero](/ronin/operar/tablero/).
 
 <Aside type="tip" title="Con Docker es más corto">
 [Instalar con Docker](/ronin/operar/docker/) levanta ronin, Postgres, Tailscale y un Docker propio para las previews con `scripts/init.sh` y `docker compose up -d`, y se [respalda y recupera](/ronin/operar/respaldos/) con un script. Esta página es la instalación a mano, directo en la máquina.
@@ -58,35 +58,34 @@ Un runner es una máquina que corre ronin para unos repositorios. Corre por cron
 
 ## ronin como una GitHub App
 
-En vez de una cuenta de GitHub con su token, ronin puede trabajar como una GitHub App, con la base de datos. No ocupa un asiento en la organización. Trabaja con tokens de instalación, que duran una hora y ronin renueva solo, y solo sobre los repositorios donde se instaló. Lo que escribe aparece como `<nombre-de-la-app>[bot]`, y sus webhooks llegan sin configurarlos en cada repositorio.
+En vez de una cuenta de GitHub con su token, ronin puede trabajar como una GitHub App, con la base de datos. No ocupa un asiento en la organización. Trabaja con tokens de instalación, que duran una hora y ronin renueva solo, y solo sobre los repositorios donde se instaló. Lo que escribe aparece como `<nombre-de-la-app>[bot]`.
 
 **Desde el tablero,** con `DASHBOARD_URL` en `.env`: en [Ajustes → Workspaces → GitHub](/ronin/operar/ajustes/#integraciones), **Crear una GitHub App**.
 
-1. Escribe la organización (vacío, tu cuenta), el nombre de la App y la dirección pública de ronin, adonde llegan los webhooks (con `https://`).
-2. **Crear la App en GitHub** te lleva a GitHub con todo completo: los permisos, los eventos y los webhooks. Confirmas la App.
-3. GitHub vuelve a ronin, que guarda su clave y su secreto cifrados en la base, y te lleva a instalarla. Eliges los repositorios que atiende ronin.
-4. Al volver, si la instalación le da un token, ronin trabaja como la App desde ese momento, con sus webhooks. Los de cada repositorio, si los configuraste, ya no hacen falta.
+1. Escribe la organización (vacío, tu cuenta) y el nombre de la App.
+2. **Crear la App en GitHub** te lleva a GitHub con todo completo, los permisos incluidos. Confirmas la App.
+3. GitHub vuelve a ronin, que guarda su clave cifrada en la base, y te lleva a instalarla. Eliges los repositorios que atiende ronin.
+4. Al volver, si la instalación le da un token, ronin trabaja como la App desde ese momento.
 
-**Una por workspace:** la App es del workspace donde se crea ([#688](https://github.com/Oskr814/ronin/issues/688)). En sus repositorios, ronin trabaja como ella: su token, su bot como autor y sus webhooks. Para repositorios de otra organización, otro workspace con su propia App, creada en esa organización.
+**Una por workspace:** la App es del workspace donde se crea ([#688](https://github.com/Oskr814/ronin/issues/688)). En sus repositorios, ronin trabaja como ella: su token y su bot como autor. Para repositorios de otra organización, otro workspace con su propia App, creada en esa organización.
 
 Si algo falla en el camino, la página dice qué. Una App creada y sin instalar queda esperando con **Instalar la App**.
 
 **A mano, desde la terminal:**
 
 1. **Crea la App** desde la organización (*Settings → Developer settings → GitHub Apps → New GitHub App*):
-   - *Webhook URL*: `https://<tu-dominio>/api/webhooks/github`, con un *Webhook secret* que inventes;
+   - *Webhook* desactivado: ronin no los usa;
    - *Repository permissions*: *Contents*, *Issues* y *Pull requests* en lectura y escritura; *Commit statuses* en escritura; *Checks* y *Actions* en lectura. Opcional, *Workflows* en escritura, para que ronin pueda cambiar `.github/workflows/`;
-   - *Organization permissions*, opcional: *Members* en lectura, para [asignar quién revisa](/ronin/operar/ajustes/#quién-revisa);
-   - *Subscribe to events*: *Issues*, *Issue comment*, *Pull request*, *Pull request review*, *Pull request review comment*, *Check suite*, *Check run*, *Status* y *Push*.
+   - *Organization permissions*, opcional: *Members* en lectura, para [asignar quién revisa](/ronin/operar/ajustes/#quién-revisa).
 2. **Genera la clave privada** (*Private keys → Generate a private key*).
 3. **Instálala** en la organización, solo para los repositorios que atiende ronin. El número al final de la dirección de la instalación (`…/installations/<número>`) es su id.
-4. **Guárdala en la conexión de código**, con el secreto de los webhooks por la entrada:
+4. **Guárdala en la conexión de código**:
 
    ```bash
-   printf '%s' "$SECRETO" | pnpm connections set-github-app --app-id <App ID> --slug <nombre-de-la-app> --installation <id> --key-file app.pem
+   pnpm connections set-github-app --app-id <App ID> --slug <nombre-de-la-app> --installation <id> --key-file app.pem
    ```
 
-   ronin comprueba que puede sacar un token de la instalación, guarda la clave y el secreto cifrados en la base y, desde el minuto siguiente, trabaja como `<nombre-de-la-app>[bot]`. Borra el `.pem`: ya está en la base. Reinicia el servidor para que acepte los webhooks de la App. `RONIN_GITHUB_TOKEN` y `RONIN_GITHUB_LOGIN` ya no hacen falta.
+   ronin comprueba que puede sacar un token de la instalación, guarda la clave cifrada en la base y, desde el minuto siguiente, trabaja como `<nombre-de-la-app>[bot]`. Borra el `.pem`: ya está en la base. `RONIN_GITHUB_TOKEN` y `RONIN_GITHUB_LOGIN` ya no hacen falta.
 
 Volver a una cuenta de servicio es guardar su token: `… | pnpm connections set-github-token`, o en [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), quitando la App y conectando el token.
 

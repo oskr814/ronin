@@ -5,7 +5,7 @@ import { log } from '../logger.js';
 // default; .env doesn't set them. They live in the database (settings-store.ts),
 // written only by the server (domains/workspaces/settings.ts); every process
 // applies them over config when it loads it (config.ts), so the tick, a
-// webhook handler or a worker started after a change already has it, and the
+// event's run or a worker started after a change already has it, and the
 // server applies them again after each one it saves.
 //
 // Each one names the config field it sets (`path`, under config). Few on

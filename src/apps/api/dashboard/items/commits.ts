@@ -63,7 +63,7 @@ function prCommits(entry: RepoEntry, pr: number): Promise<PrCommit[]> {
   return commitsCache.get(key, read, { tags: [entry.productRepo, key] });
 }
 
-// After a push to the PR (a webhook, the changes sent): read again.
+// After a push to the PR (seen by the queries, the changes sent): read again.
 export function expireCommits(repo: string, pr?: number): void {
   commitsCache.expire(pr === undefined ? repo : `${repo}#${pr}`);
 }

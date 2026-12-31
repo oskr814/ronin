@@ -96,9 +96,9 @@ console.log(`\nConsultas periódicas a GitHub, últimos ${days} días: cuánto d
 if (!watched.moves.length) console.log('  Todavía no hay cambios medidos en logs/watch/.');
 for (const m of watched.moves)
   console.log(
-    `  ${pad(MOVES[m.what], 35)} ${pad(`tablero ${m.viewed ? 'abierto' : 'cerrado'}`, 16)} ${lpad(m.count, 5)} · p50 ${ms(m.p50)}, p95 ${ms(m.p95)}, máx ${ms(m.max)} · un webhook llegó antes en ${m.delivered}`,
+    `  ${pad(MOVES[m.what], 35)} ${pad(`tablero ${m.viewed ? 'abierto' : 'cerrado'}`, 16)} ${lpad(m.count, 5)} · p50 ${ms(m.p50)}, p95 ${ms(m.p95)}, máx ${ms(m.max)}`,
   );
-if (watched.ticks.asked + watched.ticks.silenced) console.log(`  ticks: ${watched.ticks.asked} pedidos, ${watched.ticks.silenced} que evitó un webhook`);
+if (watched.ticks) console.log(`  ticks pedidos: ${watched.ticks}`);
 if (watched.wait) console.log(`  espera de un tick en la cola: p50 ${ms(watched.wait.p50)}, p95 ${ms(watched.wait.p95)}, máx ${ms(watched.wait.max)}`);
 if (watched.runWait)
   console.log(

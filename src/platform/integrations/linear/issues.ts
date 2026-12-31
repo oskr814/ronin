@@ -100,7 +100,6 @@ export class LinearIssues implements IssuesIntegration {
     subWorks: true,
     customStates: true,
     transitions: false,
-    webhooks: false,
     proposals: false,
     planning: true,
     personWrites: false,

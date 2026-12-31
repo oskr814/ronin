@@ -13,9 +13,9 @@ Con Docker Compose, ronin se instala y se recupera en pocos pasos: descargarlo, 
 
 | Servicio | Qué es |
 |---|---|
-| `ronin` | El servidor: los webhooks y el tablero. Solo encola el trabajo, así que se redespliega en segundos sin cortar nada. |
-| `runner` | El planificador y el runner de la cola: los ticks, los handlers de los webhooks, los agentes y los workers. Usa la misma imagen que `ronin`, con todo lo que usan los agentes: Node y pnpm, git, `gh`, el cliente de Docker y Chromium para el navegador. Claude Code y Codex no vienen en la imagen: [se instala después el que se use](#el-programa-del-agente). |
-| `net` | Un contenedor mínimo que solo sostiene la red que comparten los demás y publica `SERVER_PORT`. No se redespliega ni se reinicia. |
+| `ronin` | El servidor: el tablero y su API. Solo encola el trabajo, así que se redespliega en segundos sin cortar nada. |
+| `runner` | El planificador y el runner de la cola: los ticks, los handlers de lo que cambia en GitHub, los agentes y los workers. Usa la misma imagen que `ronin`, con todo lo que usan los agentes: Node y pnpm, git, `gh`, el cliente de Docker y Chromium para el navegador. Claude Code y Codex no vienen en la imagen: [se instala después el que se use](#el-programa-del-agente). |
+| `net` | Un contenedor mínimo que solo sostiene la red que comparten los demás. No se redespliega ni se reinicia. |
 | `procs` | Un contenedor mínimo que no se redespliega. `ronin` y `runner` comparten sus procesos, para que cada uno vea vivos los agentes y los locks del otro. |
 | `agent-net` | Pone la regla de red que deja a los agentes de un repositorio que bloquea salir solo por el proxy de ronin ([Salida a Internet](/ronin/operar/ajustes/#salida-a-internet)). Es el único servicio que puede cambiar la red. |
 | `postgres` | [La base](/ronin/operar/base-de-datos/). Solo se alcanza desde adentro del compose. |
@@ -62,7 +62,7 @@ Las rutas de datos las fija `compose.yml` en esos volúmenes: lo que diga `.env`
 
    Descarga la imagen de la [última versión](https://github.com/Oskr814/ronin/releases) (unos 390 MB) y deja en la carpeta sus scripts y su compose. No hace falta clonar el repositorio. Para otra versión o carpeta: `… | bash -s -- --version v2026.12.24-1 /opt/ronin`. Antes de correrlo se puede [comprobar](#comprobar-el-instalador).
 
-2. **Corre `scripts/init.sh`.** Te pide lo que falta en `.env`: la cuenta de ronin y su token, tu usuario (`RUNNER_ID`), el correo, las auth keys de los dos nodos y el nombre del nodo en la tailnet, la URL del tablero y el primer administrador. Los secretos (`WEBHOOK_SECRET`, las sesiones del tablero, la contraseña de Postgres) los genera solo. Después pone la base al día. Los repositorios se suman en el tablero, al levantarlo (paso 3).
+2. **Corre `scripts/init.sh`.** Te pide lo que falta en `.env`: la cuenta de ronin y su token, tu usuario (`RUNNER_ID`), el correo, las auth keys de los dos nodos y el nombre del nodo en la tailnet, la URL del tablero y el primer administrador. Los secretos (las sesiones del tablero, la contraseña de Postgres) los genera solo. Después pone la base al día. Los repositorios se suman en el tablero, al levantarlo (paso 3).
 
    ```bash
    scripts/init.sh
@@ -121,21 +121,13 @@ Las rutas de datos las fija `compose.yml` en esos volúmenes: lo que diga `.env`
 
    Lo que cambia con Codex está en [Ajustes](/ronin/operar/ajustes/#integraciones).
 
-5. **Los webhooks**, con un token tuyo que administre los repositorios (por ejemplo, el de `gh auth token`):
-
-   ```bash
-   docker compose run --rm -e GH_TOKEN="$(gh auth token)" --entrypoint bash init /install/scripts/init-webhooks.sh https://<tu-dominio>/api/webhooks/github
-   ```
-
-6. **Elige la integración de issues.** ronin trabaja en un repositorio cuando su workspace tiene código, issues y un agente ([Las integraciones](/ronin/referencia/entorno/#las-integraciones)). El código es GitHub, y el agente, la cuenta del paso 4. Los issues se eligen a mano: en el tablero, [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), en el workspace → **GitHub → Usar GitHub Issues**, o desde la terminal:
+5. **Elige la integración de issues.** ronin trabaja en un repositorio cuando su workspace tiene código, issues y un agente ([Las integraciones](/ronin/referencia/entorno/#las-integraciones)). El código es GitHub, y el agente, la cuenta del paso 4. Los issues se eligen a mano: en el tablero, [Ajustes → Workspaces](/ronin/operar/ajustes/#integraciones), en el workspace → **GitHub → Usar GitHub Issues**, o desde la terminal:
 
    ```bash
    docker compose exec ronin node dist/apps/cli/connections.js use-github-issues
    ```
 
    Hasta entonces ronin no toma trabajo: el log del tick dice qué falta, y el tablero lo avisa arriba de cada página. `connections.js` solo, sin nada más, dice qué está conectado.
-
-7. **Expón el listener público** (`SERVER_PORT`, 3939 por defecto) con tu proxy o túnel, como en [el servidor](/ronin/operar/servidor/#qué-tiene-que-ser-alcanzable). El compose lo publica en `127.0.0.1` de la máquina; `RONIN_PUBLIC_BIND` lo cambia. Si el proxy no corre en la máquina misma, sino en otro contenedor o en otra máquina, llega por la IP de la red y no por `127.0.0.1`: pon `RONIN_PUBLIC_BIND=0.0.0.0` (o esa IP).
 
 </Steps>
 
@@ -198,7 +190,7 @@ scripts/deploy.sh --version latest
 
 Descarga la imagen, comprueba que entienda la base, deja la versión en `.env` y cambia los scripts y el compose por los suyos. Por eso, un cambio propio va en `compose.override.yml` y no en `compose.yml`. `--version` también acepta una en particular (`--version v2026.12.24-1`). Sin `--version`, `scripts/deploy.sh` vuelve a levantar la versión que ya tiene y dice si hay una más nueva.
 
-**Antes de cambiar lo que corre,** revisa el `.env`. Si falta algo obligatorio (`RONIN_CONNECTIONS_KEY`, `RONIN_PG_PASSWORD`, `RUNNER_ID`, las variables del correo, o `WEBHOOK_SECRET` cuando no se trabaja con una GitHub App), dice qué es y no despliega: se completa y se vuelve a correr `scripts/deploy.sh`. De lo opcional que falta, como `BACKUP_AGE_RECIPIENTS`, y de las variables que ya no se usan, solo avisa. Nunca muestra los valores.
+**Antes de cambiar lo que corre,** revisa el `.env`. Si falta algo obligatorio (`RONIN_CONNECTIONS_KEY`, `RONIN_PG_PASSWORD`, `RUNNER_ID` o las variables del correo), dice qué es y no despliega: se completa y se vuelve a correr `scripts/deploy.sh`. De lo opcional que falta, como `BACKUP_AGE_RECIPIENTS`, y de las variables que ya no se usan, solo avisa. Nunca muestra los valores.
 
 **Si clonaste el repositorio,** los scripts y el compose son los de tu copia: corre `git pull` antes.
 
@@ -208,7 +200,7 @@ Descarga la imagen, comprueba que entienda la base, deja la versión en `.env` y
 
 El despliegue recrea primero `ronin`, que vuelve en segundos, y después `runner`. El runner se toma su tiempo: deja de tomar trabajos y espera a que terminen los que están corriendo, con sus agentes, antes de irse. No espera a las previews: las que estén arriba se bajan con el runner viejo, y se vuelven a pedir desde el tablero. Tampoco espera a lo que un agente dejó corriendo al terminar su corrida, como un servidor de desarrollo: ronin lo cierra cuando la corrida termina. Mientras tanto, los webhooks y el tablero siguen andando y lo que llega queda en la cola para el runner nuevo. `docker compose logs -f runner` dice a cuántos procesos espera.
 
-Si el cambio es solo de la API (el tablero, los webhooks), alcanza con `scripts/deploy.sh api`, que no toca la cola. `scripts/deploy.sh runner` despliega solo el runner. En `compose.yml`, la API es el servicio `ronin`.
+Si el cambio es solo de la API (el tablero), alcanza con `scripts/deploy.sh api`, que no toca la cola. `scripts/deploy.sh runner` despliega solo el runner. En `compose.yml`, la API es el servicio `ronin`.
 
 <Aside title="Los specs en curso, al pasar a la versión que los guarda en ronin">
 Desde [#1141](https://github.com/Oskr814/ronin/issues/1141), el spec ya no va en una rama ni en un pull request del repositorio del producto. Después de desplegar esa versión, los que se estaban conversando se pasan a ronin una vez, en el runner:
@@ -315,7 +307,7 @@ Dice qué va a quitar y pide confirmarlo; `--yes` no pregunta. Espera a que term
 - **Con `--data`** se borran la base, los archivos, las copias de los repositorios, las sesiones de Claude y Codex, y el `.env` con sus credenciales. No se puede deshacer: antes, haz un [respaldo](/ronin/operar/respaldos/) y guarda su clave privada fuera de la máquina.
 - **Nunca borra** los respaldos ni la carpeta. Tampoco las imágenes de Postgres, Docker y Tailscale, que pueden ser de otra cosa.
 - **Solo desde su carpeta:** si la instalación que hay en la máquina es la de otra, dice cuál y no toca nada.
-- **Fuera de la máquina queda** revocar el token o la GitHub App, borrar los webhooks de los repositorios y quitar sus nodos en la consola de Tailscale.
+- **Fuera de la máquina queda** revocar el token o la GitHub App, borrar los webhooks de los repositorios, si quedó alguno de una versión anterior, y quitar sus nodos en la consola de Tailscale.
 
 ## Previews y prototipos
 
@@ -361,7 +353,7 @@ Para un runner que ya corre con systemd y [la base de datos](/ronin/operar/base-
 
 <Steps>
 
-1. **Prepara el `.env`** en la carpeta donde va a correr el compose ([Instalar](#instalar), paso 1): copia el de la instalación vieja y súmale `TS_AUTHKEY`, `TS_HOSTNAME` y `TS_PREVIEWS_AUTHKEY` (o corre `scripts/init.sh`, que pide solo lo que falta). `RONIN_PG_PASSWORD` puede quedar la misma. Si el proxy del listener público le llegaba a la instalación vieja por la IP de la red (corre en otro contenedor o en otra máquina), súmale también `RONIN_PUBLIC_BIND=0.0.0.0`: con el valor por defecto, los webhooks dejan de llegar.
+1. **Prepara el `.env`** en la carpeta donde va a correr el compose ([Instalar](#instalar), paso 1): copia el de la instalación vieja y súmale `TS_AUTHKEY`, `TS_HOSTNAME` y `TS_PREVIEWS_AUTHKEY` (o corre `scripts/init.sh`, que pide solo lo que falta). `RONIN_PG_PASSWORD` puede quedar la misma.
 
 2. **La URL del tablero cambia de host:** pasa a ser la del nodo `TS_HOSTNAME`. Cambia `DASHBOARD_URL`. La política de la tailnet que hoy abre `PREVIEW_PORT_RANGE` pasa al tag del [nodo de las previews](#el-nodo-de-las-previews), no al del tablero.
 
@@ -402,7 +394,7 @@ Para un runner que ya corre con systemd y [la base de datos](/ronin/operar/base-
 
 9. **Corrige las rutas de cada repositorio** en Ajustes → Workspaces → el repositorio: el checkout a `/repos/<owner>/<nombre>/repo` y la cuenta de Claude a `/claude/<cuenta>`. Después, `docker compose restart runner` los clona.
 
-10. **Cada cuenta de Claude conectada:** su token en Ajustes → Workspaces → **Claude** y su `claude login` ([Instalar](#instalar), paso 4). Los webhooks y el proxy del listener público no cambian si `SERVER_PORT` es el mismo.
+10. **Cada cuenta de Claude conectada:** su token en Ajustes → Workspaces → **Claude** y su `claude login` ([Instalar](#instalar), paso 4).
 
 </Steps>
 
@@ -416,4 +408,3 @@ Para un runner que ya corre con systemd y [la base de datos](/ronin/operar/base-
 - **Un agente no arranca porque falta la regla de red:** `docker compose logs agent-net` dice por qué no se pudo poner, y `docker compose up -d --no-deps agent-net` la vuelve a poner. En un Linux muy recortado, al kernel le puede faltar el módulo `xt_owner`.
 - **Docker no responde adentro:** `docker compose exec ronin docker info`. Los certificados los genera el servicio `docker` al arrancar; los primeros segundos puede fallar.
 - **Claude no tiene sesión:** el paso 4, en la cuenta que use el repositorio.
-- **Los webhooks no llegan:** el proxy no alcanza `SERVER_PORT`. Si corre en otro contenedor o en otra máquina, necesita `RONIN_PUBLIC_BIND=0.0.0.0` (ver [Instalar](#instalar), paso 6) y `docker compose up -d`.

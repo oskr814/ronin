@@ -15,9 +15,9 @@ const APP = { appId: '123', slug: 'ronin-tienda', installationId: '456' };
 
 describe('the App as a credential', () => {
   it('seals its secrets as JSON, and opens only an App’s', () => {
-    const sealed = sealableSecrets({ privateKey, webhookSecret: 'whs' });
+    const sealed = sealableSecrets({ privateKey, clientId: 'Iv1.x' });
 
-    expect(appSecretsOf(sealed)).toEqual({ privateKey, webhookSecret: 'whs' });
+    expect(appSecretsOf(sealed)).toEqual({ privateKey, clientId: 'Iv1.x' });
     expect(appSecretsOf('ghp_un_token')).toBeNull();
     expect(appSecretsOf('{"privateKey":"no es una clave"}')).toBeNull();
     expect(() => sealableSecrets({ privateKey: 'no es una clave' })).toThrow('no es una clave PEM');

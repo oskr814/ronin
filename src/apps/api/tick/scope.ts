@@ -3,8 +3,8 @@ import { withResourceLock } from '@platform/locks/locks.js';
 import { log } from '@platform/logger.js';
 
 // The flows a run goes through. The cron tick runs every one of them, over
-// everything; an event handler (apps/api/webhooks/handler.ts) only the ones its event
-// can move — see apps/api/webhooks/events.ts's scopeForEvent.
+// everything; the run of what changed (apps/api/events/handler.ts) only the
+// ones it can move (events/flows.ts).
 export type Flow =
   | 'assign'
   | 'sweeps'
@@ -14,7 +14,7 @@ export type Flow =
   | 'deploys'
   // A running /preview moving to its PR's new commit. Only an event's
   // handler launches it, before it waits for anything (see
-  // apps/api/webhooks/handler.ts); the cron pass does it in the sweeps.
+  // apps/api/events/handler.ts); the cron pass does it in the sweeps.
   | 'previews'
   | 'issues'
   | 'review'

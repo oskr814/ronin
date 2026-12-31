@@ -63,7 +63,7 @@ Las cuentas, las contraseñas, los pedidos y las imágenes son los mismos: no ha
 
 1. **Antes de actualizar,** enciende *Pedidos en el tablero* y comprueba que todas las personas que piden pueden entrar. Al actualizar, el portal deja de responder.
 
-2. **Redirige los enlaces de los correos ya enviados,** en el proxy del dominio del portal. El listener público responde 404 a esas direcciones. En nginx:
+2. **Redirige los enlaces de los correos ya enviados,** en el proxy del dominio del portal. ronin ya no atiende ese dominio. En nginx:
 
    ```nginx
    location ~ ^/p/(\d+)$ { return 302 https://<host>.<tailnet>.ts.net:8443/pedidos/$1; }
@@ -73,9 +73,7 @@ Las cuentas, las contraseñas, los pedidos y las imágenes son los mismos: no ha
 
    Un enlace para crear la contraseña que se mandó desde el portal ya no sirve: se manda otro desde *Ajustes → Usuarios*.
 
-3. **Deja pasar solo los webhooks.** De las rutas del dominio, ronin necesita solo la de [los webhooks](/ronin/operar/servidor/#qué-tiene-que-ser-alcanzable). Si el dominio era también el de los webhooks, no lo quites.
-
-4. **Quita de `.env`** `PORTAL_URL` y `PORTAL_SESSION_SECRET`: ya no se leen, y dejarlas no cambia nada. `PORTAL_DATA_DIR` se sigue usando.
+3. **Quita de `.env`** `PORTAL_URL` y `PORTAL_SESSION_SECRET`: ya no se leen, y dejarlas no cambia nada. `PORTAL_DATA_DIR` se sigue usando.
 
 </Steps>
 

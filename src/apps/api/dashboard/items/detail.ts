@@ -101,7 +101,7 @@ export function resolveItem(number: number, gh: RepoGithub | undefined, runKind?
   if (own || gh?.openIssues.some((i) => i.number === number)) {
     const open = new Set(gh!.prs.map((pr) => pr.number));
     // A ronin issue's PR not yet in its slices (the pass that writes it
-    // comes after the run; without webhooks, minutes later): the open PR
+    // comes after the run): the open PR
     // that closes it or is on its branch.
     const linked = gh!.prs.find((pr) => gh!.prIssue[pr.number] === number)?.number;
     const moving = own
@@ -271,7 +271,7 @@ export function freshDetail(entry: RepoEntry, ref: ItemRef, maxAgeMs: number, ch
 
 // After a write to `number` (or, without it, to any of the repo's items):
 // read again right away. `wait`: the next request waits for it — the person
-// who wrote sees what they did; a webhook's doesn't.
+// who wrote sees what they did; what the queries saw doesn't.
 export function expireDetails(repo: string, number?: number, { wait = false }: { wait?: boolean } = {}): void {
   cache.expire(number === undefined ? repo : `${repo}#${number}`, { wait });
 }

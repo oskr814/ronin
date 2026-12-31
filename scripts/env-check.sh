@@ -24,17 +24,8 @@ server_env() {
 env_has() { grep -q "^$1=" <<< "$SERVER_ENV"; }
 env_is() { grep -qE "^($1)=($2)\$" <<< "$SERVER_ENV"; }
 
-# With a GitHub App as the code connection, its webhooks bring their own secret.
-has_github_app() {
-  local found
-  compose up -d --no-recreate --wait postgres >/dev/null || return 1
-  found="$(compose exec -T postgres psql -U ronin -d ronin -Atc \
-    "select credential_kind from connections where integration = 'github' and disabled_at is null and 'code' = any(roles) order by id limit 1" 2>/dev/null)" || return 1
-  [ "$found" = app ]
-}
-
 # What nothing reads anymore. The last group is chosen in Ajustes since #840.
-UNREAD_ENV='PORTAL_URL|PORTAL_SESSION_SECRET|PORTAL_SESSION_DAYS|DASHBOARD_GITHUB_CLIENT_ID|DASHBOARD_GITHUB_CLIENT_SECRET|DASHBOARD_ALLOWED_USERS|ANTHROPIC_API_KEY_[A-Z0-9_]+'
+UNREAD_ENV='WEBHOOK_SECRET|WEBHOOK_PORT|WEBHOOK_DEBOUNCE_MS|WEBHOOK_BURST_DEBOUNCE_MS|RONIN_WEBHOOKS|SERVER_PORT|RONIN_PUBLIC_BIND|PORTAL_URL|PORTAL_SESSION_SECRET|PORTAL_SESSION_DAYS|DASHBOARD_GITHUB_CLIENT_ID|DASHBOARD_GITHUB_CLIENT_SECRET|DASHBOARD_ALLOWED_USERS|ANTHROPIC_API_KEY_[A-Z0-9_]+'
 MOVED_ENV='AGENT_TASK_TIMEOUT_MINUTES|EVENT_HANDLER_TIMEOUT_MINUTES|AGENT_MODEL|AGENT_EFFORT|TICK_CONCURRENCY|DASHBOARD_SESSION_DAYS|PORTAL_DAILY_LIMIT|PORTAL_PRIORITY_DAILY_LIMIT|PORTAL_REMIND_HOURS|PORTAL_EXPIRE_HOURS|EXPLORE_TIMEZONE|EXPLORE_NIGHT_WINDOW|EXPLORE_FUNCTIONS_PER_NIGHT|PREVIEW_PREPARE_DATA|PREVIEW_TTL_MINUTES'
 
 unread_in_env() { sed -nE "s/^($1)=.*/\\1/p" "$ENV_FILE" | sort -u | paste -sd, - | sed 's/,/, /g'; }
@@ -61,10 +52,6 @@ env_ready() {
       for name in GMAIL_USER GMAIL_APP_PASSWORD; do need "$name" 'la cuenta que manda los correos'; done
       need NOTIFY_TO 'quién recibe los bloqueos'
     fi
-  fi
-  if ! env_has WEBHOOK_SECRET && ! env_is RONIN_WEBHOOKS 'false|no|0' && { env_has RONIN_WEBHOOKS || ! personal_preset; } && ! has_github_app; then
-    missing="$missing
-  WEBHOOK_SECRET: comprueba la firma de los webhooks de GitHub"
   fi
 
   for name in DASHBOARD_URL DASHBOARD_SESSION_SECRET; do

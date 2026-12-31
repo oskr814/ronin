@@ -205,24 +205,8 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
                   <input className="aj-in" maxLength={34} value={appForm.name} onChange={(e) => setAppForm({ ...appForm, name: e.target.value })} />
                   <small>Lo que escribe el agente aparece como este nombre con [bot].</small>
                 </label>
-                {x.webhooks === false ? null : (
-                  <label className="field wide">
-                    <span>Dirección pública de la instalación</span>
-                    <input
-                      className="aj-in mono"
-                      placeholder="https://ronin.example.com"
-                      value={appForm.hooks}
-                      onChange={(e) => setAppForm({ ...appForm, hooks: e.target.value })}
-                    />
-                    <small>Con https://. Ahí manda GitHub los webhooks de la App.</small>
-                  </label>
-                )}
                 <div className="actions">
-                  <button
-                    className="btn-s primary"
-                    disabled={!x.key || !appForm.name.trim() || (x.webhooks !== false && !appForm.hooks.trim())}
-                    onClick={() => void createApp()}
-                  >
+                  <button className="btn-s primary" disabled={!x.key || !appForm.name.trim()} onClick={() => void createApp()}>
                     Crear la App en GitHub
                   </button>
                   <button className="btn-s" onClick={() => setAppForm(null)}>
@@ -233,9 +217,9 @@ export function Github({ x, data, slug }: { x: IntegrationsData; data: Data; slu
             ) : (
               <Row
                 label="Trabajar como una GitHub App"
-                desc={`En vez de una cuenta con su token: sin ocupar un asiento, con tokens que vencen en una hora y se renuevan solos${x.webhooks === false ? '' : ', y con los webhooks de la App'}. GitHub pide confirmar la App y después elegir los repositorios.`}
+                desc={`En vez de una cuenta con su token: sin ocupar un asiento, con tokens que vencen en una hora y se renuevan solos. GitHub pide confirmar la App y después elegir los repositorios.`}
                 ctl={
-                  <button className="btn-s" data-intappstart disabled={!x.key} onClick={() => setAppForm({ owner: '', name: appName, hooks: '' })}>
+                  <button className="btn-s" data-intappstart disabled={!x.key} onClick={() => setAppForm({ owner: '', name: appName })}>
                     Crear una GitHub App
                   </button>
                 }

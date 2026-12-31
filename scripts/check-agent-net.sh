@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-export COMPOSE_PROJECT_NAME="ronin-check-net-$$" SERVER_PORT="${CHECK_PORT:-39399}"
+export COMPOSE_PROJECT_NAME="ronin-check-net-$$"
 NODE="$(sed -n 's/^FROM \(node:[^ ]*\) AS base$/\1/p' Dockerfile)"
 WORK="$(mktemp -d)"
 # With IPv6 too: it has a rule of its own.

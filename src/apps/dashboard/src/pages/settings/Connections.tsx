@@ -1,7 +1,7 @@
 import { ENV_FILE, useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useState } from 'react';
 import { client, ok } from '@apps/dashboard/src/api.js';
-import { useCommonWords, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { useCommonWords, useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Row, Sec, SectionLink, Source, useChange } from './parts.js';
 import { Backup } from './components/Backup.js';
 import { Version } from './components/Version/Version.js';
@@ -16,8 +16,6 @@ export function Installation({ data }: { data: Data }) {
   const shell = useShell();
   const change = useChange();
   const onePerson = useOnePerson();
-  // Without webhooks nothing signs them: their secret isn't missing.
-  const webhooks = useSnapshot().install?.webhooks !== false;
   const [busy, setBusy] = useState(false);
   const c = data.connections;
   const testMail = async () => {
@@ -58,11 +56,6 @@ export function Installation({ data }: { data: Data }) {
           src={<Source name="RONIN_CONNECTIONS_KEY" />}
         />
       </Sec>
-      {webhooks ? (
-        <Sec title="GitHub">
-          <Row label="Secreto de los webhooks" ctl={st(c.webhookSecret)} src={<Source name="WEBHOOK_SECRET" />} />
-        </Sec>
-      ) : null}
       {onePerson ? null : (
         <Sec
           title="Avisos"

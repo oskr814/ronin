@@ -12,7 +12,7 @@ const token = 'ghp_del_dev';
 const hash = createHash('sha256').update(token).digest('hex').slice(0, 16);
 writeFileSync(join(dataDir, 'personal.json'), JSON.stringify({ login: 'ana', token: hash, sessionSecret: 'a'.repeat(64) }));
 
-for (const name of ['RONIN_GITHUB_LOGIN', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'RUNNER_ID', 'WEBHOOK_SECRET', 'DASHBOARD_SESSION_SECRET']) {
+for (const name of ['RONIN_GITHUB_LOGIN', 'GMAIL_USER', 'GMAIL_APP_PASSWORD', 'NOTIFY_TO', 'RUNNER_ID', 'DASHBOARD_SESSION_SECRET']) {
   delete process.env[name];
 }
 process.env.RONIN_MODE = 'personal';
@@ -28,10 +28,10 @@ describe('the configuration in personal mode', () => {
     expect(who).toEqual({ mode: 'personal', login: 'ana', runner: 'ana' });
   });
 
-  it('starts without email, webhooks or a session secret of its own', () => {
-    const server = { gmail: config.gmailUser, notifyTo: config.notifyTo, webhookSecret: config.webhookSecret };
+  it('starts without email or a session secret of its own', () => {
+    const server = { gmail: config.gmailUser, notifyTo: config.notifyTo };
 
-    expect(server).toEqual({ gmail: '', notifyTo: '', webhookSecret: '' });
+    expect(server).toEqual({ gmail: '', notifyTo: '' });
     expect(config.dashboard.sessionSecret).toBe('a'.repeat(64));
   });
 });
