@@ -67,3 +67,30 @@ describe('delegating an issue of another tracker', () => {
     expect(withContext).toBe('Lo delegas como ana-dev: Jira lo muestra delegado, con el contexto como comentario, a pedido tuyo');
   });
 });
+
+// Going on with a blocked work isn't closing it (#1649): each says its own.
+describe('a blocked work of another tracker', () => {
+  const who = { me: 'ana-dev', tracker: 'Jira', pr: 'pull request', repo: 'acme/tienda' };
+
+  it('goes on with what was answered, without a comment', () => {
+    // Arrange
+    const done = { id: 'unblock', label: 'Ya está, continuar' } as never;
+
+    // Act
+    const said = ['', 'Ese dato no se puede conseguir'].map((typed) => saidText(done, { ...who, typed }));
+
+    // Assert
+    expect(confirmLabel(done)).toBe('Ya está, continuar');
+    expect(said).toEqual([
+      'Lo pides como ana-dev: el trabajo sigue, sin escribir nada en Jira',
+      'Lo pides como ana-dev: el trabajo sigue con tu respuesta, sin escribir nada en Jira',
+    ]);
+  });
+
+  it('is closed by another name', () => {
+    const close = { id: 'finish-work', label: 'Cerrar como hecho' } as never;
+
+    expect(confirmLabel(close)).toBe('Cerrar como hecho');
+    expect(saidText(close, { ...who, typed: '' })).toBe('Como ana-dev, lo cierras como hecho: se deja de trabajar y Jira lo muestra cerrado');
+  });
+});

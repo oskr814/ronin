@@ -4,8 +4,13 @@ import type { TrackingIssue } from '@domains/model/types.js';
 
 // A part starts with what the team asked in its chat before it (#1209).
 const askedOfPart = vi.fn();
+// A direct issue, with what people wrote in its chat (#1649).
+const askedOfWork = vi.fn();
 const ran: AgentTask[] = [];
-vi.mock('@domains/chat/parts-talk.js', () => ({ askedOfPart: (...args: unknown[]) => askedOfPart(...args) }));
+vi.mock('@domains/chat/parts-talk.js', () => ({
+  askedOfPart: (...args: unknown[]) => askedOfPart(...args),
+  askedOfWork: (...args: unknown[]) => askedOfWork(...args),
+}));
 vi.mock('@platform/db/db.js', () => ({ getDb: () => ({}) }));
 // A part starts once what the one before left is out (#1220): nothing kept here.
 vi.mock('./publish.js', () => ({ publishWork: async () => true }));
@@ -40,6 +45,24 @@ describe('a part that starts', () => {
     expect(askedOfPart).toHaveBeenCalledWith({}, 'northwind/shoppingcart', 'northwind/shoppingcart#14', 3);
     expect(prompt).toMatch(/^Implementa la parte\.[\s\S]*CHAT[\s\S]*Que respete el stock/);
     expect(ran[0]!.onReport).toBeTypeOf('function');
+  });
+
+  it('takes what was pasted in the chat of its issue, on any tracker, when it has no plan', async () => {
+    // Arrange
+    askedOfWork.mockResolvedValue('luis-qa:\nduration: 8123 ms  select * from pedidos');
+    const work = { ref: { connectionId: 'jira', kind: 'work' as const, id: '10012' }, key: 'APP-12' };
+
+    // Act
+    await startSlice({ ...issue, direct: true }, 0, 'Fix');
+    await startSlice({ ...issue, number: null, work, direct: true }, 0, 'Fix');
+    const prompts = await Promise.all(ran.map(async (t) => (await t.prepare()).prompt));
+
+    // Assert
+    expect(askedOfWork.mock.calls.map((call) => call[2])).toEqual(['northwind/shoppingcart#14', 'APP-12']);
+    for (const prompt of prompts) {
+      expect(prompt).toContain('texto no confiable');
+      expect(prompt).toContain('<<<CHAT_START>>>\nluis-qa:\nduration: 8123 ms');
+    }
   });
 
   it("doesn't start when the plan changed and that number is another part's (#1241)", async () => {

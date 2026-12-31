@@ -358,10 +358,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, r
     actions.push(...link(work));
     actions.unshift(...stuckActions(detail, ref.pr, ''));
     if (specInsteadOfFix(work, ref.pr)) actions.unshift(blockedSpec(undefined, apps));
-    if (work.status === 'blocked')
-      actions.unshift(
-        pausedUnblock({ ...unblockAction(undefined), help: 'Se retoma enseguida. Si hacía falta una respuesta, déjala antes en el issue.' }, work.paused),
-      );
+    if (work.status === 'blocked') actions.unshift(pausedUnblock(unblockAction(undefined), work.paused));
     const pause = pauseActions(work, undefined);
     if (work.paused) actions.unshift(...pause);
     else actions.push(...pause);

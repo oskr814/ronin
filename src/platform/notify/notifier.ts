@@ -192,7 +192,7 @@ export function blockerMailLines(notification: BlockerNotification): string[] {
       ? `\nPreguntas:\n${questions.map((q, i) => `${i + 1}. ${q.text}${q.options.length ? `\n   (${q.options.join(' · ')})` : ''}`).join('\n')}`
       : null,
     notification.dashboardUrl
-      ? `\n${notification.waitingFor === 'task' ? 'Cuando esté hecho, márcalo en el tablero' : 'Se responde en el tablero'}: ${notification.dashboardUrl}`
+      ? `\n${notification.waitingFor === 'task' ? 'Cuando esté hecho, se continúa desde el tablero' : 'Se responde en el tablero'}: ${notification.dashboardUrl}`
       : null,
   ].filter((line): line is string => line !== null);
 }

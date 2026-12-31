@@ -5,8 +5,8 @@ import type { ActionDraft, ItemDetail, ListedAction, RepoGithub } from '../types
 // The actions that several kinds of item share: the writes that didn't go
 // out, Destrabar, closing a work, and an issue nobody delegated yet.
 
-// Destrabar: with the person's answer where the dashboard comments (an
-// issue of the repo, by its number); on a work of another tracker, without.
+// Destrabar: with the person's answer, on a work of any tracker: it's kept in
+// ronin for the next run (#1649), never commented.
 // Writes about it that didn't go out (#501, §7): nothing after them goes
 // until a person decides. `where`: « a GitHub» for a GitHub issue or PR;
 // a work of another tracker may have them on its tracker, or on its PR.
@@ -48,15 +48,11 @@ export function unblockAction(target: number | undefined): ActionDraft {
     ...(target !== undefined ? { target } : {}),
     primary: true,
     help: 'Se retoma enseguida, con tu respuesta si hacía falta una.',
-    ...(target !== undefined
-      ? {
-          text: {
-            required: false,
-            label: 'Tu respuesta (opcional: no hace falta si ya se resolvió, por ejemplo si volvió la cuota)',
-            placeholder: 'Lo que hacía falta decidir o resolver',
-          },
-        }
-      : {}),
+    text: {
+      required: false,
+      label: 'Tu respuesta (opcional: no hace falta si ya se resolvió, por ejemplo si volvió la cuota)',
+      placeholder: 'Lo que hacía falta, o que ese dato no se puede conseguir',
+    },
   };
 }
 
@@ -171,7 +167,7 @@ export function closeWorkActions(
       ? [
           {
             id: 'finish-work' as const,
-            label: 'Marcar como hecho',
+            label: 'Cerrar como hecho',
             command: 'hecho',
             ...(target !== undefined ? { target } : {}),
             help: `Se deja de trabajar y ${tracker} lo muestra cerrado como completado.${open}`,

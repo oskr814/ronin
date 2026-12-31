@@ -259,7 +259,7 @@ describe('the notices under the head', () => {
       });
 
       expect(notices(container)[0]).toBe(
-        'Falta que alguien haga esto, desde hace 1h, en la parte 2, Exportar a CSV. Agregar el job a ci.yml.Al marcarlo como hecho, el trabajo sigue desde #51, sin rehacer la parte.',
+        'Falta que alguien haga esto, desde hace 1h, en la parte 2, Exportar a CSV. Agregar el job a ci.yml.Con «Ya está, continuar», el trabajo sigue desde #51, sin rehacer la parte.',
       );
     });
   });

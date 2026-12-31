@@ -22,7 +22,10 @@ export const ITEM_ACTS = {
   'pause-work': { what: 'no se lanza nada más de este trabajo hasta reanudarlo; lo que ya corre termina', takes: ['reason'] },
   'resume-work': { what: 'reanuda el trabajo pausado' },
   'cancel-run': { what: 'corta ahora la corrida en curso y deja el trabajo pausado: lo que no subió se pierde', takes: ['reason'] },
-  'finish-work': { what: 'marca el trabajo como hecho: el tracker lo cierra como completado', takes: ['reason'] },
+  'finish-work': {
+    what: 'termina el trabajo y lo cierra como hecho: el tracker lo muestra completado. Si alguien ya hizo lo que faltaba y el trabajo tiene que seguir, es unblock',
+    takes: ['reason'],
+  },
   'discard-work': { what: 'descarta el trabajo: el tracker lo cierra como no planeado', takes: ['reason'] },
   'close-issue': { what: 'cierra el issue como no planeado', takes: ['reason'] },
   unblock: { what: 'destraba el trabajo sin una respuesta, para volver a intentarlo; con una respuesta, work.answer' },

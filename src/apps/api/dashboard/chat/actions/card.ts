@@ -32,7 +32,7 @@ const VERBS: Record<string, string> = {
   'pause-work': 'Pausar',
   'cancel-run': 'Cancelar la corrida de',
   'resume-work': 'Reanudar',
-  'finish-work': 'Marcar como hecho',
+  'finish-work': 'Cerrar como hecho',
   'discard-work': 'Descartar',
   'close-issue': 'Cerrar',
   spike: 'Investigar',

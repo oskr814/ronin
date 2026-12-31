@@ -41,9 +41,17 @@ const ENDS = new Set(['cancel-run', 'discard-writes', 'discard-work', 'close-iss
 function shortLabel(action: HeadAction, task: boolean): string {
   if (action.id === 'retry-writes') return 'Reintentar';
   if (action.id === 'resolve-conflicts') return 'Resolver conflictos';
-  if (action.id === 'unblock' && task) return 'Marcar como hecho';
+  if (action.id === 'unblock' && task) return 'Ya está, continuar';
 
   return action.label;
+}
+
+// A task done goes on by the same name in its dialog: it isn't closing the work.
+function named(found: HeadAction, task: boolean): HeadAction {
+  const label = shortLabel(found, task);
+  const renamed = found.id === 'unblock' && found.action;
+
+  return { ...found, label, ...(renamed ? { action: { ...renamed, label } } : {}) };
 }
 
 const toHead = (action: Action): HeadAction => ({
@@ -74,7 +82,7 @@ export function headActionsOf(v: ItemPage, { can, importing, own }: HeadOptions)
   const isNext = (a: HeadAction) => (a.id === 'resolve-conflicts' ? Boolean(a.action?.primary) : true);
   const nextId = importing ? undefined : NEXT.find((id) => (!running || WHILE_RUNNING.has(id)) && all.some((a) => a.id === id && isNext(a)));
   const found = all.find((a) => a.id === nextId);
-  const next = found ? { ...found, label: shortLabel(found, v.item.block?.waitingFor === 'task') } : null;
+  const next = found ? named(found, v.item.block?.waitingFor === 'task') : null;
 
   // The menu goes by the tab: the issue's own on its tab, its pull request's on the others.
   const shown = new Set(menuActions(listed, hosted, v.doc)?.map((a) => a.id));

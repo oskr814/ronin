@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import type { Attachment } from '@platform/agents/conversation/attachments.js';
 import type { Db } from '@platform/db/db.js';
 import type { ChatRef, Conversation } from './types.js';
 
@@ -64,9 +66,45 @@ export async function saidIn(db: Db, conversation: Pick<Conversation, 'id'>, aft
   });
 }
 
+// A file of a message that is text: whole, up to what goes of one message.
+// One that is gone, or isn't text, only by its name.
+async function attachedText(file: Attachment): Promise<string> {
+  const isText = file.type.startsWith('text/') || file.type === 'application/json';
+  const text = isText && file.path ? await readFile(file.path, 'utf8').catch(() => null) : null;
+  if (text === null) return `[adjuntó ${file.name}]`;
+
+  return `[adjuntó ${file.name}]\n${text.length > MAX_SAID ? `${text.slice(0, MAX_SAID)}\n[…recortado]` : text}`;
+}
+
+// What people wrote or attached in a conversation (#1649), without ronin's
+// answers, for a run that works on its issue: it can't open the files.
+export async function writtenIn(db: Db, conversation: Pick<Conversation, 'id'>, after = 0): Promise<Said[]> {
+  const rows = await db
+    .selectFrom('conversation_messages')
+    .select(['author', 'text', 'refs', 'attachments', 'created_at'])
+    .where('conversation_id', '=', conversation.id)
+    .where('kind', '=', 'person')
+    .where('visible_to', 'is', null)
+    .where('n', '>', after)
+    .orderBy('n', 'desc')
+    .limit(MAX_MESSAGES)
+    .execute();
+
+  const said = await Promise.all(
+    rows.reverse().map(async (r): Promise<Said> => {
+      const at = iso(r.created_at);
+      const files = await Promise.all((r.attachments as Attachment[]).map(attachedText));
+
+      return { at, heard: at, who: whoWrote(r.author ?? 'alguien', r.refs as ChatRef[]), text: [r.text, ...files].filter(Boolean).join('\n\n') };
+    }),
+  );
+
+  return said.filter((s) => s.text !== '');
+}
+
 // In order, only what came after `since` (all of it, with null), the last of
-// it if it's long, saying that the rest is left out; null when there's nothing.
-export function saidSince(said: Said[], since: string | null): string | null {
+// it if it's longer than `max`, saying that the rest is left out; null when there's nothing.
+export function saidSince(said: Said[], since: string | null, max = MAX_SAID): string | null {
   const lines = said
     .filter((s) => since === null || s.heard > since)
     .sort((a, b) => a.at.localeCompare(b.at))
@@ -76,9 +114,9 @@ export function saidSince(said: Said[], since: string | null): string | null {
   let size = 0;
   for (const line of [...lines].reverse()) {
     size += line.length;
-    if (size > MAX_SAID && kept.length) break;
+    if (size > max && kept.length) break;
 
-    kept.unshift(line.length > MAX_SAID ? `${line.slice(0, MAX_SAID)}\n[…recortado]` : line);
+    kept.unshift(line.length > max ? `${line.slice(0, max)}\n[…recortado]` : line);
   }
   if (!kept.length) return null;
 

@@ -33,8 +33,6 @@ export const GONE = 'Esa página ya no está, o ya no la ves.';
 
 export const NO_REASON = 'Aquí no lleva un motivo: se hace sin él.';
 
-export const NO_ANSWER = 'Aquí Destrabar no lleva una respuesta: va como comentario en el issue de su tracker. Después se puede pedir volver a intentar.';
-
 // Who wrote the message, as the team has them now: the session's process
 // says who, never the agent. Nothing of theirs on GitHub is needed: what
 // goes in their name takes their connected account.
@@ -85,9 +83,7 @@ export async function checkChatAction(row: ChatAction, person: Person): Promise<
     if (thread.isResolved) return { ok: false, why: 'Esa conversación ya está resuelta.' };
   }
 
-  // An answer goes where the page takes one (#1085): a work of another tracker's Destrabar takes none.
-  if (typeof row.input.answer === 'string' && !listed.text) return { ok: false, why: NO_ANSWER };
-  // A reason too (#1146, 1): closing a work of another tracker takes none.
+  // A reason goes where the page takes one (#1146, 1): closing a work of another tracker takes none.
   if (typeof row.input.reason === 'string' && row.input.reason && !listed.text && row.action !== 'close-pr') return { ok: false, why: NO_REASON };
 
   // The branch to start from (#1040), one the repository has: the main one goes as none.

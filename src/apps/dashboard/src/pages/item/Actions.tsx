@@ -366,9 +366,7 @@ export function ActionDialog({
             <div
               className="md"
               id="dlg-prev"
-              hidden={
-                !preview || action.direct || Boolean(action.opens) || (action.target === undefined && (FROM_TRACKER.has(action.id) || LINKS.has(action.id)))
-              }
+              hidden={!preview || action.direct || Boolean(action.opens) || action.target === undefined}
               dangerouslySetInnerHTML={{ __html: markdown.html(preview, v.item.repo) }}
             />
           </div>

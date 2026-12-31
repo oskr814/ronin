@@ -1,6 +1,7 @@
 import type { Db } from '@platform/db/db.js';
-import { currentPart, isClosed, partName, partOf, partSays, threadOf, type SpecPart, type SpecThread } from './parts.js';
-import { saidIn, saidSince, type Said } from './said.js';
+import { workItemId } from '@domains/model/keys.js';
+import { currentPart, isClosed, partName, partOf, partSays, threadOf, workOfItems, type SpecPart, type SpecThread } from './parts.js';
+import { saidIn, saidSince, writtenIn, type Said } from './said.js';
 import { conversationsOf, type PartConversation } from './store-parts.js';
 import type { Conversation } from './types.js';
 
@@ -73,12 +74,32 @@ export async function partsTalk(db: Db, conversation: Pick<Conversation, 'id' | 
   return [...summaries, ...(rest ? [rest] : [])].join('\n\n---\n\n') || null;
 }
 
-// What was asked in a part's chat before ronin implements it, for the run that does.
+// How much of the chat goes to a run: a log or a query, and what was said around it.
+const MAX_ASKED = 60_000;
+
+// What was said in a part's chat before ronin implements it, for the run
+// that does, and what people wrote in the spec's once it was approved: where
+// a part that stopped is answered (#1649).
 export async function askedOfPart(db: Db, repo: string, spec: string, position: number): Promise<string | null> {
   const thread = await threadOf(db, repo, [spec]);
-  if (!thread) return null;
+  if (!thread) return askedOfWork(db, repo, spec);
 
-  const own = (await conversationsOf(db, thread)).filter((c) => c.part.position === position);
+  const all = await conversationsOf(db, thread);
+  const own = all.filter((c) => c.part.position === position).map((c) => saidIn(db, c));
+  const above = all
+    .filter((c) => c.part.position === null)
+    .map(async (c) => (await writtenIn(db, c, c.closedN ?? 0)).map((s) => ({ ...s, who: `[${partName(c.part)}] ${s.who}` })));
 
-  return saidSince((await Promise.all(own.map((c) => saidIn(db, c)))).flat(), null);
+  return saidSince((await Promise.all([...own, ...above])).flat(), null, MAX_ASKED);
+}
+
+// What people wrote in the chat of a work's issue (#1649), for its run.
+// `key`: the work's, owner/repo#12 or ENG-12.
+export async function askedOfWork(db: Db, repo: string, key: string): Promise<string | null> {
+  const work = await workOfItems(db, repo, [key]);
+  if (!work?.key) return null;
+
+  const row = await db.selectFrom('conversation_items').select('conversation_id').where('item', '=', workItemId(work.key, work.slug)).executeTakeFirst();
+
+  return row ? saidSince(await writtenIn(db, { id: row.conversation_id }), null, MAX_ASKED) : null;
 }

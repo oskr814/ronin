@@ -69,7 +69,7 @@ function Blocked({ item, unblock }: { item: SnapshotItem; unblock: boolean }) {
           {where}.
         </b>{' '}
         {block.excerpt}
-        {pr !== null && <span className="ask">Al marcarlo como hecho, el trabajo sigue desde {w.change.ref(pr)}, sin rehacer la parte.</span>}
+        {pr !== null && <span className="ask">Con «Ya está, continuar», el trabajo sigue desde {w.change.ref(pr)}, sin rehacer la parte.</span>}
       </Bar>
     );
   }
