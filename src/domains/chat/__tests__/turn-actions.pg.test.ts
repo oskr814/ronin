@@ -14,8 +14,10 @@ import { answered, newConversation, REPO, serving } from './helpers.js';
 const ANA = 'ana-dev';
 const PR = `${REPO}#27`;
 const CARD: ChatActionCard = { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] };
+const CLOSE = { method: 'POST', path: '/api/items/#27/decision', body: { decision: 'close', text: 'Ya no hace falta' } };
 const OFFERED = [
   { action: 'close-pr', item: PR },
+  { action: 'ronin', item: PR },
   { action: 'page.actions', item: PR },
 ];
 
@@ -90,7 +92,7 @@ describe.skipIf(!TEST_DATABASE_URL)('an action asked for in a turn of the chat',
       ANA,
       [
         async () => {
-          const [answer] = await Promise.all([act('pr.close', { reason: 'Ya no hace falta' }), takes(conversation.id, end)]);
+          const [answer] = await Promise.all([act('ronin', CLOSE), takes(conversation.id, end)]);
           heard.push(answer);
           return answered('Listo.');
         },
@@ -109,15 +111,15 @@ describe.skipIf(!TEST_DATABASE_URL)('an action asked for in a turn of the chat',
     // Act
     await chat.turn();
     const card = await db.selectFrom('chat_actions').selectAll().where('conversation_id', '=', conversation.id).executeTakeFirstOrThrow();
-    const late = await act('pr.close');
+    const late = await act('ronin', CLOSE);
     await next();
     await chat.turn();
 
     // Assert
     expect(heard).toEqual([{ ok: true, status: 'done', done: true }]);
-    expect(card).toMatchObject({ item: PR, asked_by: ANA, decided_by: ANA, message_n: 1, input: { reason: 'Ya no hace falta' }, status: 'done' });
+    expect(card).toMatchObject({ item: PR, asked_by: ANA, decided_by: ANA, message_n: 1, input: { reason: 'Ya no hace falta', item: '#27' }, status: 'done' });
     // Between turns nobody asked for anything.
-    expect(late).toEqual({ error: 'esta corrida no puede usar "pr.close"' });
+    expect(late).toEqual({ error: 'esta corrida no puede usar "ronin"' });
     expect(agents[0]!.asked[1]).not.toContain('La tarjeta');
   });
 

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
-import { CHAT_ACTION_OF, type ChatActionName } from '@platform/actions/catalog/chat.js';
+import { askedAs, type Asked } from './asked.js';
 import type { Access } from '@domains/access/types.js';
 import { addMessage, openConversation } from '@domains/chat/store.js';
 import { askChatAction, getChatAction, type ChatAction } from '@domains/chat/actions/store.js';
@@ -113,8 +113,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
     message = (await addMessage(db!, opened, { kind: 'person', author: 'persona', text: 'Ciérralo, ya no hace falta', status: 'taken' })).n;
   });
 
-  async function asked(name: ChatActionName, input: Record<string, unknown> = {}): Promise<ChatAction> {
-    const action = CHAT_ACTION_OF[name]!.action;
+  async function asked(what: Asked, input: Record<string, unknown> = {}): Promise<ChatAction> {
+    const { name, action } = askedAs(what);
     const row = await askChatAction(db!, { conversationId: conversation, messageN: message, repo: REPO, item: ISSUE, name, action, input, askedBy: 'persona' });
     await takeChatAction(row.id);
 
@@ -122,18 +122,18 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
   }
 
   it.each([
-    ['pr.resolve-conflicts', {}, 'Resolver los conflictos del pull request #27', 'Resolver conflictos'],
-    ['pr.auto-merge-on', {}, 'Activar el auto-merge del pull request #27', 'Activar el auto-merge'],
-    ['pr.auto-merge-off', {}, 'Desactivar el auto-merge del pull request #27', 'Desactivar el auto-merge'],
-    ['pr.internal-review', {}, 'Pedir la review interna del pull request #27', 'Pedir la review interna'],
-    ['work.pause', {}, 'Pausar el issue #12', 'Pausar'],
-    ['work.resume', {}, 'Reanudar el issue #12', 'Reanudar'],
-    ['work.finish', {}, 'Marcar como hecho el issue #12', 'Marcar como hecho'],
-    ['work.discard', {}, 'Descartar el issue #12', 'Descartar'],
-    ['issue.close', {}, 'Cerrar el issue #12', 'Cerrar el issue'],
-    ['issue.spike', {}, 'Investigar el issue #12', 'Investigar (spike)'],
-    ['issue.prototype', {}, 'Prototipar el issue #12', 'Prototipar'],
-  ] as Array<[ChatActionName, Record<string, unknown>, string, string]>)(
+    ['resolve-conflicts', {}, 'Resolver los conflictos del pull request #27', 'Resolver conflictos'],
+    ['auto-merge-on', {}, 'Activar el auto-merge del pull request #27', 'Activar el auto-merge'],
+    ['auto-merge-off', {}, 'Desactivar el auto-merge del pull request #27', 'Desactivar el auto-merge'],
+    ['internal-review', {}, 'Pedir la review interna del pull request #27', 'Pedir la review interna'],
+    ['pause-work', {}, 'Pausar el issue #12', 'Pausar'],
+    ['resume-work', {}, 'Reanudar el issue #12', 'Reanudar'],
+    ['finish-work', {}, 'Marcar como hecho el issue #12', 'Marcar como hecho'],
+    ['discard-work', {}, 'Descartar el issue #12', 'Descartar'],
+    ['close-issue', {}, 'Cerrar el issue #12', 'Cerrar el issue'],
+    ['spike', {}, 'Investigar el issue #12', 'Investigar (spike)'],
+    ['prototype', {}, 'Prototipar el issue #12', 'Prototipar'],
+  ] as Array<[Asked, Record<string, unknown>, string, string]>)(
     'does %s at once as who asked, and leaves its card: «%s»',
     async (name, input, title, button) => {
       // Act
@@ -141,11 +141,11 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
 
       // Assert
       expect(row).toMatchObject({ status: 'done', decidedBy: 'persona' });
-      expect(row.card).toMatchObject({ title, button, notes: [`Ayuda de ${CHAT_ACTION_OF[name]!.action}.`] });
+      expect(row.card).toMatchObject({ title, button, notes: [`Ayuda de ${name}.`] });
       expect(acts.itemActionFor).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ session: expect.objectContaining({ login: 'persona' }) }),
         ISSUE,
-        expect.objectContaining({ action: CHAT_ACTION_OF[name]!.action }),
+        expect.objectContaining({ action: name }),
         undefined,
       );
     },
@@ -153,7 +153,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
 
   it('closes the issue at once with the reason, and shows it whole on the card', async () => {
     // Act
-    const card = await asked('issue.close', { reason: 'Lo cubre otro issue' });
+    const card = await asked('close-issue', { reason: 'Lo cubre otro issue' });
 
     // Assert
     expect(card.status).toBe('done');
@@ -169,10 +169,10 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
   it('does what each button sends: the action, and its app and text when it takes them', async () => {
     // Act
     const cards = [
-      await asked('pr.resolve-conflicts'),
-      await asked('work.pause', { reason: 'Espera un cambio a mano' }),
-      await asked('run.cancel', { reason: 'Va por otro camino' }),
-      await asked('issue.prototype', { text: 'En el teléfono' }),
+      await asked('resolve-conflicts'),
+      await asked('pause-work', { reason: 'Espera un cambio a mano' }),
+      await asked('cancel-run', { reason: 'Va por otro camino' }),
+      await asked('prototype', { text: 'En el teléfono' }),
     ];
 
     // Assert
@@ -188,7 +188,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
 
   it('refuses a reason where the button takes none: discarding a work of another tracker', async () => {
     // Act
-    const row = await asked('work.discard', { reason: 'Ya no hace falta' });
+    const row = await asked('discard-work', { reason: 'Ya no hace falta' });
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'Aquí no lleva un motivo: se hace sin él.' });
@@ -199,7 +199,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
     page.actions = [listed('prototype', { text: WHY, apps: ['web', 'backoffice'] })];
 
     // Act
-    const row = await asked('issue.prototype');
+    const row = await asked('prototype');
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'Falta la aplicación: una de web, backoffice.' });
@@ -207,7 +207,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
 
   it('links one of the pull requests the page offers, named on the card', async () => {
     // Act
-    const card = await asked('work.link-pr', { pr: 31 });
+    const card = await asked('link-pr', { pr: 31 });
 
     // Assert
     expect(card.status).toBe('done');
@@ -217,7 +217,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
 
   it('refuses linking a pull request the page doesn’t offer', async () => {
     // Act
-    const row = await asked('work.link-pr', { pr: 99 });
+    const row = await asked('link-pr', { pr: 99 });
 
     // Assert
     expect(row.status).toBe('refused');
@@ -229,7 +229,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the page's buttons, asked from the chat", (
     page.actions = [];
 
     // Act
-    const rows = [await asked('pr.resolve-conflicts'), await asked('work.pause'), await asked('issue.spike')];
+    const rows = [await asked('resolve-conflicts'), await asked('pause-work'), await asked('spike')];
 
     // Assert
     expect(rows.map((r) => r.status)).toEqual(['refused', 'refused', 'refused']);

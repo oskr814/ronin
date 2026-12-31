@@ -12,7 +12,8 @@ import type { ChatOffer } from '../types.js';
 import { noteGap, type NewGap } from './gaps.js';
 import type { PreviewExec, PreviewLogs, PreviewRestart } from './preview.js';
 import { readGithubAs } from './github.js';
-import { askChatAction, decidedSince, forgetResult, type ChatAction, type ChatActionSpec } from './store.js';
+import { askChatAction, decidedSince, forgetResult, GITHUB_WRITE, RONIN_WRITE, type ChatAction, type ChatActionSpec } from './store.js';
+import { itemFor, rowOf } from './row.js';
 import { waitChatAction } from './wait.js';
 
 // What a session of the chat asks for with `ronin-act` (#1081, 3.8): each
@@ -238,7 +239,7 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
         return done;
       }
 
-      if (action.name === GITHUB && asked) {
+      if (action.name === GITHUB && asked && action.input.method === 'GET') {
         const read = await readGithubAs(asked.by, action.input);
         opts.onDone?.('Leyó GitHub');
 
@@ -246,7 +247,7 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       }
 
       // tone: keep, an answer to the agent.
-      if (!asked || !isChatAction(action.name)) throw new ActionRefused('nadie pidió nada en este turno');
+      if (!asked || !(isChatAction(action.name) || action.name === GITHUB)) throw new ActionRefused('nadie pidió nada en este turno');
       if (action.name === GAP_NOTE) {
         const { asked: request, why, would } = action.input;
         await keepGap({ asked: request, why, would: would ?? null, action: null });
@@ -254,8 +255,10 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
         return { message: NOTED };
       }
 
-      const id: string = CHAT_ACTION_OF[action.name]?.action ?? action.name;
-      const item = asked.offered.find((o) => o.action === id)?.item;
+      const { id, input, step: did } = rowOf(action);
+      // tone: keep, an answer to the agent.
+      if (did && asked.spec) throw new ActionRefused('desde el chat del spec no se escribe: se pide en el chat del issue');
+      const item = itemFor(asked, action.name, id, input);
       // tone: keep, an answer to the agent.
       if (!item) throw new ActionRefused(`la página no ofrece "${action.name}" a quien te escribió`);
       const conversation = asked.conversation ?? opts.conversation;
@@ -268,18 +271,18 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
         item,
         name: action.name,
         action: id,
-        input: action.input as Record<string, unknown>,
+        input,
         askedBy: asked.by,
         ...(asked.spec ? { spec: asked.spec } : {}),
       });
       log.info(`[${opts.label}] pidió ${action.name} para ${asked.by} (${row.id})`);
 
       const ended = await waitChatAction(db, row.id, opts.wait);
-      const step = DONE_STEPS[action.name] ?? DONE_STEPS[id];
+      const step = id === GITHUB_WRITE || id === RONIN_WRITE ? did : DONE_STEPS[id];
       if (ended.status === 'done' && step) opts.onDone?.(step);
       heard.set(ended.id, ended.status);
       // Read once: a copy of the dashboard's answer isn't a record of anything.
-      if (action.name === DASHBOARD_API) await forgetResult(db, ended.id);
+      if (id === DASHBOARD_API) await forgetResult(db, ended.id);
 
       return answerOf(ended);
     },

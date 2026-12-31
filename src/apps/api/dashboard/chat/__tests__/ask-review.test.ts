@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IntegrationError } from '@platform/integrations/contract/errors.js';
-import { CHAT_ACTIONS } from '@platform/actions/catalog/chat.js';
+import { dashboardWrite } from '@platform/actions/catalog/chat/dashboard-writes.js';
 import type { ChatAction } from '@domains/chat/actions/store.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 
@@ -27,7 +27,7 @@ const { runAskReview } = await import('../actions/ask-review.js');
 const person = { access: {}, session: { login: 'persona' } } as unknown as Person;
 const row = { repo: REPO, item: `${REPO}#27`, askedBy: 'persona', input: { people: ['luis-qa'] } } as unknown as ChatAction;
 
-describe('pr.ask-review', () => {
+describe('asking for a review', () => {
   beforeEach(() => {
     h.acciones = true;
     h.code = { requestReview: vi.fn(async () => ['beto-dev', 'luis-qa']) };
@@ -66,11 +66,11 @@ describe('pr.ask-review', () => {
 
   it('takes a user with or without its @, never a name', () => {
     // Act
-    const read = (people: unknown) => CHAT_ACTIONS['pr.ask-review'].input.safeParse({ people });
+    const read = (ask: unknown) => dashboardWrite('POST', '/api/items/#27/decision', { decision: 'reviewers', ask });
 
     // Assert
-    expect(read(['@ana-dev', 'luis-qa']).data).toEqual({ people: ['ana-dev', 'luis-qa'] });
-    expect(read(['Ana Pérez']).success).toBe(false);
-    expect(read([]).success).toBe(false);
+    expect(read(['@ana-dev', 'luis-qa'])).toMatchObject({ action: 'ask-review', input: { people: ['ana-dev', 'luis-qa'] } });
+    expect(() => read(['Ana Pérez'])).toThrow('un usuario');
+    expect(() => read([])).toThrow();
   });
 });

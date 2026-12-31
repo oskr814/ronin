@@ -470,8 +470,8 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
 
     it('starts an approved one again, as Volver a intentar on its page', async () => {
       // Act
-      const stalled = await asked({ item: 'SAN-42' }, undefined, 'spec.retry', 'retry-spec');
-      const without = await asked({ item: 'SAN-39' }, undefined, 'spec.retry', 'retry-spec');
+      const stalled = await asked({ item: 'SAN-42' }, undefined, 'item.act', 'retry-spec');
+      const without = await asked({ item: 'SAN-39' }, undefined, 'item.act', 'retry-spec');
 
       // Assert
       expect(stalled).toMatchObject({ status: 'done', card: { item: { id: 'tienda/SAN-42', title: 'Confirmar por correo' } } });
@@ -501,12 +501,40 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     };
 
     // Act
-    const drawn = await ask('issue.prototype', 'prototype', 'tienda/SAN-52');
-    const elsewhere = await ask('issue.prototype', 'prototype', 'tienda/SAN-41');
+    const drawn = await ask('item.act', 'prototype', 'tienda/SAN-52');
+    const elsewhere = await ask('item.act', 'prototype', 'tienda/SAN-41');
 
     // Assert
     expect(drawn).toMatchObject({ status: 'done', repo: API });
     expect(acts.itemActionFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tienda/SAN-52', { action: 'prototype' }, undefined);
     expect(elsewhere).toMatchObject({ status: 'refused', repo: SHOP });
+  });
+
+  it('acts on another item the person names and sees, says which on the card, and refuses one they don’t see (#1652)', async () => {
+    // Arrange
+    const ask = async (item: string) => {
+      const row = await askChatAction(db!, {
+        conversationId: conversation,
+        messageN: message,
+        repo: SHOP,
+        item: `${SHOP}#12`,
+        name: 'item.act',
+        action: 'prototype',
+        input: { item },
+        askedBy: 'persona',
+      });
+      await takeChatAction(row.id);
+
+      return (await getChatAction(db!, row.id))!;
+    };
+
+    // Act
+    const other = await ask('tienda/SAN-52');
+    const unseen = await ask('contoso/contoso#9');
+
+    // Assert
+    expect(other).toMatchObject({ status: 'done', item: 'tienda/SAN-52', repo: API, card: { item: { id: 'tienda/SAN-52' } } });
+    expect(acts.itemActionFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'tienda/SAN-52', { action: 'prototype' }, undefined);
+    expect(unseen).toMatchObject({ status: 'refused', error: NOT_SEEN });
   });
 });

@@ -1,4 +1,4 @@
-import { ActionRefused } from './catalog.js';
+import { ActionRefused } from './refused.js';
 
 // What an agent may read of GitHub by its API's own paths (#1652): a list of
 // what a repository is made of, and nothing of how it's set up (its secrets,
@@ -62,14 +62,19 @@ function segmentsOf(path: string): string[] {
   return decoded;
 }
 
-export function githubPath(given: string): GithubPath {
+// A path split, each part written again: read or written, it goes by here.
+export function githubParts(given: string): { repo: string; parts: string[]; inside: string; query: string[] } {
   const [path = '', ...query] = given.trim().split('?');
   if (!path.startsWith('/repos/') || path.includes('#')) throw new ActionRefused(SHAPE);
 
   const [owner = '', name = '', ...parts] = segmentsOf(path.slice('/repos/'.length).replace(/\/$/, ''));
   if (!NAME.test(owner) || !NAME.test(name)) throw new ActionRefused(SHAPE);
 
-  const inside = parts.map((part) => `/${encodeURIComponent(part)}`).join('');
+  return { repo: `${owner}/${name}`, parts, inside: parts.map((part) => `/${encodeURIComponent(part)}`).join(''), query };
+}
+
+export function githubPath(given: string): GithubPath {
+  const { repo, parts, inside, query } = githubParts(given);
   const known = parts[0] === 'actions' ? ACTIONS.some((shape) => shape.test(inside)) : parts.length === 0 || PARTS.has(parts[0]!);
   const settings = parts[0] === 'branches' && parts.includes('protection');
   // tone: keep, an answer to the agent.
@@ -78,5 +83,5 @@ export function githubPath(given: string): GithubPath {
   // tone: keep, an answer to the agent.
   if (parts[0] === 'compare' && parts.join('/').includes(':')) throw new ActionRefused('solo se comparan ramas o commits del mismo repositorio');
 
-  return { repo: `${owner}/${name}`, rest: `${inside}${query.length ? `?${query.join('?')}` : ''}`, log: LOG.test(inside) };
+  return { repo, rest: `${inside}${query.length ? `?${query.join('?')}` : ''}`, log: LOG.test(inside) };
 }

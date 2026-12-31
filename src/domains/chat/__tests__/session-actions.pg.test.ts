@@ -12,6 +12,7 @@ import { chatActionNews, startChatActions, WAITING, type ChatActions } from '../
 
 const REPO = 'northwind/shoppingcart';
 const ITEM = `${REPO}#27`;
+const CLOSE = { method: 'POST', path: '/api/items/#27/decision', body: { decision: 'close', text: 'Otro enfoque' } };
 
 describe.skipIf(!TEST_DATABASE_URL)("a session's actions", () => {
   let db: Db;
@@ -84,29 +85,62 @@ describe.skipIf(!TEST_DATABASE_URL)("a session's actions", () => {
 
   it('hears that a card waits, and that it is not done', async () => {
     // Arrange
-    const s = await started(['close-pr']);
+    const s = await started(['close-pr', 'ronin']);
     const card = { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] };
 
     // Act
-    const [answer] = await Promise.all([act(s, 'pr.close', { reason: 'Otro enfoque' }), api((row) => leaveCard(db, row.id, card, null))]);
+    const [answer] = await Promise.all([act(s, 'ronin', CLOSE), api((row) => leaveCard(db, row.id, card, null))]);
 
     // Assert
     expect(answer).toEqual({ status: 200, body: { ok: true, status: 'waiting', done: false, message: WAITING } });
     const row = await db.selectFrom('chat_actions').selectAll().where('conversation_id', '=', conversation).executeTakeFirstOrThrow();
-    expect(row).toMatchObject({ name: 'pr.close', action: 'close-pr', asked_by: 'persona', item: ITEM, input: { reason: 'Otro enfoque' } });
+    expect(row).toMatchObject({ name: 'ronin', action: 'close-pr', asked_by: 'persona', item: ITEM, input: { reason: 'Otro enfoque', item: '#27' } });
   });
 
   it('tells the answer a step when one it does at once got done, and nothing for a card', async () => {
     // Arrange
     const steps: string[] = [];
-    const s = await started(['resolve-thread', 'close-pr'], (step) => steps.push(step));
+    const s = await started(['resolve-thread', 'close-pr', 'ronin'], (step) => steps.push(step));
 
     // Act
-    await Promise.all([act(s, 'thread.resolve', { thread: 'T_1' }), api((row) => moveChatAction(db, row.id, ['asking'], 'done', { result: {} }))]);
-    await Promise.all([act(s, 'pr.close'), api((row) => leaveCard(db, row.id, { title: 'Cerrar', button: 'Cerrar', notes: [] }, null))]);
+    await Promise.all([
+      act(s, 'ronin', { method: 'POST', path: '/api/items/#27/files/actions', body: { action: 'resolve', threadId: 'T_1' } }),
+      api((row) => moveChatAction(db, row.id, ['asking'], 'done', { result: {} })),
+    ]);
+    await Promise.all([act(s, 'ronin', CLOSE), api((row) => leaveCard(db, row.id, { title: 'Cerrar', button: 'Cerrar', notes: [] }, null))]);
 
     // Assert
     expect(steps).toEqual(['Resolvió una conversación del código']);
+  });
+
+  it('leaves for the API a write of GitHub, says it as a step, and does none of a flow (#1652)', async () => {
+    // Arrange
+    const steps: string[] = [];
+    const s = await started(['ronin'], (step) => steps.push(step));
+    const label = { method: 'POST', path: `/repos/${REPO}/issues/27/labels`, body: { labels: ['bug'] } };
+
+    // Act
+    const [labeled] = await Promise.all([act(s, 'github', label), api((row) => moveChatAction(db, row.id, ['asking'], 'done', { result: {} }))]);
+    const merged = await act(s, 'github', { method: 'POST', path: `/repos/${REPO}/pulls/27/merge` });
+
+    // Assert
+    const rows = await db.selectFrom('chat_actions').selectAll().where('conversation_id', '=', conversation).execute();
+    expect(labeled.body).toMatchObject({ done: true });
+    expect(rows).toMatchObject([{ name: 'github', action: 'github-write', asked_by: 'persona', input: label }]);
+    expect(steps).toEqual(['Agregó etiquetas a #27']);
+    expect(merged.body.error).toContain('pr.merge');
+  });
+
+  it("writes nothing from a spec's own chat (#1652)", async () => {
+    // Arrange
+    const s = await started(['ronin']);
+    s.asking({ messageN: 1, by: 'persona', offered: [{ action: 'ronin', item: ITEM }], conversation, spec: { session: 's1', n: 1, asked: 1 } });
+
+    // Act
+    const closed = await act(s, 'ronin', CLOSE);
+
+    // Assert
+    expect(closed.body.error).toContain('no se escribe');
   });
 
   it('hears why the API refused it', async () => {
@@ -139,10 +173,10 @@ describe.skipIf(!TEST_DATABASE_URL)("a session's actions", () => {
 
   it('hears on its next turn how the cards ended since its last one', async () => {
     // Arrange
-    const s = await started(['close-pr', 'approve']);
+    const s = await started(['close-pr', 'approve', 'ronin']);
     const since = new Date(Date.now() - 1000).toISOString();
     const card = (title: string) => ({ title, button: 'x', notes: [] });
-    await Promise.all([act(s, 'pr.close'), api((row) => leaveCard(db, row.id, card('Cerrar el pull request #27'), null))]);
+    await Promise.all([act(s, 'ronin', CLOSE), api((row) => leaveCard(db, row.id, card('Cerrar el pull request #27'), null))]);
     await Promise.all([act(s, 'pr.approve'), api((row) => leaveCard(db, row.id, card('Aprobar el pull request #27'), 'abc'))]);
     const [close, approve] = await db.selectFrom('chat_actions').select('id').where('conversation_id', '=', conversation).orderBy('created_at').execute();
     await moveChatAction(db, close.id, ['pending'], 'cancelled', { decidedBy: 'persona' });

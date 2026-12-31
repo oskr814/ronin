@@ -4,7 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
-import { CHAT_ACTION_OF, type ChatActionName } from '@platform/actions/catalog/chat.js';
+import { CHAT_ACTION_OF, isChatAction } from '@platform/actions/catalog/chat.js';
+import { WRITE_CARDS } from '@platform/actions/catalog/chat/dashboard-writes.js';
+import { ITEM_ACT_IDS } from '@platform/actions/catalog/chat/item-act.js';
+import { askedAs, type Asked } from './asked.js';
 import type { Access } from '@domains/access/types.js';
 import { addMessage, openConversation } from '@domains/chat/store.js';
 import { askChatAction, getChatAction, leaveCard, moveChatAction, type ChatAction, type ChatActionCard } from '@domains/chat/actions/store.js';
@@ -137,11 +140,11 @@ const listed = (id: string, over: Partial<ActionView> = {}) => ({
 });
 
 // spec.approve needs a spec in conversation, which this page (a PR) has not: spec-acts.pg.test.ts.
-const CARDS: Array<[ChatActionName, Record<string, unknown>]> = [
+const CARDS: Array<[Asked, Record<string, unknown>]> = [
   ['pr.approve', {}],
-  ['pr.request-changes', { body: 'Falta el caso de un carrito vacío' }],
+  ['request-changes', { body: 'Falta el caso de un carrito vacío' }],
   ['pr.merge', {}],
-  ['pr.close', { reason: 'Se resuelve con otro enfoque' }],
+  ['close-pr', { reason: 'Se resuelve con otro enfoque' }],
   ['work.delegate', { text: 'Empieza por el cupón' }],
 ];
 const ON_COMMIT = new Set(['approve', 'request-changes', 'merge']);
@@ -173,8 +176,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   });
 
   // What the session leaves, taken as the API takes it.
-  async function asked(name: ChatActionName, input: Record<string, unknown> = {}, by = 'persona'): Promise<ChatAction> {
-    const action = CHAT_ACTION_OF[name]?.action ?? name;
+  async function asked(what: Asked, input: Record<string, unknown> = {}, by = 'persona'): Promise<ChatAction> {
+    const { name, action } = askedAs(what);
     const row = await askChatAction(db!, { conversationId: conversation, messageN: message, repo: REPO, item: ITEM, name, action, input, askedBy: by });
     await takeChatAction(row.id);
 
@@ -184,13 +187,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   const offer = (...ids: string[]) => (page.actions = ids.map((id) => listed(id)));
 
   // A card left pending before the chat did things at once (#1334): it still waits for who asked.
-  async function leftPending(
-    name: ChatActionName,
-    card: ChatActionCard,
-    headSha: string | null = null,
-    input: Record<string, unknown> = {},
-  ): Promise<ChatAction> {
-    const action = CHAT_ACTION_OF[name]!.action;
+  async function leftPending(what: Asked, card: ChatActionCard, headSha: string | null = null, input: Record<string, unknown> = {}): Promise<ChatAction> {
+    const { name, action } = askedAs(what);
     const row = await askChatAction(db!, { conversationId: conversation, messageN: message, repo: REPO, item: ITEM, name, action, input, askedBy: 'persona' });
 
     return (await leaveCard(db!, row.id, card, headSha))!;
@@ -210,7 +208,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
 
   it.each(CARDS)('does %s at once as who asked, and leaves its card with the page’s button', async (name, input) => {
     // Arrange
-    const action = CHAT_ACTION_OF[name]!.action;
+    const { action } = askedAs(name);
     offer(action);
 
     // Act
@@ -227,7 +225,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     offer('close-pr');
 
     // Act
-    const row = await asked('pr.close', { reason: 'Se resuelve con otro enfoque' });
+    const row = await asked('close-pr', { reason: 'Se resuelve con otro enfoque' });
 
     // Assert
     expect(row.card).toEqual({
@@ -243,8 +241,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     offer('to-draft', 'edit-pr');
 
     // Act
-    const draft = await asked('pr.draft');
-    const edited = await asked('pr.edit', { title: 'Aplicar el cupón', body: 'Con @persona-de-fuera' });
+    const draft = await asked('to-draft');
+    const edited = await asked('edit-pr', { title: 'Aplicar el cupón', body: 'Con @persona-de-fuera' });
 
     // Assert
     expect(draft).toMatchObject({ status: 'done', card: { title: 'Volver a borrador el pull request #27' } });
@@ -263,19 +261,19 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   // Nuevo issue isn't in the item's list but the «+» of its repo: workspace.pg.test.ts (#1086). The reads are no button: reads.pg.test.ts (#959).
   // Nor the parts of a plan (#1241): plan-change.pg.test.ts. Nor is analyzing a PR or marking its code (#1149): below. Nor publishing its findings: publish-findings.pg.test.ts. Nor its preview's variables: preview-vars.pg.test.ts (#1162). Nor a change for another part: thread.pg.test.ts (#1209). Nor undoing the last change: undo.test.ts (#1146). Nor deciding a person's request (#1467): requests.pg.test.ts.
   it.each(
-    Object.keys(CHAT_ACTION_OF).filter(
+    [...Object.keys(CHAT_ACTION_OF), ...ITEM_ACT_IDS, ...Object.keys(WRITE_CARDS)].filter(
       (name) =>
         // Asking someone for a review (#1146): ask-review.test.ts.
-        name !== 'pr.ask-review' &&
+        name !== 'ask-review' &&
         // Aprobar el spec doesn't look at the page's list: spec-acts.pg.test.ts.
         name !== 'spec.approve' &&
-        CHAT_ACTION_OF[name as ChatActionName] !== null &&
+        (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
         !/^(plan\.|read\.plan|request\.)/.test(name) &&
         !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'changes.undo'].includes(name),
-    ) as ChatActionName[],
+    ) as Asked[],
   )('refuses %s with the reason when the page doesn’t offer it', async (name) => {
     // Act: the page offers nothing (beforeEach).
-    const row = await asked(name, name === 'thread.resolve' ? { thread: 'T1' } : {});
+    const row = await asked(name, name === 'resolve-thread' ? { thread: 'T1' } : {});
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'La página no lo ofrece ahora.', card: null });
@@ -304,9 +302,9 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     ];
 
     // Act
-    const open = await asked('thread.resolve', { thread: 'T1' });
-    const resolved = await asked('thread.resolve', { thread: 'T2' });
-    const foreign = await asked('thread.resolve', { thread: 'T9' });
+    const open = await asked('resolve-thread', { thread: 'T1' });
+    const resolved = await asked('resolve-thread', { thread: 'T2' });
+    const foreign = await asked('resolve-thread', { thread: 'T9' });
 
     // Assert
     expect(open).toMatchObject({ status: 'done', card: null, decidedBy: 'persona' });
@@ -325,7 +323,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
 
     // Act
     const up = await asked('preview.up', { app: 'admin' });
-    const down = await asked('preview.down');
+    const down = await asked('preview-stop');
     const unknown = await asked('preview.up', { app: 'tienda' });
 
     // Assert
@@ -505,18 +503,18 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     expect(brought(row)).toEqual({
       actions: [
         { name: 'pr.approve', label: 'Aprobar', help: 'Ayuda de approve.', card: true },
-        { name: 'thread.resolve', label: 'Resolver conversación', help: 'Ayuda de resolve-thread.', card: false },
+        { name: 'ronin', action: 'resolve-thread', label: 'Resolver conversación', help: 'Ayuda de resolve-thread.', card: false },
       ],
       threads: [{ thread: 'T1', path: 'src/cart.ts', line: 4, author: 'otra', text: '¿Y si está vacío?' }],
     });
   });
 
-  it('does pr.close at once as who asked, and the page shows its card done', async () => {
+  it('closes the pull request at once as who asked, and the page shows its card done', async () => {
     // Arrange
     offer('close-pr');
 
     // Act
-    const card = await asked('pr.close', { reason: 'Otro enfoque' });
+    const card = await asked('close-pr', { reason: 'Otro enfoque' });
 
     // Assert
     expect(chatActionView(card, 'persona')).toMatchObject({
@@ -540,7 +538,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   it('still confirms a card left pending before, as who asked, and the page shows it done', async () => {
     // Arrange
     offer('close-pr');
-    const card = await leftPending('pr.close', { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] }, null, { reason: 'Otro enfoque' });
+    const card = await leftPending('close-pr', { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] }, null, { reason: 'Otro enfoque' });
 
     // Act
     const confirmed = await click(card.id, 'confirm');
@@ -562,7 +560,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     const body = 'Probé el carrito vacío en el teléfono y funciona.';
 
     // Act
-    const card = await asked('comment.post', { body });
+    const card = await asked('comment', { body });
 
     // Assert
     expect(card).toMatchObject({ status: 'done', decidedBy: 'persona' });
@@ -581,7 +579,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     offer('comment');
 
     // Act
-    const row = await asked('comment.post', { body: 'Hola', on: 'issue' });
+    const row = await asked('comment', { body: 'Hola', on: 'issue' });
 
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'Esta página no tiene un issue.' });
@@ -653,7 +651,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     // Arrange
     offer('approve', 'close-pr');
     const approve = await leftPending('pr.approve', { title: 'Aprobar el pull request #27', button: 'Aprobar', notes: [] }, HEAD);
-    const close = await leftPending('pr.close', { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] });
+    const close = await leftPending('close-pr', { title: 'Cerrar el pull request #27', button: 'Cerrar', notes: [] });
 
     // Act
     const withoutPermission = await click(approve.id, 'confirm', 'persona', accessOf('persona', false));
@@ -671,7 +669,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     // Arrange
     offer('request-changes');
     acts.filesActionFor.mockRejectedValueOnce(new DomainError('GitHub no respondió: vuelve a intentarlo.', { status: 502 }));
-    const card = await asked('pr.request-changes', { body: 'Falta un test' });
+    const card = await asked('request-changes', { body: 'Falta un test' });
 
     // Act
     const again = await click(card.id, 'retry');
@@ -728,7 +726,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
       messageN: message,
       repo: REPO,
       item: ITEM,
-      name: 'pr.close',
+      name: 'close-pr',
       action: 'close-pr',
       input: {},
       askedBy: 'persona',

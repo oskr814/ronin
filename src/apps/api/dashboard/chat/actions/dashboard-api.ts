@@ -1,4 +1,5 @@
 import { DASHBOARD_READS } from '@platform/actions/catalog/chat/dashboard-api.js';
+import { writtenPath } from '@platform/actions/catalog/chat/dashboard-writes.js';
 import { isWorkspaceItem } from '@platform/actions/catalog/chat.js';
 import type { DashboardBindings } from '@domains/access/types.js';
 import type { ChatAction } from '@domains/chat/actions/store.js';
@@ -8,7 +9,7 @@ import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import { workspaceIdOf, workspaceRepos } from '../workspace.js';
 import type { Read } from './reads.js';
 
-// `ronin-act ronin GET /api/…` (#1652): the dashboard's API, asked by the
+// `ronin-act ronin GET /api/…` (#1652), and the few writes that are only a call: the dashboard's API, asked by the
 // chat's agent as the person who wrote. The same app that serves the page,
 // with their session and what they see now, so each route's own checks are
 // the ones that count. Only the paths of the catalog's list.
@@ -91,4 +92,38 @@ export async function readApi(person: Person, row: Pick<ChatAction, 'repo' | 'it
   if (text.length > MAX_ANSWER) return { why: TOO_BIG };
 
   return { result: { raw: JSON.stringify(RECORDS.test(asked.path) ? masked(JSON.parse(text)) : JSON.parse(text), null, 1) } };
+}
+
+// A write the catalog's table has (dashboard-writes.ts), as the page would
+// send it: the route says whether this person may.
+export async function writeApi(person: Person, row: Pick<ChatAction, 'repo' | 'input'>): Promise<Read> {
+  if (!serve) throw new Error('chat: falta la API del tablero (serveReads)');
+
+  const path = pathOf(String(row.input.path), row.repo);
+  const body = ownItem(row.input.body, row.repo);
+  const request = new Request(`http://localhost${path}`, {
+    method: String(row.input.method),
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const response = await serve(request, { session: person.session, access: person.access });
+  const answer = (await response.json().catch(() => ({}))) as { error?: unknown };
+
+  return response.ok ? { result: {} } : { why: String(answer.error ?? `la API respondió ${response.status}`) };
+}
+
+// `#27` is of the conversation's repository, in the path and in what's sent.
+const ownItem = (body: unknown, repo: string) => {
+  const given = (body ?? {}) as Record<string, unknown>;
+
+  return typeof given.item === 'string' && given.item.startsWith('#') ? { ...given, item: `${repo}${given.item}` } : given;
+};
+
+const ITEM_IN_PATH = /^\/api\/(items|follows)\/((?:[\w.-]+\/)?(?:[\w.-]*#\d+|[A-Za-z][A-Za-z0-9_]*-\d+))(\/.*)?$/;
+
+function pathOf(given: string, repo: string): string {
+  const path = writtenPath(given);
+  const [, of, item, rest = ''] = ITEM_IN_PATH.exec(path) ?? [];
+
+  return item ? `/api/${of}/${encodeURIComponent(item.startsWith('#') ? `${repo}${item}` : item)}${rest}` : path;
 }
