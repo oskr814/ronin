@@ -230,7 +230,7 @@ describe('listActions', () => {
     expect(ids(actions)).toEqual(['unblock', 'resolve-conflicts', 'preview', 'auto-merge-on', 'pause-work', 'finish-work', 'discard-work']);
     expect(actions[0]).toMatchObject({ target: 844, text: { required: false }, preview: '…' });
     expect(actions[1]).toMatchObject({ target: 849, label: 'Resolver conflictos en #849' });
-    expect(actions[5]).toMatchObject({ label: 'Marcar como hecho', target: 844, text: { required: false }, preview: '…' });
+    expect(actions[5]).toMatchObject({ label: 'Cerrar como hecho', target: 844, text: { required: false }, preview: '…' });
     expect(actions[6]).toMatchObject({ label: 'Descartar', target: 844, text: { required: false }, preview: '…' });
     expect(actions[6].help).toContain('#849 queda abierto');
   });
@@ -445,14 +445,15 @@ describe('listActions', () => {
     expect(ids(delegated)).toEqual(['discard-work']);
   });
 
-  it('offers a work of another tracker its unblocking and its closing, without a text, straight to the model', () => {
+  it('offers a work of another tracker its unblocking, with an answer, and its closing, without a text, straight to the model', () => {
     const linear = gh({ issues: [{ id: 'tienda/ENG-12', key: 'ENG-12', title: '', url: '', status: 'blocked' as const, slices: [] }] });
 
     const actions = listActions(WORK_REF, linear, { fetchedAt: '', work: WORK_DOC }, 'Oskr814');
 
     expect(ids(actions)).toEqual(['unblock', 'spec', 'pause-work', 'finish-work', 'discard-work']);
     for (const action of actions) expect(action).not.toHaveProperty('target');
-    for (const action of actions.filter((a) => a.id !== 'pause-work' && a.id !== 'spec')) expect(action).not.toHaveProperty('text');
+    for (const action of actions.filter((a) => a.id === 'finish-work' || a.id === 'discard-work')) expect(action).not.toHaveProperty('text');
+    expect(actions[0].text).toMatchObject({ required: false });
     expect(actions[0].direct).toBeUndefined();
     expect(actions[4].help).toContain('Linear lo muestra cerrado como no planeado');
   });
@@ -578,7 +579,7 @@ describe('askReasonForRequest (#739)', () => {
   it('makes the reason required to close not planned what someone asked for in the portal', () => {
     const actions = [
       { id: 'close-issue', label: 'Cerrar el issue', command: 'close', preview: '', text: { required: false, label: 'Por qué (opcional)', placeholder: '' } },
-      { id: 'finish-work', label: 'Marcar como hecho', command: 'hecho', preview: '', text: { required: false, label: 'Por qué (opcional)', placeholder: '' } },
+      { id: 'finish-work', label: 'Cerrar como hecho', command: 'hecho', preview: '', text: { required: false, label: 'Por qué (opcional)', placeholder: '' } },
     ] as Parameters<typeof askReasonForRequest>[0];
 
     const asked = askReasonForRequest(actions);
@@ -733,7 +734,15 @@ describe('runAction', () => {
 
     expect(model.writes).toEqual([`unblock ${JSON.stringify(TRACKER)} oskr814`, `close ${JSON.stringify(TRACKER)} discarded oskr814`]);
     expect(post).not.toHaveBeenCalled();
-    await expect(runAction(ENTRY, WORK_REF, linear, detail, SESSION, 'unblock', 'una respuesta', post)).rejects.toThrow('no lleva texto');
+  });
+
+  it('keeps the answer that unblocks a work of another tracker in the model, without a comment', async () => {
+    const linear = gh({ issues: [{ id: 'tienda/ENG-12', key: 'ENG-12', title: '', url: '', status: 'blocked' as const, slices: [] }] });
+
+    await runAction(ENTRY, WORK_REF, linear, { fetchedAt: '', work: WORK_DOC }, SESSION, 'unblock', ' Ese dato no se puede conseguir ', post);
+
+    expect(model.writes).toEqual([`unblock ${JSON.stringify(TRACKER)} oskr814 Ese dato no se puede conseguir`]);
+    expect(post).not.toHaveBeenCalled();
   });
 
   it('says so when the model could not close it', async () => {

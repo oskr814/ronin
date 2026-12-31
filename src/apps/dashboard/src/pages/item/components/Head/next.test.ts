@@ -91,7 +91,13 @@ describe("the head's next step", () => {
   });
 
   it('says what a person did, on what waits for someone to do it', () => {
-    expect(of(page(['unblock'], { status: 'blocked', block: { waitingFor: 'task' } })).next).toBe('Marcar como hecho');
+    const { next } = headActionsOf(page(['unblock', 'finish-work'], { status: 'blocked', block: { waitingFor: 'task' } }), {
+      can: true,
+      importing: false,
+      own: [],
+    });
+
+    expect(next).toMatchObject({ id: 'unblock', label: 'Ya está, continuar', action: { label: 'Ya está, continuar' } });
   });
 
   it('leaves Delegar in Acciones on what has to be imported first', () => {

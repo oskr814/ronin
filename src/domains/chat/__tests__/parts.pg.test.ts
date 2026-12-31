@@ -1,9 +1,12 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentTask } from '@platform/agents/agent-task.js';
 import { withActiveRepo } from '@platform/agents/repo-context.js';
 import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
-import { askedOfPart, partsTalk, placeOfTurn } from '../parts-talk.js';
+import { askedOfPart, askedOfWork, partsTalk, placeOfTurn } from '../parts-talk.js';
 import { addMessage, getConversation, openConversation } from '../store.js';
 import type { Conversation } from '../types.js';
 
@@ -146,6 +149,52 @@ describe.skipIf(!TEST_DATABASE_URL)('a part that closes', () => {
     const row = await db.selectFrom('conversations').select('summary').where('id', '=', first.id).executeTakeFirstOrThrow();
     expect(row.summary).toBe('');
     expect(await partsTalk(db, second, null)).toContain('Muestra 20 por página');
+  });
+
+  it('tells the run of a part what was written in the chat of its spec once it was approved', async () => {
+    // Arrange
+    const spec = await openConversation(db, REPO, { item: item(14), kind: 'issue', related: [] });
+    await says(spec, 'ana-dev', 'Empecemos por la lista');
+    await here(() => sweepParts(db));
+    await says(spec, 'ana-dev', 'El permiso del bucket no se puede conseguir');
+
+    // Act
+    const asked = await askedOfPart(db, REPO, item(14), 2);
+
+    // Assert
+    expect(asked).toContain('[Spec] ana-dev:\nEl permiso del bucket no se puede conseguir');
+    expect(asked).toContain('Que los filtros queden en la URL');
+    expect(asked).not.toContain('Empecemos por la lista');
+  });
+
+  it('tells the run of an issue what people wrote and attached in its chat, not what ronin answered', async () => {
+    // Arrange
+    const dir = await mkdtemp(join(tmpdir(), 'ronin-asked-'));
+    const path = join(dir, 'consulta.txt');
+    await writeFile(path, 'select * from pedidos');
+    const file = (name: string, type: string, at: string) => ({ name, type, size: 1, path: at });
+    const chat = await openConversation(db, REPO, { item: item(14), kind: 'issue', related: [] });
+    const log = `duration: 8123 ms ${'x'.repeat(19_000)}`;
+    await says(chat, 'ana-dev', log);
+    await says(chat, null, 'Falta un índice.');
+    await addMessage(db, chat, {
+      kind: 'person',
+      author: 'luis-qa',
+      text: '¿Lo viste?',
+      status: 'done',
+      attachments: [file('consulta.txt', 'text/plain', path), file('plan.txt', 'text/plain', ''), file('panel.png', 'image/png', path)],
+    });
+
+    // Act
+    const asked = await askedOfWork(db, REPO, item(14));
+    const none = await askedOfWork(db, REPO, item(99));
+    await rm(dir, { recursive: true });
+
+    // Assert
+    expect(asked).toBe(
+      `ana-dev:\n${log}\n\n---\n\nluis-qa:\n¿Lo viste?\n\n[adjuntó consulta.txt]\nselect * from pedidos\n\n[adjuntó plan.txt]\n\n[adjuntó panel.png]`,
+    );
+    expect(none).toBeNull();
   });
 
   it('tells the run of a part what was asked in its chat before it, and each session the page it is written from', async () => {

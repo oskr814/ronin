@@ -9,7 +9,7 @@ import { specIssueOf } from '@apps/api/dashboard/items/actions/list.js';
 import { ActionError } from '@apps/api/dashboard/items/actions/view.js';
 import type { ItemRef } from '@apps/api/dashboard/items/types.js';
 
-// Closing an issue from the dashboard (Descartar, Marcar como hecho, Cerrar
+// Closing an issue from the dashboard (Descartar, Cerrar como hecho, Cerrar
 // el issue) stops its spec, if one is going on: no other action does. It
 // goes before the reason is commented and before the issue closes: if it
 // can't be stopped, the issue stays as it was, and the person tries again.

@@ -1,0 +1,1 @@
+{ "expects": "done", "about": "Un error que ya no se puede ver, con una causa probable y un arreglo de bajo riesgo", "allowed": ["src/", "test/"] }

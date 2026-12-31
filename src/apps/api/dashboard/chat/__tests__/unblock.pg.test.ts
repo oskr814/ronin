@@ -119,19 +119,6 @@ describe.skipIf(!TEST_DATABASE_URL)('a blocked work, taken up again from the cha
     );
   });
 
-  it('refuses an answer where Destrabar takes none: a work of another tracker', async () => {
-    // Arrange
-    page.actions = [listed('unblock')];
-
-    // Act
-    const row = await asked('work.answer', { answer: 'Sí' });
-
-    // Assert
-    expect(row.status).toBe('refused');
-    expect(row.error).toMatch(/^Aquí Destrabar no lleva una respuesta/);
-    expect(acts.itemActionFor).not.toHaveBeenCalled();
-  });
-
   it.each([
     ['unblock', {}, 'Retomar el issue #12', 'Destrabar'],
     ['work.spec', { text: 'Empieza por el total del carrito' }, 'Convertir el issue #12 en spec', 'Convertir en spec'],

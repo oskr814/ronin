@@ -16,7 +16,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 | **Errores repetidos** | Procesar el issue falla varias veces seguidas con un error inesperado. |
 | **Plan vacío** | El plan de un spec terminó, o se cortó, sin dejar partes. Al destrabarlo, ronin vuelve a pedir el plan. |
 | **Partes huérfanas** | Quedan partes sin mergear y ningún pull request abierto. |
-| **Falta información** | A un issue asignado, o a una parte, le falta contexto para actuar sin adivinar. Las preguntas quedan en ronin, con respuestas sugeridas: nada se comenta en el issue. |
+| **Falta información** | A un issue asignado, o a una parte, le falta contexto para actuar sin adivinar. Un error que no se pudo reproducir no alcanza: con una causa probable, ronin abre el pull request y dice que falta confirmarla. Se detiene si equivocarse es peligroso (cobrar dos veces, borrar datos) o si ninguna causa explica lo que pasó. Las preguntas quedan en ronin, con respuestas sugeridas: nada se comenta en el issue. |
 | **Falta una tarea** | Una parte necesita algo que ronin no puede hacer, como cambiar `.github/workflows/`. La franja dice qué y en qué pull request. |
 
 <Aside type="note">
@@ -41,13 +41,13 @@ El trabajo queda bloqueado en el tablero (en Linear y JIRA, el issue recibe la e
 
 <Steps>
 
-1. Resuelve lo que falta. La franja dice qué reportó ronin y, en un trabajo con varias partes, en cuál se detuvo, con un enlace a ella; la página de esa parte muestra el mismo aviso. Si son preguntas, el tablero las muestra bajo la cabecera del issue, en cualquier pestaña, cada una con sus respuestas sugeridas y un cuadro para otra: **Mandar** destraba el issue con tus respuestas, en un solo paso, y ronin lo retoma con ellas. Quedan en ronin, no en GitHub ni en el tracker. Si es una tarea, la franja dice «Falta que alguien haga esto»: hazla y usa **Marcar como hecho**, que destraba sin rehacer la parte si su pull request ya está abierto.
+1. Resuelve lo que falta. La franja dice qué reportó ronin y, en un trabajo con varias partes, en cuál se detuvo, con un enlace a ella; la página de esa parte muestra el mismo aviso. Si son preguntas, el tablero las muestra bajo la cabecera del issue, en cualquier pestaña, cada una con sus respuestas sugeridas y un cuadro para otra: **Mandar** destraba el issue con tus respuestas, en un solo paso, y ronin lo retoma con ellas. Quedan en ronin, no en GitHub ni en el tracker. Si es una tarea, la franja dice «Falta que alguien haga esto»: hazla y usa **Ya está, continuar**, que destraba sin rehacer la parte si su pull request ya está abierto. Ahí también se puede escribir una respuesta, por ejemplo que esa tarea o ese dato no se puede conseguir. No es **Cerrar como hecho**, del menú **Acciones**, que termina el trabajo y cierra el issue.
 
 2. Destrábalo. En el tablero, un issue bloqueado muestra una franja con el motivo bajo la cabecera, en cualquier pestaña, y **Destrabar** en la cabecera: ronin lo retoma en ese momento. La respuesta es opcional; si el bloqueo se resolvió solo, destrábalo sin escribir nada. En Linear y JIRA, sacarle la etiqueta `ronin:blocked` también lo destraba.
 
 </Steps>
 
-También se destraba desde el chat del issue o de su pull request: el chat empieza diciendo que está bloqueado y por qué. Si le respondes ahí, ronin anota tu respuesta y lo retoma, como **Destrabar**. Si lo que falta es más que una respuesta, te propone convertirlo en spec, y lo hace si le dices que sí. Ver [Desde el chat](/ronin/referencia/acciones/#desde-el-chat).
+También se destraba desde el chat del issue o de su pull request: el chat empieza diciendo que está bloqueado y por qué. Si le respondes ahí, ronin anota tu respuesta y lo retoma, como **Destrabar**, con cualquier tracker y sin comentar en él. La corrida siguiente también lee lo que el equipo escribió o adjuntó como texto en ese chat, como un log o una consulta. Si lo que falta es más que una respuesta, te propone convertirlo en spec, y lo hace si le dices que sí. Ver [Desde el chat](/ronin/referencia/acciones/#desde-el-chat).
 
 ![Destrabar, con el bloqueo arriba de la ficha y en el chat del issue, a la derecha](../../../assets/capturas/destrabar.png)
 

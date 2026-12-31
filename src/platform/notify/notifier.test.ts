@@ -110,7 +110,7 @@ describe('notifyBlocker — what a run that stopped left (#1189)', () => {
   it('asks to mark a task as done in the tablero', () => {
     const text = blockerMailLines({ ...stop, waitingFor: 'task', questions: [] }).join('\n');
 
-    expect(text).toContain('Cuando esté hecho, márcalo en el tablero');
+    expect(text).toContain('Cuando esté hecho, se continúa desde el tablero');
     expect(text).not.toContain('Preguntas');
   });
 });

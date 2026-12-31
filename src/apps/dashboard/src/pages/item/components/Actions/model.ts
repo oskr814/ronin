@@ -65,7 +65,7 @@ function approvedIn(tracker: string): string {
 export function noteText(action: Action): string {
   if (action.id === 'assign') return `Lo ${verbs(action).you}.`;
   if (action.id === 'rerun-checks') return 'Relanzas los checks que fallaron.';
-  if (action.id === 'finish-work') return 'Lo marcas como hecho.';
+  if (action.id === 'finish-work') return 'Lo cierras como hecho.';
 
   return action.id === 'discard-work' ? 'Lo descartas.' : 'Lo cierras como no planeado.';
 }
@@ -78,7 +78,7 @@ export function saidText(action: Action, { me, tracker, repo, typed }: { me: str
       ? `Como ${me}, lo pausas: no empieza nada más de este trabajo hasta que alguien lo reanude. No se escribe nada en ${tracker}`
       : `Como ${me}, lo reanudas: sigue en el siguiente tick`;
   if (action.id === 'retry-spec') return `Como ${me}, vuelves a intentarlo con el spec aprobado. ${approvedIn(tracker)}`;
-  const done = (action.id === 'finish-work' ? 'lo marcas como hecho' : 'lo descartas') + ': se deja de trabajar';
+  const done = (action.id === 'finish-work' ? 'lo cierras como hecho' : 'lo descartas') + ': se deja de trabajar';
   // Delegating and closing comment only when there's something to say; on a
   // work of another tracker (no number), only delegating, as ronin.
   return action.opens === 'spec'
@@ -93,7 +93,7 @@ export function saidText(action: Action, { me, tracker, repo, typed }: { me: str
             : action.id === 'unlink-pr'
               ? `Como ${me}, lo desvinculas y su enlace sale de ${tracker}`
               : action.id === 'unblock'
-                ? `Lo pides como ${me}: el trabajo sigue, sin escribir nada en ${tracker}`
+                ? `Lo pides como ${me}: el trabajo sigue${typed ? ' con tu respuesta' : ''}, sin escribir nada en ${tracker}`
                 : action.id === 'assign'
                   ? `Lo ${verbs(action).you} como ${me}${action.repos && repo ? `, en ${repoShort(repo)}` : ''}: ${tracker} lo muestra delegado${typed ? ', con el contexto como comentario, a pedido tuyo' : ', sin comentario'}`
                   : FROM_TRACKER.has(action.id)
@@ -172,14 +172,14 @@ export function confirmLabel(action: Action): string {
           : action.id === 'close-issue'
             ? 'Cerrar el issue'
             : action.id === 'finish-work'
-              ? 'Marcar como hecho'
+              ? 'Cerrar como hecho'
               : action.id === 'discard-work'
                 ? 'Descartar'
                 : action.id === 'rerun-checks'
                   ? 'Relanzar'
                   : action.id === 'unblock'
-                    ? action.direct
-                      ? 'Destrabar'
+                    ? action.direct || action.target === undefined
+                      ? action.label
                       : 'Comentar y destrabar'
                     : action.id === 'retry-writes'
                       ? 'Reintentar'
@@ -228,7 +228,7 @@ export function modelDoneText(
         : action.id === 'unblock'
           ? 'Listo: el trabajo sigue.'
           : action.id === 'finish-work'
-            ? 'Listo: lo marcaste como hecho.'
+            ? 'Listo: lo cerraste como hecho.'
             : action.id === 'discard-work'
               ? 'Listo: lo descartaste.'
               : action.id === 'assign'

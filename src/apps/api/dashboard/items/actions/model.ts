@@ -34,7 +34,7 @@ export async function closeWork(target: WorkTarget, as: ClosedAs, login: string,
     await modelWrites('dashboard').close(target, as, login);
   } catch (error) {
     if (error instanceof InvalidMoveError)
-      throw new ActionError(as === 'done' ? `${name} todavía no empezó: no se puede marcar como hecho. Se puede descartar.` : `${name} ya está cerrado.`);
+      throw new ActionError(as === 'done' ? `${name} todavía no empezó: no se puede cerrar como hecho. Se puede descartar.` : `${name} ya está cerrado.`);
     log.error(`tablero: no se pudo cerrar ${name} en el modelo`, error);
     throw new ActionError(`No se pudo cerrar ${name}: el modelo no lo anotó. Vuelve a intentarlo.`);
   }

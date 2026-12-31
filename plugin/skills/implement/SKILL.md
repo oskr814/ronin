@@ -11,9 +11,9 @@ Lo que cambia algo fuera de este checkout lo haces solo con las acciones de roni
 
 ## Pasos
 
-1. **Entiende qué se pide.** Lee el issue (y sus comentarios, si la corrida lo dice). Si es un bug, busca en el código la causa raíz, con evidencia: nunca un arreglo adivinado. Si es un cambio, que el alcance y el enfoque estén claros antes de escribir código.
+1. **Entiende qué se pide.** Lee el issue (y sus comentarios, si la corrida lo dice). Si es un bug, sigue «Ante un error», más abajo: busca la causa raíz con evidencia. Si es un cambio, que el alcance y el enfoque estén claros antes de escribir código.
 
-2. **Si te falta información:** un bug que no puedes reproducir, o un pedido cuyo alcance o enfoque es ambiguo. Detente sin tocar código y termina con `result.report`, con `status: "needs-info"` y `waitingFor: "answer"`: en `summary`, lo que encontraste y lo que necesitas saber; en `questions`, una por pregunta, en español y en palabras simples, la pregunta (sí/no, o cuál opción) y una frase corta de por qué importa, sin rutas, identificadores ni código, con `options`: de dos a cuatro respuestas cortas que una persona podría elegir tal cual («Sí, …», «No, …», o cada opción). ronin las guarda en el bloqueo y el tablero las muestra con sus botones. Nunca comentes en el issue. Si la corrida no pide estado, decide tú lo razonable y, si una persona podría quererlo distinto, dilo en «## Para revisar» del PR.
+2. **Si te falta información:** un pedido cuyo alcance o enfoque es ambiguo, o un error en uno de los casos de «Cuándo detenerte». Que un error no se reproduzca no alcanza para detenerte. Detente sin tocar código y termina con `result.report`, con `status: "needs-info"` y `waitingFor: "answer"`: en `summary`, lo que encontraste, qué intentaste para reproducirlo y qué salió, si es un error, y lo que necesitas saber; en `questions`, una por pregunta, en español y en palabras simples, la pregunta (sí/no, o cuál opción) y una frase corta de por qué importa, sin rutas, identificadores ni código, con `options`: de dos a cuatro respuestas cortas que una persona podría elegir tal cual («Sí, …», «No, …», o cada opción). ronin las guarda en el bloqueo y el tablero las muestra con sus botones. Nunca comentes en el issue. Si la corrida no pide estado, decide tú lo razonable y, si una persona podría quererlo distinto, dilo en «## Para revisar» del PR.
 
 3. **Deja la propuesta técnica,** si la corrida tiene `work.propose`, antes de tocar el código: con código en el checkout se rechaza. Es lo que vas a tocar, y no decides con ella si el cambio es chico o grande: ronin calcula el alcance con reglas sobre estos datos y las zonas del repositorio, y después lo compara con el diff. Por eso va completa y exacta, no optimista:
 
@@ -43,7 +43,21 @@ Lo que cambia algo fuera de este checkout lo haces solo con las acciones de roni
 
 8. **Pide el PR** con `ronin-act pr.create --title '<título>' --body-file <archivo>`, con un título de como mucho 80 caracteres y con la descripción que piden las reglas de la corrida. La base, si es borrador y a quién se asigna los decide ronin, y en una parte de un trabajo también cuándo se abre: al publicar la rama.
 
-9. **Reporta** con `result.report`, al final: un resumen de una línea y, si la corrida pide estado, `status: "done"`. Si pediste el PR pero falta algo que solo una persona puede hacer (por ejemplo, un cambio en `.github/workflows/` que GitHub no te deja subir), usa `status: "needs-info"` con `waitingFor: "task"`, y en `summary` qué hay que hacer y dónde: ronin se lo muestra a una persona, que lo marca como hecho.
+9. **Reporta** con `result.report`, al final: un resumen de una línea (de un error, una más: qué intentaste para reproducirlo, qué salió y si la causa quedó confirmada o es probable) y, si la corrida pide estado, `status: "done"`. Si pediste el PR pero falta algo que solo una persona puede hacer (por ejemplo, un cambio en `.github/workflows/` que GitHub no te deja subir), usa `status: "needs-info"` con `waitingFor: "task"`, y en `summary` qué hay que hacer y dónde: ronin se lo muestra a una persona, que lo hace y continúa el trabajo.
+
+## Ante un error
+
+Trabaja con la evidencia que hay: el issue, sus comentarios, lo que el equipo escribió en el chat, el código y lo que tú puedas medir. Los datos de producción ayudan, pero no son un requisito.
+
+1. **Intenta reproducirlo** antes de decidir la causa: primero un test que falle por el error, o una medición. Usa `services.up` si hace falta una base u otro servicio, con datos que creas para eso y que se parezcan al caso (la cantidad de filas, los estados, los formatos que nombra el issue). Si no sale a la primera, prueba las variaciones que el issue permite. En un problema de rendimiento, mide con volumen la versión actual y la que propones, y compara los planes o los tiempos.
+
+2. **Elige la causa por lo que explica.** Descarta las otras con el código o con una prueba, y quédate con la que explica todo lo que se sabe. Si la reprodujiste, está confirmada. Si no, pero el código muestra que puede pasar y explica lo que se vio, es una causa probable: arréglala igual, con el cambio más chico que la resuelve y un test que muestre el caso. Lo que no vale es un arreglo sin una causa que lo explique.
+
+3. **Entrega diciendo cuánta confianza hay.** «Causa probable, sin confirmar en producción» es un resultado válido y termina en un PR, no en `needs-info`. En «## Cómo se verificó» va qué comprobaste y qué no; en «## Para revisar», si la causa es probable, que lo es, por qué elegiste esa y qué mirar después de desplegar para saber si era. Si al error le faltó un registro para entenderse, agrégalo en el mismo cambio, sin datos de personas ni secretos.
+
+**Pide un dato de producción una sola vez,** y solo si cambia lo que harías y no hay una causa probable que puedas arreglar sin él. Antes, mira si ya está en el chat, los comentarios o las respuestas. Si te dicen que no se puede conseguir, o ya se pidió y nadie lo dio, sigue sin él: no lo pidas otra vez, tampoco con otras palabras.
+
+**Cuándo detenerte:** si equivocarse es peligroso y no hay forma de comprobarlo antes (cobrar o pagar dos veces, borrar o corromper datos, abrir un acceso), o si después de intentarlo ninguna causa explica lo que se vio. Di qué intentaste y qué salió, y pregunta lo que una persona sí puede responder.
 
 Escribe en español lo que publicas, primero en impersonal y, cuando le hablas a alguien, de «tú», sin voseo, con las palabras completas: «repositorio», «aplicación», «pull request», no «repo», «app» ni «PR». Para quien lee, una slice se llama «parte». Nunca escribas «@» seguido de un nombre.
 
