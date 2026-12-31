@@ -26,7 +26,7 @@ export interface ListProbe {
   changed: boolean;
   // The ones changed since, up to a page of them.
   numbers: number[];
-  // When each one moved, to say how late it was seen (#1476).
+  // The ones that did move, and when: what to look at (#1476).
   moves: ListMove[];
   seen: ListSeen;
 }
@@ -34,17 +34,20 @@ export interface ListProbe {
 export interface ListMove {
   number: number;
   updatedAt: number;
+  pull: boolean;
   // Only of a pull request opened since `last`.
   openedAt: number | null;
 }
 
-// The last answer's ETag, and when the last one in it had changed.
+// The last answer's ETag, when the last one in it had changed, and which
+// ones came, each with its date.
 export interface ListSeen {
   etag: string | null;
   at: string | null;
+  items: string[];
 }
 
-export const NO_LIST: ListSeen = { etag: null, at: null };
+export const NO_LIST: ListSeen = { etag: null, at: null, items: [] };
 
 const LIST = (repo: string, kind: 'issues' | 'pulls') => `/repos/${repo}/${kind}?state=all&sort=updated&direction=desc&per_page=30`;
 
@@ -59,16 +62,26 @@ export async function probeList(client: GithubClient, repo: string, last: ListSe
   const page = await client.conditional<ListItem[]>(LIST(repo, kind), last.etag);
   if (!page || page.etag === last.etag) return { changed: false, numbers: [], moves: [], seen: last };
 
-  const seen = { etag: page.etag, at: page.data[0]?.updated_at ?? last.at };
-  if (last.etag === null) return { changed: false, numbers: [], moves: [], seen };
+  const dated = (item: ListItem) => `${item.number} ${item.updated_at}`;
+  const seen = { etag: page.etag, at: page.data[0]?.updated_at ?? last.at, items: page.data.map(dated) };
+  // GitHub gives the same list another ETag when the token changes, and an
+  // App's does every hour: what tells is what came in it (#1476).
+  const same = seen.items.join() === last.items.join();
+  if (last.etag === null || same) return { changed: false, numbers: [], moves: [], seen };
 
   // One changed in the same second as the last one seen may be another.
   const items = page.data.filter((item) => last.at === null || item.updated_at >= last.at);
-  const opened = (item: ListItem) => (kind === 'pulls' || Boolean(item.pull_request)) && last.at !== null && item.created_at > last.at;
+  const isPull = (item: ListItem) => kind === 'pulls' || Boolean(item.pull_request);
+  const opened = (item: ListItem) => isPull(item) && last.at !== null && item.created_at > last.at;
   // Without the last one seen, which comes again.
   const moves = items
-    .filter((item) => last.at !== null && item.updated_at > last.at)
-    .map((item) => ({ number: item.number, updatedAt: Date.parse(item.updated_at), openedAt: opened(item) ? Date.parse(item.created_at) : null }));
+    .filter((item) => !last.items.includes(dated(item)))
+    .map((item) => ({
+      number: item.number,
+      updatedAt: Date.parse(item.updated_at),
+      pull: isPull(item),
+      openedAt: opened(item) ? Date.parse(item.created_at) : null,
+    }));
 
   return { changed: true, numbers: items.map((item) => item.number), moves, seen };
 }

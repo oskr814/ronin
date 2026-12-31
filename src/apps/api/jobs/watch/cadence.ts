@@ -11,6 +11,9 @@ export const VIEWED_MS = 30_000;
 // coming back to it reads it again anyway.
 export const WORKING_EVERY_MS = 30 * 60_000;
 export const SLOW_MS = 5 * 60_000;
+// One of the model's, however long it hasn't moved: an approval is never
+// seen later than this (#1476). All of a repository's go in one query.
+export const QUIET_MS = 60_000;
 // While checks run, never later than this: they end once.
 export const CHECKS_MS = 60_000;
 
@@ -26,7 +29,7 @@ export const STUCK_UNKNOWN_MS = 3 * 60 * 60_000;
 export type Viewed = 'page' | 'list' | 'working' | null;
 
 // 15 s after something moved, then twice as long each time nothing did.
-export const backoff = (quiet: number, max = SLOW_MS): number => Math.min(SOON_MS * 2 ** Math.min(quiet, 10), max);
+export const backoff = (quiet: number, max = QUIET_MS): number => Math.min(SOON_MS * 2 ** Math.min(quiet, 10), max);
 
 export interface Waiting {
   // How many times in a row nothing had moved.

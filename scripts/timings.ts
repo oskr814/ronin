@@ -100,6 +100,10 @@ for (const m of watched.moves)
   );
 if (watched.ticks.asked + watched.ticks.silenced) console.log(`  ticks: ${watched.ticks.asked} pedidos, ${watched.ticks.silenced} que evitó un webhook`);
 if (watched.wait) console.log(`  espera de un tick en la cola: p50 ${ms(watched.wait.p50)}, p95 ${ms(watched.wait.p95)}, máx ${ms(watched.wait.max)}`);
+if (watched.runWait)
+  console.log(
+    `  espera de la corrida de lo que cambió: ${watched.runWait.count} · p50 ${ms(watched.runWait.p50)}, p95 ${ms(watched.runWait.p95)}, máx ${ms(watched.runWait.max)}`,
+  );
 for (const c of watched.calls)
   console.log(`  ${c.integration}: ${Math.round(c.calls)} consultas por hora, ${Math.round(c.unchanged)} sin cambios (${c.hours} horas medidas)`);
 console.log('');

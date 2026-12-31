@@ -39,6 +39,7 @@ describe('how late the periodic queries see a change (#1476)', () => {
       { kind: 'tick', repo: REPO, delivered: true },
       { kind: 'tick', repo: REPO, delivered: false },
       { kind: 'started', repo: REPO, waitMs: 2000 },
+      { kind: 'started', job: 'event', repo: REPO, waitMs: 500 },
       { kind: 'calls', integration: 'github', calls: 100, unchanged: 60 },
       { kind: 'calls', integration: 'github', calls: 200, unchanged: 80 },
     ]);
@@ -47,6 +48,7 @@ describe('how late the periodic queries see a change (#1476)', () => {
       moves: [],
       ticks: { asked: 1, silenced: 1 },
       wait: { count: 1, p50: 2000, p95: 2000, max: 2000 },
+      runWait: { count: 1, p50: 500, p95: 500, max: 500 },
       calls: [{ integration: 'github', hours: 2, calls: 150, unchanged: 70 }],
     });
   });

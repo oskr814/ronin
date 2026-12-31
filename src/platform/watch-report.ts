@@ -17,8 +17,9 @@ export type WatchLine =
   | { kind: 'seen'; repo: string; what: WatchedMove; lateMs: number; delivered: boolean; viewed: boolean }
   // A tick of the repository, asked for or, if a webhook came first, not.
   | { kind: 'tick'; repo: string; delivered: boolean }
-  // How long a repository's tick waited for its turn.
-  | { kind: 'started'; repo: string; waitMs: number }
+  // How long a repository's tick, or the run of what moved, waited for its
+  // turn. Without `job`, from before there were both: a tick.
+  | { kind: 'started'; job?: 'tick' | 'event'; repo: string; waitMs: number }
   // What a whole hour spent.
   | { kind: 'calls'; integration: string; calls: number; unchanged: number };
 
@@ -63,6 +64,8 @@ export interface WatchSummary {
   moves: MoveSummary[];
   ticks: { asked: number; silenced: number };
   wait: Lateness | null;
+  // The same, of the runs of what moved.
+  runWait: Lateness | null;
   // Per hour, on average, of the hours with calls.
   calls: Array<{ integration: string; hours: number; calls: number; unchanged: number }>;
 }
@@ -80,7 +83,7 @@ const MOVES: WatchedMove[] = ['pull', 'checks', 'opened'];
 
 export function summarizeWatch(lines: WatchLine[]): WatchSummary {
   const of = <K extends WatchLine['kind']>(kind: K) => lines.filter((l): l is Extract<WatchLine, { kind: K }> => l.kind === kind);
-  const [seen, ticks, calls] = [of('seen'), of('tick'), of('calls')];
+  const [seen, ticks, waits, calls] = [of('seen'), of('tick'), of('started'), of('calls')];
 
   const moves = MOVES.flatMap((what) =>
     [false, true].flatMap((viewed) => {
@@ -95,7 +98,8 @@ export function summarizeWatch(lines: WatchLine[]): WatchSummary {
   return {
     moves,
     ticks: { asked: ticks.length - silenced, silenced },
-    wait: latenessOf(of('started').map((l) => l.waitMs)),
+    wait: latenessOf(waits.filter((l) => l.job !== 'event').map((l) => l.waitMs)),
+    runWait: latenessOf(waits.filter((l) => l.job === 'event').map((l) => l.waitMs)),
     calls: [...new Set(calls.map((l) => l.integration))].sort().map((integration) => {
       const mine = calls.filter((l) => l.integration === integration);
       const each = (f: (l: (typeof mine)[number]) => number) => mine.reduce((n, l) => n + f(l), 0) / mine.length;

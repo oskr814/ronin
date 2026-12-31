@@ -20,7 +20,7 @@ import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } fr
 //
 // - Each repository's list (its issues and pull requests, whoever opened
 //   them): every 30 s with the dashboard open, every minute while a work of
-//   it waits for something, every 10 when neither.
+//   it waits for something, every 2 when neither.
 // - Each open pull request of the model, until it merges or closes: its
 //   review, its merge, its conflicts and its checks. Someone else's, while
 //   it's looked at, or every 30 minutes if someone was working with it
@@ -28,8 +28,10 @@ import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } fr
 //   One that's over gets its own run, which doesn't wait for a tick's turn.
 //
 // What moved is told to the dashboard (`github`, with its numbers), which
-// reads it whole; and what the planner waits for queues a tick of that
-// repository only. The tick every tickIntervalMinutes stays: it's the
+// reads it whole; and what the planner waits for runs only the flows of the
+// pull request that moved, which don't wait for a tick's turn (#1476). An
+// issue that moved, or many pull requests at once, queue a tick of that
+// repository. The tick every tickIntervalMinutes stays: it's the
 // reconciliation.
 //
 // With webhooks (#617) this is what covers a delivery GitHub lost: a change
@@ -37,10 +39,12 @@ import { SLOW_MS, STUCK_UNKNOWN_MS, VIEWED_MS, nextLook, stuck, type Viewed } fr
 // same (#1476): how late it would have been seen without them.
 
 export const LIST_WAITING_MS = 60_000;
-export const LIST_IDLE_MS = 10 * 60_000;
+export const LIST_IDLE_MS = 2 * 60_000;
 const FAILED_MS = 60_000;
 // How many are asked for at once.
 const AT_ONCE = 5;
+// More pull requests than these moving together (their base did) are one tick.
+const MOST_RUNS = 5;
 
 export interface GithubWatchDeps {
   repos: () => Promise<string[]>;
@@ -67,6 +71,8 @@ export interface GithubWatchDeps {
   learn: (repo: string, ms: number) => Promise<void>;
   tell: (event: LiveEvent) => void;
   tick: (repo: string) => Promise<void>;
+  // A pull request that moved: its run.
+  moved: (repo: string, number: number, pushed: boolean) => Promise<void>;
   // One of the model's merged or closed: its run, as a delivery would start it.
   closed: (repo: string, number: number) => Promise<void>;
   // With webhooks: when the repository's last delivery came, or null.
@@ -105,6 +111,11 @@ interface Looked {
 
 interface Look extends Looked {
   known: Watched;
+  pushed: boolean;
+}
+
+interface Moved {
+  number: number;
   pushed: boolean;
 }
 
@@ -188,7 +199,23 @@ export class GithubWatch {
       this.lists.set(repo, { seen, kind, nextAt: now + every, at: now, viewed });
       if (!changed) return;
 
-      const delivered = await this.moved(repo, numbers, true, known.at);
+      // One of the model's says itself what moved, and is asked for now.
+      const rest = moves.filter(({ number }) => {
+        const key = `${repo}#${number}`;
+        const change = own.has(key) ? this.changes.get(key) : undefined;
+        if (!change?.seen || change.over) return true;
+
+        change.nextAt = 0;
+        return false;
+      });
+      const delivered = await this.tell(repo, numbers, known.at);
+      if (rest.every(({ pull }) => pull) && moves.length)
+        await this.run(
+          repo,
+          rest.map(({ number }) => ({ number, pushed: true })),
+          delivered,
+        );
+      else await this.tick(repo, delivered);
       for (const move of moves) this.measureListed(repo, move, own, { delivered, viewed }, now);
     } catch (error) {
       this.lists.set(repo, { ...known, viewed, nextAt: now + retryIn(error, now) });
@@ -221,26 +248,33 @@ export class GithubWatch {
       return;
     }
 
+    // As it was, so the next look finds the change again.
+    const again = ({ change, viewed, known }: Look, error: unknown) => {
+      const nextAt = now + FAILED_MS;
+      this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
+      log.error(`consultas periódicas: no se pudo avisar lo que cambió en ${keyOf(change)}`, error);
+    };
+    const moved: Array<Moved & { look: Look }> = [];
+
     for (const look of asked) {
       const { change, viewed, known } = look;
       const probe = probes.get(change.number);
 
       if (probe) {
-        await this.looked(look, probe, typicalMs, now).catch((error: unknown) => {
-          // As it was, so the next look finds the change again.
-          const nextAt = now + FAILED_MS;
-          this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
-          log.error(`consultas periódicas: no se pudo avisar lo que cambió en ${keyOf(change)}`, error);
-        });
+        const decides = await this.looked(look, probe, typicalMs, now).catch((error: unknown) => again(look, error));
+        if (decides) moved.push({ look, number: change.number, pushed: known.seen?.sha !== probe.seen.sha });
       } else {
         const nextAt = now + SLOW_MS;
         this.changes.set(keyOf(change), { ...known, headSha: change.headSha, viewed, nextAt, alongAt: nextAt });
         log.info(`consultas periódicas: no se puede leer ${keyOf(change)}`);
       }
     }
+
+    await this.run(repo, moved, false).catch((error: unknown) => moved.forEach(({ look }) => again(look, error)));
   }
 
-  private async looked({ change, viewed, known, pushed }: Look, probe: ChangeProbe, typicalMs: number | null, now: number): Promise<void> {
+  // Returns whether it's to be run.
+  private async looked({ change, viewed, known, pushed }: Look, probe: ChangeProbe, typicalMs: number | null, now: number): Promise<boolean> {
     const { repo, number, headSha, checking } = change;
     const { changed, decides, open, seen } = probe;
     const quiet = changed || pushed ? 0 : known.quiet + 1;
@@ -258,15 +292,21 @@ export class GithubWatch {
     const ended = checking === true && !known.at && seen.checks !== 'pending';
     // Over since before the first look too (a restart in between): nothing else would say it.
     const over = !open && !others;
-    const delivered = changed || ended || over ? await this.moved(repo, [number], decides && !others, known.at, over) : false;
+    const delivered = changed || ended || over ? await this.tell(repo, [number], known.at) : false;
+    const waited = decides && !others;
+    if (waited && delivered) this.deps.measure?.({ kind: 'tick', repo, delivered });
+    if (over && !delivered) await this.deps.closed(repo, number);
     const how = { delivered, viewed: viewed === 'page' || viewed === 'list' };
     // ronin's own push is asked for at once: it says nothing of the pace.
     if (!others && known.seen && seen.updatedAt > known.seen.updatedAt) this.measurePull(keyOf(change), repo, seen.updatedAt, how, now, pushed);
 
-    if (!wasRunning || (seen.checks !== 'success' && seen.checks !== 'failure')) return;
-    const times = await this.timesOf(repo, seen.sha);
-    if (!others && times?.endedAt) this.measure(repo, 'checks', times.endedAt, how, now);
-    await this.learn(repo, times);
+    if (wasRunning && (seen.checks === 'success' || seen.checks === 'failure')) {
+      const times = await this.timesOf(repo, seen.sha);
+      if (!others && times?.endedAt) this.measure(repo, 'checks', times.endedAt, how, now);
+      await this.learn(repo, times);
+    }
+
+    return waited && !over && !delivered;
   }
 
   // A pull request of the model that changed, or one someone else opened.
@@ -308,18 +348,27 @@ export class GithubWatch {
 
   // `since`: when it was last asked for, 0 if never. Returns whether a
   // delivery had already brought it.
-  private async moved(repo: string, numbers: number[], decides: boolean, since: number, over = false): Promise<boolean> {
+  private async tell(repo: string, numbers: number[], since: number): Promise<boolean> {
     const last = this.deps.delivered ? await this.deps.delivered(repo) : null;
-    const delivered = last !== null && last.getTime() >= since;
-    if (decides) this.deps.measure?.({ kind: 'tick', repo, delivered });
-    if (delivered) return true;
+    if (last !== null && last.getTime() >= since) return true;
 
     await this.deps.stale?.(repo);
     this.deps.tell({ type: 'github', repo, numbers });
-    if (over) for (const number of numbers) await this.deps.closed(repo, number);
-    if (decides) await this.deps.tick(repo);
 
     return false;
+  }
+
+  private async tick(repo: string, delivered: boolean): Promise<void> {
+    this.deps.measure?.({ kind: 'tick', repo, delivered });
+    if (!delivered) await this.deps.tick(repo);
+  }
+
+  // Only what moved, as a webhook would.
+  private async run(repo: string, moved: Moved[], delivered: boolean): Promise<void> {
+    if (moved.length > MOST_RUNS) return this.tick(repo, delivered);
+    if (delivered) return;
+
+    for (const { number, pushed } of moved) await this.deps.moved(repo, number, pushed);
   }
 }
 
