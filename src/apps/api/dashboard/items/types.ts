@@ -77,9 +77,7 @@ export type ActionId =
   | 'undo-change'
   | 'part-change'
   // The parts of the work's plan (#1241): only the chat asks for them.
-  | 'plan-edit-part'
-  | 'plan-add-part'
-  | 'plan-remove-part'
+  | 'plan-change'
   | 'plan-read'
   // Deciding a person's request, and writing to them (#1467): in its page's chat.
   | 'request-propose'

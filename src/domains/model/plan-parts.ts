@@ -7,14 +7,15 @@ import { recordEvent } from '@domains/model/work/events.js';
 import type { EventContext, Querier } from '@domains/model/work/types.js';
 import { isClosedWork } from '@domains/model/work/states.js';
 import { settleProgress } from '@domains/model/work/work.js';
+import { nextPlan, samePart, type NextPlan, type PlanChange } from './plan-changes.js';
 import type { WorkRef, WorkTarget } from './types.js';
 import { createTask, lookupWork, userOf } from './writes-rows.js';
 import type { ModelWrites } from './writes.js';
 
-// The parts of a plan already made, changed one at a time (#1241): a person
-// asks for it in the chat, and confirms it. Only a part that didn't start
-// changes, and none that did moves: a part's branch goes by its number
-// (stack.ts), so a started one keeps its own.
+// The parts of a plan already made, changed from the chat (#1241), several at
+// a time (#1652, plan-changes.ts). Only a part that didn't start changes, and
+// none that did moves: a part's branch goes by its number (stack.ts), so a
+// started one keeps its own.
 
 export interface PlanPart {
   id: string;
@@ -39,75 +40,8 @@ export interface Plan {
   closed: string | null;
 }
 
-export type PlanChange =
-  | { kind: 'edit'; part: number; title?: string; body?: string; dependsOn?: number[]; covers?: string[] }
-  // `at`: the number it takes; after the last one without it. `dependsOn`: always parts before it.
-  | { kind: 'add'; at?: number; title: string; body: string; dependsOn: number[]; covers?: string[] }
-  | { kind: 'remove'; part: number };
-
-// As many as a plan may leave (tasks.set).
-const MAX_PARTS = 30;
-
 // A part about to start has no run yet while its checkout is made: how long it counts as started.
 const STARTING_MS = 30 * 60_000;
-
-const STARTED = 'ya empezó: no se cambia. El ajuste va en una parte nueva.';
-
-const listed = (numbers: number[]) => (numbers.length === 1 ? `la parte ${numbers[0]}` : `las partes ${numbers.join(', ')}`);
-
-// Why the plan doesn't take the change, for the person; null when it does.
-export function refusedChange(plan: Pick<Plan, 'parts' | 'closed'>, change: PlanChange): string | null {
-  if (plan.closed) return plan.closed;
-  const { parts } = plan;
-
-  if (change.kind === 'add') {
-    const at = change.at ?? parts.length + 1;
-    if (parts.length >= MAX_PARTS) return `El plan ya tiene ${MAX_PARTS} partes, el máximo.`;
-    if (at < 1 || at > parts.length + 1) return `El plan tiene ${parts.length} partes: la nueva va de la 1 a la ${parts.length + 1}.`;
-    const after = parts.filter((p) => p.position >= at && p.started).at(-1);
-    if (after) return `La parte ${after.position} ya empezó y no cambia de número: la nueva va después, desde la ${after.position + 1}.`;
-
-    return badDependency(change.dependsOn, at);
-  }
-
-  const part = parts.find((p) => p.position === change.part);
-  if (!part) return `El plan no tiene una parte ${change.part}: tiene ${parts.length}.`;
-  if (part.started) return `La parte ${part.position} ${STARTED}`;
-
-  if (change.kind === 'remove') {
-    if (parts.length === 1) return 'Es la única parte del plan: para no hacerla, se descarta el trabajo.';
-    const needing = parts.filter((p) => p.dependsOn.includes(part.position)).map((p) => p.position);
-    if (needing.length)
-      return `De la parte ${part.position} ${needing.length === 1 ? 'depende' : 'dependen'} ${listed(needing)}: primero se cambia de qué depende.`;
-    const after = parts.find((p) => p.position > part.position && p.started);
-
-    return after ? `La parte ${after.position} ya empezó y no cambia de número: la ${part.position} no se puede quitar.` : null;
-  }
-
-  if (change.dependsOn && part.body === null && change.body === undefined)
-    return `La parte ${part.position} no tiene detalle: para decir de qué depende, hace falta también su detalle.`;
-  const next = edited(part, change);
-  if (next.title === part.title && next.body === part.body && sameList(next.dependsOn, part.dependsOn) && sameList(next.covers, part.covers))
-    return 'La parte ya está así.';
-
-  return badDependency(next.dependsOn, part.position);
-}
-
-const badDependency = (dependsOn: number[], position: number) =>
-  dependsOn.some((n) => n < 1 || n >= position) ? 'Una parte depende solo de las anteriores.' : null;
-
-const sameList = <T>(a: T[], b: T[]) => a.length === b.length && a.every((n, i) => n === b[i]);
-
-const inOrder = (numbers: number[]) => [...new Set(numbers)].sort((a, b) => a - b);
-
-export function edited(part: PlanPart, change: Extract<PlanChange, { kind: 'edit' }>): Pick<PlanPart, 'title' | 'body' | 'dependsOn' | 'covers'> {
-  return {
-    title: change.title ?? part.title,
-    body: change.body ?? part.body,
-    dependsOn: change.dependsOn ? inOrder(change.dependsOn) : part.dependsOn,
-    covers: change.covers ?? part.covers,
-  };
-}
 
 // The plan as a card was asked on: with another one, the card's part may not be the same.
 export function planMark(plan: Plan): string {
@@ -171,8 +105,9 @@ export async function planOf(db: Querier, workId: string): Promise<Plan | null> 
   };
 }
 
-// Changes it, if it's still the plan the person saw. Refused, it says why.
-export async function changePlan(model: ModelWrites, plan: Plan, change: PlanChange, by: string): Promise<void> {
+// Changes it, if it's still the plan the person saw: all the changes, or none
+// (one transaction). Refused, it says why.
+export async function changePlan(model: ModelWrites, plan: Plan, changes: PlanChange[], by: string): Promise<void> {
   const mark = planMark(plan);
 
   await model.on(plan.target, 'el cambio en las partes', async (trx, work) => {
@@ -180,40 +115,29 @@ export async function changePlan(model: ModelWrites, plan: Plan, change: PlanCha
     await trx.selectFrom('works').select('id').where('id', '=', work.id).forUpdate().execute();
     const now = await planOf(trx, work.id);
     if (!now || planMark(now) !== mark) throw new DomainError('El plan cambió desde que se propuso: no se hizo nada.', { status: 409 });
-    const why = refusedChange(now, change);
-    if (why) throw new DomainError(why, { status: 409 });
+    const next = nextPlan(now, changes);
+    if ('why' in next) throw new DomainError(next.why, { status: 409 });
 
     const ctx: EventContext = { source: 'dashboard', onBehalfOf: await userOf(trx, by) };
-    await apply(trx, ctx, work, now.parts, change);
+    await apply(trx, ctx, work, next);
     await settleProgress(trx, ctx, work.id);
   });
 }
 
-async function apply(trx: Querier, ctx: EventContext, work: WorkRef, parts: PlanPart[], change: PlanChange): Promise<void> {
-  if (change.kind === 'edit') {
-    const part = parts.find((p) => p.position === change.part)!;
-
-    return update(trx, ctx, work, part, { ...edited(part, change), position: part.position });
+async function apply(trx: Querier, ctx: EventContext, work: WorkRef, next: NextPlan): Promise<void> {
+  for (const gone of next.removed) {
+    await trx.deleteFrom('tasks').where('id', '=', gone.id).execute();
+    await recordEvent(trx, ctx, { entity: { type: 'task', id: gone.id }, kind: 'task.removed', payload: { work: work.id, position: gone.position } });
   }
 
-  if (change.kind === 'add') {
-    const at = change.at ?? parts.length + 1;
-    // The last one first: two never have the same number.
-    for (const part of parts.filter((p) => p.position >= at).reverse())
-      await update(trx, ctx, work, part, { ...part, position: part.position + 1, dependsOn: part.dependsOn.map((n) => (n >= at ? n + 1 : n)) });
+  // Two never have the same number: those that go up, the last one first; then those that go down, or stay.
+  const kept = next.parts.flatMap((part) => (part.was && !samePart(part, part.was) ? [{ part, was: part.was }] : []));
+  const up = kept.filter(({ part, was }) => part.position > was.position).reverse();
+  const rest = kept.filter(({ part, was }) => part.position <= was.position);
+  for (const { part, was } of [...up, ...rest]) await update(trx, ctx, work, was, part);
 
-    return createTask(trx, ctx, work, at, change.title, { body: change.body, dependsOn: inOrder(change.dependsOn), covers: change.covers });
-  }
-
-  const gone = parts.find((p) => p.position === change.part)!;
-  await trx.deleteFrom('tasks').where('id', '=', gone.id).execute();
-  await recordEvent(trx, ctx, { entity: { type: 'task', id: gone.id }, kind: 'task.removed', payload: { work: work.id, position: gone.position } });
-  for (const part of parts.filter((p) => p.position > gone.position))
-    await update(trx, ctx, work, part, {
-      ...part,
-      position: part.position - 1,
-      dependsOn: part.dependsOn.map((n) => (n > gone.position ? n - 1 : n)),
-    });
+  for (const part of next.parts.filter((p) => !p.was))
+    await createTask(trx, ctx, work, part.position, part.title, { body: part.body, dependsOn: part.dependsOn, covers: part.covers });
 }
 
 async function update(

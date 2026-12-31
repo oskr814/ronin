@@ -45,9 +45,17 @@ export interface ChatActionView {
   spec?: { session: string; after: number };
 }
 
+const ONE_PART = 'No se hizo: las partes de un plan ahora se cambian juntas. Pídelo otra vez en el chat.';
+
 // What the page no longer has: a card of it still kept in `chat_actions`
 // with something to press shows closed, and says what does it now.
-const RETIRED: Record<string, string> = { 'spec-stop': 'Ya no existe: el spec se detiene al cerrar su issue, desde Acciones.' };
+const RETIRED: Record<string, string> = {
+  'spec-stop': 'Ya no existe: el spec se detiene al cerrar su issue, desde Acciones.',
+  // One part at a time, before plan-change (#1652).
+  'plan-edit-part': ONE_PART,
+  'plan-add-part': ONE_PART,
+  'plan-remove-part': ONE_PART,
+};
 
 function closedIfRetired(row: ChatAction): ChatAction {
   const why = RETIRED[row.action];

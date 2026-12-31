@@ -121,9 +121,7 @@ describe('what the chat offers', () => {
 
     // Assert
     expect(all.filter((name) => !CHAT_READS.includes(name))).toEqual([
-      'plan.edit-part',
-      'plan.add-part',
-      'plan.remove-part',
+      'plan.change',
       'read.plan',
       'work.delegate',
       'work.spec',
