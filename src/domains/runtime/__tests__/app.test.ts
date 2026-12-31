@@ -131,7 +131,20 @@ describe('rewriteComposeConfig', () => {
   it('leaves services without ports and the rest of the file untouched', async () => {
     const { config } = await rewriteComposeConfig(resolved, async () => 1);
     expect(config.services.worker).toEqual({ image: 'worker' });
-    expect(config.volumes).toEqual(resolved.volumes);
+  });
+
+  it('drops the names of volumes and networks, but not of the external ones (#1648)', async () => {
+    const shared = { name: 'de-la-maquina', external: true };
+    const named = {
+      ...resolved,
+      volumes: { data: { name: 'fijo', labels: { a: 'b' } }, shared },
+      networks: { default: { name: 'app-probe_default' }, shared },
+    };
+
+    const { config } = await rewriteComposeConfig(named, async () => 1);
+
+    expect(config.volumes).toEqual({ data: { labels: { a: 'b' } }, shared });
+    expect(config.networks).toEqual({ default: {}, shared });
   });
 });
 
