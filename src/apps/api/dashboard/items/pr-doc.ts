@@ -83,6 +83,7 @@ export function prDocOf(change: ExternalChange, approval: Approval, talk: Change
     url: change.url,
     state: STATES[change.state],
     isDraft: change.draft,
+    autoMerge: change.autoMerge,
     comments: talk.comments.map((c) => ({ ...commentOf(c), id: c.ref.id })),
     mergeable: change.mergeable === null ? 'UNKNOWN' : change.mergeable ? 'MERGEABLE' : 'CONFLICTING',
     baseRefName: change.base,

@@ -26,6 +26,8 @@ export interface ActionPerson {
   // Whether the account ronin writes with leaves room for auto-merge
   // (develop/sweep-merges.ts); without it, what the installation says.
   autoMerge?: boolean;
+  // Whether the host has its own (#1667), for what isn't a slice of ronin's.
+  nativeAutoMerge?: boolean;
 }
 
 const isOwn = (pr: Discussion, person: ActionPerson) => sameIdentity(pr.authorRef ?? null, person.identity);

@@ -7,6 +7,8 @@ import { issueResource, prResource } from '@platform/locks/locks.js';
 import { clearInternalReviewFailure } from '@platform/state/local-state.js';
 import { launchConflictsWorker } from '@domains/develop/conflicts.js';
 import { setAutoMerge } from '@domains/develop/auto-merge.js';
+import { turnOffNativeAutoMerge, turnOnNativeAutoMerge } from '@domains/develop/native-auto-merge.js';
+import { codeOf, personIdentity } from '@platform/integrations/registry/code-of.js';
 import { launchPreviewWorker } from '@domains/previews/preview.js';
 import { conversationOfPreview } from '@apps/api/dashboard/chat/preview-data.js';
 import { refIssue, stuckScope } from '../detail.js';
@@ -93,7 +95,10 @@ export async function askRonin(
     return { command, existing };
   }
   if (action.id === 'auto-merge-on' || action.id === 'auto-merge-off')
-    return { command: await autoMergeDirect(entry, action.target, login, action.id === 'auto-merge-on', wake), existing: false };
+    return {
+      command: await autoMergeDirect(entry, action.target, login, action.id === 'auto-merge-on', wake, action.native),
+      existing: false,
+    };
   if (action.id === 'resolve-conflicts') {
     const { command, existing } = await createCommand(db, {
       repo: entry.productRepo,
@@ -170,17 +175,21 @@ export async function askRonin(
 // and the page sees it end by the bus (the command's event). Turned on, the
 // PR's auto-merge sweep runs now (`wake`): a PR already approved and green
 // merges right then, as when its label woke it up (before #970).
+// `native` (#1667): the host's own, in the name of whoever asks. Turning it
+// off turns off both.
 const autoMerges = new Set<Promise<unknown>>();
 
-export async function autoMergeDirect(entry: RepoEntry, prNumber: number, login: string, on: boolean, wake?: Wake): Promise<Command> {
+export async function autoMergeDirect(entry: RepoEntry, prNumber: number, login: string, on: boolean, wake?: Wake, native = false): Promise<Command> {
   const db = getDb()!;
+  // Before the command: without an account connected, the page asks to connect it.
+  const as = on && native ? await personIdentity(login, await codeOf(entry.productRepo)) : null;
   const { command } = await createCommand(db, { repo: entry.productRepo, number: prNumber, kind: on ? 'auto-merge-on' : 'auto-merge-off', requestedBy: login });
   const started = (await startCommand(db, command.id)) ?? command;
   const going = (async () => {
     try {
-      const { reply, refused } = await withActiveRepo(entry, () => setAutoMerge(prNumber, on ? 'on' : 'off', login));
+      const { reply, refused } = await withActiveRepo(entry, () => (as ? turnOnNativeAutoMerge(prNumber, as) : ronins(prNumber, on, login)));
       await noteCommand(db, command.id, reply);
-      if (on && !refused && wake)
+      if (on && !as && !refused && wake)
         await wake(entry.productRepo, [prResource(prNumber)], ['auto-merge']).catch((error) =>
           log.error(`tablero: no se pudo despertar el auto-merge de #${prNumber}; lo toma el próximo tick`, error),
         );
@@ -194,6 +203,13 @@ export async function autoMergeDirect(entry: RepoEntry, prNumber: number, login:
   autoMerges.add(going);
   void going.finally(() => autoMerges.delete(going));
   return started;
+}
+
+// ronin's own, and off, the host's too, whoever turned it on there.
+async function ronins(prNumber: number, on: boolean, login: string) {
+  if (!on) await turnOffNativeAutoMerge(prNumber);
+
+  return setAutoMerge(prNumber, on ? 'on' : 'off', login);
 }
 
 // For the tests: the auto-merges still going, ended.

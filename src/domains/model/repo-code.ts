@@ -77,10 +77,15 @@ export async function activeCode(): Promise<RepoCode> {
   return codeOf(activeRepo().productRepo);
 }
 
+// A change already read, as ronin decides on it.
+export async function statusOf(repo: RepoCode, change: ExternalChange): Promise<PullRequestStatus> {
+  return (await statusesOf(repo, [change]))[0]!;
+}
+
 export async function readPrStatus(number: number): Promise<PullRequestStatus> {
   const repo = await activeCode();
 
-  return (await statusesOf(repo, [await repo.code.getChange(repo.change(number))]))[0]!;
+  return statusOf(repo, await repo.code.getChange(repo.change(number)));
 }
 
 // ronin's open pull requests: the changes the model has open, read from the

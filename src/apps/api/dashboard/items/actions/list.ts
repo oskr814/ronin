@@ -1,5 +1,5 @@
 import type { UpApp } from '@domains/runtime/apps-up.js';
-import { branchIdOf } from '@domains/model/stack.js';
+import { branchIdOf, workBranchOf } from '@domains/model/stack.js';
 import type { MergeReadiness } from '@domains/develop/merge.js';
 import type { StalledSpec } from '@domains/spec/types.js';
 import { getDb } from '@platform/db/db.js';
@@ -55,9 +55,13 @@ const ONLY_EVERYTHING: ReadonlySet<ActionId> = new Set(['spec', 'prototype']);
 const AUTO_MERGE: ReadonlySet<ActionId> = new Set(['auto-merge-on', 'auto-merge-off']);
 // What the installation doesn't offer (#617): taking only what's delegated,
 // a spec or a prototype; with the dev's own account, which each workspace
-// chooses (#1393), auto-merge.
-const offered = (id: ActionId, person: ActionPerson) =>
-  !(install().takes === 'delegated' && ONLY_EVERYTHING.has(id)) && !(AUTO_MERGE.has(id) && !(person.autoMerge ?? !install().ownAccount));
+// chooses (#1393), ronin's auto-merge. The host's own (#1667) it always does.
+const offered = ({ id, native }: Pick<ActionView, 'id' | 'native'>, person: ActionPerson) =>
+  !(install().takes === 'delegated' && ONLY_EVERYTHING.has(id)) && !(AUTO_MERGE.has(id) && !native && !(person.autoMerge ?? !install().ownAccount));
+
+// The auto-merge a PR gets (#1667): the host's own, where it has one, but
+// for a slice of ronin's, which waits for its internal review and its stack.
+const isNative = (branch: string, person: ActionPerson) => person.nativeAutoMerge === true && workBranchOf(branch) === null;
 
 // What an item's list is made from. Only actionsOf (service/detail.ts) puts
 // it together: what the page shows and what runs an action are one list (#1081).
@@ -324,6 +328,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, r
       });
     }
     actions.push(...previewActions({ prNumber, on, preview: gh?.previews.find((p) => p.prNumber === prNumber), apps: upApps, files: prDoc?.files }));
+    const native = isNative(pr.headRefName, person) ? { native: true as const } : {};
     actions.push(
       prDoc?.autoMerge
         ? {
@@ -331,6 +336,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, r
             label: `Desactivar el auto-merge${on}`,
             command: '/auto-merge off',
             target: prNumber,
+            ...native,
             help: 'El pull request espera a que alguien lo mergee.',
           }
         : {
@@ -338,7 +344,10 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, r
             label: `Activar el auto-merge${on}`,
             command: '/auto-merge',
             target: prNumber,
-            help: 'Se mergea solo cuando esté aprobado y con los checks en verde.',
+            ...native,
+            help: native.native
+              ? 'Es el de GitHub, a tu nombre: se mergea solo cuando cumpla las reglas de la rama.'
+              : 'Se mergea solo cuando esté aprobado y con los checks en verde.',
           },
     );
   }
@@ -461,7 +470,7 @@ function baseActions({ ref, gh, detail, apps: paths = {}, upApps = [], person, r
 
 function finished(actions: ActionDraft[], person: ActionPerson): ListedAction[] {
   return actions
-    .filter((a) => offered(a.id, person))
+    .filter((a) => offered(a, person))
     .map((a) => ({
       ...a,
       preview: actionComment(a, a.text ? '…' : undefined, a.apps ? '{app}' : undefined),

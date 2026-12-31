@@ -22,7 +22,7 @@ vi.mock('@platform/state/local-state.js', async (importOriginal) => ({
 vi.mock('@platform/integrations/registry/code-of.js', () => ({
   codeOf: async () => ({
     project: { repo: 'northwind/shoppingcart' },
-    code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } }, runsCi: async () => state.runsCi },
+    code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } }, capabilities: { nativeAutoMerge: true }, runsCi: async () => state.runsCi },
   }),
   personIdentity: async () => ({ id: 'u-persona', login: 'persona' }),
 }));

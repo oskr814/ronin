@@ -50,7 +50,8 @@ export const reviewLabel = (v: ItemPage, w: Words) =>
 function autoMergeChoice(event: ReviewEvent, v: ItemPage, withFix: boolean): 'offer' | 'with-fix' | null {
   const d = v.detail?.data;
   if (event !== 'APPROVE' || !d?.ronin || !d.pr || d.pr.isDraft || d.pr.mergeable === 'CONFLICTING' || d.pr.autoMerge) return null;
-  if (!d.actions?.some((a) => a.id === 'auto-merge-on' && !a.theirs)) return null;
+  // The host's own (#1667) is asked for with its button: with the approval goes ronin's.
+  if (!d.actions?.some((a) => (a.id === 'auto-merge-on' && !a.native && !a.theirs) || (a.id === 'approve' && a.merges))) return null;
 
   return withFix ? 'with-fix' : 'offer';
 }

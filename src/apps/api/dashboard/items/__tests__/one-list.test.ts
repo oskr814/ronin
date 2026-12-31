@@ -30,7 +30,7 @@ const account = vi.hoisted(() => ({ fail: false }));
 vi.mock('@platform/integrations/registry/code-of.js', () => ({
   codeOf: async () => {
     if (account.fail) throw new Error('sin conexión');
-    return { code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } } } };
+    return { code: { actor: { profile: 'service_account', identity: { id: 'u-ronin' } }, capabilities: { nativeAutoMerge: true } } };
   },
   personIdentity: async () => PERSON,
 }));

@@ -37,6 +37,21 @@ export async function pullRequestNodes<T = PullRequestNode>(
   return nodes;
 }
 
+// Why GitHub refuses it, by what it answers, and what to do about it. Clean:
+// nothing to wait for, GitHub wants it merged now. Unstable: the same, with
+// checks that the base doesn't require still going or failed.
+const AUTO_MERGE_REFUSED: Array<[RegExp, string]> = [
+  [
+    /auto.?merge is not allowed/i,
+    'El repositorio no permite el auto-merge de GitHub. Se activa en GitHub, en Settings → General → Pull Requests → Allow auto-merge. En un repositorio privado hace falta un plan de pago.',
+  ],
+  [/clean status/i, 'No hay nada que esperar: ya cumple las reglas de la rama y se puede mergear ahora.'],
+  [
+    /unstable status/i,
+    'GitHub no tiene qué esperar: los checks que faltan o fallaron no son obligatorios en la rama. Se puede mergear cuando estén en verde, o hacerlos obligatorios en las reglas de la rama.',
+  ],
+];
+
 // On as `as` (already on by them: nothing), or off with null.
 export async function setAutoMerge(client: GithubClient, ref: ExternalRef, node: PullRequestNode, as: IdentityRef | null, mergeMethod: string): Promise<void> {
   if (node.state !== 'OPEN') throw new IntegrationError('conflict', `${ref.id} no está abierto`);
@@ -51,10 +66,9 @@ export async function setAutoMerge(client: GithubClient, ref: ExternalRef, node:
   try {
     await client.graphql(ENABLE_AUTO_MERGE, { pullRequestId: node.id, mergeMethod: mergeMethod.toUpperCase() });
   } catch (error) {
-    // Nothing to wait for: GitHub wants it merged now, not later.
-    if (isIntegrationError(error, 'invalid') && /clean status/i.test(error.message)) {
-      throw new IntegrationError('conflict', `${ref.id} se puede mergear ya: no hay nada que esperar para el auto-merge`, { cause: error });
-    }
+    const why = isIntegrationError(error, 'invalid') ? AUTO_MERGE_REFUSED.find(([said]) => said.test(error.message))?.[1] : undefined;
+    if (why) throw new IntegrationError('conflict', why, { cause: error });
+
     throw error;
   }
 }

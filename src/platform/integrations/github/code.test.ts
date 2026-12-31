@@ -318,6 +318,14 @@ describe('GithubCode', () => {
     await expectIntegrationError(s.code.setAutoMerge!(ref, s.beto), 'conflict');
   });
 
+  it('sin el auto-merge permitido en el repositorio, dice dónde se activa', async () => {
+    const s = await setup();
+    const { ref } = await openPull(s, 'feature/a');
+    s.sim.repo(REPO).allowAutoMerge = false;
+
+    await expect(s.code.setAutoMerge!(ref, s.beto)).rejects.toMatchObject({ code: 'conflict', message: expect.stringContaining('Allow auto-merge') });
+  });
+
   it('el auto-merge mergea a nombre de quien lo pidió', async () => {
     const s = await setup();
     const { ref } = await openPull(s, 'feature/a');

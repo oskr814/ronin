@@ -16,6 +16,14 @@ const launchConflictsWorker = vi.fn();
 const setAutoMerge = vi.fn();
 vi.mock('@domains/develop/conflicts.js', () => ({ launchConflictsWorker: (...args: unknown[]) => launchConflictsWorker(...args) }));
 vi.mock('@domains/develop/auto-merge.js', () => ({ setAutoMerge: (...args: unknown[]) => setAutoMerge(...args) }));
+const turnOnNative = vi.fn(async (..._args: unknown[]) => ({ reply: 'Auto-merge de GitHub activado.', refused: false }));
+const turnOffNative = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('@domains/develop/native-auto-merge.js', () => ({
+  turnOnNativeAutoMerge: (...args: unknown[]) => turnOnNative(...args),
+  turnOffNativeAutoMerge: (...args: unknown[]) => turnOffNative(...args),
+}));
+const personIdentity = vi.fn(async (..._args: unknown[]) => ({ id: '7', login: 'ana-dev' }));
+vi.mock('@platform/integrations/registry/code-of.js', () => ({ codeOf: async () => ({}), personIdentity: (...args: unknown[]) => personIdentity(...args) }));
 vi.mock('@platform/agents/repo-context.js', () => ({ withActiveRepo: (_entry: unknown, fn: () => unknown) => fn() }));
 const clearInternalReviewFailure = vi.fn(async () => {});
 vi.mock('@platform/state/local-state.js', () => ({ clearInternalReviewFailure: (...args: unknown[]) => clearInternalReviewFailure(...(args as [])) }));
@@ -23,7 +31,7 @@ vi.mock('@platform/state/local-state.js', () => ({ clearInternalReviewFailure: (
 const unblockStuckWrites = vi.fn(async (..._args: unknown[]) => 2);
 vi.mock('@domains/model/stuck-writes.js', () => ({ unblockStuckWrites: (...args: unknown[]) => unblockStuckWrites(...args) }));
 
-const { autoMergesSettled } = await import('../actions.js');
+const { autoMergeDirect, autoMergesSettled } = await import('../actions.js');
 const { listActions, runAction } = await import('./listed.js');
 const { getCommand } = await import('@platform/commands/store.js');
 
@@ -260,6 +268,32 @@ describe.skipIf(!TEST_DATABASE_URL)('a preview asked straight to ronin', () => {
       status: 'done',
       messages: [expect.objectContaining({ text: '🔀 Auto-merge activado.' })],
     });
+  });
+
+  it("turns on the host's own as the person, without ronin's; off turns off both (#1667)", async () => {
+    setAutoMerge.mockClear();
+    setAutoMerge.mockResolvedValueOnce({ reply: 'Auto-merge desactivado.', refused: false });
+
+    const on = await autoMergeDirect(ENTRY, 27, 'ana-dev', true, undefined, true);
+    await autoMergesSettled();
+    const asked = setAutoMerge.mock.calls.length;
+    await autoMergeDirect(ENTRY, 27, 'ana-dev', false);
+    await autoMergesSettled();
+
+    expect(turnOnNative).toHaveBeenCalledWith(27, { id: '7', login: 'ana-dev' });
+    expect(asked).toBe(0);
+    expect(await getCommand(db, on.id)).toMatchObject({ status: 'done', messages: [expect.objectContaining({ text: 'Auto-merge de GitHub activado.' })] });
+    expect(turnOffNative).toHaveBeenCalledWith(27);
+    expect(setAutoMerge).toHaveBeenCalledWith(27, 'off', 'ana-dev');
+  });
+
+  it('asks to connect the account before keeping anything', async () => {
+    personIdentity.mockRejectedValueOnce(new Error('sin cuenta'));
+    turnOnNative.mockClear();
+
+    await expect(autoMergeDirect(ENTRY, 27, 'ana-dev', true, undefined, true)).rejects.toThrow('sin cuenta');
+
+    expect(turnOnNative).not.toHaveBeenCalled();
   });
 
   // #504: reading the open PRs doesn't hold the answer.
