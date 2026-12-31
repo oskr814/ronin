@@ -1,19 +1,5 @@
+import { ownNames } from '../app/env.js';
 import type { BoxNetwork } from './proxy.js';
-
-// Compose resolves a volume or a network to its whole name, with the project
-// it took from the file or its folder, and `-p` doesn't change it afterwards:
-// two previews would share them (#1644). Without it, each project has its own.
-// An external one is the machine's, by its name.
-const ownNames = (resources: Record<string, any> = {}) =>
-  Object.fromEntries(
-    Object.entries(resources).map(([key, resource]) => {
-      if (!resource || resource.external) return [key, resource];
-
-      const { name: _, ...rest } = resource;
-
-      return [key, rest];
-    }),
-  );
 
 // The app's resolved compose for its box: the services on the box's network
 // besides their own, and no port of theirs on this host, since the box
