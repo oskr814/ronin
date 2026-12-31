@@ -4,7 +4,7 @@ import { hasMention } from '../mention.js';
 import { DASHBOARD_API_ACTION_OF, DASHBOARD_API_ACTIONS } from './chat/dashboard-api.js';
 import { isItemAct, ITEM_ACT, ITEM_ACT_ACTIONS, ITEM_ACT_IDS, itemActCard, type ItemActId } from './chat/item-act.js';
 import { isWriteAction, WRITE_CARDS, type WriteActionId } from './chat/dashboard-writes.js';
-import { agreed, app, gapLine, published, readRef, repoName, text } from './chat/fields.js';
+import { agreed, anyItem, app, gapLine, published, readRef, repoName, text } from './chat/fields.js';
 import { FINDING_CHAT_ACTION_OF, FINDING_CHAT_ACTIONS } from './chat/findings.js';
 import { delegateRun } from './chat/models.js';
 import { PAGE_CHAT_ACTION_OF, PAGE_CHAT_ACTIONS } from './chat/page.js';
@@ -27,18 +27,20 @@ export { isRequestItem } from './chat/requests.js';
 
 export const CHAT_ACTIONS = {
   'pr.approve': {
-    summary: 'Pide aprobar el pull request de la página, como el botón Aprobar. Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
+    summary: 'Pide aprobar un pull request, como el botón Aprobar de su página. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+    input: z.object({ item: anyItem }).strict(),
   },
   'pr.merge': {
-    summary: 'Pide mergear el pull request, si la página ofrece Mergear (está listo). Se hace en el momento y queda una tarjeta con lo que se hizo.',
-    input: z.object({}).strict(),
+    summary:
+      'Pide mergear un pull request, si su página ofrece Mergear (está listo). Se hace en el momento y queda una tarjeta con lo que se hizo; el que abrió otra persona espera en su tarjeta a que quien te escribe lo confirme.',
+    input: z.object({ item: anyItem }).strict(),
   },
   'comment.reply': {
     summary:
       'Responde comentarios del pull request que la persona sumó al chat, a su nombre: con su revisión pendiente, las respuestas a una conversación del código van a esa revisión; si no, se publican en el momento y queda una tarjeta con el texto entero. Un comentario general o el texto de una review se responde con un comentario nuevo que lo cita. Con `after: "send"`, espera a que se envíen los cambios de la conversación y sale con el commit.',
     input: z
       .object({
+        item: anyItem,
         replies: z
           .array(
             z
@@ -72,6 +74,7 @@ export const CHAT_ACTIONS = {
       'Pide a ronin analizar el pull request: lee el diff y deja hasta 8 hallazgos subrayados en sus líneas, en Archivos. Con `focus`, en qué fijarse sobre todo, con las palabras de la persona. Con `new`, solo lo que llegó después del último análisis. Se pide en el momento y tarda unos minutos: al terminar, ronin dice en esta conversación cuántos dejó. Responde en una línea que empezó, sin adelantar hallazgos.',
     input: z
       .object({
+        item: anyItem,
         focus: z.string().trim().min(1).max(300).optional().describe('En qué fijarse sobre todo, si la persona lo dijo («las validaciones de fechas»)'),
         new: z
           .boolean()
@@ -111,6 +114,7 @@ export const CHAT_ACTIONS = {
       'Levanta la preview del pull request, como Levantar una preview, o reanuda la pausada. Con `text`, los datos que se preparan además de los pasos de prueba. Si ya está arriba, `text` ajusta los datos que tiene, y con `fresh` se levanta de cero. Se hace en el momento.',
     input: z
       .object({
+        item: anyItem,
         app: app.optional(),
         fresh: z.boolean().optional().describe('Levantarla de cero, con una base nueva: solo si la persona lo pide, porque se pierden los datos que tiene'),
         text: text.optional().describe('Qué datos preparar, además de los pasos de prueba: usuarios, pedidos, el estado que hace falta para probar'),
@@ -136,6 +140,7 @@ export const CHAT_ACTIONS = {
       'Pide las variables de entorno que le faltan a la preview del pull request, solo por su nombre. Queda una tarjeta con un campo enmascarado para cada una: la persona escribe ahí los valores, que van directo a la preview. Nunca los ves, y no los pidas en un mensaje.',
     input: z
       .object({
+        item: anyItem,
         names: z
           .array(
             z
@@ -151,12 +156,12 @@ export const CHAT_ACTIONS = {
   },
   'work.delegate': {
     summary:
-      'Pide delegarle a ronin un issue que ya existe, con un contexto opcional, como Delegar en su página. En el chat de un ítem, el de la página; en el del workspace, el que nombra `item`. Con `repo`, se trabaja en ese repositorio del workspace. Con `base`, parte de esa rama, como al elegirla en Delegar a ronin. Con `run`, corre con ese agente y nivel, o modelo. Se hace en el momento y queda una tarjeta con lo que se hizo.',
+      'Pide delegarle a ronin un issue que ya existe, con un contexto opcional, como Delegar en su página: el de esta conversación o el que nombra `item`. Con `repo`, se trabaja en ese repositorio del workspace. Con `base`, parte de esa rama, como al elegirla en Delegar a ronin. Con `run`, corre con ese agente y nivel, o modelo. Se hace en el momento y queda una tarjeta con lo que se hizo.',
     input: z
       .object({
         item: readRef
           .optional()
-          .describe('En el chat del workspace, el issue: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va'),
+          .describe('El issue, si no es el de esta conversación: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat del workspace va siempre'),
         repo: repoName.optional().describe('Dónde se trabaja un issue de Jira o Linear (dueño/nombre): va si el workspace tiene varios repositorios'),
         text: agreed.optional(),
         base: z
@@ -171,7 +176,7 @@ export const CHAT_ACTIONS = {
   },
   'spec.approve': {
     summary: 'Pide aprobar el spec del issue: queda fijo y empiezan sus partes. Se hace cuando termina la respuesta en curso y queda una tarjeta.',
-    input: z.object({}).strict(),
+    input: z.object({ item: anyItem }).strict(),
   },
   // A blocked work (#1085): what the page offers to take it up again.
   'work.answer': {
@@ -179,9 +184,21 @@ export const CHAT_ACTIONS = {
       'Destraba el trabajo bloqueado con la respuesta que la persona te dio en su mensaje, como Destrabar: queda en ronin y la corrida que lo retoma la lee. Se hace en el momento.',
     input: z
       .object({
+        item: anyItem,
         answer: text.describe(
           'Su respuesta, tal como la dio, junto a cada pregunta que responde: «Respuestas a las preguntas del issue:», y cada una como «1. <pregunta>» y «   Respuesta: <respuesta>»',
         ),
+      })
+      .strict(),
+  },
+  // A change to the code of a pull request that isn't this conversation's (#1667): its own chat makes it.
+  'pr.change': {
+    summary:
+      'Pide un cambio en el código de un pull request que no es el de esta conversación: el pedido pasa a su chat, en Cambiar, a nombre de quien te escribe, y se hace ahí. Queda una tarjeta con el enlace. En el de esta conversación el código se cambia aquí, en Cambiar.',
+    input: z
+      .object({
+        item: readRef,
+        text: z.string().trim().min(1).max(4000).describe('Qué cambiar, completo: quien lo hace no lee esta conversación'),
       })
       .strict(),
   },
@@ -292,6 +309,7 @@ export const CHAT_ACTION_OF = {
   // Destrabar with the person's answer (#1085), at once, as the questions'
   // box does; without one, to try again, item.act with a card.
   'work.answer': { action: 'unblock', card: false },
+  'pr.change': { action: 'pr-change', card: true },
   ...PAGE_CHAT_ACTION_OF,
   // Which one, its input says (chatWrite).
   [ITEM_ACT]: null,
@@ -365,6 +383,29 @@ export const CHAT_READS = CHAT_ACTION_NAMES.filter(
 export function isChatAction(name: string): name is ChatActionName {
   return Object.hasOwn(CHAT_ACTIONS, name);
 }
+
+// The ones that may name another item with `item` (#1667): any chat has them,
+// whatever its page offers, and the API checks them against that item's own list.
+export const NAMES_ITEM: ReadonlySet<string> = new Set<ChatActionName>([
+  'pr.approve',
+  'pr.merge',
+  'pr.change',
+  'pr.analyze',
+  'comment.reply',
+  'findings.publish',
+  'preview.up',
+  'preview.vars',
+  'preview.data',
+  'preview.logs',
+  'preview.restart',
+  'spec.approve',
+  'work.answer',
+  'work.delegate',
+  'work.spec',
+  'plan.change',
+  'request.decide',
+  'item.act',
+]);
 
 // The names the chat offers for what the page offers now: what the session may ask.
 export function chatActionsFor(offered: readonly string[]): ChatActionName[] {

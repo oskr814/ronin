@@ -259,7 +259,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   });
 
   // Nuevo issue isn't in the item's list but the «+» of its repo: workspace.pg.test.ts (#1086). The reads are no button: reads.pg.test.ts (#959).
-  // Nor the parts of a plan (#1241): plan-change.pg.test.ts. Nor is analyzing a PR or marking its code (#1149): below. Nor publishing its findings: publish-findings.pg.test.ts. Nor its preview's variables: preview-vars.pg.test.ts (#1162). Nor a change for another part: thread.pg.test.ts (#1209). Nor undoing the last change: undo.test.ts (#1146). Nor deciding a person's request (#1467): requests.pg.test.ts.
+  // Nor the parts of a plan (#1241): plan-change.pg.test.ts. Nor is analyzing a PR or marking its code (#1149): below. Nor publishing its findings: publish-findings.pg.test.ts. Nor its preview's variables: preview-vars.pg.test.ts (#1162). Nor a change for another part: thread.pg.test.ts (#1209), or another pull request: below (#1667). Nor undoing the last change: undo.test.ts (#1146). Nor deciding a person's request (#1467): requests.pg.test.ts.
   it.each(
     [...Object.keys(CHAT_ACTION_OF), ...ITEM_ACT_IDS, ...Object.keys(WRITE_CARDS)].filter(
       (name) =>
@@ -269,7 +269,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
         name !== 'spec.approve' &&
         (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
         !/^(plan\.|read\.plan|request\.)/.test(name) &&
-        !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'undo-change'].includes(name),
+        !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'pr.change', 'undo-change'].includes(name),
     ) as Asked[],
   )('refuses %s with the reason when the page doesn’t offer it', async (name) => {
     // Act: the page offers nothing (beforeEach).
@@ -278,6 +278,75 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
     // Assert
     expect(row).toMatchObject({ status: 'refused', error: 'La página no lo ofrece ahora.', card: null });
     expect(Object.values(acts).every((fn) => fn.mock.calls.length === 0)).toBe(true);
+  });
+
+  describe('another person’s pull request (#1667)', () => {
+    const theirs = (...ids: string[]) => (page.actions = ids.map((id) => listed(id, { theirs: 'beto-dev' })));
+
+    it.each([
+      ['pr.merge', {}, 'Mergear el pull request #27'],
+      ['item.act', { action: 'auto-merge-on' }, 'Activar el auto-merge del pull request #27'],
+    ] as const)('waits on a card that says whose it is and on which commit: %s', async (name, given, title) => {
+      // Arrange
+      theirs('merge', 'auto-merge-on');
+
+      // Act
+      const row = await asked(name === 'item.act' ? 'auto-merge-on' : name, given);
+
+      // Assert
+      expect(row).toMatchObject({ status: 'pending', headSha: HEAD, card: { title, theirs: { author: 'beto-dev', ref: '#27', commit: HEAD.slice(0, 7) } } });
+      expect(row.card?.notes[0]).toBe('El pull request #27 es de beto-dev.');
+      expect(done()).toEqual([]);
+    });
+
+    it('is merged once who asked confirms it, with the commit of the card', async () => {
+      // Arrange
+      theirs('merge');
+      const row = await asked('pr.merge');
+
+      // Act
+      const other = await click(row.id, 'confirm', 'otra');
+      const confirmed = await click(row.id, 'confirm');
+
+      // Assert
+      expect(other.status).toBe(403);
+      expect(confirmed).toMatchObject({ status: 200, body: { status: 'done' } });
+      expect(acts.decideFor).toHaveBeenCalledExactlyOnceWith(expect.anything(), ITEM, { decision: 'merge', headSha: HEAD }, undefined);
+    });
+
+    it.each(['merge', 'auto-merge-on'])('does nothing when other commits came before confirming %s', async (id) => {
+      // Arrange
+      theirs(id);
+      const row = await asked(id === 'merge' ? 'pr.merge' : 'auto-merge-on');
+      page.head = 'f'.repeat(40);
+
+      // Act
+      const confirmed = await click(row.id, 'confirm');
+
+      // Assert
+      expect(confirmed).toMatchObject({ status: 409, body: { status: 'stale' } });
+      expect(done()).toEqual([]);
+    });
+
+    it('is approved at once, without confirming', async () => {
+      // Arrange
+      offer('approve');
+
+      // Act
+      const row = await asked('pr.approve');
+
+      // Assert
+      expect(row.status).toBe('done');
+    });
+  });
+
+  it('refuses a change of code in the conversation’s own pull request: it’s made there (#1667)', async () => {
+    // Act
+    const row = await asked('pr.change', { item: '#27', text: 'Cambia el botón' });
+
+    // Assert
+    expect(row).toMatchObject({ status: 'refused', card: null });
+    expect(row.error).toContain('el cambio se hace aquí');
   });
 
   it('refuses what who asked can’t do in the repo any more', async () => {

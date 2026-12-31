@@ -51,10 +51,16 @@ export const readRef = z
   })
   .describe('#27 en este repositorio, dueño/nombre#27 en otro, o la clave de un issue de Jira o Linear (PROJ-12)');
 
-// The issue, in the workspace's chat: an item's chat is about its own.
+// The issue that's delegated, or whose spec or plan it is.
 export const namedIssue = readRef
   .optional()
-  .describe('En el chat del workspace, el issue: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat de un ítem, no va');
+  .describe('El issue, si no es el de esta conversación: la clave de Jira o Linear (PROJ-12) o dueño/nombre#27. En el chat del workspace va siempre');
+
+// Any issue or pull request the person names (#1667): what the chat asks for on
+// its page it asks for on another one too, checked against that one's list.
+export const anyItem = readRef
+  .optional()
+  .describe('El issue o pull request, si no es el de esta conversación: #27, dueño/nombre#27 o PROJ-12. En el chat del workspace va siempre');
 
 export const isTrackerKey = (ref: string) => trackerKey.test(ref);
 

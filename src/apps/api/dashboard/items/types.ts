@@ -76,6 +76,8 @@ export type ActionId =
   // The last change not sent yet, undone (#1146): in the chat, as Archivos does.
   | 'undo-change'
   | 'part-change'
+  // A change asked of another pull request's chat (#1667): only the chat asks for it.
+  | 'pr-change'
   // The parts of the work's plan (#1241): only the chat asks for them.
   | 'plan-change'
   // Deciding a person's request, and writing to them (#1467): in its page's chat.
@@ -131,6 +133,8 @@ export interface ActionView {
   resumes?: { onChange: boolean };
   // Approving a pull request that also asks for its merge: not on another person's.
   merges?: boolean;
+  // Who opened the pull request, when it's another person's (#1667): it's done after confirming that.
+  theirs?: string;
   // Approving one that then waits for someone to merge it: there's no auto-merge for it.
   mergeByHand?: boolean;
   // The one that fits what the item is waiting for.

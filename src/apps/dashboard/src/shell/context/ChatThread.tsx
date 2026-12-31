@@ -9,7 +9,7 @@ import { ActionCard } from './ActionCard.js';
 import { BlockNotice } from './BlockNotice.js';
 import { ChatBox } from './ChatBox.js';
 import { ChatParts } from './ChatParts.js';
-import { drawing } from './entries.js';
+import { drawing, grouped } from './entries.js';
 import { followEnd, useKeepPlace } from '@ui/components/conversation/follow.js';
 import { useReadMark } from './read-mark.js';
 import { ToCurrent } from './ToCurrent.js';
@@ -118,7 +118,7 @@ export function ChatThread({
       .map((card) => <ActionCard key={`card-${card.id}`} card={card} item={item} me={me} repo={repo} />);
   const here = view.thread && partHere(view.thread);
   const unfolded = (read: ChatPartRead) =>
-    interleave(read.messages, read.actions, null as ChatBlockView | null).map(drawing({ item, view, messages: read.messages, me, repo, fx }));
+    grouped(interleave(read.messages, read.actions, null as ChatBlockView | null)).map(drawing({ item, view, messages: read.messages, me, repo, fx }));
 
   return (
     <Conversation className="ctx-conv" label="Mensajes" ref={thread} composer={box}>
@@ -138,12 +138,12 @@ export function ChatThread({
           </b>
         </div>
       )}
-      {(placed?.before ?? listed).map(draw)}
+      {grouped(placed?.before ?? listed).map(draw)}
       {placed && (
         <SpecMessages
           item={known!}
           spec={spec!}
-          among={placed.among.map(({ at, entries }) => ({ at, node: entries.map(draw) }))}
+          among={placed.among.map(({ at, entries }) => ({ at, node: grouped(entries).map(draw) }))}
           below={afterAnswer}
           beforeEarlier={keepSpec}
         />

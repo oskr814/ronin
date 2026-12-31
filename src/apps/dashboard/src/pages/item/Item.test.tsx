@@ -230,7 +230,7 @@ describe('an item’s page', () => {
     });
   });
 
-  it("only approves another person's pull request: they merge it", async () => {
+  it("approves another person's pull request without asking for its merge", async () => {
     // Arrange
     const { merges: _, ...approve } = headAction('approve');
     show({ detail: detail({ actions: [approve] }) });
@@ -240,7 +240,7 @@ describe('an item’s page', () => {
     const dialog = screen.getByRole('dialog', { name: 'Aprobar' });
 
     // Assert
-    expect(dialog.querySelector('.dt')?.textContent).toContain('Lo mergea quien lo abrió.');
+    expect(dialog.querySelector('.dt')?.textContent).toContain('No se mergea al aprobarlo.');
     expect(dialog.textContent).not.toContain('auto-merge');
     expect(screen.queryByRole('button', { name: 'Aprobar y mergear' })).toBeNull();
   });

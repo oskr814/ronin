@@ -114,6 +114,8 @@ const sentence = (words: string) =>
     .replace(/\ba el\b/g, 'al')
     .replace(/^./, (c) => c.toUpperCase());
 
+const THEIRS_AUTO_MERGE = 'Se mergea solo cuando esté aprobado y con los checks en verde.';
+
 export interface CardOf {
   repo: string;
   ref: ItemRef;
@@ -127,12 +129,14 @@ export interface CardOf {
   item?: { id: string; title: string };
   // What a delegated work runs with, when they chose it (run-models.ts).
   runsWith?: string;
+  // Another person's pull request (#1667): who opened it, and its commit.
+  theirs?: { author: string; headSha: string | null };
 }
 
 export async function cardOf(
   db: Db,
   row: Pick<ChatAction, 'action' | 'input'>,
-  { repo, ref, pr, listed, text, on, item, runsWith }: CardOf,
+  { repo, ref, pr, listed, text, on, item, runsWith, theirs }: CardOf,
 ): Promise<ChatActionCard> {
   const words = (await repoVocabularies(db, [repo]))[repo];
   const issue = refIssue(ref) ?? listed.target ?? (ref.kind === 'work' ? ref.key : undefined);
@@ -140,7 +144,15 @@ export async function cardOf(
   const object = named(onIssue ? words.issue : words.change, on ? on.number : onIssue ? issue : (pr ?? listed.target));
   const asked = TEXTS[row.action];
   const value = asked ? row.input[asked.field] : undefined;
-  const notes = [listed.help];
+  // Another person's says whose it is and on which commit, before what it does.
+  const commit = theirs?.headSha?.slice(0, 7);
+  const notes = theirs
+    ? [
+        `${sentence(object)} es de ${theirs.author}.`,
+        ...(commit ? [`Va con su último commit, ${commit}: si llega otro antes de confirmar, no se hace.`] : []),
+        ...(row.action === 'merge' ? [listed.help] : [THEIRS_AUTO_MERGE]),
+      ]
+    : [listed.help];
   // Where it's worked, always when delegated or named in the workspace's chat: it may have several repositories.
   if (row.action === 'assign' || (row.action === 'spec' && item)) notes.unshift(`Se trabaja en ${repo}.`);
   // Delegated on another branch (#1040): which one it starts from.
@@ -174,5 +186,14 @@ export async function cardOf(
     ...(warnings.length ? { warnings } : {}),
     notes: notes.filter(Boolean),
     ...(item ? { item } : {}),
+    ...(theirs
+      ? {
+          theirs: {
+            author: theirs.author,
+            ref: `${words.change.prefix}${pr ?? listed.target ?? ''}`,
+            ...(commit ? { commit } : {}),
+          },
+        }
+      : {}),
   };
 }

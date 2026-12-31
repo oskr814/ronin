@@ -79,7 +79,8 @@ export function headActionsOf(v: ItemPage, { can, importing, own }: HeadOptions)
   const all = [...listed.filter((a) => a.place === 'menu' || a.place === 'head').map(toHead), ...own];
   const running = v.item.status === 'running' && !v.item.paused;
 
-  const isNext = (a: HeadAction) => (a.id === 'resolve-conflicts' ? Boolean(a.action?.primary) : true);
+  // Merging another person's is in the menu (#1667): the next step is theirs.
+  const isNext = (a: HeadAction) => (a.id === 'resolve-conflicts' ? Boolean(a.action?.primary) : !a.action?.theirs);
   const nextId = importing ? undefined : NEXT.find((id) => (!running || WHILE_RUNNING.has(id)) && all.some((a) => a.id === id && isNext(a)));
   const found = all.find((a) => a.id === nextId);
   const next = found ? named(found, v.item.block?.waitingFor === 'task') : null;

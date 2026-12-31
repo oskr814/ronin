@@ -123,7 +123,7 @@ const { readsRoutes } = await import('@apps/api/dashboard/reads.js');
 // The reads as the API serves them (#1652).
 serveReads(new Hono<DashboardEnv>().route('/api/read', readsRoutes()));
 const { workspaceItem, workspaceOffered } = await import('../workspace.js');
-const { NO_ITEM, NOT_SEEN, ONLY_THIS, notItsRepo, whichRepo } = await import('../actions/delegate.js');
+const { NO_ITEM, NOT_SEEN, notItsRepo, whichRepo } = await import('../actions/delegate.js');
 const { NO_PERMISSION } = await import('../actions/check.js');
 const { NO_MODELS, notOffered } = await import('../actions/run-models.js');
 
@@ -457,15 +457,17 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
       expect(spec.askSpec).not.toHaveBeenCalled();
     });
 
-    it("asks from an item's chat only for its page's issue", async () => {
+    it("asks from an item's chat for its page's issue, or the one it names (#1667)", async () => {
       // Act
       const own = await forSpec({}, 'tienda/SAN-39');
       const other = await forSpec({ item: 'SAN-42' }, 'tienda/SAN-39');
+      const unseen = await forSpec({ item: 'SAN-99' }, 'tienda/SAN-39');
 
       // Assert
       expect(own.status).toBe('done');
       expect(own.card?.item).toBeUndefined();
-      expect(other).toMatchObject({ status: 'refused', error: ONLY_THIS });
+      expect(other).toMatchObject({ status: 'done', item: 'tienda/SAN-42', card: { item: { id: 'tienda/SAN-42', title: 'Confirmar por correo' } } });
+      expect(unseen).toMatchObject({ status: 'refused', error: NOT_SEEN });
     });
 
     it('starts an approved one again, as Volver a intentar on its page', async () => {
@@ -480,7 +482,7 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     });
   });
 
-  it("delegates from an item's chat only its page's issue", async () => {
+  it("delegates from an item's chat its page's issue, or the one it names (#1667)", async () => {
     // Act
     const own = await asked({ item: '#12' }, `${SHOP}#12`);
     const other = await asked({ item: 'SAN-39' }, `${SHOP}#12`);
@@ -488,7 +490,7 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
     // Assert
     expect(own).toMatchObject({ status: 'done', item: `${SHOP}#12` });
     expect(own.card?.item).toBeUndefined();
-    expect(other).toMatchObject({ status: 'refused', error: ONLY_THIS });
+    expect(other).toMatchObject({ status: 'done', item: 'tienda/SAN-39', card: { item: { id: 'tienda/SAN-39', title: 'Checkout en un paso' } } });
   });
 
   it("does in its page's repository what the chat of an issue ronin doesn't have asks, though it was opened in another", async () => {

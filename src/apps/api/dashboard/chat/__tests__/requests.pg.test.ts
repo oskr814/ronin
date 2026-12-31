@@ -52,7 +52,7 @@ const { openConversation, startConversation } = await import('@domains/chat/stor
 const { askChatAction } = await import('@domains/chat/actions/store.js');
 const { CHAT_ACTION_OF } = await import('@platform/actions/catalog/chat.js');
 const { takeChatAction } = await import('../actions/take.js');
-const { NO_REQUEST, ONLY_THIS_REQUEST } = await import('../actions/request.js');
+const { NO_REQUEST } = await import('../actions/request.js');
 const { workspaceItem } = await import('../workspace.js');
 const { confirmChatAction } = await import('../actions/confirm.js');
 const { itemOffered } = await import('../offered.js');
@@ -279,18 +279,17 @@ describe('deciding one from the workspace’s chat (#1500)', () => {
     expect((await getRequest(r.number))?.status).toBe('awaiting-dev');
   });
 
-  it('stays the page’s own in a request’s chat', async () => {
+  it('decides from a request’s chat its own, or the one it names (#1667)', async () => {
     // Arrange
     const [open, other] = [await request(), await request()];
 
     // Act
-    const refused = await ask(open, 'request.decide', { how: 'direct', request: `P-${other.number}` });
+    const named = await ask(open, 'request.decide', { how: 'direct', request: `P-${other.number}` });
     const own = await ask(open, 'request.decide', { how: 'direct', request: `P-${open.number}` });
 
     // Assert
-    expect(refused).toMatchObject({ status: 'refused', error: ONLY_THIS_REQUEST });
-    expect(own.status).toBe('done');
-    expect((await getRequest(other.number))?.direct).toBeUndefined();
+    expect(named).toMatchObject({ status: 'done', item: `P-${other.number}` });
+    expect(own).toMatchObject({ status: 'done', item: `P-${open.number}` });
   });
 });
 

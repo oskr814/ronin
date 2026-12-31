@@ -205,14 +205,10 @@ async function converse(
     label: `chat ${conversation.id}`,
     onDone: (step) => told.current?.step(step),
     by,
-    // The data of the item's preview, in both modes: the workspace's chat has no item.
-    ...(conversation.kind === 'item'
-      ? {
-          execInPreview: (asked: PreviewExec) => execOnItem(entry, asked),
-          logsOfPreview: (asked: PreviewLogs) => logsOnItem(entry, asked),
-          restartPreview: (asked: PreviewRestart) => restartOnItem(entry, asked),
-        }
-      : {}),
+    // The data of the item's preview, or of the one it names, in both modes.
+    execInPreview: (asked: PreviewExec) => execOnItem(entry, asked),
+    logsOfPreview: (asked: PreviewLogs) => logsOnItem(entry, asked),
+    restartPreview: (asked: PreviewRestart) => restartOnItem(entry, asked),
     ...(services ? { services } : {}),
   });
   // Where the turn under way goes: Preguntar in the conversation's clone,

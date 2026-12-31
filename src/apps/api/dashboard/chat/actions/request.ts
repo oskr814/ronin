@@ -1,4 +1,4 @@
-import { isWorkspaceItem } from '@platform/actions/catalog/chat.js';
+import { isRequestItem, isWorkspaceItem } from '@platform/actions/catalog/chat.js';
 import type { Db } from '@platform/db/db.js';
 import { DomainError } from '@platform/errors.js';
 import { getUser } from '@domains/access/accounts.js';
@@ -53,23 +53,21 @@ async function nameOf(r: PortalRequest): Promise<string> {
 // tone: keep, an answer to the agent.
 export const NO_REQUEST = 'Falta `request`: qué pedido se decide, como P-12.';
 
-export const ONLY_THIS_REQUEST = 'Desde aquí se decide el pedido de esta página. Otro se decide desde el chat del workspace.';
-
 const NOT_OFFERED = 'Aquí no se ofrece eso.';
 
 const FROM_WORKSPACE = 'workspace';
 
-// The row aimed at the request it decides, or why not (#1500): the
-// workspace's chat names it, found with the access of who wrote the message,
+// The row aimed at the request it decides, or why not (#1500): any chat but
+// its own names it (#1667), found with the access of who wrote the message,
 // and from there it's the request's own: its checks, its card and its result.
 // Null when it isn't there to take any more.
 export async function aimRequest(db: Db, row: ChatAction, person: Person): Promise<{ row: ChatAction } | { why: string } | null> {
   const given = typeof row.input.request === 'string' ? row.input.request : '';
-  if (!isWorkspaceItem(row.item)) return given && given !== row.item ? { why: ONLY_THIS_REQUEST } : { row };
+  if (isRequestItem(row.item) && (!given || given === row.item)) return { row };
   if (!given) return { why: NO_REQUEST };
 
-  const listed = await workspaceActionsOf(db, workspaceIdOf(row.item), person.access);
-  if (!listed.some((a) => a.id === row.action)) return { why: NOT_OFFERED };
+  const listed = isWorkspaceItem(row.item) ? await workspaceActionsOf(db, workspaceIdOf(row.item), person.access) : null;
+  if (listed && !listed.some((a) => a.id === row.action)) return { why: NOT_OFFERED };
 
   const r = await requestSeen(person.access, requestNumber(given));
   if (!r) return { why: NOT_THERE };

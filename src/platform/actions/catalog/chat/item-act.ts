@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { app, readRef, text } from './fields.js';
+import { anyItem, app, text } from './fields.js';
 
 // The page's buttons that take nothing, or only a reason (#1652): one action
 // for all of them, by the id the page's own list gives (items/types.ts's
@@ -66,7 +66,7 @@ export const ITEM_ACT_ACTIONS = {
     input: z
       .object({
         action: z.enum(ITEM_ACT_IDS).describe('El id de la acción, como lo da /api/read/page'),
-        item: readRef.optional().describe('El ítem, si no es el de esta conversación: #27, dueño/nombre#27 o PROJ-12. En el chat del workspace va siempre'),
+        item: anyItem,
         reason: text.optional().describe('Por qué, si la persona lo dijo: queda como comentario suyo'),
         text: text.optional().describe('Con spike, qué investigar; con prototype, qué mostrar'),
         app: app.optional(),

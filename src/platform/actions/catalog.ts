@@ -5,6 +5,7 @@ import { TITLE_MAX, TITLE_TOO_LONG } from '@platform/titles.js';
 import { hasMention } from './mention.js';
 import { covers, withoutCitations } from './spec-refs.js';
 import { CHAT_ACTIONS, isChatAction } from './catalog/chat.js';
+import { itemRef } from './catalog/chat/fields.js';
 import { DASHBOARD_API } from './catalog/chat/dashboard-api.js';
 import { FREE_READ_ACTIONS, GITHUB, isRunRead } from './catalog/reads.js';
 import { refusedCredentials, refusedImages, textsOf } from './public-text.js';
@@ -244,6 +245,7 @@ export const ACTIONS = {
         .max(512 * 1024)
         .optional()
         .describe('Lo que el comando lee de su entrada, como un script SQL para psql: con --stdin-file <ruta>, sin comillas que escapar'),
+      item: itemRef.optional().describe('Solo en el chat: el pull request de la preview, si no es el de esta conversación (dueño/nombre#27)'),
     }),
   },
   'finding.confirm': {
@@ -414,6 +416,7 @@ export async function validateAction(scope: RunScope, name: string, raw: unknown
   const action = { name, input: parsed.data } as ValidAction;
 
   checkFreeWrite(scope, action);
+  if (action.name === 'app.exec' && action.input.item !== undefined && !scope.chat) throw new ActionRefused('item: solo va en el chat');
   if (isPublished(action)) {
     for (const text of textsOf(action.input)) {
       const refused = refusedCredentials(text) ?? (rewrites(action) ? null : refusedImages(text));
