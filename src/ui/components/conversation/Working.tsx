@@ -9,6 +9,10 @@ import { useEffect, useRef, useState } from 'react';
 
 // A step older than this is no longer what it's doing: it's thinking.
 const STEP_FRESH_MS = 8_000;
+// But for the model not answering (#1661, codex/silence.ts): it goes on until
+// another step, or it would look like ronin is thinking.
+const WAITING = /^(Sin respuesta de|Se cortó la conexión con) /;
+export const stillGoing = (step: string, ms: number) => ms < STEP_FRESH_MS || WAITING.test(step);
 const PHRASE_MS = 3_500;
 export const PHRASES = ['Pensando', 'Ordenando las ideas', 'Buscando el mejor enfoque', 'Escribiendo la respuesta'];
 
@@ -63,7 +67,7 @@ export function Doing({ steps, since, phrases = PHRASES }: Props) {
   }, []);
 
   const last = steps.at(-1);
-  const fresh = last !== undefined && now - changed.current.at < STEP_FRESH_MS;
+  const fresh = last !== undefined && stillGoing(last, now - changed.current.at);
   const doing = fresh ? going(last) : phraseAt(now, phrases);
 
   return (

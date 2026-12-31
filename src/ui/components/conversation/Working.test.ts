@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elapsed, going, phraseAt } from './Working.js';
+import { elapsed, going, phraseAt, stillGoing } from './Working.js';
 
 describe('what ronin is doing while it answers (#772, #964)', () => {
   it('says the step going on as an action in progress', () => {
@@ -8,6 +8,23 @@ describe('what ronin is doing while it answers (#772, #964)', () => {
 
     // Assert
     expect(steps).toEqual(['Leyendo src/app.ts', 'Editando spec.md', 'Escribiendo design.md', 'Buscando «total»', 'Pensando']);
+  });
+
+  it('keeps saying the model does not answer, and lets go of any other old step (#1661)', () => {
+    // Arrange
+    const steps = [
+      'Leyó src/app.ts',
+      'Sin respuesta de OpenAI hace 5 min',
+      'Se cortó la conexión con OpenAI: Codex reintenta (2 de 5)',
+      'OpenAI respondió después de 5 min',
+    ];
+
+    // Act
+    const going = steps.map((step) => stillGoing(step, 60_000));
+
+    // Assert
+    expect(going).toEqual([false, true, true, false]);
+    expect(stillGoing(steps[0]!, 1_000)).toBe(true);
   });
 
   it('changes its phrase every few seconds between steps, and counts the time', () => {
