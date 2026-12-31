@@ -8,11 +8,11 @@ import { Ending, Steps } from '@apps/dashboard/src/lib/transcript.js';
 import { SkillTag } from '@apps/dashboard/src/lib/icons.js';
 import { leadIcon } from '@apps/dashboard/src/lib/lead-icon.js';
 import { Md } from '@apps/dashboard/src/lib/markdown.js';
-import { runsOf } from '@apps/dashboard/src/pages/item/model.js';
 import type { Action } from '@apps/dashboard/src/pages/item/model.js';
 import { CancelRun } from './CancelRun.js';
 import { RunFilesLink } from './RunFilesLink.js';
 import { type ListedRun, listedRuns, type Part, partsOf } from './model.js';
+import { useAllRuns } from './older.js';
 
 // A run's transcript, the same for all of them: what it was and how long,
 // what happened, and how it ended. One with several parts (a preview's
@@ -22,7 +22,7 @@ import { type ListedRun, listedRuns, type Part, partsOf } from './model.js';
 // going follows it. `tab`: inside the item's Corridas tab.
 export function Transcript({ v, tab = false, cancel, pick }: { v: ItemView; tab?: boolean; cancel?: Action; pick?: (action: Action) => void }) {
   const { item } = v;
-  const runs = runsOf(v);
+  const { runs } = useAllRuns(v);
   const { data: commands } = useQuery({ queryKey: commandsKey(item.id), queryFn: async () => itemCommands(item.id), enabled: false });
   const index = Math.min(v.runIdx, runs.length - 1);
   const run = listedRuns(item, runs, commands ?? []).find((r) => r.entry.idx.includes(index));

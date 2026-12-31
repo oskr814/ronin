@@ -3,13 +3,18 @@ import { type ItemView, showRun } from '@apps/dashboard/src/shell/hooks.js';
 import { DAY_MS, dayMonth, hhmm } from '@apps/dashboard/src/lib/format.js';
 import { duration, RUN_STATE, RunDot, Since, Skeleton } from '@apps/dashboard/src/lib/runs.js';
 import { commandsKey, itemCommands } from '@apps/dashboard/src/shell/state.js';
-import { runsOf } from '@apps/dashboard/src/pages/item/model.js';
 import { type ListedRun, listedRuns } from './model.js';
+import { useAllRuns } from './older.js';
 
-// The day a run started: today, yesterday or its date.
+const dated = (d: Date) => d.toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '');
+
+// The day a run started: today, yesterday or its date, with its year if it's another.
 function dayOf(iso: string): string {
   const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const days = Math.round((start(new Date()) - start(new Date(iso))) / DAY_MS);
+  const at = new Date(iso);
+  if (at.getFullYear() !== new Date().getFullYear() && Date.now() - at.getTime() > 14 * DAY_MS) return dated(at);
+
+  const days = Math.round((start(new Date()) - start(at)) / DAY_MS);
   return days === 0 ? 'Hoy' : days === 1 ? 'Ayer' : dayMonth(iso);
 }
 
@@ -19,8 +24,9 @@ function dayOf(iso: string): string {
 // it, a view of its own, for what has no such tab (shell/state/reading.ts, showRuns).
 export function History({ v, tab = false }: { v: ItemView; tab?: boolean }) {
   const { item } = v;
+  const { runs, older } = useAllRuns(v);
   const { data: commands } = useQuery({ queryKey: commandsKey(item.id), queryFn: async () => itemCommands(item.id), enabled: false });
-  const listed = listedRuns(item, runsOf(v), commands ?? []);
+  const listed = listedRuns(item, runs, commands ?? []);
   const days: Array<[string, ListedRun[]]> = [];
   for (const run of listed) {
     const day = dayOf(run.startedAt);
@@ -58,9 +64,24 @@ export function History({ v, tab = false }: { v: ItemView; tab?: boolean }) {
             </ol>
           </section>
         ))}
-        {listed.length > 0 && <p className="hnote">Se guardan las corridas de los últimos 14 días.</p>}
+        {v.runs !== null && <Older older={older} />}
       </div>
     </>
+  );
+}
+
+// The way to the ones before the last 14 days, a page each time, and what's left of them.
+function Older({ older }: { older: ReturnType<typeof useAllRuns>['older'] }) {
+  if (older.data && !older.hasNextPage)
+    return <p className="hnote">{older.data.pages[0]?.runs.length ? 'Los pasos de una corrida se guardan 14 días.' : 'No hay corridas anteriores.'}</p>;
+
+  return (
+    <div className="hmore">
+      <button className="btn-s" disabled={older.isFetching} onClick={() => void older.fetchNextPage()}>
+        {older.isFetching ? 'Cargando…' : 'Ver las anteriores'}
+      </button>
+      {older.error && !older.isFetching && <p className="hnote">No se pudieron cargar: {older.error.message}</p>}
+    </div>
   );
 }
 

@@ -6,7 +6,17 @@ import { config } from '@platform/config/config.js';
 import { getDb, type Db } from '@platform/db/db.js';
 import { overBudget, tickMetricsOf, type SlowTicks } from '@platform/timing-report.js';
 import { pidAlive } from '@platform/workers/process.js';
-import { lastRunDb, listRunsDb, putRun, thisHost, workRunsGoing, type IndexedRun, type RunningOf, type RunOf } from '@platform/agents/runs-store.js';
+import {
+  lastRunDb,
+  listRunsDb,
+  olderRunsDb,
+  putRun,
+  thisHost,
+  workRunsGoing,
+  type IndexedRun,
+  type RunningOf,
+  type RunOf,
+} from '@platform/agents/runs-store.js';
 import { stepText, type RunLine, type RunOutcome, type RunSummary } from '@platform/agents/run-record.js';
 
 // What the dashboard reads from this runner's own files (#65): the per-run
@@ -85,10 +95,59 @@ export function summarizeRun(lines: RunLine[]): RunSummary | null {
 // see whether its process is still there. One the file says ended — its end
 // never reached the index — is caught up from the file.
 export async function listRuns(days: number, now = new Date()): Promise<RunSummary[]> {
-  const wanted = new Set(Array.from({ length: days }, (_, i) => localDay(new Date(now.getTime() - i * 24 * 60 * 60 * 1000))));
   const db = getDb();
 
-  return Promise.all((await listRunsDb(db, [...wanted])).map((run) => asItIs(db, run)));
+  return Promise.all((await listRunsDb(db, lastDays(days, now))).map((run) => asItIs(db, run)));
+}
+
+// The last days, today first.
+const lastDays = (days: number, now: Date) => [...new Set(Array.from({ length: days }, (_, i) => localDay(new Date(now.getTime() - i * 24 * 60 * 60 * 1000))))];
+
+export interface OlderPage {
+  runs: RunSummary[];
+  more: boolean;
+}
+
+interface OlderOf {
+  repo: string;
+  // As itemKey gives them.
+  keys: string[];
+  // Which of those read are the item's.
+  keep: (runs: RunSummary[]) => RunSummary[];
+  // The last run of the page before.
+  after?: string;
+  size: number;
+}
+
+// A page of a repo's runs from before HISTORY_DAYS with one of these keys,
+// newest first. It reads on until the page is full: what `keep` leaves out
+// doesn't make it shorter. One without an end was cut: nothing goes on for days.
+export async function olderRuns({ repo, keys, keep, after, size }: OlderOf, now = new Date()): Promise<OlderPage> {
+  const wanted = new Set(keys);
+  const withPrefix = (prefix: string) => keys.flatMap((key) => (key.startsWith(prefix) ? [key.slice(prefix.length)] : []));
+  const of = {
+    repo,
+    before: lastDays(HISTORY_DAYS, now).at(-1)!,
+    numbers: withPrefix(`${repo}#`).map(Number).filter(Number.isInteger),
+    workIds: withPrefix(workRunKey('')),
+    named: withPrefix(`${repo}:`),
+    // One more than the page, which tells whether there are others.
+    limit: size + 1,
+  };
+  const found: RunSummary[] = [];
+  let last = after;
+
+  while (found.length <= size) {
+    const read = await olderRunsDb(getDb(), { ...of, after: last });
+    found.push(...keep(read.filter((run) => wanted.has(itemKey(run)))));
+    if (read.length < of.limit) break;
+
+    last = read.at(-1)!.runId;
+  }
+
+  const runs = found.slice(0, size).map((run): RunSummary => (run.state === 'running' ? { ...run, state: 'cut' } : run));
+
+  return { runs, more: found.length > size };
 }
 
 // An indexed run as it is now: ended, still going, or cut.

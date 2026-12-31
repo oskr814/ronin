@@ -1,4 +1,5 @@
 import { itemKey, type RunSummary } from '@platform/agents/runs.js';
+import { TASK_SKILL } from '@platform/agents/skills.js';
 import { sliceOfIssue } from './detail.js';
 import { itemRunKeys } from './list.js';
 import type { IssueView, RepoGithub, WorkSlice } from './types.js';
@@ -40,3 +41,6 @@ export function runsOfItem(runs: RunSummary[], id: string, gh: RepoGithub | unde
 
   return runs.filter((run) => own.has(itemKey(run)) || (works.has(itemKey(run)) && ofSlice(run, part.slice)));
 }
+
+// With the skill it ran, which its transcript names.
+export const withSkill = (run: RunSummary) => ({ ...run, ...(run.taskType in TASK_SKILL ? { skill: TASK_SKILL[run.taskType] } : {}) });

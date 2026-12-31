@@ -28,14 +28,14 @@ export function runsRoutes() {
     return file && summary && sees(access, summary.repo) ? { file, summary } : null;
   };
   // One whose file went, two weeks after it ran: how it ended and what it did
-  // outside, which the database keeps.
+  // outside, which the database keeps, with a line that says its steps aren't there.
   const keptRun = async (runId: string, access: DashboardEnv['Bindings']['access']) => {
     const summary = await runById(getDb(), runId);
     if (!summary || !sees(access, summary.repo)) return null;
     // Without an end, its process was gone before its file.
     const state = summary.state === 'running' ? 'cut' : summary.state;
 
-    return { summary: { ...summary, state }, lines: await actionsOfRun(getDb(), runId) };
+    return { summary: { ...summary, state }, lines: [...(await actionsOfRun(getDb(), runId)), { type: 'steps_gone' }] };
   };
   const missing = { error: 'no existe esa corrida' };
   return (
