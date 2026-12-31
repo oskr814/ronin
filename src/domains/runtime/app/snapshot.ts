@@ -47,6 +47,8 @@ export interface SnapshotVolume {
 export interface ServiceContainer {
   service: string;
   id: string;
+  // Its image by name: compose builds it more than once, and the one the
+  // container was created from may be gone by its ID (#1643).
   image: string;
   // Its volumes (named or anonymous), by where they're mounted.
   mounts: Array<{ name: string; destination: string }>;
@@ -109,14 +111,14 @@ export async function serviceContainers(
 
     const id = ids[0].trim();
     const [inspected] = JSON.parse((await docker(['inspect', id])).stdout) as Array<{
-      Image: string;
+      Config: { Image: string };
       Mounts?: Array<{ Type: string; Name?: string; Destination: string }>;
     }>;
     const mounts = (inspected.Mounts ?? [])
       .filter((m) => m.Type === 'volume' && m.Name)
       .map((m) => ({ name: m.Name as string, destination: m.Destination }))
       .sort((a, b) => a.destination.localeCompare(b.destination));
-    containers.push({ service, id, image: inspected.Image, mounts });
+    containers.push({ service, id, image: inspected.Config.Image, mounts });
   }
 
   return containers;
@@ -160,14 +162,24 @@ export async function seedFiles(sha: string): Promise<TreeEntry[]> {
   return seedEntries(stdout);
 }
 
+// What an image has, for a key: its layers. Its ID is another in each compose
+// project, which labels what it builds (#1643).
+async function layersOf(image: string): Promise<string> {
+  const { stdout } = await docker(['image', 'inspect', '-f', '{{json .RootFS.Layers}}', image]);
+
+  return stdout.trim();
+}
+
 // The containers of the services that hold the data, created and not
-// started, with the image of each.
+// started, with the layers of the image of each.
 export async function createServices(run: StackRun, services: string[]): Promise<{ containers: ServiceContainer[]; images: Record<string, string> }> {
   const args = [...composeArgs(run.state), 'create', '--build', ...services];
   await host().runLogged(`docker ${args.join(' ')}`, { cwd: run.dir, env: appEnv(), logFile: run.logFile, timeoutMs: 20 * 60_000 });
   const containers = await serviceContainers(run, services);
+  const images: Record<string, string> = {};
+  for (const { service, image } of containers) images[service] = await layersOf(image);
 
-  return { containers, images: Object.fromEntries(containers.map((c) => [c.service, c.image])) };
+  return { containers, images };
 }
 
 export interface Restored {

@@ -18,6 +18,7 @@ import { composeArgs } from './state.js';
 
 const docker = (args: string[], cwd?: string) => host().exec('docker', args, { env: appEnv(), ...(cwd ? { cwd } : {}) });
 
+// `images`: the layers of each service's image (snapshot.ts).
 export function baseKey(images: Record<string, string>): string {
   const hash = createHash('sha256').update('seed\n');
   for (const service of Object.keys(images).sort()) hash.update(`${service} ${images[service]}\n`);

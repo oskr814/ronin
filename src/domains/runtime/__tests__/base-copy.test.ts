@@ -28,7 +28,7 @@ const TREES: Record<string, string> = {
   older: '100644 blob z\tsrc/app.ts\n',
 };
 let volumes: Array<{ Name: string; Labels: Record<string, string> }>;
-let image: string;
+let layers: string;
 let failCopy: boolean;
 
 const docker = () => exec.mock.calls.filter(([file]) => file === 'docker').map(([, args]) => (args as string[]).join(' '));
@@ -42,7 +42,11 @@ function fake(file: string, args: string[]): { stdout: string } {
   }
   if (failCopy && args[0] === 'run') throw new Error('cp: not found');
   if (args.includes('ps')) return { stdout: 'cid\n' };
-  if (args[0] === 'inspect') return { stdout: JSON.stringify([{ Image: image, Mounts: [{ Type: 'volume', Name: 'p_datos', Destination: '/data' }] }]) };
+  if (args[0] === 'inspect')
+    return {
+      stdout: JSON.stringify([{ Image: 'sha256:gone', Config: { Image: 'p-db' }, Mounts: [{ Type: 'volume', Name: 'p_datos', Destination: '/data' }] }]),
+    };
+  if (args[0] === 'image') return { stdout: `${layers}\n` };
   if (args[0] !== 'volume') return { stdout: '' };
   if (args[1] === 'ls') return { stdout: [...names(), ...(args.includes('--filter') ? [] : ['p_datos'])].join('\n') };
   if (args[1] === 'inspect') return { stdout: JSON.stringify(volumes) };
@@ -55,11 +59,11 @@ function fake(file: string, args: string[]): { stdout: string } {
   return { stdout: '' };
 }
 
-const save = (sha = 'main') => saveBaseCopy(run, ['db'], baseKey({ db: image }), sha);
+const save = (sha = 'main') => saveBaseCopy(run, ['db'], baseKey({ db: layers }), sha);
 
 beforeEach(() => {
   volumes = [];
-  image = 'sha256:pg17';
+  layers = '["sha256:pg17"]';
   failCopy = false;
   exec.mockReset();
   exec.mockImplementation(async (file: string, args: string[]) => fake(file, args));
@@ -118,9 +122,9 @@ describe('baseCopy', () => {
     expect(docker()).toContain('volume rm p_datos');
   });
 
-  it('another image of the database has no copy', async () => {
+  it('an image with other layers has no copy', async () => {
     await save();
-    image = 'sha256:pg18';
+    layers = '["sha256:pg18"]';
     const hooks = baseCopy(run, ['db']);
 
     await hooks.before(DATA);
@@ -148,6 +152,17 @@ it('when the copy cannot go in, the stack goes and the data load from scratch', 
 
   expect(skipped).toEqual([false, false]);
   expect(docker()).toContain('compose -p p -f /s/compose.json down --volumes --remove-orphans');
+});
+
+it('copies with the image by its name: the one built before may be gone by its ID', async () => {
+  await save();
+  await baseCopy(run, ['db']).before(DATA);
+
+  const copies = docker().filter((call) => call.startsWith('run '));
+
+  expect(copies).toHaveLength(2);
+  expect(copies.every((call) => call.includes(' p-db -a '))).toBe(true);
+  expect(docker().join('\n')).not.toContain('sha256:gone');
 });
 
 it('one that cannot be saved leaves nothing behind', async () => {
