@@ -47,24 +47,34 @@ FROM docker:29-cli@sha256:cc8dfc3346c62e18fef4a763004e6a4a09edbe23c2796b5a531bc4
 
 FROM base
 
-# What comes from Debian and from gh's repository doesn't change with ronin's
-# code: publish.yml takes it from the version before, so an update doesn't
-# download it again. This is what makes it new, with its security fixes: the
-# week it's published in.
+# What comes from Debian doesn't change with ronin's code: publish.yml takes
+# it from the version before, so an update doesn't download it again. This is
+# what makes it new, with its security fixes: the week it's published in.
 ARG SYSTEM_WEEK=""
 
 # libatomic1: Node 25 and later need it. Node's image brings it since then;
 # it's asked for here too, for an agent on a product that downloads another
 # Node, whatever image this one starts from.
-# git talks to GitHub over HTTPS with gh's credentials: no ssh. The key of
-# gh's repository comes already binary: no gnupg.
+# git talks to GitHub over HTTPS with gh's credentials: no ssh.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl git jq libatomic1 procps \
-  && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg \
-  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list \
-  && apt-get update \
-  && apt-get install -y --no-install-recommends gh \
   && rm -rf /var/lib/apt/lists/*
+
+# gh by its version and the sha256 of each architecture's package, those of
+# its release's checksums.txt: the build fails with any other. Updated by
+# hand, the three together: Dependabot doesn't read them.
+ARG GH_VERSION=2.108.0
+ARG GH_SHA256_AMD64=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f
+ARG GH_SHA256_ARM64=dc79baf37de1cd59e48ea51176ab2e2f86822da14fc1f7aec7a9c5f6792843ac
+RUN set -e; arch="$(dpkg --print-architecture)"; \
+  case "$arch" in \
+    amd64) sha256="$GH_SHA256_AMD64" ;; \
+    arm64) sha256="$GH_SHA256_ARM64" ;; \
+    *) echo "gh: no hay un paquete fijado para $arch" >&2; exit 1 ;; \
+  esac; \
+  curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${arch}.deb" -o /tmp/gh.deb; \
+  echo "$sha256  /tmp/gh.deb" | sha256sum -c -; \
+  dpkg -i /tmp/gh.deb; rm /tmp/gh.deb
 
 # --link: these stay the same layers whatever changes above them.
 COPY --link --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker

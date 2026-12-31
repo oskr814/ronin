@@ -97,7 +97,7 @@ Una versión no cambia después de publicada: para corregir algo, se publica otr
 
 Una imagen son capas, y una instalación solo descarga las que no tiene. Por eso cada versión toma de la anterior las que no cambiaron, de una caché en GHCR por arquitectura (`:cache-amd64` y `:cache-arm64`, que no son versiones). Si solo cambió el código, son unos 4 MB de 390.
 
-Lo que viene de Debian (Chromium, `git`) y `gh` se renueva en la primera versión de cada semana, para traer sus arreglos de seguridad: esa pesa unos 230 MB. Para renovarlo antes, se borran esas dos etiquetas en GHCR y se publica otra versión.
+Lo que viene de Debian (Chromium, `git`) se renueva en la primera versión de cada semana, para traer sus arreglos de seguridad: esa pesa unos 230 MB. Para renovarlo antes, se borran esas dos etiquetas en GHCR y se publica otra versión.
 
 ## Las versiones de Claude Code y Codex
 
@@ -123,6 +123,7 @@ Las imágenes base van fijadas por digest y las acciones de GitHub por commit. L
 - **Una versión mayor** de una imagen o de una dependencia no se propone, y se sube a mano: la de Postgres necesita migrar los datos, y la de Node se cambia también en los workflows. Las de las acciones sí llegan.
 - **La versión de pnpm** es la misma en `packageManager` de los dos `package.json`, en el `Dockerfile` y en los workflows. Se cambia en todos a la vez.
 - **La primera línea del `Dockerfile`** (`# syntax=`) se actualiza a mano, porque Dependabot no la lee.
+- **`gh`** también se sube a mano: su versión y el sha256 del `.deb` de cada arquitectura van en el `Dockerfile` (`GH_VERSION`, `GH_SHA256_AMD64` y `GH_SHA256_ARM64`). Se cambian los tres a la vez, con lo que dice el `checksums.txt` de [su release](https://github.com/cli/cli/releases). Con otro paquete, la imagen no se construye.
 
 El workflow [`audit.yml`](https://github.com/Oskr814/ronin/blob/main/.github/workflows/audit.yml) revisa las dependencias de producción cuando cambian y cada lunes. Falla si una tiene una vulnerabilidad conocida alta o crítica. Se arregla subiendo esa dependencia o, si la trae otra, con `pnpm.overrides` en `package.json`.
 

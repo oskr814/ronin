@@ -61,6 +61,15 @@ describe('what ronin is built and run with', () => {
     expect(new Set([...declared, ...image, ...ci].map(({ value }) => value)).size).toBe(1);
   });
 
+  it('gh goes by its version and the hash of each package, from no repository of its own', () => {
+    const version = found(['Dockerfile'], /^ARG GH_VERSION=(\d+\.\d+\.\d+)$/gm);
+    const hashes = found(['Dockerfile'], /^ARG GH_SHA256_(?:AMD64|ARM64)=([0-9a-f]{64})$/gm);
+    const repositories = found(['Dockerfile'], /(sources\.list|cli\.github\.com)/g);
+
+    expect([version.length, new Set(hashes.map(({ value }) => value)).size]).toEqual([1, 2]);
+    expect(repositories).toEqual([]);
+  });
+
   it("Tailscale's CLI and its sidecar are the same version", () => {
     const tailscale = [...composeImages, ...found(['Dockerfile'], /^FROM (\S+)/gm)].map(({ value }) => value).filter((value) => value.startsWith('tailscale/'));
 
