@@ -173,11 +173,11 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
 
         return c.json({ id, runs: runsOfItem(runs, id, gh).map(withSkill), commands, ...(origin ? { origin } : {}) }, 200);
       })
-      // The ones from before that window, when they're asked for.
+      // The ones from before that window, when they're asked for, a page at a time.
       .get('/:id/older-runs', async (c) => {
-        const runs = await olderRunsOf(c.env.access, c.req.param('id'));
+        const page = await olderRunsOf(c.env.access, c.req.param('id'), c.req.query('after'));
 
-        return runs ? c.json({ runs: runs.map(withSkill) }, 200) : c.json({ error: 'no existe ese ítem' }, 404);
+        return page ? c.json({ runs: page.runs.map(withSkill), more: page.more }, 200) : c.json({ error: 'no existe ese ítem' }, 404);
       })
       .get('/:id/detail', async (c) => {
         const found = await detail(c.env.access, c.req.param('id'), c.env.session.login);

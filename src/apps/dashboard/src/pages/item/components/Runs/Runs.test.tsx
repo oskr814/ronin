@@ -238,17 +238,17 @@ describe('the runs from before the last 14 days', () => {
   const old = run('r0', { taskType: 'review-pr', startedAt: at(40 * 24 * 60), endedAt: at(40 * 24 * 60 - 12) });
   const lastYear = run('r-1', { startedAt: '2025-11-02T10:00:00', endedAt: '2025-11-02T10:12:00' });
   let asked: string[];
-  let answer: () => Response;
+  let answer: (url: string) => Response;
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   const askOlder = () => fireEvent.click(screen.getByRole('button', { name: 'Ver las anteriores' }));
 
   beforeEach(() => {
     asked = [];
-    answer = () => reply({ runs: [old, lastYear] });
+    answer = () => reply({ runs: [old, lastYear], more: false });
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const url = String(input);
       asked.push(url);
-      if (url.endsWith('/older-runs')) return answer();
+      if (url.includes('/older-runs')) return answer(url);
       if (url === '/api/runs/r0')
         return reply({ summary: old, lines: [{ type: 'action', name: 'pr.create', outcome: 'ok', about: 'Cupones' }, { type: 'steps_gone' }] });
       if (url.startsWith('/api/items/')) return reply({ runs: [run('r2'), run('r1')], commands: [] });
@@ -285,13 +285,31 @@ describe('the runs from before the last 14 days', () => {
     expect(container.querySelector('.tx-head h2')?.textContent).toBe(title);
   });
 
+  it('come a page at a time, and a page that failed keeps the ones before it', async () => {
+    answer = (url) => (url.endsWith('/older-runs') ? reply({ runs: [old], more: true }) : reply({ error: 'la base no responde' }, 503));
+    const { container } = show({ doc: 'corridas', runs: [run('r1')] });
+    askOlder();
+    await vi.waitFor(() => expect(rows(container)).toHaveLength(2));
+
+    askOlder();
+    await vi.waitFor(() => expect(container.querySelector('.hist')?.textContent).toContain('la base no responde'));
+    const afterFailing = rows(container).length;
+    answer = () => reply({ runs: [lastYear], more: false });
+    askOlder();
+    await vi.waitFor(() => expect(rows(container)).toHaveLength(3));
+
+    expect(afterFailing).toBe(2);
+    expect(asked.at(-1)).toContain('/older-runs?after=r0');
+    expect(screen.queryByRole('button', { name: 'Ver las anteriores' })).toBeNull();
+  });
+
   it('can be asked for again when they could not be read, and say when there are none', async () => {
     answer = () => reply({ error: 'la base no responde' }, 503);
     const { container } = show({ doc: 'corridas', runs: [] });
 
     askOlder();
     await vi.waitFor(() => expect(container.querySelector('.hist')?.textContent).toContain('la base no responde'));
-    answer = () => reply({ runs: [] });
+    answer = () => reply({ runs: [], more: false });
     askOlder();
 
     await vi.waitFor(() => expect(container.querySelector('.hist')?.textContent).toContain('No hay corridas anteriores.'));

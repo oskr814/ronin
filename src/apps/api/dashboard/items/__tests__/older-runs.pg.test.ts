@@ -36,11 +36,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the older runs of an item', () => {
     await runStarted(db(), runId, { repo: REPO, taskType: 'fix-issue', label: 'x', account: 'equipo', worktree: '/w', ...over }, at);
     if (ended) await runEnded(db(), runId, { endedAt: at, durationMs: 1000, outcome: 'ok', steps: 3 });
   };
-  const older = async (id: string) => {
-    const res = await itemsRoutes().request(`/${encodeURIComponent(id)}/older-runs`, {}, { access: {}, session: { login: 'ana-dev' } } as never);
-    const { runs = [] } = (await res.json()) as { runs?: Array<{ runId: string; state: string; skill?: string }> };
+  const older = async (id: string, after = '') => {
+    const res = await itemsRoutes().request(`/${encodeURIComponent(id)}/older-runs${after && `?after=${after}`}`, {}, {
+      access: {},
+      session: { login: 'ana-dev' },
+    } as never);
+    const { runs = [], more } = (await res.json()) as { runs?: Array<{ runId: string; state: string; skill?: string }>; more?: boolean };
 
-    return { status: res.status, runs: runs.map((run) => [run.runId.split('-').at(-1), run.state]) };
+    return { status: res.status, more, last: runs.at(-1)?.runId, runs: runs.map((run) => [run.runId.split('-').at(-1), run.state]) };
   };
 
   it('are the ones from before the 14 days, newest first, and one without an end was cut', async () => {
@@ -52,8 +55,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the older runs of an item', () => {
 
     const read = await older(`${REPO}#42`);
 
-    expect(read).toEqual({
+    expect(read).toMatchObject({
       status: 200,
+      more: false,
       runs: [
         ['cortada', 'cut'],
         ['vieja', 'ok'],
@@ -67,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the older runs of an item', () => {
 
     const read = await older(`${REPO}#42`);
 
-    expect(read).toEqual({ status: 404, runs: [] });
+    expect(read).toMatchObject({ status: 404, runs: [] });
   });
 
   it('are found by the work once it ended, and by its label for what has no number', async () => {
@@ -84,6 +88,36 @@ describe.skipIf(!TEST_DATABASE_URL)('the older runs of an item', () => {
       ['trabajo', 'ok'],
       ['cambio', 'ok'],
     ]);
+  });
+
+  it('come a page at a time, each run once, also those that started at the same moment', async () => {
+    const names = Array.from({ length: 45 }, (_, i) => `n${String(i).padStart(2, '0')}`);
+    const at = new Date(Date.now() - 20 * DAY).toISOString();
+    for (const name of names)
+      await runStarted(db(), idOf(20, name), { repo: REPO, taskType: 'fix-issue', label: 'x', account: 'equipo', worktree: '/w', issueNumber: 42 }, at);
+
+    const first = await older(`${REPO}#42`);
+    const second = await older(`${REPO}#42`, first.last);
+    const third = await older(`${REPO}#42`, second.last);
+
+    expect([first, second, third].map((page) => [page.runs.length, page.more])).toEqual([
+      [20, true],
+      [20, true],
+      [5, false],
+    ]);
+    expect([first, second, third].flatMap((page) => page.runs.map(([name]) => name))).toEqual([...names].reverse());
+  });
+
+  it("fill a part's page past the runs of the others", async () => {
+    const slice = (index: number, prNumber: number) => ({ index, prNumber, checked: false, title: `Parte ${index}` });
+    const work = { id: `${REPO}#42`, number: 42, slices: [slice(1, 51), slice(2, 52)] };
+    state.gh = { repo: REPO, issues: [work], prs: [], openIssues: [], prIssue: {} } as unknown as RepoGithub;
+    for (let i = 0; i < 30; i++) await ran(20, `una${i}`, { issueNumber: 42, sliceIndex: 1 });
+    await ran(30, 'dos', { issueNumber: 42, sliceIndex: 2 });
+
+    const read = await older(`${REPO}#52`);
+
+    expect(read).toMatchObject({ runs: [['dos', 'ok']], more: false });
   });
 
   it("on a part's page are only the part's", async () => {

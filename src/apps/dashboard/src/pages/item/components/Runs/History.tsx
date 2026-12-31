@@ -70,13 +70,14 @@ export function History({ v, tab = false }: { v: ItemView; tab?: boolean }) {
   );
 }
 
-// The way to the ones before the last 14 days, and what's left of them.
+// The way to the ones before the last 14 days, a page each time, and what's left of them.
 function Older({ older }: { older: ReturnType<typeof useAllRuns>['older'] }) {
-  if (older.data) return <p className="hnote">{older.data.length ? 'Los pasos de una corrida se guardan 14 días.' : 'No hay corridas anteriores.'}</p>;
+  if (older.data && !older.hasNextPage)
+    return <p className="hnote">{older.data.pages[0]?.runs.length ? 'Los pasos de una corrida se guardan 14 días.' : 'No hay corridas anteriores.'}</p>;
 
   return (
     <div className="hmore">
-      <button className="btn-s" disabled={older.isFetching} onClick={() => void older.refetch()}>
+      <button className="btn-s" disabled={older.isFetching} onClick={() => void older.fetchNextPage()}>
         {older.isFetching ? 'Cargando…' : 'Ver las anteriores'}
       </button>
       {older.error && !older.isFetching && <p className="hnote">No se pudieron cargar: {older.error.message}</p>}
