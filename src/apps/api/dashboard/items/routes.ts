@@ -2,12 +2,12 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { CLICK_KINDS, recordClickTiming } from '@platform/timing.js';
 import { HISTORY_DAYS, itemKey } from '@platform/agents/runs.js';
-import { TASK_SKILL } from '@platform/agents/skills.js';
 import type { Wake } from './types.js';
 import { repoGithub } from './github.js';
 import { itemRunKeys } from './list.js';
 import { markSeen } from './news.js';
-import { partOf, runsOfItem } from './item-runs.js';
+import { partOf, runsOfItem, withSkill } from './item-runs.js';
+import { olderRunsOf } from './older-runs.js';
 import { getDb } from '@platform/db/db.js';
 import { listCommands } from '@platform/commands/store.js';
 import { chatOriginOf } from '@domains/chat/actions/origin.js';
@@ -171,10 +171,13 @@ export function itemsRoutes({ wake }: { wake?: Wake } = {}) {
         // The workspace's conversation it was created from (#1146), only to whose it is.
         const origin = entry ? await chatOriginOf(db, id, c.env.session.login) : null;
 
-        // With the skill each one ran, which its transcript names.
-        const own = runsOfItem(runs, id, gh).map((run) => ({ ...run, ...(run.taskType in TASK_SKILL ? { skill: TASK_SKILL[run.taskType] } : {}) }));
+        return c.json({ id, runs: runsOfItem(runs, id, gh).map(withSkill), commands, ...(origin ? { origin } : {}) }, 200);
+      })
+      // The ones from before that window, when they're asked for, a page at a time.
+      .get('/:id/older-runs', async (c) => {
+        const page = await olderRunsOf(c.env.access, c.req.param('id'), c.req.query('after'));
 
-        return c.json({ id, runs: own, commands, ...(origin ? { origin } : {}) }, 200);
+        return page ? c.json({ runs: page.runs.map(withSkill), more: page.more }, 200) : c.json({ error: 'no existe ese ítem' }, 404);
       })
       .get('/:id/detail', async (c) => {
         const found = await detail(c.env.access, c.req.param('id'), c.env.session.login);

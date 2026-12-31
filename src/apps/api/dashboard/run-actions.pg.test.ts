@@ -71,7 +71,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what the agents did outside, kept', () => {
     expect(seen.status).toBe(200);
     expect(await seen.json()).toMatchObject({
       summary: { runId, state: 'ok' },
-      lines: expect.arrayContaining([expect.objectContaining({ name: 'pr.create' })]),
+      lines: expect.arrayContaining([expect.objectContaining({ name: 'pr.create' }), { type: 'steps_gone' }]),
     });
     expect([hidden.status, unknown.status]).toEqual([404, 404]);
   });

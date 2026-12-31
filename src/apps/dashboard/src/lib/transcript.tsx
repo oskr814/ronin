@@ -45,11 +45,14 @@ function Step({ line, root }: { line: RunLine; root?: string }) {
 // The answer some agents end with, which is for ronin to read.
 const ANSWER = /^(```(json)?\s*)?\{\s*"/;
 
+const STEPS_GONE = 'Los pasos de esta corrida ya no están: se guardan 14 días.';
+
 // A run's transcript: its steps, or that there are none yet. `root`: the
 // checkout it ran in; `ended`: its last words may be its answer.
 export function Steps({ lines, root, ended = false }: { lines: RunLine[]; root?: string; ended?: boolean }) {
   const said = lines.filter((line) => ['text', 'tool_error', 'tool'].includes(line.type));
   const last = said.at(-1);
+  const gone = lines.some((line) => line.type === 'steps_gone');
   const shown = ended && last?.type === 'text' && ANSWER.test(last.text ?? '') ? said.slice(0, -1) : said;
 
   return (
@@ -58,7 +61,7 @@ export function Steps({ lines, root, ended = false }: { lines: RunLine[]; root?:
       {shown.map((line, i) => (
         <Step key={i} line={line} root={root} />
       ))}
-      {!shown.length && <div className="empty">{ended ? 'El agente no dejó pasos.' : 'El agente todavía no hizo nada.'}</div>}
+      {!shown.length && <div className="empty">{gone ? STEPS_GONE : ended ? 'El agente no dejó pasos.' : 'El agente todavía no hizo nada.'}</div>}
     </>
   );
 }

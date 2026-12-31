@@ -1615,6 +1615,9 @@ select,
     margin-left: 0;
   }
 }
+.hist .hmore {
+  margin-top: var(--s-4);
+}
 .hist .hnote {
   margin: var(--s-4) 0 0;
   font-size: 12px;
