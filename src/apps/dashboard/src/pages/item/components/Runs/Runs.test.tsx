@@ -6,7 +6,7 @@ import { type ItemRun, showRun } from '@apps/dashboard/src/shell/hooks.js';
 import { commandsKey, runKey } from '@apps/dashboard/src/shell/state.js';
 import { resetShell, showPage, testShell } from '@apps/dashboard/src/test-shell.js';
 import { Item } from '@apps/dashboard/src/pages/item/Item.js';
-import { type ItemRead, itemRead } from '@apps/dashboard/src/pages/item/test-view.js';
+import { type ItemRead, itemRead, transcriptOpen } from '@apps/dashboard/src/pages/item/test-view.js';
 
 // Corridas: the list, the same for every run, and a run's transcript in it.
 
@@ -140,10 +140,11 @@ describe('the list of runs', () => {
 });
 
 describe("a run's transcript", () => {
-  it('opens in its tab, under the head, with its skill, and goes back to the list', () => {
+  it('opens in its tab, under the head, with its skill, and goes back to the list', async () => {
     const { container } = show({ doc: 'corridas', runs: [run('r1')] }, { lines: { r1: [{ type: 'text', text: 'Busco el total.' }] } });
 
     fireEvent.click(rows(container)[0]!);
+    await transcriptOpen();
     const tab = container.querySelector('.doctab[aria-selected="true"]')?.textContent;
     const skill = container.querySelector('.tx-head .skill-tag')?.textContent;
     const said = container.querySelector('.tx')?.textContent;
@@ -156,13 +157,14 @@ describe("a run's transcript", () => {
     expect(rows(container)).toHaveLength(1);
   });
 
-  it("reads a preview whole: each part under its bar, in order, with its skill if an agent's", () => {
+  it("reads a preview whole: each part under its bar, in order, with its skill if an agent's", async () => {
     const { container, id } = show(
       { doc: 'corridas', runs: [data, manifest] },
       { commands: [preview], lines: { r1: [{ type: 'text', text: 'Cambio el puerto.' }], r2: [{ type: 'text', text: 'Creo los pedidos.' }] } },
     );
 
     fireEvent.click(rows(container)[0]!);
+    await transcriptOpen();
     const parts = [...container.querySelectorAll('.tx-part')];
 
     expect(id).toBe('acme/tienda#41');
@@ -177,7 +179,7 @@ describe("a run's transcript", () => {
     expect(parts[3]!.textContent).toContain('Creo los pedidos.');
   });
 
-  it('writes paths from the checkout and code as code, without the answer that is for ronin to read', () => {
+  it('writes paths from the checkout and code as code, without the answer that is for ronin to read', async () => {
     const lines = [
       { type: 'text', text: 'Leo `/w/tienda-41/src/total.ts`.' },
       { type: 'tool', name: 'Read', summary: '/w/tienda-41/src/total.ts' },
@@ -186,19 +188,40 @@ describe("a run's transcript", () => {
     const { container } = show({ doc: 'corridas', runs: [run('r1')] }, { lines: { r1: lines } });
 
     fireEvent.click(rows(container)[0]!);
+    await transcriptOpen();
 
     expect(container.querySelector('.tx .say code')?.textContent).toBe('src/total.ts');
     expect(container.querySelector('.tx .step .arg')?.textContent).toBe('src/total.ts');
     expect(container.querySelector('.tx')?.textContent).not.toContain('"ok"');
   });
 
-  it('gives way to the tab chosen', () => {
+  it('gives way to the tab chosen', async () => {
     const { container } = show({ doc: 'corridas', runs: [run('r1')] });
     fireEvent.click(rows(container)[0]!);
+    await transcriptOpen();
 
     fireEvent.click(screen.getByRole('tab', { name: /^Issue/ }));
 
     expect(container.querySelector('.tx-head')).toBeNull();
+  });
+
+  it('says who asked for it over what it did outside, as the API gives the run', async () => {
+    const lines = [
+      { type: 'run_start', runId: 'r1', askedBy: 'ana-dev' },
+      { type: 'action', name: 'pr.create', outcome: 'ok', about: 'Cupones' },
+      { type: 'run_end', state: 'ok' },
+    ];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const body = String(input) === '/api/runs/r1' ? { summary: run('r1'), lines } : { runs: [run('r1')], commands: [] };
+
+      return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    });
+    const { container } = show({ doc: 'corridas', runs: [run('r1')] });
+
+    fireEvent.click(rows(container)[0]!);
+
+    await vi.waitFor(() => expect(container.querySelector('.did')?.textContent).toContain('A pedido de ana-dev'));
+    expect(container.querySelector('.did')?.textContent).toContain('Cupones');
   });
 });
 
