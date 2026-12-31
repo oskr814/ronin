@@ -50,7 +50,7 @@ Con `RONIN_PRESET=personal` ronin trabaja para una persona, con el token o la Gi
 - Tu usuario y el secreto de sesión quedan en `personal.json`, en `RONIN_DATA_DIR`, que solo lee el usuario de ronin.
 - **Sin webhooks:** no hay listener público, así que `WEBHOOK_SECRET` no hace falta.
 - **Sin correo:** `GMAIL_USER`, `GMAIL_APP_PASSWORD` y `NOTIFY_TO` son opcionales. Sin ellos los bloqueos se ven solo en el tablero.
-- **El tablero**, sin cuentas: en `http://ronin.localhost:<SERVER_TAILNET_PORT>`, con un enlace de un solo uso ([Entrar en modo personal](/ronin/operar/tablero/#en-modo-personal)).
+- **El tablero**, sin cuentas: en `http://ronin.localhost:<SERVER_TAILNET_PORT>`, con un enlace de un solo uso ([Entrar en modo personal](/ronin/operar/tablero/#en-modo-personal)). Con `scripts/local.sh tailnet`, también en la dirección de `RONIN_TAILNET_URL`.
 
 - **Solo lo que delegaste:** ronin no toma issues por asignado ni lee órdenes en comentarios. Se delega desde el tablero ([Acciones en modo personal](/ronin/referencia/acciones/#en-modo-personal)), y tú eres el responsable de cada trabajo.
 - **Sin** reviews de pull requests de otros, specs, prototipos ni despliegues. Los issues pueden venir de Linear o de JIRA.
@@ -94,6 +94,7 @@ Ver [Cuándo se bloquea](/ronin/referencia/bloqueos/).
 | `RONIN_CONNECTIONS_KEY` | — | Abre las credenciales de las integraciones, guardadas cifradas en la base. La generan `init` y `local.sh`. Sin ella, ronin no toma trabajo; si se pierde, hay que volver a conectar GitHub y Claude. No se edita a mano: ver [Cambiar la clave de las conexiones](#cambiar-la-clave-de-las-conexiones). |
 | `RONIN_REMOTE_RUNS` | — | Con `on`, los [runners](/ronin/operar/runners/#las-corridas-que-recibe) de cada workspace reciben las corridas que pueden ir a otra máquina, con las credenciales de cada una. |
 | `DASHBOARD_URL` | — | Dónde se abre el tablero. En modo personal, `http://ronin.localhost:<SERVER_TAILNET_PORT>`. |
+| `RONIN_TAILNET_URL` | — | Solo en modo personal: la otra dirección del tablero, en la tailnet, como `https://<host>.<tailnet>.ts.net:8443`. La pone y la quita `scripts/local.sh tailnet` ([En tu tailnet](/ronin/operar/modo-personal/#en-tu-tailnet)). |
 | `DASHBOARD_LISTEN_HOST` | `127.0.0.1` | Dónde escucha el tablero. En un contenedor cuyo puerto el host publica en su propio `127.0.0.1`, `0.0.0.0`. |
 | `DASHBOARD_MD_IMAGE_HOSTS` | — | Hosts extra cuyas imágenes de un comentario el tablero trae por `/api/md-images`. Sonar (`sonarsource.github.io`, `sonarcloud.io`) ya va. Coma-separados, solo el hostname (`cdn.example.com`). La CSP no cambia: el navegador solo pide a ronin. |
 | `DASHBOARD_ADMINS` | — | Los administradores de respaldo. |

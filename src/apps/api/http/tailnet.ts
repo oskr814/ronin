@@ -13,7 +13,7 @@ import { handleGithubWebhook } from '../webhooks/github.js';
 import { GITHUB_WEBHOOK_PATHS } from './public.js';
 import { filesVersion, serveStatic, staticAsk, WEB_ROOT } from './static.js';
 import { connectedGithubToken } from '@domains/access/my-accounts.js';
-import { handleLocalAuth, localHostAllowed, localOriginAllowed, type PersonalAuth } from './local-login.js';
+import { enteredBy, handleLocalAuth, type PersonalAuth } from './local-login.js';
 import { handleRunner, RUNNER_PREFIX } from './runner-api.js';
 import { handleLiveRelay, LIVE_RELAY_PREFIX } from './live-relay.js';
 
@@ -60,11 +60,11 @@ export interface TailnetOptions {
   sessions?: SessionStore;
   auth?: AuthDeps;
   connected?: ConnectedToken;
-  // One person (#503): only this machine, and a link instead of the accounts (local-login.ts).
+  // One person (#503): this machine, and their tailnet if they publish it there, and a link instead of the accounts (local-login.ts).
   personal?: PersonalAuth;
 }
 
-export function createTailnetHandler(auth: AuthConfig, options: TailnetOptions = {}): Handler {
+export function createTailnetHandler(dashboard: AuthConfig, options: TailnetOptions = {}): Handler {
   const root = options.webRoot ?? WEB_ROOT;
   // The sessions on the server (sessions.ts), each read at most every few
   // seconds: a page makes several requests at once.
@@ -90,7 +90,9 @@ export function createTailnetHandler(auth: AuthConfig, options: TailnetOptions =
     const path = new URL(req.url ?? '/', 'http://localhost').pathname;
     const method = req.method ?? 'GET';
 
-    if (personal && !localHostAllowed(req, auth)) {
+    // With one person, the address it came in on.
+    const auth = personal ? enteredBy(req, dashboard) : dashboard;
+    if (!auth) {
       res.writeHead(403).end();
       return;
     }
@@ -115,8 +117,7 @@ export function createTailnetHandler(auth: AuthConfig, options: TailnetOptions =
 
     // A change asked from another site never goes through, whatever its cookies.
     const origin = req.headers.origin;
-    const foreign = personal ? !localOriginAllowed(req) : origin !== undefined && origin !== auth.url;
-    if (method !== 'GET' && method !== 'HEAD' && foreign) {
+    if (method !== 'GET' && method !== 'HEAD' && origin !== undefined && origin !== auth.url) {
       res.writeHead(403).end();
       return;
     }

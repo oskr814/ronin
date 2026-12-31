@@ -37,7 +37,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 function install(envFile: string, env: string | null) {
   root = mkdtempSync(join(tmpdir(), 'ronin-image-'));
   for (const dir of ['scripts', 'bin', 'out']) mkdirSync(join(root, dir));
-  for (const script of ['image.sh', 'env-check.sh', 'init.sh', 'local.sh', 'deploy.sh', 'runner.sh'])
+  for (const script of ['image.sh', 'tailnet.sh', 'env-check.sh', 'init.sh', 'local.sh', 'deploy.sh', 'runner.sh'])
     copyFileSync(join(ROOT, 'scripts', script), join(root, 'scripts', script));
   for (const [name, text] of Object.entries({ docker: FAKE_DOCKER, curl: FAKE_CURL, gh: '#!/usr/bin/env bash\necho persona\n' })) {
     writeFileSync(join(root, 'bin', name), text);

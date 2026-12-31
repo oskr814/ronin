@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { currentRepo } from '../agents/repo-context.js';
 import { applySettings } from './settings.js';
 import { readSettings } from './settings-store.js';
-import { personalIdentity } from './personal.js';
+import { personalIdentity, tailnetUrl } from './personal.js';
 import { settingsFrom } from './install.js';
 
 const logins = (value: string | undefined) =>
@@ -312,6 +312,9 @@ export const config = {
       /\/+$/,
       '',
     ),
+    // With one person, the other address it's opened at, on the tailnet
+    // (scripts/local.sh tailnet). Empty: only on this machine.
+    tailnetUrl: install.people === 'one' ? tailnetUrl(process.env.RONIN_TAILNET_URL) : '',
     // Where it listens: 127.0.0.1, what `tailscale serve` or, in personal
     // mode, the machine's browser reaches. In a container whose port the
     // host publishes on its own 127.0.0.1, 0.0.0.0.

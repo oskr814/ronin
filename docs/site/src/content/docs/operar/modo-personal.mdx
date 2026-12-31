@@ -5,7 +5,7 @@ description: "ronin en tu máquina, para ti, con un token de GitHub o una GitHub
 
 import { Aside } from '@astrojs/starlight/components';
 
-En modo personal, ronin corre en tu máquina y trabaja solo para ti, con tu cuenta de Claude y el token o la GitHub App que elijas. No hace falta nada de lo que pide un servidor: ni cuentas para el tablero, ni webhooks con su túnel, ni la tailnet, ni el correo. Es [#503](https://github.com/Oskr814/ronin/issues/503). Para un equipo, sigue la [instalación con Docker](/ronin/operar/docker/), que no cambia.
+En modo personal, ronin corre en tu máquina y trabaja solo para ti, con tu cuenta de Claude y el token o la GitHub App que elijas. No hace falta nada de lo que pide un servidor: ni cuentas para el tablero, ni webhooks con su túnel, ni la tailnet, ni el correo. Si quieres abrir el tablero desde otro equipo, se puede [publicar en tu tailnet](#desde-otra-máquina). Es [#503](https://github.com/Oskr814/ronin/issues/503). Para un equipo, sigue la [instalación con Docker](/ronin/operar/docker/), que no cambia.
 
 <Aside type="caution">
 El modo personal es nuevo y se está probando. Lo que no hace todavía está en [Qué no hace](#qué-no-hace).
@@ -42,7 +42,10 @@ Los comandos del asistente:
 | `scripts/local.sh connections` | Sus integraciones y qué le falta para trabajar; con `use-github-issues`, elige GitHub Issues. |
 | `scripts/local.sh codex-login [cuenta]` | Inicia sesión en una cuenta de Codex (sin nombre, `default`) con un código en el navegador. Si la organización no permite los códigos, se inicia sesión en la página de Codex, en Ajustes, con *Sin código*. Si falta Codex, pregunta si instalarlo (163 MB). La primera vez, la elige como el agente del workspace, en vez de Claude. Cada vez lee los modelos que tiene la cuenta, los que ofrece **Modelo en** en Ajustes. Si después pierde su sesión, el mismo comando la vuelve a iniciar y lo que esperaba sigue. |
 | `scripts/local.sh manifest <owner/nombre> [archivo \| --quitar]` | El [manifiesto](/ronin/referencia/app-json/) guardado para el repositorio: guarda el archivo como una versión nueva, lo quita con `--quitar` o, sin nada, lo muestra. También se ve y se edita en Ajustes, en la página del repositorio. |
+| `scripts/local.sh tailnet [puerto \| --quitar]` | Publica el tablero [en tu tailnet](#en-tu-tailnet), en el puerto `8443` o en el que se diga, o lo quita con `--quitar`. Vuelve a levantar ronin, y antes espera a las corridas en curso. |
 | `scripts/local.sh stop` | Lo para. Antes espera a que terminen las corridas en curso, hasta 30 minutos: no las corta. Lo que sabe queda en sus volúmenes, y lo que esté en cola sigue cuando lo levantes. |
+
+En un Mac, ronin sigue con la pantalla bloqueada, pero no con el equipo en reposo: ver [Que el Mac siga trabajando](/ronin/operar/mac-despierto/).
 
 ## Actualizar
 
@@ -81,7 +84,38 @@ Para correr una segunda instalación personal en la misma máquina (otra cuenta,
 
 ## Desde otra máquina
 
-El tablero escucha solo en el `127.0.0.1` de la máquina donde corre ronin. Si entras a esa máquina solo por SSH, abre un túnel desde la tuya:
+El tablero escucha solo en el `127.0.0.1` de la máquina donde corre ronin. Para abrirlo desde otro equipo hay dos formas: publicarlo en tu tailnet, que también sirve para el teléfono, o un túnel SSH, que además lleva las previews.
+
+### En tu tailnet
+
+Hace falta [Tailscale](https://tailscale.com/download) en la máquina de ronin y en el otro equipo, los dos en la misma tailnet. En la máquina de ronin:
+
+```bash
+~/ronin/scripts/local.sh tailnet
+```
+
+Publica el tablero con `tailscale serve` en `https://<host>.<tailnet>.ts.net:8443`, vuelve a levantar ronin e imprime el enlace para entrar por cada dirección. Queda así también después de reiniciar o de actualizar. Si la tailnet no tiene habilitados los certificados HTTPS, Tailscale muestra dónde activarlos y espera.
+
+- **Para entrar desde el otro equipo,** abre ahí el enlace de la tailnet. `scripts/local.sh open` imprime uno nuevo: es el mismo código para las dos direcciones, y vale una sola vez.
+- **Una sesión a la vez:** entrar desde el teléfono cierra la de la computadora, y al revés.
+- **Quién llega:** los equipos a los que la política de tu tailnet les abre ese puerto. Sin un enlace, solo ven cómo pedirlo. Nunca queda abierto a Internet: no usa Funnel.
+- **El certificado:** la primera carga puede tardar unos segundos, mientras Tailscale lo pide. El nombre del equipo y el de la tailnet quedan en un registro público de certificados, como en todo sitio con HTTPS; el tablero, no.
+- **Otro puerto:** `scripts/local.sh tailnet 9443`. Si Tailscale ya publica otra cosa en el que se pide, lo dice y no cambia nada.
+- **Si cambias `RONIN_PORT`,** corre `scripts/local.sh tailnet` otra vez.
+- **Para quitarlo:** `scripts/local.sh tailnet --quitar`.
+
+Dos cosas siguen siendo de la máquina de ronin:
+
+- **Las previews** se abren en `http://preview.localhost:<puerto>`, así que desde otro equipo hace falta el túnel SSH.
+- **Crear una GitHub App** vuelve a la dirección local al terminar. Hazlo desde la máquina de ronin.
+
+<Aside type="caution">
+No publiques los puertos de las previews con `tailscale serve` en esta máquina. Quedarían en el mismo host que el tablero, y la aplicación de un pull request recibiría tu sesión: las cookies no distinguen puertos.
+</Aside>
+
+### Con un túnel SSH
+
+Si entras a esa máquina por SSH, abre un túnel desde la tuya:
 
 ```bash
 ssh -N -L 3940:127.0.0.1:3940 usuario@<máquina-de-ronin>
@@ -93,10 +127,10 @@ Para probar una [preview](#previews) desde la tuya, suma al túnel los puertos d
 ssh -N -L 3940:127.0.0.1:3940 $(for p in $(seq 20000 20009); do printf -- '-L %s:127.0.0.1:%s ' $p $p; done) usuario@<máquina-de-ronin>
 ```
 
-Con el túnel abierto, abre en tu navegador el enlace que imprime `scripts/local.sh` (o `scripts/local.sh open`, en la otra máquina). El puerto tiene que ser el mismo en las dos puntas: el tablero solo acepta `ronin.localhost`, `localhost` o `127.0.0.1` con su puerto. Con Chrome o Firefox, que guardan la sesión en `localhost` aunque sea http.
+Con el túnel abierto, abre en tu navegador el enlace que imprime `scripts/local.sh` (o `scripts/local.sh open`, en la otra máquina). El puerto tiene que ser el mismo en las dos puntas: el tablero solo acepta `ronin.localhost`, `localhost` o `127.0.0.1` con su puerto, y su dirección de la tailnet si la tiene. Con Chrome o Firefox, que guardan la sesión en `localhost` aunque sea http.
 
 <Aside type="caution">
-No lo publiques en la red local: el tablero es http, sin TLS, y por ahí viajaría tu sesión. Por el túnel va cifrado.
+No lo publiques en la red local: el tablero es http, sin TLS, y por ahí viajaría tu sesión. Por la tailnet y por el túnel va cifrado.
 </Aside>
 
 ## Con qué cuenta trabaja
@@ -155,7 +189,7 @@ Una preview es la aplicación de un pull request levantada para probarla ([Proba
 ~/ronin/scripts/uninstall.sh
 ```
 
-Dice qué va a quitar y pide confirmarlo. Quita los contenedores, las imágenes de ronin y el servicio de las actualizaciones, después de esperar a que terminen las corridas en curso. **Los datos se quedan:** `scripts/local.sh` lo vuelve a levantar como estaba.
+Dice qué va a quitar y pide confirmarlo. Quita los contenedores, las imágenes de ronin, el servicio de las actualizaciones y el tablero de la tailnet, si lo publicaste, después de esperar a que terminen las corridas en curso. **Los datos se quedan:** `scripts/local.sh` lo vuelve a levantar como estaba.
 
 Para borrar también los datos:
 

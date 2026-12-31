@@ -40,7 +40,7 @@ export default defineConfig({
         },
         {
           label: 'Configurar',
-          items: ['operar/ajustes', 'operar/que-cuenta-usar', 'operar/modo-personal', 'operar/linear', 'operar/gateway'],
+          items: ['operar/ajustes', 'operar/que-cuenta-usar', 'operar/modo-personal', 'operar/mac-despierto', 'operar/linear', 'operar/gateway'],
         },
         {
           label: 'En un servidor',

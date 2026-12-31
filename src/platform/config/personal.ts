@@ -17,6 +17,20 @@ export function roninMode(value: string | undefined = process.env.RONIN_MODE): R
   return mode;
 }
 
+// The dashboard's address on the tailnet (RONIN_TAILNET_URL), which
+// scripts/local.sh writes. Only HTTPS: anywhere but this machine, http would
+// carry the session in the clear.
+export function tailnetUrl(value: string | undefined): string {
+  const given = (value ?? '').trim();
+  if (!given) return '';
+
+  const url = URL.canParse(given) ? new URL(given) : null;
+  if (url?.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username)
+    throw new Error('RONIN_TAILNET_URL inválida: va como https://<host>.<tailnet>.ts.net:8443, y la pone scripts/local.sh tailnet');
+
+  return url.origin;
+}
+
 // What personal mode derives instead of asking for it: who the dev is, the
 // login scripts/local.sh hands over (RONIN_OWNER_LOGIN) or, without it, the
 // one of the token in the environment; and the secret that seals the
