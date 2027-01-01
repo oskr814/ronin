@@ -525,6 +525,25 @@ textarea::placeholder {
   color: var(--ink);
   font-weight: 600;
 }
+.lc .cv-card > .who:has(.cv-act-ic) {
+  flex-wrap: nowrap;
+}
+.lc .cv-act-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1.5em;
+  color: var(--ink-2);
+}
+.lc .cv-act-ic svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .lc .cv-card p {
   margin: 0;
 }

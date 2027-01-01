@@ -14380,32 +14380,116 @@ html.ws-change .bar-s {
   color: var(--muted);
   font-size: 12px;
 }
-/* Other people's pull requests, confirmed together (#1667): a row each. */
-.cv-theirs {
+/* What a card does, before its title (#1673). */
+.cv-card > .who:has(.cv-act-ic) {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.cv-card > .who:has(.cv-act-ic) > b {
+  flex: 1;
+  min-width: 0;
+}
+.cv-act-ic {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--s-1);
+  height: 1.55em;
+  color: var(--ink-2);
+}
+.cv-act-ic svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* An action on several items, in one card (#1673): a row each. */
+.cv-many {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cv-theirs li {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  padding: var(--s-2) 0;
+.cv-many li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: var(--s-2);
+  align-items: center;
+  min-height: 32px;
+  padding: var(--s-1) 0;
   border-top: 1px solid var(--rule);
 }
-.cv-theirs li:first-child {
+.cv-many li:first-child {
   border-top: 0;
 }
-.cv-theirs .cv-item {
-  overflow-wrap: anywhere;
+.cv-many .st {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
 }
-.cv-theirs .of,
-.cv-theirs .how {
+.cv-many .st.ok {
+  color: var(--ok);
+}
+.cv-many .st.crit {
+  color: var(--crit);
+}
+.cv-many .cv-item {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cv-many .num {
   color: var(--muted);
   font-size: 12.5px;
+  white-space: nowrap;
 }
-.cv-theirs .how.crit {
+.cv-many .bad,
+.cv-many .cv-said,
+.cv-many .cv-warn {
+  grid-column: 2 / -1;
+}
+.cv-many .bad {
+  padding-bottom: var(--s-1);
   color: var(--crit);
+  font-size: 12.5px;
+}
+.cv-many .cv-said {
+  margin-bottom: var(--s-1);
+}
+/* While it waits for a confirmation the titles are whole: they're what is decided. */
+.cv-many.ask li {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--s-2) 0;
+}
+.cv-many.ask .cv-item {
+  white-space: normal;
+}
+.cv-many.ask .num {
+  white-space: normal;
+}
+.cv-fold {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 24px;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.cv-fold:hover {
+  color: var(--ink);
+}
+.cv-acts .tot .dot {
+  margin-right: var(--s-2);
+}
+@media (max-width: 860px) {
+  .cv-fold,
+  .cv-many li {
+    min-height: 36px;
+  }
 }
 .cv-card .cv-hint {
   margin: 0;

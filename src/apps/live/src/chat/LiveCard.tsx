@@ -1,5 +1,6 @@
 import { Glyph } from '@ui/components/Glyph.js';
 import { useState } from 'react';
+import { ActionIcon } from '@ui/components/conversation/ActionIcon.js';
 import { Card } from '@ui/components/conversation/Card.js';
 import { post, Refused, type ChatActionView } from './api.js';
 import { Text } from './Text.js';
@@ -60,7 +61,14 @@ export function LiveCard({ card, here, dashboard, onAnswered }: { card: ChatActi
   };
 
   return (
-    <Card title={card.title} className={ENDED.has(card.status) ? 'done' : undefined} data-card={card.id} data-status={card.status} actions={foot()}>
+    <Card
+      icon={<ActionIcon actions={[card.action]} />}
+      title={card.title}
+      className={ENDED.has(card.status) ? 'done' : undefined}
+      data-card={card.id}
+      data-status={card.status}
+      actions={foot()}
+    >
       {card.text && (
         <div className="cv-said">
           <b>{card.text.label}</b>
