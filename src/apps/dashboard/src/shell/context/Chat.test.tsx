@@ -805,12 +805,95 @@ describe("ronin's cards in the chat (#1081)", () => {
     fireEvent.click(within(shown).getByRole('button', { name: 'Mergear' }));
 
     // Assert
-    await waitFor(() => expect(cardOf('k1')!.querySelectorAll('.how')).toHaveLength(2));
-    expect(before).toContain('Mergear 2 pull requests de otras personas');
+    await waitFor(() => expect(cardOf('k1')!.querySelector('.cv-acts .tot')?.textContent).toBe('1 mergeado, 1 sin hacer'));
+    expect(before).toContain('Mergear 2 pull requests de luis-qa');
     expect(before).toContain('#31 · de luis-qa · abc1234');
     expect(cardOf('k2')).toBeNull();
     expect(posts.map((p) => p.path)).toEqual(['/api/chat/actions/k1/confirm', '/api/chat/actions/k2/confirm']);
-    expect([...cardOf('k1')!.querySelectorAll('.how')].map((el) => el.textContent)).toEqual(['Hecho.', why]);
+    expect([...cardOf('k1')!.querySelectorAll('.cv-many .bad')].map((el) => el.textContent)).toEqual([why]);
+    expect(cardOf('k1')!.querySelector('.cv-fold')?.textContent).toBe('Ver el mergeado');
+  });
+
+  // An action asked for on several items in one message (#1673).
+  const approval = (id: string, n: number, more: Record<string, unknown> = {}) =>
+    card(id, {
+      action: 'approve',
+      title: `Aprobar el pull request #${n}`,
+      button: 'Aprobar',
+      text: undefined,
+      status: 'done',
+      outcome: 'Hecho.',
+      canConfirm: false,
+      on: `northwind/shoppingcart#${n}`,
+      item: { id: `northwind/shoppingcart#${n}`, title: `Cambio ${n}` },
+      ...more,
+    });
+  const titles = (shown: Element) => [...shown.querySelectorAll('.cv-many .cv-item')].map((el) => el.textContent);
+
+  it('shows one card for an action on several items: what failed in sight, the rest folded (#1673)', async () => {
+    // Arrange
+    chat = withCards(approval('k1', 31), approval('k2', 32, { status: 'failed', outcome: 'GitHub no respondió.' }), approval('k3', 33));
+    const shown = await shownCard('k1');
+    const folded = titles(shown);
+    const fold = shown.querySelector<HTMLButtonElement>('.cv-fold')!;
+    const says = fold.textContent;
+
+    // Act
+    fireEvent.click(fold);
+
+    // Assert
+    expect(shown.querySelector('.who b')?.textContent).toBe('Aprobar 3 pull requests');
+    expect(shown.querySelector('.cv-acts .tot')?.textContent).toBe('2 aprobados, 1 sin hacer');
+    expect(shown.querySelector('.bad')?.textContent).toBe('GitHub no respondió.');
+    expect([says, folded]).toEqual(['Ver los 2 aprobados', ['Cambio 32']]);
+    expect(titles(shown)).toEqual(['Cambio 32', 'Cambio 31', 'Cambio 33']);
+    expect([cardOf('k2'), cardOf('k3')]).toEqual([null, null]);
+  });
+
+  it('tries again only the ones that failed, each in its place (#1673)', async () => {
+    // Arrange
+    chat = withCards(
+      approval('k1', 31, { status: 'failed', outcome: 'GitHub no respondió.' }),
+      approval('k2', 32, { status: 'stale', outcome: 'Ya estaba cerrado.' }),
+      approval('k3', 33),
+    );
+    cardAnswer = () => json(approval('k4', 31, { at: '2026-12-01T15:05:00Z' }));
+    const shown = await shownCard('k1');
+
+    // Act
+    fireEvent.click(within(shown).getByRole('button', { name: 'Volver a intentar' }));
+
+    // Assert
+    await waitFor(() => expect(cardOf('k1')!.querySelector('.cv-acts .tot')?.textContent).toBe('2 aprobados, 1 sin hacer'));
+    fireEvent.click(cardOf('k1')!.querySelector('.cv-fold')!);
+    expect(posts.map((p) => p.path)).toEqual(['/api/chat/actions/k1/retry']);
+    expect(titles(cardOf('k1')!)).toEqual(['Cambio 32', 'Cambio 31', 'Cambio 33']);
+    expect(within(cardOf('k1')!).queryByRole('button', { name: 'Volver a intentar' })).toBeNull();
+  });
+
+  it('shows what goes out in their name unfolded up to three (#1673)', async () => {
+    // Arrange
+    const ask = (id: string, n: number, value: string) => approval(id, n, { action: 'request-changes', text: { label: 'Qué hay que cambiar', value } });
+    chat = withCards(ask('k1', 31, 'Falta una prueba'), ask('k2', 32, 'Falta el total'));
+
+    // Act
+    const shown = await shownCard('k1');
+
+    // Assert
+    expect([...shown.querySelectorAll('.cv-many .cv-said p')].map((el) => el.textContent)).toEqual(['Falta una prueba', 'Falta el total']);
+  });
+
+  it('shows once the text that goes out on all of them, and folds the list (#1673)', async () => {
+    // Arrange
+    const ask = (id: string, n: number) => approval(id, n, { action: 'request-changes', text: { label: 'Qué hay que cambiar', value: 'Falta la versión' } });
+    chat = withCards(ask('k1', 31), ask('k2', 32));
+
+    // Act
+    const shown = await shownCard('k1');
+
+    // Assert
+    expect(shown.querySelectorAll('.cv-said')).toHaveLength(1);
+    expect(shown.querySelector('.cv-many')).toBeNull();
   });
 
   it('gives the variables a card asks for to the preview, and confirms it without them (#1162)', async () => {

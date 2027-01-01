@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Md } from '@apps/dashboard/src/lib/markdown.js';
 import { answerCard, type CardAnswer, type ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
+import { ActionIcon } from '@ui/components/conversation/ActionIcon.js';
 import { Card } from '@ui/components/conversation/Card.js';
 import { changeVars } from '@apps/dashboard/src/lib/preview-vars.js';
 import { useShell } from '../hooks.js';
@@ -108,7 +109,14 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
   };
 
   return (
-    <Card title={card.title} className={ENDED.has(card.status) ? 'done' : undefined} data-card={card.id} data-status={card.status} actions={foot()}>
+    <Card
+      icon={<ActionIcon actions={[card.action]} />}
+      title={card.title}
+      className={ENDED.has(card.status) ? 'done' : undefined}
+      data-card={card.id}
+      data-status={card.status}
+      actions={foot()}
+    >
       {/* The issue it's done on, when it isn't the conversation's: named in the workspace's chat. */}
       {card.item && (
         <a
