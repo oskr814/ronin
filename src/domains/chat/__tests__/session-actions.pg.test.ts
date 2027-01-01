@@ -1,10 +1,13 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
 import type { Db } from '@platform/db/db.js';
 import { addMessage, openConversation } from '../store.js';
 import { getChatAction, leaveCard, moveChatAction, type ChatAction } from '../actions/store.js';
 import type { RunServices } from '@platform/actions/executors.js';
 import { chatActionNews, startChatActions, WAITING, type ChatActions } from '../actions/session.js';
+
+const tool = vi.hoisted(() => vi.fn(async () => ({ raw: '{"items":[]}' })));
+vi.mock('../actions/github.js', async (original) => ({ ...(await original<object>()), readToolAs: tool }));
 
 // What a session of the chat gets when it asks for an action (#1081), with
 // the API played by the test: a card isn't done, a refusal says why, and
@@ -129,6 +132,22 @@ describe.skipIf(!TEST_DATABASE_URL)("a session's actions", () => {
     expect(rows).toMatchObject([{ name: 'github', action: 'github-write', asked_by: 'persona', input: label }]);
     expect(steps).toEqual(['Agregó etiquetas a #27']);
     expect(merged.body.error).toContain('pr.merge');
+  });
+
+  it("reads a repository's tool as who wrote, without leaving a card (#1670)", async () => {
+    // Arrange
+    const steps: string[] = [];
+    const s = await started(['ronin'], (step) => steps.push(step));
+    const asked = { tool: 'sentry', path: '/issues' };
+
+    // Act
+    const read = await act(s, 'tool', asked);
+
+    // Assert
+    expect(read.body).toMatchObject({ raw: '{"items":[]}' });
+    expect(tool).toHaveBeenCalledWith('persona', asked, REPO, ITEM);
+    expect(steps).toEqual(['Consultó sentry']);
+    expect(await db.selectFrom('chat_actions').select('id').where('conversation_id', '=', conversation).execute()).toEqual([]);
   });
 
   it('asks on an item it names whatever its page offers, and leaves for the API to say why its own cannot (#1667)', async () => {

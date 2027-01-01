@@ -271,7 +271,8 @@ export async function executeAction(
   { services, app, tasks, propose, confirm, openChange, stage, openIssue }: RunTools = {},
 ): Promise<ActionResult> {
   if (isReading(action)) {
-    const read = await executeRead(action as RunRead);
+    const about = scope.prNumber ?? scope.issue?.number;
+    const read = await executeRead(action as RunRead, about ? `#${about}` : null);
     noteBody(scope, action, read);
 
     return read;

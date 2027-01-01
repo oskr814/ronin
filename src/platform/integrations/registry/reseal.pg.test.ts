@@ -4,11 +4,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seal, unseal } from '@platform/crypto/sealed.js';
 import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
-import { CONNECTION_CREDENTIAL_PURPOSE as CONNECTION, PERSON_ACCOUNT_PURPOSE as PERSON, previewVarPurpose } from './purpose.js';
+import { CONNECTION_CREDENTIAL_PURPOSE as CONNECTION, PERSON_ACCOUNT_PURPOSE as PERSON, previewVarPurpose, workspaceToolPurpose } from './purpose.js';
 import { reseal, RESEALED } from './reseal.js';
 
 const OLD = 'clave-de-antes';
 const NEW = 'clave-nueva';
+const TOOL_ID = '00000000-0000-4000-8000-000000000001';
 const VAR = previewVarPurpose('northwind/shoppingcart', 7, 'API_KEY');
 
 it('covers every column that keeps something sealed', () => {
@@ -43,6 +44,8 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
     const accounts = await db.selectFrom('person_accounts').select('token_sealed').execute();
     const vars = await db.selectFrom('preview_vars').select('value_sealed').execute();
 
+    const tools = await db.selectFrom('workspace_tools').select(['id', 'credential_sealed']).execute();
+
     return [
       ...connections.map((c) => c.credential_sealed && unseal(c.credential_sealed, key, CONNECTION)),
       ...connections.flatMap((c) => {
@@ -51,6 +54,7 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
       }),
       ...accounts.map((a) => unseal(a.token_sealed, key, PERSON)),
       ...vars.map((v) => unseal(v.value_sealed, key, VAR)),
+      ...tools.map((t) => unseal(t.credential_sealed, key, workspaceToolPurpose(t.id))),
     ];
   }
 
@@ -60,7 +64,8 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
   afterAll(async () => drop());
 
   beforeEach(async () => {
-    for (const table of ['preview_vars', 'person_accounts', 'connections', 'users'] as const) await db.deleteFrom(table).execute();
+    for (const table of ['workspace_tools', 'workspaces', 'preview_vars', 'person_accounts', 'connections', 'users'] as const)
+      await db.deleteFrom(table).execute();
     await connection('a', seal('gh-token', OLD, CONNECTION), { disabled_at: new Date().toISOString() });
     await connection('b', null, { config: JSON.stringify({ login: 'ronin', pendingApp: { slug: 'app', sealed: seal('pem', OLD, CONNECTION) } }) });
     const { id } = await db.insertInto('users').values({ name: 'Ana', login: 'ana' }).returning('id').executeTakeFirstOrThrow();
@@ -72,16 +77,36 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
       .insertInto('preview_vars')
       .values({ repo: 'northwind/shoppingcart', pr: 7, name: 'API_KEY', value_sealed: seal('v', OLD, VAR), set_by: 'ana' })
       .execute();
+    const workspace = await db
+      .insertInto('workspaces')
+      .values({ slug: 'tienda', name: 'Tienda', issues_scope: '{}' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('workspace_tools')
+      .values({
+        id: TOOL_ID,
+        workspace_id: workspace.id,
+        kind: 'sentry',
+        slug: 'sentry',
+        name: 'Sentry',
+        base_url: 'https://sentry.example.com',
+        auth: '{"type":"bearer"}',
+        credential_sealed: seal('sntrys', OLD, workspaceToolPurpose(TOOL_ID)),
+        paths: '[]',
+        created_by: 'ana',
+      })
+      .execute();
   });
 
   it('leaves all of it under the new key and nothing under the old one, and once more changes nothing', async () => {
     const first = await reseal(db, OLD, NEW);
     const again = await reseal(db, OLD, NEW);
 
-    expect(first).toEqual({ moved: 4, already: 0, lost: [] });
-    expect(again).toEqual({ moved: 0, already: 4, lost: [] });
-    expect(await openedWith(NEW)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v']);
-    expect(await openedWith(OLD)).toEqual([null, null, null, null, null]);
+    expect(first).toEqual({ moved: 5, already: 0, lost: [] });
+    expect(again).toEqual({ moved: 0, already: 5, lost: [] });
+    expect(await openedWith(NEW)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys']);
+    expect(await openedWith(OLD)).toEqual([null, null, null, null, null, null]);
     expect((await db.selectFrom('connections').select('config').where('name', '=', 'b').executeTakeFirstOrThrow()).config).toMatchObject({
       login: 'ronin',
       pendingApp: { slug: 'app' },
@@ -91,8 +116,8 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
   it('only says it with check', async () => {
     const said = await reseal(db, OLD, NEW, { check: true });
 
-    expect(said.moved).toBe(4);
-    expect(await openedWith(OLD)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v']);
+    expect(said.moved).toBe(5);
+    expect(await openedWith(OLD)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys']);
   });
 
   it('names what neither opens and leaves it, but refuses a key that opens nothing', async () => {
@@ -101,7 +126,7 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
     await expect(reseal(db, 'equivocada', NEW)).rejects.toThrow(/no abre ninguna/);
     const done = await reseal(db, OLD, NEW);
 
-    expect(done).toEqual({ moved: 4, already: 0, lost: ['la conexión c'] });
+    expect(done).toEqual({ moved: 5, already: 0, lost: ['la conexión c'] });
   });
 
   it('refuses the same key, or none', async () => {

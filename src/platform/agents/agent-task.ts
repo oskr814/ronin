@@ -1,7 +1,7 @@
 import { join, resolve } from 'node:path';
 import { tableroConversation } from '../commands/mentions.js';
 import { askerOf, currentCommands, linkRun } from '../commands/run-link.js';
-import { fenceBlock, GITHUB_READS_RULE, INTERRUPTED_RULE, REPLY_STYLE_RULE } from './prompts.js';
+import { fenceBlock, GITHUB_READS_RULE, INTERRUPTED_RULE, REPLY_STYLE_RULE, toolsRule } from './prompts.js';
 import {
   ensureWorktree,
   ensureExternalReviewWorktree,
@@ -46,7 +46,7 @@ import { killRunLeftovers } from './leftovers.js';
 import { workRunEntry } from './work-run.js';
 import { runModelFor, staleModelWait } from './run-model.js';
 import { remoteFor } from './remote-run.js';
-import { logActions, runTrailerRule, startRunActions } from './run-actions.js';
+import { logActions, runTrailerRule, startRunActions, withTools } from './run-actions.js';
 
 export { runTrailerRule } from './run-actions.js';
 
@@ -184,7 +184,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     checkout,
     agents,
     mcpConfigFile,
-    actions,
+    actions: given,
     services: makeServices,
     app,
     tasks,
@@ -201,6 +201,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
     maxDurationMs,
     ...prepared
   } = preparedTask;
+  const { actions, toolNames } = await withTools(given, checkout.kind === 'untrusted-pr-head');
   // What was asked of ronin on this issue or PR from the tablero, and what
   // it answered (#446): the part of the conversation that isn't on GitHub.
   const worktreeDir = dir ?? (await checkoutDir(checkout as Exclude<TaskCheckout, { kind: 'dir' }>, branch, as));
@@ -224,6 +225,7 @@ async function runPrepared(task: AgentTask, preparedTask: PreparedTask, as: Agen
       manifest,
       toolsLine(tools),
       actions?.allowed.some(isRunRead) ? GITHUB_READS_RULE : '',
+      toolNames.length ? toolsRule(toolNames) : '',
       instructions.line,
       conversation?.interrupted ? INTERRUPTED_RULE : '',
     ]

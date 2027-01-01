@@ -10,6 +10,7 @@
 //   ronin-act pr.reply --comment-id 123 --body-file reply.md
 //   ronin-act result.report --json-file result.json
 //   ronin-act github GET '/repos/northwind/shoppingcart/pulls/27'
+//   ronin-act tool sentry '/issues?query=is:unresolved'
 //   ronin-act ronin POST '/api/items/#27/comment' --body-file comment.json
 import { readFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -78,6 +79,13 @@ function parseArgs(argv, action) {
     const method = /^[A-Z]+$/.test(first);
     input = { ...(method ? { method: first } : {}), path: method ? others.shift() : first };
     if (!input.path) throw new Error('falta la ruta');
+    argv = others;
+  }
+  // A tool's (#1670): which one, and the path.
+  if (props.tool && props.path && argv.length && !argv[0].startsWith('--')) {
+    const [tool, path, ...others] = argv;
+    if (!path || path.startsWith('--')) throw new Error('falta la ruta');
+    input = { tool, path };
     argv = others;
   }
   for (let i = 0; i < argv.length; i++) {

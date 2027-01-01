@@ -1,6 +1,7 @@
 import { checkoutState, executeAction, type RunCheckout, type RunTools } from '../actions/executors.js';
 import type { RunScope } from '../actions/catalog.js';
-import { isRunRead } from '../actions/catalog/reads.js';
+import { isRunRead, TOOL } from '../actions/catalog/reads.js';
+import { toolsOf } from '../tools/store.js';
 import { startActionsServer, type ActionsServer } from '../actions/server.js';
 import type { ActionTrace } from '../actions/trace.js';
 import { remoteBranchOf } from '../git/ronin-branch.js';
@@ -12,6 +13,19 @@ import { activeRepo, withActiveRepo } from './repo-context.js';
 // What the agent is told about the trailer, in personal mode.
 export function runTrailerRule(trailer: string): string {
   return `Every commit you make ends its message with this line, as a git trailer after a blank line: "${trailer}". It tells your commits from the developer's, who works with the same GitHub account; a push of a commit without it is refused.`;
+}
+
+// The run's actions with its repository's tools (#1670), or without them when
+// it has none. Neither does a run that reads someone else's code: what that
+// code says can't be let near what production answers.
+export async function withTools<T extends PreparedTask['actions']>(actions: T, untrusted: boolean): Promise<{ actions: T; toolNames: string[] }> {
+  if (!actions?.allowed.includes(TOOL)) return { actions, toolNames: [] };
+  const tools = untrusted
+    ? []
+    : await toolsOf([activeRepo().productRepo]).catch((error: unknown) => (log.error('no se pudieron leer las herramientas del repositorio', error), []));
+  const toolNames = tools.filter((tool) => !tool.paused).map((tool) => tool.slug);
+
+  return { actions: toolNames.length ? actions : { ...actions, allowed: actions.allowed.filter((name) => name !== TOOL) }, toolNames };
 }
 
 // The run's actions server, scoped to it: every action runs as ronin, in

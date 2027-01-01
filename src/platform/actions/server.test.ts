@@ -76,6 +76,19 @@ describe('actions server + ronin-act', () => {
     expect(executed).toEqual([{ name: 'pr.reply', input: { commentId: 100, body: 'Listo: lo cambié.' } }]);
   });
 
+  it("takes a tool's name and its path as they're written (#1670)", async () => {
+    const s = await start(undefined, { ...scope, allowed: ['tool'] });
+
+    const [asked, listed, half] = [await act(s, ['tool', 'sentry', '/issues?query=is:unresolved']), await act(s, ['tool']), await act(s, ['tool', 'sentry'])];
+
+    expect([asked.code, listed.code, half.code]).toEqual([0, 0, 1]);
+    expect(half.stderr).toContain('falta la ruta');
+    expect(executed).toEqual([
+      { name: 'tool', input: { tool: 'sentry', path: '/issues?query=is:unresolved' } },
+      { name: 'tool', input: {} },
+    ]);
+  });
+
   it("tells each call once it is answered, one that is not the run's too", async () => {
     const told: string[] = [];
     server = await startActionsServer({

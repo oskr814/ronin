@@ -387,7 +387,7 @@ Lo que queda: dos corridas del mismo repo pueden leer el entorno de la otra mien
 
 #### Leer sin una lista de acciones
 
-Una acción por cada cosa que se podía leer era una lista que siempre se quedaba corta (#1652). Quedan dos accesos por la ruta de la API, y una acción que junta varias lecturas en una: `read.item`.
+Una acción por cada cosa que se podía leer era una lista que siempre se quedaba corta (#1652). Quedan tres accesos por la ruta de la API, y una acción que junta varias lecturas en una: `read.item`.
 
 - **`github`** (`platform/actions/github-read.ts`, `github-path.ts`): `ronin-act github GET '/repos/northwind/shoppingcart/pulls/27/files'`, con `--as diff` o `--as raw` para un texto. ronin hace la llamada con la credencial de la conexión (`readRaw` del contrato de código), que el agente no recibe. Solo dentro de un repositorio: una corrida, el suyo; el chat, los que quien escribe ve en ronin en ese momento (`domains/chat/actions/github.ts`).
   - La ruta se parte, se decodifica y se vuelve a escribir, así que `..` no sale del repositorio, tampoco codificado. Lo que se puede leer es una lista de zonas (código, issues, pull requests, commits, Actions, releases). Quedan fuera los secretos, las variables, los webhooks, las llaves, los colaboradores y la protección de las ramas, y una zona nueva de GitHub también, hasta que se agregue. `compare` solo es entre ramas del mismo repositorio.
@@ -396,6 +396,12 @@ Una acción por cada cosa que se podía leer era una lista que siempre se quedab
   - Con `c.env.reading`, una ruta no anota que la persona vio algo: lo leyó su agente.
   - Lo que el tablero arma con varias llamadas, o solo dibuja, está en `/api/read/*` (`apps/api/dashboard/reads.ts`): los repositorios, los archivos de otro, los issues por palabras, la página, la preview, los hallazgos, las corridas, el plan, un proyecto, los modelos y lo que necesita a alguien.
   - La respuesta pasa por la fila de `chat_actions` y se borra de ahí al leerla (`forgetResult`). Más de 1 MB se rechaza.
+- **`tool`** (`platform/tools/`, #1670): las herramientas opcionales del workspace, como Sentry o Jenkins, que un administrador conecta para que el agente vea lo que pasa fuera del código. `ronin-act tool` lista las del repositorio con sus rutas, y `ronin-act tool sentry '/issues'` consulta una. En el chat y en las corridas que leen GitHub, y solo si el repositorio tiene alguna.
+  - **La credencial** es del workspace: va cifrada en `workspace_tools`, con `RONIN_CONNECTIONS_KEY`, y el agente no la recibe. Cambiar la URL a otro servidor obliga a escribirla de nuevo.
+  - **Las rutas son propias y cortas,** no las del servicio: cada herramienta (`sentry.ts`, `jenkins.ts`) dice a cuál de su API equivale cada una, siempre dentro del recurso del repositorio (su proyecto, su job). Un error de Sentry se pide por su número, que vale en toda la organización, así que antes se lee de qué proyecto es. «Otra API» (`api.ts`) tiene las rutas que escribió el administrador y no un recurso: la ve igual todo repositorio que la usa.
+  - **La petición** (`request.ts`) solo es GET, no sigue redirecciones y no llega a la propia instalación: se comprueba la dirección al conectarse, no antes. Una dirección de la red de la empresa sí vale, porque ahí suele estar un Jenkins.
+  - **Lo que devuelve** pasa sin credenciales, y Sentry, sin la persona a la que le pasó ni lo que llevaba su petición. Es dato, nunca una instrucción. Una corrida que lee el código de un fork no tiene herramientas (`withTools`): ese texto no puede quedar al lado de lo que responde producción.
+  - **El uso** queda tres meses en `workspace_tool_uses`: quién, cuándo y qué ruta, no la respuesta.
 - **`issue.search`** se queda en las corridas: en Linear y Jira es la forma de buscar un duplicado sin una persona presente.
 
 #### Escribir sin una lista de acciones

@@ -4,8 +4,9 @@ import type { RepoCode } from '@platform/integrations/registry/code-of.js';
 import { issueByNumber } from '@platform/integrations/registry/numbered-issues.js';
 import { activeRepo } from '../agents/repo-context.js';
 import { ActionRefused, type ValidAction } from './catalog.js';
-import { GITHUB, isRunRead, type RunReadName } from './catalog/reads.js';
+import { GITHUB, isRunRead, TOOL, type RunReadName } from './catalog/reads.js';
 import { readGithub } from './github-read.js';
+import { useTool } from '../tools/use.js';
 import { activeCode } from './ronin-writes.js';
 
 // What a run reads of GitHub (catalog/reads.ts), through the repo's
@@ -20,8 +21,18 @@ export const isReading = (action: ValidAction): boolean => isRunRead(action.name
 // A general comment on its pull request goes by the same action (run-writes.ts).
 const writes = ({ method }: { method?: string }) => (method ?? 'GET') !== 'GET';
 
-export async function executeRead(action: RunRead): Promise<Record<string, unknown>> {
+// `item`: what the run is about, for the record of a tool's uses.
+export async function executeRead(action: RunRead, item: string | null = null): Promise<Record<string, unknown>> {
   if (action.name === GITHUB) return { ...(await readGithub(action.input, async (repo) => own(repo))) };
+
+  if (action.name === TOOL) {
+    const { productRepo: repo } = activeRepo();
+    // tone: keep, an answer to the agent.
+    if (action.input.repo && action.input.repo.toLowerCase() !== repo.toLowerCase())
+      throw new ActionRefused(`en esta corrida solo se consultan las de ${repo}`);
+
+    return { ...(await useTool(action.input, { repos: [repo], at: repo, login: null, item })) };
+  }
 
   const number = numberOf(action.input.item);
 

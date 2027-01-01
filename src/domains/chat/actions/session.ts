@@ -6,6 +6,7 @@ import {
   GAP_NOTE,
   isChatAction,
   isRequestItem,
+  isWorkspaceItem,
   NAMES_ITEM,
   PREVIEW_EXEC,
   PREVIEW_LOGS,
@@ -13,7 +14,7 @@ import {
   type ChatActionName,
 } from '@platform/actions/catalog/chat.js';
 import { DASHBOARD_API } from '@platform/actions/catalog/chat/dashboard-api.js';
-import { GITHUB } from '@platform/actions/catalog/reads.js';
+import { GITHUB, TOOL } from '@platform/actions/catalog/reads.js';
 import { ActionRefused, type ActionName } from '@platform/actions/catalog.js';
 import type { RunServices } from '@platform/actions/executors.js';
 import { keepAction } from '@platform/actions/action-log.js';
@@ -23,7 +24,7 @@ import { log } from '@platform/logger.js';
 import type { ChatOffer } from '../types.js';
 import { noteGap, type NewGap } from './gaps.js';
 import type { PreviewExec, PreviewLogs, PreviewRestart } from './preview.js';
-import { readGithubAs } from './github.js';
+import { readGithubAs, readToolAs } from './github.js';
 import { askChatAction, decidedSince, forgetResult, GITHUB_WRITE, RONIN_WRITE, type ChatAction, type ChatActionSpec } from './store.js';
 import { itemFor, rowOf } from './row.js';
 import { waitChatAction } from './wait.js';
@@ -273,6 +274,14 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
         return { ...read };
       }
 
+      if (action.name === TOOL && asked) {
+        const here = asked.offered.find((o) => o.action === DASHBOARD_API)?.item;
+        const read = await readToolAs(asked.by, action.input, opts.repo, here && !isWorkspaceItem(here) ? here : null);
+        if (action.input.tool) opts.onDone?.(`Consultó ${action.input.tool}`);
+
+        return { ...read };
+      }
+
       // tone: keep, an answer to the agent.
       if (!asked || !(isChatAction(action.name) || action.name === GITHUB)) throw new ActionRefused('nadie pidió nada en este turno');
       if (action.name === GAP_NOTE) {
@@ -332,7 +341,7 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       const onPreview: ActionName[] = next && opts.execInPreview && (offers(next, PREVIEW_EXEC) || naming.length) ? [PREVIEW_EXEC] : [];
       const services: ActionName[] = next?.change && opts.services ? SERVICES : [];
       // GitHub goes where reading the dashboard goes.
-      const github: ActionName[] = offered.includes(DASHBOARD_API) ? [GITHUB] : [];
+      const github: ActionName[] = offered.includes(DASHBOARD_API) ? [GITHUB, TOOL] : [];
       allowed.splice(0, allowed.length, ...offered, ...github, ...onPreview, ...services, ...(next ? [GAP_NOTE] : []));
     },
   };
