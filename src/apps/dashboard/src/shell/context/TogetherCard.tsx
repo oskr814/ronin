@@ -8,7 +8,7 @@ import { Card } from '@ui/components/conversation/Card.js';
 import { Glyph } from '@ui/components/Glyph.js';
 import { useShell, useWords } from '../hooks.js';
 import { itemPath } from '../state/paths.js';
-import { commonText, doingWord, foldOf, rowsOf, summaryOf, titleOf, whyOf, type Row } from './together.js';
+import { commonText, doingWord, foldOf, rowsOf, summaryOf, titleOf, whyOf, type Row } from './together-says.js';
 
 // An action asked for on several items in one message (#1673): one card, with
 // how many, what couldn't be done in sight with why, and the rest folded.

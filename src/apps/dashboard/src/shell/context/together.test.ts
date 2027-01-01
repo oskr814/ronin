@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
 import { wordsOf } from '@apps/dashboard/src/lib/words.js';
-import { doneWord, foldOf, gather, rowsOf, summaryOf, titleOf, whyOf } from './together.js';
+import { doneWord, foldOf, rowsOf, summaryOf, titleOf, whyOf } from './together-says.js';
+import { gather } from './together.js';
 
 // The cards one message left on several items, as one (#1673).
 

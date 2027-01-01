@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import type { ChatBlockView, ChatMessageView, ChatView } from '@apps/dashboard/src/lib/chat/api.js';
 import type { ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
 import { chatLiveKey } from '@apps/dashboard/src/lib/chat/events.js';
@@ -10,6 +10,7 @@ import { useLiveText } from '@apps/dashboard/src/lib/spec-live.js';
 import { asMessage, waitNote, type ThreadEntry } from '@ui/components/conversation/entries.js';
 import { MessageView, type ThreadParts } from '@ui/components/conversation/Thread.js';
 import type { Message } from '@ui/components/conversation/types.js';
+import { lazyNamed } from '../lazy.js';
 import { ActionCard } from './ActionCard.js';
 import { AnswerText } from './AnswerText.js';
 import { BlockNotice } from './BlockNotice.js';
@@ -17,7 +18,8 @@ import { AnswerMarks, findingState, FindingsLeft, type useChatFindings } from '.
 import { FailedText, PreviewFailed } from './PreviewFailed.js';
 import { RefChips } from './RefChips.js';
 import { gather } from './together.js';
-import { TogetherCard } from './TogetherCard.js';
+
+const TogetherCard = lazyNamed(() => import('./TogetherCard.js'), 'TogetherCard');
 
 // How each thing of the chat is drawn: a message with what it points at and
 // what it carries, a card of ronin's, the block of the work. The same for the
@@ -122,7 +124,12 @@ export function drawing({
 
   return function draw(entry) {
     if (entry.kind === 'message') return <MessageView key={entry.m.id} m={asMessage(entry.m, me)} parts={parts} />;
-    if (entry.kind === 'together') return <TogetherCard key={`card-${entry.cards[0]!.id}`} cards={entry.cards} item={item} me={me} repo={repo} />;
+    if (entry.kind === 'together')
+      return (
+        <Suspense key={`card-${entry.cards[0]!.id}`} fallback={null}>
+          <TogetherCard cards={entry.cards} item={item} me={me} repo={repo} />
+        </Suspense>
+      );
     if (entry.kind === 'card') return <ActionCard key={`card-${entry.card.id}`} card={entry.card} item={item} me={me} repo={repo} />;
 
     return <BlockNotice key="blocked" block={entry.block} />;

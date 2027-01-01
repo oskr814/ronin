@@ -588,7 +588,11 @@ const cardOf = (id: string) => document.querySelector<HTMLElement>(`.ctx [data-c
 const shownCard = async (id: string) => {
   await open('/northwind/shoppingcart/issues/14');
 
-  return waitFor(() => cardOf(id)!);
+  return waitFor(() => {
+    expect(cardOf(id)).not.toBeNull();
+
+    return cardOf(id)!;
+  });
 };
 
 describe("ronin's cards in the chat (#1081)", () => {
