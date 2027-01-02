@@ -77,7 +77,7 @@ export function briefText({
 // tone: keep, a prompt.
 export function urgentText({ signals, rules }: { signals: UrgentSignal[]; rules: BriefRule[] }): string {
   return [
-    'Esto parece urgente, visto sin un agente. Compruébalo y escribe el aviso, como dicen las reglas de esta conversación: solo sobre esto, no es otro resumen.',
+    'Esto parece urgente, visto sin un agente. Compruébalo y escribe el aviso, como dicen las reglas de esta conversación: solo sobre esto, no es otro resumen. Si al comprobarlo no es urgente o no se confirma, la respuesta es una sola línea que empieza, tal cual, con «No es urgente:» y el motivo.',
     fenceBlock('SEÑALES', signals.map((s) => `- ${s.repo}: ${s.facts}`).join('\n')),
     ...asked(rules),
   ].join('\n\n');

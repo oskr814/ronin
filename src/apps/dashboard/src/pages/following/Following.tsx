@@ -18,7 +18,7 @@ export function Following() {
 
   return (
     <div className="today">
-      <div className="aj-col">
+      <div className="aj-col fw">
         <h1>Seguimiento</h1>
         <p className="lead">Lo que se revisa solo, y cuándo te lo cuenta.</p>
         {failed ? (

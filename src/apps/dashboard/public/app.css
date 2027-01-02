@@ -14332,6 +14332,17 @@ html.ws-change .bar-s {
     top: 11px;
   }
 }
+/* Seguimiento (#961): a row's switch stays beside its text, in the phone too. */
+.fw .aj-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.fw .aj-row .ctl {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.fw .aj-in {
+  width: auto;
+}
 /* Seguimiento (#961), before anything was asked of it. */
 .fw-none {
   margin: 0;
