@@ -14343,6 +14343,224 @@ html.ws-change .bar-s {
 .fw .aj-in {
   width: auto;
 }
+/* The tasks at their hour (#961), in Seguimiento and on their own page. */
+.tk-sec {
+  margin: 0 0 var(--s-6);
+}
+.tk-sec .aj-sec {
+  margin-bottom: var(--s-3);
+}
+.tk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: center;
+  width: 100%;
+  padding: var(--s-3) var(--s-5);
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.tk-row:first-child,
+.tk-run:first-child {
+  border-top: 0;
+}
+.tk-row:hover,
+.tk-run:hover:enabled {
+  background: var(--hover);
+}
+.tk-row .t b {
+  display: block;
+  font-weight: 500;
+}
+.tk-row small,
+.tk-run small,
+.tk-run .w {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tk-row .l {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.tk-row .l span:not(.dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-row .l small {
+  flex: none;
+}
+.tk-run {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-3);
+  align-items: baseline;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--s-3) var(--s-4);
+  border-top: 1px solid var(--rule);
+  text-align: left;
+}
+.tk-run .dot {
+  align-self: center;
+}
+.tk-run .t {
+  overflow-wrap: anywhere;
+}
+.tk-run small {
+  grid-column: 2 / -1;
+}
+.tk-back {
+  min-height: 36px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tk-back:hover {
+  color: var(--ink);
+}
+.tk-head .lead {
+  margin-bottom: var(--s-3);
+}
+.tk-head .lead .chip {
+  margin-right: var(--s-2);
+}
+.tk-acts {
+  display: flex;
+  gap: var(--s-2);
+}
+.tk-facts {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: var(--s-3) var(--s-4);
+  margin: var(--s-5) 0 var(--s-6);
+}
+.tk-facts dt {
+  color: var(--muted);
+}
+.tk-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.tk-form {
+  display: grid;
+  gap: var(--s-5);
+  max-width: 620px;
+  margin-top: var(--s-4);
+}
+.tk-form .f {
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.tk-form .f > b,
+.tk-form .f > label:not(.tk-line, .tk-radio) {
+  font-weight: 600;
+}
+.tk-form small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tk-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 120px;
+  padding: var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--side);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.tk-form .f > .aj-in {
+  width: 100%;
+  max-width: 360px;
+}
+.tk-line,
+.tk-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+.tk-pills button {
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.tk-pills button[aria-pressed='true'] {
+  border-color: var(--ink-2);
+  background: var(--raise);
+  color: var(--ink);
+}
+.tk-radio {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--s-1) var(--s-2);
+  align-items: center;
+  cursor: pointer;
+}
+.tk-radio input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.tk-radio small {
+  grid-column: 2;
+}
+@media (max-width: 760px) {
+  .tk-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-1);
+  }
+  .tk-facts dd {
+    margin-bottom: var(--s-3);
+  }
+  .tk-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--s-1);
+    width: 100%;
+  }
+  .tk-days button {
+    padding: 0;
+    text-align: center;
+  }
+  .tk-acts {
+    position: relative;
+  }
+  .tk-acts > .btn-s,
+  .tk-acts > .actions {
+    flex: 1 1 0;
+  }
+  .tk-acts > .btn-s,
+  .tk-acts > .actions > .btn-s {
+    justify-content: center;
+    width: 100%;
+  }
+  .tk-acts > .actions {
+    position: static;
+  }
+  .tk-acts .menu.start {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+  .tk-pills button,
+  .tk-form .aj-seg button,
+  .tk-radio {
+    min-height: 36px;
+  }
+}
 /* Seguimiento (#961), before anything was asked of it. */
 .fw-none {
   margin: 0;

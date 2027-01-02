@@ -24,13 +24,14 @@ export interface Brief {
 // What a brief's message has in its `event`, and something urgent's: their turn only reads and proposes.
 export const BRIEF_EVENT = 'brief';
 export const URGENT_EVENT = 'urgent';
+export const TASK_EVENT = 'task';
 
 type Told = { event?: { code: string } | null };
 
 export const isUrgent = (m: Told) => m.event?.code === URGENT_EVENT;
 
-// The morning's, or something urgent: nobody wrote it.
-export const isBrief = (m: Told) => m.event?.code === BRIEF_EVENT || isUrgent(m);
+// The morning's, something urgent or a task at its hour: nobody wrote it.
+export const isBrief = (m: Told) => m.event?.code === BRIEF_EVENT || m.event?.code === TASK_EVENT || isUrgent(m);
 
 export const DEFAULT_AT = '08:00';
 
@@ -142,6 +143,19 @@ export async function keepConversation(db: Db, brief: Pick<Brief, 'workspaceId' 
 
 export async function enabledBriefs(db: Db): Promise<Brief[]> {
   return (await db.selectFrom('briefs').selectAll().where('enabled', '=', true).orderBy('workspace_id').orderBy('login').execute()).map(toBrief);
+}
+
+// Theirs, made off when there's none: where its conversation is kept.
+export async function briefOf(db: Db, workspaceId: string, login: string): Promise<Brief> {
+  const had = await getBrief(db, workspaceId, login);
+  if (had) return had;
+  await db
+    .insertInto('briefs')
+    .values({ workspace_id: workspaceId, login })
+    .onConflict((oc) => oc.columns(['workspace_id', 'login']).doNothing())
+    .execute();
+
+  return (await getBrief(db, workspaceId, login))!;
 }
 
 // The day's, for whoever takes it first. `sent`: it's asked for, not only skipped.

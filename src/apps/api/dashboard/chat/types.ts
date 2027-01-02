@@ -112,7 +112,7 @@ export interface ChatMessageView extends Message {
   refs?: ShownRef[];
   card?: ChatCard;
   // The morning's brief asked for itself (#961): its day, where the person's message would be.
-  brief?: { day: string; urgent?: true };
+  brief?: { day: string; urgent?: true; task?: { id: string; title: string } };
   // A preview that didn't come up (#1082): its log and Volver a intentar.
   preview?: ChatPreviewFailure;
   // An analysis asked here ended (#1149): how many findings it left, a chip to each.

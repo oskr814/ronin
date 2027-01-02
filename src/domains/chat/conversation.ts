@@ -93,10 +93,10 @@ export class ChatConversation extends ChatSessionState {
       }
 
       // What they asked of the session is done in its place, and a turn is
-      // of one mode: what came after waits for it.
+      // of one mode, and a brief's is alone: what came after waits for it.
       const mode = modeOf(taken[0]!);
       const brief = isBrief(taken[0]!);
-      const at = taken.findIndex((m) => isCommand(m) || modeOf(m) !== mode || isBrief(m) !== brief);
+      const at = taken.findIndex((m, i) => isCommand(m) || modeOf(m) !== mode || isBrief(m) !== brief || (brief && i > 0));
       if (at === 0) {
         await this.requeue(taken.slice(1));
 

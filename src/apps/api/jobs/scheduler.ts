@@ -15,6 +15,7 @@ import { pruneWorkshops } from '@platform/agents/workshop.js';
 import { mailBriefs } from '@apps/api/dashboard/brief/mail.js';
 import { retryBriefs } from '@apps/api/dashboard/brief/queue.js';
 import { scheduleBriefs } from '@apps/api/dashboard/brief/send.js';
+import { followTasks } from '@apps/api/dashboard/brief/tasks/follow.js';
 import { scheduleUrgent } from '@apps/api/dashboard/brief/urgent/send.js';
 import { pruneItemDocs } from '@apps/api/dashboard/items/doc-store.js';
 import { applySettings } from '@platform/config/settings.js';
@@ -215,6 +216,7 @@ export function startScheduler(db: Db): () => void {
       await scheduleImprove(db).catch((error) => log.error('planificador: no se pudo encolar la revisión periódica', error));
       await scheduleBriefs(db).catch((error) => log.error('planificador: no se pudieron pedir los resúmenes', error));
       await retryBriefs(db).catch((error) => log.error('planificador: no se pudieron volver a pedir los resúmenes que fallaron', error));
+      await followTasks(db).catch((error) => log.error('planificador: no se pudieron seguir las tareas programadas', error));
       followBriefs();
       if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
         lastPrune = Date.now();

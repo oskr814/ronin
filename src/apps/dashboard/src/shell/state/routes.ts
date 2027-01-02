@@ -46,7 +46,7 @@ export function openPortalPath(): boolean {
   else if (r) openMeeting(Number(r));
   else if (proj) openProject(`project:${proj}`);
   else if (location.pathname === '/reuniones') openMeetings();
-  else if (location.pathname === '/seguimiento') openFollowing();
+  else if (/^\/seguimiento(\/[\w-]+)?$/.test(location.pathname)) openFollowing(location.pathname.split('/')[2]);
   else if (location.pathname === '/reviews' && S.snap!.reviews) openReviews();
   else if (n) openRequest(Number(n));
   else if (location.pathname === '/pedidos') openRequests();

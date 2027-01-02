@@ -369,6 +369,7 @@ export const WORKSPACE_ACTION_IDS = [
   'tool-connect',
   'propose-issues',
   'brief-adjust',
+  'task-change',
 ] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];

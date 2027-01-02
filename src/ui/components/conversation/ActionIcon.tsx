@@ -92,6 +92,7 @@ const KIND_OF: Record<string, Kind> = {
   'propose-issues': 'create',
   brief: 'clock',
   'brief-adjust': 'clock',
+  'task-change': 'clock',
   'edit-pr': 'edit',
   'edit-issue': 'edit',
   'plan-change': 'edit',

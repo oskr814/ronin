@@ -8,7 +8,7 @@ import { startMails } from '@domains/chat/brief/mails.js';
 import { DEFAULT_AT, getBrief, saveBrief, type Brief, type BriefPatch } from '@domains/chat/brief/store.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import { workspaceIdOf, workspaceRepos } from '@apps/api/dashboard/chat/workspace.js';
-import { mailOf } from './mail.js';
+import { mailOf, NO_MAIL } from './mail.js';
 
 // The person's own brief, adjusted from the chat (#961): what they don't want
 // told, its hour, and whether it comes. Done at once, with a card that leads
@@ -25,8 +25,6 @@ interface Asked extends BriefPatch {
 
 // tone: keep, an answer to the agent.
 const NOT_THEIRS = 'quien te escribió no tiene un resumen que ajustar: hace falta poder actuar en un repositorio del workspace';
-
-export const NO_MAIL = 'No hay un correo adonde mandarlo.';
 
 // What changes of a brief, whoever asks: turned on by email, only what comes from now on.
 export async function changeBrief(db: Db, workspaceId: string, login: string, patch: BriefPatch, now = new Date()): Promise<Brief> {

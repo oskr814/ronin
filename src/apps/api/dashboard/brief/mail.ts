@@ -9,13 +9,13 @@ import { enabledBriefs } from '@domains/chat/brief/store.js';
 // The brief, and what was urgent, also by email (#961), to who asked for it:
 // what the chat says, once it's written. A day without news sends nothing.
 
-const FROM_NAME = 'Resumen';
+export const FROM_NAME = 'Resumen';
 
 // Nothing to tell: as the prompt has them written (domains/chat/brief/prompt.ts).
 const QUIET = /^\W*(nada nuevo desde|no es urgente)/i;
 
 // Its Markdown as plain text, with each link's address whole.
-const plain = (markdown: string, base: string) =>
+export const plain = (markdown: string, base: string) =>
   markdown
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
       const whole = url.startsWith('/') ? `${base}${url}` : url;
@@ -37,6 +37,8 @@ export function briefMail({ urgent, text }: BriefMail, to: string, base: string)
     team: true,
   };
 }
+
+export const NO_MAIL = 'No hay un correo adonde mandarlo.';
 
 // Where they'd get it, or null without an address or a way to send.
 export async function mailOf(login: string): Promise<string | null> {

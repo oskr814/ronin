@@ -268,8 +268,8 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
         // Aprobar el spec doesn't look at the page's list: spec-acts.pg.test.ts.
         name !== 'spec.approve' &&
         (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
-        !/^(plan\.|read\.plan|request\.|tool\.|brief\.)/.test(name) &&
-        // Only in a brief (#961), or about the person's own: brief.pg.test.ts.
+        !/^(plan\.|read\.plan|request\.|tool\.|brief\.|tasks\.)/.test(name) &&
+        // Only in a brief (#961), or about the person's own: brief.pg.test.ts and tasks.pg.test.ts.
         !['issues.propose', 'issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'pr.change', 'undo-change'].includes(
           name,
         ),

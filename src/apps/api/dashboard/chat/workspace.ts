@@ -56,7 +56,12 @@ export async function workspaceActionsOf(db: Db, workspaceId: string, access: Ac
     // The parts of a plan (#1608), by its spec's issue: as its own chat changes them (chat/actions/plan-change.ts).
     ...(creates.length ? [{ id: 'plan-change' as const, label: 'Cambiar las partes de un plan' }] : []),
     // Their own brief (#961), as Seguimiento changes it.
-    ...(creates.length ? [{ id: 'brief-adjust' as const, label: 'Ajustar tu resumen' }] : []),
+    ...(creates.length
+      ? [
+          { id: 'brief-adjust' as const, label: 'Ajustar tu resumen' },
+          { id: 'task-change' as const, label: 'Programar una tarea' },
+        ]
+      : []),
     // A tool of the workspace (#1670): this chat is the person's alone, so nobody else could confirm it.
     ...(access.admin && creates.length ? [{ id: 'tool-connect' as const, label: 'Conectar una herramienta' }] : []),
   ];

@@ -9,17 +9,18 @@ import { can } from '@domains/access/team.js';
 import type { DashboardEnv } from '@domains/access/types.js';
 import { listProposals } from '@domains/chat/brief/proposals.js';
 import { removeRules, switchSource } from '@domains/chat/brief/following.js';
-import { DEFAULT_AT, getBrief, isUrgent, nextBrief, type Brief } from '@domains/chat/brief/store.js';
+import { DEFAULT_AT, getBrief, isUrgent, nextBrief, TASK_EVENT, type Brief } from '@domains/chat/brief/store.js';
 import { addMessage, listMessages, unreadFor } from '@domains/chat/store.js';
 import { personFrom } from '@apps/api/dashboard/chat/actions/check.js';
 import { workspaceRepos } from '@apps/api/dashboard/chat/workspace.js';
 import type { Wake } from '@apps/api/dashboard/items/types.js';
-import { changeBrief, NO_MAIL } from './adjust.js';
+import { changeBrief } from './adjust.js';
 import { decideProposals } from './decide.js';
 import { followingOf, sourcesOf } from './following.js';
-import { mailOf } from './mail.js';
+import { mailOf, NO_MAIL } from './mail.js';
 import { proposalView, type ProposedIssueView } from './propose.js';
 import { briefConversation } from './send.js';
+import { taskRoutes } from './tasks/routes.js';
 
 // The person's brief of the workspace (#961), under /api/brief:
 //   GET   /api/brief             whether it's on, its hour, and the proposed issues still open
@@ -27,6 +28,7 @@ import { briefConversation } from './send.js';
 //   GET   /api/brief/following   what they asked of it, and what it looks at
 //   DELETE /api/brief/rules/:id  one of the things they asked, taken back
 //   POST  /api/brief/sources     { source, on } what it looks at, for everyone: administrators
+//   …     /api/brief/tasks       what they ask for at its hour (tasks/routes.ts)
 //   POST  /api/brief/proposals   { create, discard } decides the proposed issues, for everyone
 
 export interface BriefView {
@@ -44,8 +46,9 @@ export interface BriefView {
   conversation: string | null;
   today: boolean;
   unread: boolean;
-  // What's to read is something urgent.
+  // What's to read is something urgent, or what a task left, by its name.
   hot: boolean;
+  task: string | null;
   open: ProposedIssueView[];
 }
 
@@ -96,6 +99,7 @@ const NONE: BriefView = {
   today: false,
   unread: false,
   hot: false,
+  task: null,
   open: [],
 };
 
@@ -121,6 +125,7 @@ async function viewOf(c: Context<DashboardEnv>, { db, workspace, repos, acts }: 
   const open = brief.enabled ? (await listProposals(db, workspace, repos)).map((p) => proposalView(p, c.env.access)).filter((p) => p.canDecide) : [];
 
   const unread = brief.conversationId !== null && (await unreadFor(db, brief.conversationId, login));
+  const last = unread ? await lastAsked(db, brief.conversationId!, login) : undefined;
 
   return {
     can: true,
@@ -133,16 +138,15 @@ async function viewOf(c: Context<DashboardEnv>, { db, workspace, repos, acts }: 
     conversation: brief.conversationId,
     today: brief.lastAt !== null && wallClock(new Date(brief.lastAt), config.timezone).day === day,
     unread,
-    hot: unread && (await lastIsUrgent(db, brief.conversationId!, login)),
+    hot: last !== undefined && isUrgent(last),
+    task: last?.event?.code === TASK_EVENT ? (last.event.data as { task: { title: string } }).task.title : null,
     open,
   };
 }
 
-// Whether the last one asked for, unread now, is something urgent and not the morning's.
-async function lastIsUrgent(db: Db, conversation: string, login: string): Promise<boolean> {
-  const asked = (await listMessages(db, conversation, login, { limit: 10 })).messages.filter((m) => m.kind === 'person').at(-1);
-
-  return asked !== undefined && isUrgent(asked);
+// The last one asked for: what there is to read answers it.
+async function lastAsked(db: Db, conversation: string, login: string) {
+  return (await listMessages(db, conversation, login, { limit: 10 })).messages.filter((m) => m.kind === 'person').at(-1);
 }
 
 const day = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('es', { weekday: 'long', timeZone: 'UTC' });
@@ -213,6 +217,7 @@ export function briefRoutes({ wake }: { wake?: Wake } = {}) {
 
       return c.json(await followingOf(db, workspace, repos, login, admin), 200);
     })
+    .route('/tasks', taskRoutes())
     .post('/proposals', onlyJson, jsonBody(MAX_BODY, 'falta la decisión'), body(decision), async (c) =>
       c.json(await decideProposals(getDb(), personFrom(c.env.session, c.env.access), c.req.valid('json'), wake), 200),
     );

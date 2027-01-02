@@ -34,6 +34,8 @@ export interface ChatActionView {
   asks?: ChatActionCard['asks'];
   // Once it's connected: its page in Ajustes.
   tool?: { workspace: string; slug: string; name: string };
+  // The scheduled task it made or changed (#961): its page in Seguimiento.
+  task?: string;
   // The issues a brief proposes (#961), each as it is now: they're decided on the card.
   proposals?: ProposedIssueView[];
   // How it ended: «Hecho», «Sin hacer», or why it failed.
@@ -139,6 +141,7 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
     ...(card.fields ? { fields: card.fields } : {}),
     ...(card.asks ? { asks: card.asks } : {}),
     ...(tool ? { tool } : {}),
+    ...(typeof action.result?.task === 'string' ? { task: action.result.task } : {}),
     ...(outcome ? { outcome } : {}),
     ...(url ? { url } : {}),
     ...(links.length ? { links } : {}),
