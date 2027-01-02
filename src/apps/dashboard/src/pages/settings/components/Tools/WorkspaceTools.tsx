@@ -31,7 +31,7 @@ export function WorkspaceTools({ slug }: { slug: string }) {
                 </span>
                 <span className="t">
                   <b>{tool.name}</b>
-                  <small>{tool.repos.map((r) => r.repo.split('/')[1]).join(', ') || 'Ningún repositorio'}</small>
+                  <small>{usedBy(tool)}</small>
                 </span>
                 <State tool={tool} />
               </PageLink>
@@ -68,10 +68,13 @@ export function WorkspaceTools({ slug }: { slug: string }) {
   );
 }
 
+const usedBy = (tool: Tool) =>
+  tool.access === 'workspace' ? 'Todo el workspace' : tool.repos.map((r) => r.repo.split('/')[1]).join(', ') || 'Ningún repositorio';
+
 export function State({ tool }: { tool: Tool }) {
   if (tool.state === 'refused' || tool.state === 'locked') return <Chip good={false}>○ Sin acceso</Chip>;
   if (tool.state === 'paused') return <Chip good={null}>En pausa</Chip>;
-  if (!tool.repos.length) return <Chip good={null}>Falta elegir repositorios</Chip>;
+  if (tool.access === 'repos' && !tool.repos.length) return <Chip good={null}>Falta elegir repositorios</Chip>;
 
   return <Chip good>● Conectada</Chip>;
 }

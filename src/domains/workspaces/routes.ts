@@ -56,7 +56,7 @@ import { editRepo, reposView } from './repos.js';
 import { prepareRepoBase, repoBaseData } from './repo-base-data.js';
 import { checkIntegrations } from './integration-checks.js';
 import { reachableRepos, repoBranchesView } from './repo-branch.js';
-import { checkTool, connectTool, editTool, pauseTool, removeTool, setToolRepos, toolsView } from './tools.js';
+import { checkTool, connectTool, editTool, pauseTool, removeTool, setToolAccess, setToolRepos, toolsView } from './tools.js';
 import { saveSkillInstruction, skillsView } from './skills.js';
 import { visibleRepos } from '../access/visible.js';
 import { adminsOnly, anyObject, jsonBody, onError, onlyJson, repoParam } from '@platform/http/middleware.js';
@@ -312,6 +312,9 @@ export function settingsRoutes() {
       .post('/workspaces/:slug/tools/:id/check', workspaces, onlyJson, async (c) => c.json(await checkTool(c.req.param('slug') ?? '', c.req.param('id')), 200))
       .post('/workspaces/:slug/tools/:id/repos', workspaces, onlyJson, json(), anyObject(), async (c) =>
         c.json(await setToolRepos(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),
+      )
+      .post('/workspaces/:slug/tools/:id/access', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await setToolAccess(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),
       )
       .post('/workspaces/:slug/tools/:id/pause', workspaces, onlyJson, json(), anyObject(), async (c) =>
         c.json(await pauseTool(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),

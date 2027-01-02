@@ -4,8 +4,16 @@ import { onCommit, Row, Sec, Switch, useChange } from '@apps/dashboard/src/pages
 import { isKnown, KNOWN } from './catalog.js';
 import { useReload, type Tool } from './query.js';
 
-// Which of the workspace's repositories use a tool (#1670), each with what it
-// gets of it: nothing else of the tool can be asked from there.
+// What each of the workspace's repositories has of a tool (#1670): where its
+// agents look first. When it's asked by repositories, the only thing they may ask.
+
+function leadOf(one: string | undefined, limited: boolean): string {
+  if (!one) return 'Quien ve alguno de estos puede consultar todas sus rutas.';
+
+  return limited
+    ? `Qué ${one} le toca a cada uno: desde ahí no se consulta otro.`
+    : `Qué ${one} mira primero el agente en cada uno. Puede consultar los demás si le sirven.`;
+}
 
 export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool; repos: string[]; options: string[] }) {
   const shell = useShell();
@@ -13,6 +21,10 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
   const reload = useReload(slug);
   const resource = isKnown(tool.kind) ? KNOWN[tool.kind].resource : undefined;
   const chosen = new Map(tool.repos.map((r) => [r.repo, r.resource]));
+
+  const limited = tool.access === 'repos';
+  // Of an API without resources there is nothing to say of each one.
+  if (!resource && !limited) return null;
 
   const save = (repo: string, next: string | null) =>
     change(async () => {
@@ -22,7 +34,7 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
       const json = { repos: [...after].map(([one, at]) => ({ repo: one, resource: at })) };
       await ok(client.api.settings.workspaces[':slug'].tools[':id'].repos.$post({ param: { slug, id: tool.id }, json }));
       await reload();
-      shell.toast(next === null ? `${repo} ya no la usa.` : `Guardado: ${repo} la usa desde la próxima corrida.`);
+      shell.toast('Guardado: vale desde la próxima consulta.');
     });
 
   const control = (repo: string) => {
@@ -46,7 +58,7 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
 
     return (
       <select className="aj-in" aria-label={label} value={now ?? ''} onChange={(event) => void save(repo, event.target.value || null)}>
-        <option value="">No la usa</option>
+        <option value="">{limited ? 'No la usa' : 'Ninguno'}</option>
         {[...new Set([...(now ? [now] : []), ...options])].map((one) => (
           <option key={one}>{one}</option>
         ))}
@@ -55,10 +67,7 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
   };
 
   return (
-    <Sec
-      title="Repositorios"
-      lead={resource ? `Qué ${resource.one} le toca a cada uno. Desde un repositorio no se consulta el de otro.` : 'En cuáles se puede usar.'}
-    >
+    <Sec title="Repositorios" lead={leadOf(resource?.one, limited)}>
       {repos.length ? (
         repos.map((repo) => <Row key={repo} label={repo.split('/')[1]} ctl={control(repo)} />)
       ) : (

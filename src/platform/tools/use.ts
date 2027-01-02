@@ -7,16 +7,20 @@ import { toolGet, ToolRequestError, type ToolAnswer, type ToolGet } from './requ
 import { askSite, KINDS, problemOf, type ToolSite } from './site.js';
 import { noteAnswer, noteUse, openTool, toolsOf, type RepoTool } from './store.js';
 
-// `ronin-act tool` (#1670): what an agent reads of its repository's tools.
-// It gives a name and a path; ronin finds the tool, its resource and its
-// credential, asks, and gives back the answer without credentials.
+// `ronin-act tool` (#1670): what an agent reads of its workspace's tools.
+// It gives a name and a path, and the resource when it isn't its repository's;
+// ronin finds the tool and its credential, asks, and gives back the answer
+// without credentials. With `access: 'repos'`, only the resources of the
+// repositories that whoever asks sees.
 
 const MAX_JSON = 600_000;
 const MAX_TEXT = 200_000;
+const MAX_RESOURCES = 500;
 
 export interface ToolAsk {
   tool?: string;
   path?: string;
+  resource?: string;
 }
 
 export interface ToolAsker {
@@ -34,60 +38,129 @@ export async function useTool(asked: ToolAsk & { repo?: string }, who: ToolAsker
   if (named && !repos.length) throw new ActionRefused(`${asked.repo} no está entre los repositorios que se pueden leer desde aquí`);
 
   const tools = await toolsOf(repos);
-  if (!asked.tool) return { tools: tools.map(listed) };
-  // tone: keep, an answer to the agent.
-  if (!asked.path) throw new ActionRefused("falta la ruta: ronin-act tool <nombre> '<ruta>'");
+  if (!asked.tool) return { tools: listed(tools) };
 
-  const tool = pick(tools, asked.tool, named ? repos[0]! : who.at);
+  const rows = pick(tools, asked.tool, named ? repos[0]! : who.at);
+  const tool = rows[0]!;
+  if (!asked.path && !KINDS[tool.kind])
+    // tone: keep, an answer to the agent.
+    throw new ActionRefused("falta la ruta: ronin-act tool <nombre> '<ruta>'");
+
   const note = (error: string | null) =>
-    noteUse({ toolId: tool.id, repo: tool.repo, login: who.login, item: who.item, path: asked.path!, error }).catch((cause: unknown) =>
-      log.error(`no se pudo anotar el uso de ${tool.name}`, cause),
-    );
+    noteUse({
+      toolId: tool.id,
+      repo: tool.repo,
+      login: who.login,
+      item: who.item,
+      path: [asked.resource, asked.path ?? '/'].filter(Boolean).join(' '),
+      error,
+    }).catch((cause: unknown) => log.error(`no se pudo anotar el uso de ${tool.name}`, cause));
   try {
-    const raw = await readTool(tool, asked.path, get);
+    const answer = asked.path ? { raw: await readTool(tool, resourceOf(rows, asked.resource), asked.path, get) } : { resources: await resourcesOf(rows, get) };
     await note(null);
 
-    return { raw };
+    return answer;
   } catch (error) {
     await note((error as Error).message);
     throw error;
   }
 }
 
-const listed = (tool: RepoTool) => ({
-  name: tool.slug,
-  repo: tool.repo,
-  ...(tool.resource ? { resource: tool.resource } : {}),
-  // tone: keep, an answer to the agent.
-  ...(tool.paused ? { paused: 'un administrador la pausó: no se puede consultar' } : {}),
-  ...(tool.purpose ? { purpose: tool.purpose } : {}),
-  guide: KINDS[tool.kind]?.guide ?? `Rutas: ${tool.paths.join(', ')}. \`*\` es una parte cualquiera, y \`**\`, lo que siga.`,
-});
+// Each once, with what it is of each repository.
+function listed(rows: RepoTool[]): object[] {
+  const ids = [...new Set(rows.map((row) => row.id))];
 
-// The one of its folder first; of another repository, only if it's the one there is.
-function pick(tools: RepoTool[], slug: string, at: string): RepoTool {
-  const same = tools.filter((tool) => tool.slug === slug.toLowerCase());
-  const found = same.find((tool) => tool.repo === at) ?? (same.length === 1 ? same[0] : undefined);
+  return ids.map((id) => {
+    const of = rows.filter((row) => row.id === id);
+    const tool = of[0]!;
+    const kind = KINDS[tool.kind];
+
+    return {
+      name: tool.slug,
+      repos: of.map(({ repo, resource }) => ({ repo, ...(resource ? { resource } : {}) })),
+      // tone: keep, answers to the agent.
+      ...(kind
+        ? {
+            resources:
+              tool.access === 'workspace'
+                ? `Puedes consultar cualquiera con --resource, también los de otro repositorio; \`ronin-act tool ${tool.slug}\` los lista.`
+                : 'Solo los de estos repositorios.',
+          }
+        : {}),
+      ...(tool.paused ? { paused: 'un administrador la pausó: no se puede consultar' } : {}),
+      ...(tool.purpose ? { purpose: tool.purpose } : {}),
+      guide: kind?.guide ?? `Rutas: ${tool.paths.join(', ')}. \`*\` es una parte cualquiera, y \`**\`, lo que siga.`,
+    };
+  });
+}
+
+// The tool by its name, in each repository that has it, the one of its folder
+// first. Two workspaces may each have one of that name.
+function pick(tools: RepoTool[], slug: string, at: string): RepoTool[] {
+  const same = tools.filter((tool) => tool.slug === slug.toLowerCase()).sort((a, b) => Number(b.repo === at) - Number(a.repo === at));
+  const first = same[0];
   // tone: keep, answers to the agent.
-  if (!found && same.length) throw new ActionRefused(`hay "${slug}" en ${same.map((t) => t.repo).join(', ')}: di en cuál con --repo`);
-  if (!found)
+  if (!first)
     throw new ActionRefused(
       `no hay una herramienta "${slug}" aquí. ${tools.length ? `Hay: ${[...new Set(tools.map((t) => t.slug))].join(', ')}` : 'No hay ninguna'}`,
     );
-  if (found.paused) throw new ActionRefused(`${found.name} está en pausa: la reanuda un administrador`);
+  if (first.repo !== at && same.some((tool) => tool.id !== first.id))
+    throw new ActionRefused(`hay más de una "${slug}", en ${same.map((t) => t.repo).join(', ')}: di en cuál con --repo`);
+  if (first.paused) throw new ActionRefused(`${first.name} está en pausa: la reanuda un administrador`);
+
+  return same.filter((tool) => tool.id === first.id);
+}
+
+// What's asked of: the one named, or the folder's repository's.
+function resourceOf(rows: RepoTool[], named: string | undefined): string {
+  const tool = rows[0]!;
+  const kind = KINDS[tool.kind];
+  // tone: keep, answers to the agent.
+  if (!kind) {
+    if (named) throw new ActionRefused(`${tool.name} no lleva --resource: se consulta solo por sus rutas`);
+
+    return '';
+  }
+
+  const ours = [...new Set(rows.map((row) => row.resource).filter(Boolean))];
+  if (named) {
+    if (tool.access === 'repos' && !ours.includes(named))
+      throw new ActionRefused(`"${named}" no es de un repositorio que se pueda leer desde aquí. Hay: ${ours.join(', ')}`);
+    if (!kind.resource?.valid(named)) throw new ActionRefused(`"${named}" no sirve: \`ronin-act tool ${tool.slug}\` lista los que hay`);
+
+    return named;
+  }
+  const found = tool.resource || (ours.length === 1 ? ours[0]! : '');
+  if (!found) throw new ActionRefused(`di de cuál con --resource: \`ronin-act tool ${tool.slug}\` lista los que hay`);
 
   return found;
 }
 
-async function readTool(tool: RepoTool, path: string, get: ToolGet): Promise<string> {
-  const asked = askedPath(path);
-  const kind = KINDS[tool.kind];
-  const plan: ToolRead = kind ? kind.read(tool.resource, asked) : readApi(tool.paths, asked);
+// Those there are to ask of: all the credential sees, or its repositories'.
+async function resourcesOf(rows: RepoTool[], get: ToolGet): Promise<string[]> {
+  const tool = rows[0]!;
+  if (tool.access === 'repos') return [...new Set(rows.map((row) => row.resource).filter(Boolean))];
+
+  const site = siteOf(tool);
+  const found = await KINDS[tool.kind]!.probe(async (path) => jsonOf((await ask(tool, site, path, get)).text));
+
+  return found.slice(0, MAX_RESOURCES);
+}
+
+function siteOf(tool: RepoTool): ToolSite {
   const credential = openTool(tool.id, tool.sealed);
   // tone: keep, an answer to the agent.
   if (credential === null) throw new ActionRefused(`la credencial de ${tool.name} no se puede abrir: un administrador tiene que volver a ponerla`);
 
-  const site: ToolSite = { baseUrl: tool.baseUrl, auth: tool.auth, credential };
+  return { baseUrl: tool.baseUrl, auth: tool.auth, credential };
+}
+
+async function readTool(tool: RepoTool, resource: string, path: string, get: ToolGet): Promise<string> {
+  const asked = askedPath(path);
+  const kind = KINDS[tool.kind];
+  const plan: ToolRead = kind ? kind.read(resource, asked) : readApi(tool.paths, asked);
+  const site = siteOf(tool);
+  const { credential } = site;
   if (plan.only) {
     const first = await ask(tool, site, plan.only.path, get);
     // As one that isn't there: what's in another project isn't told.
@@ -107,7 +180,7 @@ async function readTool(tool: RepoTool, path: string, get: ToolGet): Promise<str
 }
 
 // tone: keep, an answer to the agent.
-const NOT_THERE = 'no existe, o no es del recurso de este repositorio';
+const NOT_THERE = 'no existe, o no es del recurso que se consultó';
 
 async function ask(tool: RepoTool, site: ToolSite, path: string, get: ToolGet, tail?: number): Promise<ToolAnswer> {
   const answer = await askSite(site, path, get, tail ? { tail } : {}).catch((error: unknown) => {

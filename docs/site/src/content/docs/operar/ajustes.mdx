@@ -183,8 +183,12 @@ Para investigar un problema, el agente lee el código, los issues y los checks. 
 | **Jenkins** | Los builds de un job, el final de su log y las pruebas que fallaron | La URL, un usuario y su API token |
 | **Otra** | Cualquier API, en las rutas que se permitan | La URL y un token, un usuario con su token, o un encabezado |
 
-- **Conectar:** ronin prueba la conexión antes de guardarla. Después se elige **qué repositorios la usan**, y en Sentry y Jenkins, con qué proyecto o job. Desde un repositorio no se consulta el de otro.
-- **Otra API** lleva también un nombre, para qué sirve (es lo que lee el agente para saber cuándo usarla) y sus rutas, una por línea: `/v1/orders/*` permite una parte cualquiera en lugar de `*`, y `/v1/logs/**`, todo lo que siga. Todos los repositorios que la usan ven lo mismo.
+- **Conectar:** ronin prueba la conexión antes de guardarla. Desde ahí ya se puede usar en todo el workspace: el chat, los pull requests y las corridas.
+- **Repositorios:** en Sentry y Jenkins se puede decir qué proyecto o job es el de cada repositorio. Es lo que el agente mira primero; puede consultar otro si le sirve.
+- **Quién puede consultarla:**
+  - **Todo el workspace** (por defecto): en el chat, cualquiera puede ver todo lo que ve la credencial.
+  - **Según sus repositorios:** cada persona consulta solo lo de los repositorios que puede ver, según la pestaña [Acceso](#acceso), y una corrida, solo lo del suyo. Hace falta elegir qué repositorios la usan.
+- **Otra API** lleva también un nombre, para qué sirve (es lo que lee el agente para saber cuándo usarla) y sus rutas, una por línea: `/v1/orders/*` permite una parte cualquiera en lugar de `*`, y `/v1/logs/**`, todo lo que siga. Con *Según sus repositorios*, quien ve alguno de los elegidos puede consultar todas sus rutas; para separar más, se agrega una conexión por proyecto.
 - **En el chat** basta con preguntar: «¿Por qué falla el pago desde ayer?». Una corrida también las usa si le sirven, salvo la que lee el código de un fork.
 - **Su página** dice si responde y qué se consultó en los últimos tres meses. En *Acciones* se cambia la conexión, se pausa o se quita. Si el servicio rechaza la credencial, la lista dice *Sin acceso*.
 

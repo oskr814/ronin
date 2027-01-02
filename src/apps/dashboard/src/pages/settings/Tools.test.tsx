@@ -18,6 +18,7 @@ const SENTRY = {
   auth: { type: 'bearer' },
   purpose: null,
   paths: [],
+  access: 'repos',
   state: 'ok',
   since: null,
   by: 'ana-dev',
@@ -74,7 +75,7 @@ const sent = (path: string) => calls.filter((c) => c.path === `${BASE}${path}`).
 
 describe('Ajustes → a workspace → Herramientas (#1670)', () => {
   it('lists the connected ones with their state, and the others to add', async () => {
-    tools = [SENTRY, { ...SENTRY, id: 't2', slug: 'logs', kind: 'api', name: 'Logs', state: 'refused', repos: [] }];
+    tools = [SENTRY, { ...SENTRY, id: 't2', slug: 'logs', kind: 'api', name: 'Logs', access: 'workspace', state: 'refused', repos: [] }];
     const shell = show('herramientas');
 
     const connected = (await screen.findByRole('heading', { name: 'Conectadas' })).parentElement!;
@@ -84,7 +85,7 @@ describe('Ajustes → a workspace → Herramientas (#1670)', () => {
       within(connected)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Sentryshoppingcart● Conectada', 'LogsNingún repositorio○ Sin acceso']);
+    ).toEqual(['Sentryshoppingcart● Conectada', 'LogsTodo el workspace○ Sin acceso']);
     expect([...document.querySelectorAll('.int-cards [data-tool]')].map((a) => a.getAttribute('data-tool'))).toEqual(['jenkins', 'otra']);
     expect(shell.openSettings).toHaveBeenCalledWith('workspaces', 'default/herramientas/jenkins');
   });
@@ -135,6 +136,18 @@ describe('Ajustes → a workspace → Herramientas (#1670)', () => {
       ]),
     );
     expect(screen.getByText('ana-dev, en el chat')).toBeTruthy();
+  });
+
+  it('says who may ask it, and changes it', async () => {
+    tools = [{ ...SENTRY, access: 'workspace' }];
+    show('herramientas/sentry');
+    const open = (await screen.findByRole('button', { name: 'Todo el workspace' })).getAttribute('aria-pressed');
+    const first = screen.getByText(/mira primero el agente/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Según sus repositorios' }));
+
+    await waitFor(() => expect(sent('/t1/access')).toEqual([{ access: 'repos' }]));
+    expect([open, Boolean(first)]).toEqual(['true', true]);
   });
 
   it('offers another credential right there when the one it has was turned down', async () => {

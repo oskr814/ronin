@@ -79,13 +79,18 @@ describe('actions server + ronin-act', () => {
   it("takes a tool's name and its path as they're written (#1670)", async () => {
     const s = await start(undefined, { ...scope, allowed: ['tool'] });
 
-    const [asked, listed, half] = [await act(s, ['tool', 'sentry', '/issues?query=is:unresolved']), await act(s, ['tool']), await act(s, ['tool', 'sentry'])];
+    const [asked, listed, named] = [
+      await act(s, ['tool', 'sentry', '/issues?query=is:unresolved']),
+      await act(s, ['tool']),
+      await act(s, ['tool', 'sentry', '--resource', 'northwind/web']),
+    ];
 
-    expect([asked.code, listed.code, half.code]).toEqual([0, 0, 1]);
-    expect(half.stderr).toContain('falta la ruta');
+    expect([asked.code, listed.code, named.code]).toEqual([0, 0, 0]);
+    expect(named.stderr).toContain('falta la ruta');
     expect(executed).toEqual([
       { name: 'tool', input: { tool: 'sentry', path: '/issues?query=is:unresolved' } },
       { name: 'tool', input: {} },
+      { name: 'tool', input: { tool: 'sentry', resource: 'northwind/web' } },
     ]);
   });
 

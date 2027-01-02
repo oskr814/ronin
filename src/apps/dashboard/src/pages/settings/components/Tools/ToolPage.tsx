@@ -6,6 +6,7 @@ import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { ago, useNow } from '@ui/time.js';
 import { Row, Sec, SectionLink, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
 import { isKnown, KNOWN, type Kind, type ToolText } from './catalog.js';
+import { Access } from './Access.js';
 import { Connect } from './Connect.js';
 import { PageLink } from './PageLink.js';
 import { at, useCheck, useReload, useTools, type Tool } from './query.js';
@@ -123,6 +124,7 @@ function Connected({ slug, tool, text, repos, onGone }: { slug: string; tool: To
           />
         </Sec>
       )}
+      <Access slug={slug} tool={tool} />
       <Repos slug={slug} tool={tool} repos={repos} options={check.data?.options ?? []} />
       <Sec title="Qué puede consultar" lead="Solo lectura: no puede cambiar nada.">
         {text

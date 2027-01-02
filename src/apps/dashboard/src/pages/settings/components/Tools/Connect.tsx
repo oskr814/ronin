@@ -54,7 +54,7 @@ export function Connect({ slug, kind, tool, onDone }: { slug: string; kind: Kind
       } else {
         const made = await ok(client.api.settings.workspaces[':slug'].tools.$post({ param: { slug }, json }));
         await reload();
-        shell.toast(`${text?.name ?? name.trim()} responde. Falta elegir qué repositorios la usan.`);
+        shell.toast(`${text?.name ?? name.trim()} ya se puede consultar en todo el workspace.`);
         shell.openSettings('workspaces', at(slug, made.slug));
       }
     } catch (e) {
