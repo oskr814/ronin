@@ -87,12 +87,22 @@ describe.skipIf(!TEST_DATABASE_URL)('/api/notices', () => {
     'https://fcm.googleapis.com.example.com/x',
     'https://fcm.googleapis.com:8080/x',
     'https://push.apple.com@example.com/x',
+    'https://jmt17.google.com.example.com/x',
     'no es una dirección',
   ])("doesn't take an address that isn't a browser's: %s", async (endpoint) => {
     const { status } = await ask('ana', 'POST', '/devices', { ...DEVICE, endpoint });
 
     expect(status).toBe(400);
     expect(await db.selectFrom('push_devices').selectAll().execute()).toEqual([]);
+  });
+
+  it.each([
+    'https://jmt17.google.com/fcm/send/abc',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc',
+    'https://web.push.apple.com/abc',
+    'https://db5p.notify.windows.com/w/?token=abc',
+  ])("takes the one of each browser's maker: %s", async (endpoint) => {
+    expect((await ask('ana', 'POST', '/devices', { ...DEVICE, endpoint })).status).toBe(200);
   });
 
   it('keeps what each one chose', async () => {

@@ -15,8 +15,8 @@ export interface Device {
 
 // The makers of the browsers, which are the ones who deliver a notice. The
 // address comes from the page: anything else would make the server ask for
-// whatever address someone wrote.
-const SERVICES = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+// whatever address someone wrote. Google has two: Chromium's own gets them from the second.
+const SERVICES = [/^fcm\.googleapis\.com$/, /^jmt\d+\.google\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
 
 export function isPushService(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) return false;
