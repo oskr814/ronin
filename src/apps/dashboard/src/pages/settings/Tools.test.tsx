@@ -49,7 +49,7 @@ beforeEach(() => {
       }
       if (path === BASE) return json({ repos: [OFFICE, SHOP], tools });
       if (path === '/api/programs') return json({ programs: [] });
-      if (path === '/api/settings') return json({ me: { login: 'ana-dev', admin: true }, perfil: {}, notificaciones: [], linear: [], valores: [], fixed: {} });
+      if (path === '/api/settings') return json({ me: { login: 'ana-dev', admin: true }, perfil: {}, linear: [], valores: [], fixed: {} });
       if (path === '/api/settings/workspaces')
         return json({
           db: true,

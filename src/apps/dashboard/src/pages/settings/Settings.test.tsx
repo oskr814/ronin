@@ -267,15 +267,11 @@ const show = (view: Partial<SettingsView>, access?: Snapshot['access']) => {
 };
 
 describe('Ajustes, in React', () => {
-  it('shows a member their own profile, and their notifications off without an email', async () => {
+  it('shows a member their own profile', async () => {
     who = 'member';
     show({ section: 'perfil' });
     expect(await screen.findByText('Miembro')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Perfil' })).toBeTruthy();
-    cleanup();
-    show({ section: 'notificaciones' });
-    expect(await screen.findByText('Sin correo.')).toBeTruthy();
-    expect(screen.getAllByRole('switch').every((s) => (s as HTMLButtonElement).disabled)).toBe(true);
   });
 
   // #1078: what the right column told of the session.

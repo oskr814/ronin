@@ -1,29 +1,22 @@
 import { setTimeout } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { getDb, type Db } from '@platform/db/db.js';
+import { getDb } from '@platform/db/db.js';
 import { body, jsonBody, onError, onlyJson } from '@platform/http/middleware.js';
 import { addDevice, devicesOf, isPushService, removeDevice } from '@platform/notify/push/devices.js';
-import { pushKeys } from '@platform/notify/push/keys.js';
 import { tellDevices } from '@platform/notify/push/send.js';
+import { visibleRepos } from '@domains/access/visible.js';
 import type { DashboardEnv } from '@domains/access/types.js';
-import { NOTICE_KINDS, noticeKind, type NoticeKind } from './kinds.js';
-import { chooseDetail, chooseKind, choicesOf, noteStart } from './store.js';
+import { change, changeNotices } from './change.js';
+import { noteStart } from './store.js';
+import { viewOf } from './view.js';
 
 // The browser's notices (#1197), under /api/notices, each person only their own:
 //   GET    /api/notices               what they chose, where they turned them on, and the key to turn them on with
-//   PATCH  /api/notices               { kind, on } or { detail }
+//   PATCH  /api/notices               one change: { kind, on }, { mail, on }, { repo, on }, { detail } or { quiet }
 //   POST   /api/notices/devices       { endpoint, keys, name } this browser
 //   DELETE /api/notices/devices/:id   one of theirs
 //   POST   /api/notices/devices/:id/test   a notice to see that it arrives
-
-export interface NoticesView {
-  // Null when the installation can't sign them.
-  key: string | null;
-  kinds: Record<NoticeKind, boolean>;
-  detail: boolean;
-  devices: Array<{ id: string; name: string; toldAt: string | null }>;
-}
 
 const MAX_BODY = 4 * 1024;
 const MOST_DEVICES = 20;
@@ -41,32 +34,20 @@ const device = z
     name: z.string().trim().min(1).max(80),
   })
   .strict();
-const change = z.union([z.object({ kind: noticeKind, on: z.boolean() }).strict(), z.object({ detail: z.boolean() }).strict()]);
 const isId = (id: string) => z.uuid().safeParse(id).success;
-
-async function viewOf(db: Db, login: string): Promise<NoticesView> {
-  const [keys, choices, devices] = await Promise.all([pushKeys(db), choicesOf(db, login), devicesOf(db, login)]);
-
-  return {
-    key: keys?.publicKey ?? null,
-    kinds: Object.fromEntries(NOTICE_KINDS.map((kind) => [kind, !choices.off.includes(kind)])) as Record<NoticeKind, boolean>,
-    detail: choices.detail,
-    devices: devices.map(({ id, name, toldAt }) => ({ id, name, toldAt })),
-  };
-}
 
 export function noticesRoutes() {
   return new Hono<DashboardEnv>()
     .onError(onError)
-    .get('/', async (c) => c.json(await viewOf(getDb(), c.env.session.login), 200))
+    .get('/', async (c) => c.json(await viewOf(getDb(), c.env.session.login, await visibleRepos(c.env.access)), 200))
     .patch('/', onlyJson, jsonBody(MAX_BODY, 'Falta qué cambiar.'), body(change), async (c) => {
       const db = getDb();
       const { login } = c.env.session;
-      const asked = c.req.valid('json');
-      if ('detail' in asked) await chooseDetail(db, login, asked.detail);
-      else await chooseKind(db, login, asked.kind, asked.on);
+      const entries = await visibleRepos(c.env.access);
+      const why = await changeNotices(db, login, c.req.valid('json'), entries);
+      if (why) return c.json({ error: why }, 409);
 
-      return c.json(await viewOf(db, login), 200);
+      return c.json(await viewOf(db, login, entries), 200);
     })
     .post('/devices', onlyJson, jsonBody(MAX_BODY, 'Falta el dispositivo.'), body(device), async (c) => {
       const db = getDb();
@@ -79,7 +60,7 @@ export function noticesRoutes() {
       if (!before.length) await noteStart(db, login, null);
       const id = await addDevice(db, login, { endpoint, ...keys, name });
 
-      return c.json({ id, notices: await viewOf(db, login) }, 200);
+      return c.json({ id, notices: await viewOf(db, login, await visibleRepos(c.env.access)) }, 200);
     })
     .delete('/devices/:id', async (c) => {
       const db = getDb();
@@ -87,7 +68,7 @@ export function noticesRoutes() {
       const id = c.req.param('id');
       if (isId(id)) await removeDevice(db, login, id);
 
-      return c.json(await viewOf(db, login), 200);
+      return c.json(await viewOf(db, login, await visibleRepos(c.env.access)), 200);
     })
     .post('/devices/:id/test', onlyJson, async (c) => {
       const id = c.req.param('id');
@@ -103,3 +84,5 @@ export function noticesRoutes() {
       return c.json({ ok: true as const }, 200);
     });
 }
+
+export type { NoticesView } from './view.js';

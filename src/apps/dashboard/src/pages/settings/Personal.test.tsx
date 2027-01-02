@@ -15,7 +15,6 @@ const TEAM = { preset: 'team', people: 'many', ownAccount: false, takes: 'everyt
 const PAGE = {
   me: { login: 'ana-dev', admin: true },
   perfil: { name: 'Ana Dev' },
-  notificaciones: [{ repo: 'acme/web', events: [], chosen: false }],
   linear: [],
   jira: [],
   valores: [

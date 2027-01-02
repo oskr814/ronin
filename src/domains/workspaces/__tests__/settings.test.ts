@@ -39,7 +39,8 @@ vi.mock('@platform/integrations/registry/registry.js', async (original) => ({
 const { getDb } = await import('@platform/db/db.js');
 const { SettingsError, settingsPageView, readSettingsLog, setValue } = await import('../settings.js');
 const { trackerPeople, trackerPerson, trackerPlaces } = await import('../tracker-people.js');
-const { saveNotifications, saveProfile } = await import('@domains/access/profile.js');
+const { saveProfile, saveTeamMail } = await import('@domains/access/profile.js');
+const { readMember } = await import('@domains/access/team-store.js');
 const { seedTeam } = await import('@domains/access/testing.js');
 const { readSettings } = await import('@platform/config/settings-store.js');
 
@@ -173,16 +174,14 @@ describe('settingsPageView', () => {
   });
 });
 
-describe('saveNotifications', () => {
-  it("saves the person's choice in a repo they see, starting from their defaults, and records it", async () => {
+describe('saveTeamMail', () => {
+  it("saves the person's choice in a repo, starting from their defaults, and records it", async () => {
     const sc = { ...SC, portal: { name: 'Northwind', apps: {}, notifyTo: ['persona@gmail.com'] } };
     await seedTeam({ people: { 'ana-dev': { email: 'persona@gmail.com' } } });
-    let view = (await settingsPageView('ana-dev', false, [sc])) as { notificaciones: Array<{ events: string[]; chosen: boolean }> };
-    expect(view.notificaciones[0]).toMatchObject({ events: ['pedido-equipo', 'pedido-revisar', 'pedido-prioritario', 'reunion'], chosen: false });
-    const out = (await saveNotifications('ana-dev', { repo: sc.productRepo, event: 'reunion', on: false }, [sc])) as typeof view;
-    expect(out.notificaciones[0]).toMatchObject({ events: ['pedido-equipo', 'pedido-revisar', 'pedido-prioritario'], chosen: true });
-    await expect(saveNotifications('ana-dev', { repo: BM.productRepo, event: 'bloqueo', on: true }, [sc])).rejects.toThrow(/no está entre los que ves/);
-    await expect(saveNotifications('ana-dev', { repo: sc.productRepo, event: 'todo', on: true }, [sc])).rejects.toThrow(/no existe/);
+
+    await saveTeamMail('ana-dev', [sc], (_, before) => before.filter((event) => event !== 'reunion'));
+
+    expect((await readMember('ana-dev'))?.notify).toEqual({ [sc.productRepo]: ['pedido-equipo', 'pedido-revisar', 'pedido-prioritario'] });
     expect((await readSettingsLog())[0]).toMatchObject({ what: `Notificaciones · ${sc.productRepo} · propuestas de una reunión`, from: 'sí', to: 'no' });
   });
 });

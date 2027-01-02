@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { S } from '@apps/dashboard/src/shell/state.js';
 import { resetShell, showPage, testSnapshot } from '@apps/dashboard/src/test-shell.js';
+import type { NoticesView } from '@apps/api/dashboard/notices/view.js';
 import { Settings } from './Settings.js';
 
 // Ajustes → Notificaciones, the browser's (#1197).
@@ -10,7 +11,6 @@ import { Settings } from './Settings.js';
 const PAGE = {
   me: { login: 'ana-dev', admin: false },
   perfil: { name: 'Ana Dev', email: 'persona@gmail.com' },
-  notificaciones: [{ repo: 'acme/web', events: [], chosen: true }],
   linear: [],
   jira: [],
   valores: [],
@@ -18,7 +18,7 @@ const PAGE = {
   dashboard: { url: 'http://ronin.localhost:3940' },
 };
 const KEY = 'BPkx';
-let view: { key: string; kinds: Record<string, boolean>; detail: boolean; devices: Array<{ id: string; name: string; toldAt: string | null }> };
+let view: NoticesView;
 let calls: Array<{ method: string; path: string; body: unknown }>;
 const unsubscribe = vi.fn(async () => true);
 const SUBSCRIPTION = {
@@ -52,7 +52,15 @@ function browser(permission: NotificationPermission, answer: NotificationPermiss
 beforeEach(() => {
   localStorage.clear();
   calls = [];
-  view = { key: KEY, kinds: { block: true, review: true, urgent: true, answer: true, preview: false }, detail: true, devices: [] };
+  view = {
+    key: KEY,
+    kinds: { block: true, review: true, urgent: true, answer: true, preview: false, brief: true, task: true, request: false, meeting: false, others: false },
+    detail: true,
+    quiet: { on: true, from: '20:00', to: '08:00', weekend: true, timezone: 'America/Bogota' },
+    devices: [],
+    mail: { to: 'persona@gmail.com', kinds: { block: 'off', review: 'off', brief: null, request: 'some', meeting: 'off', others: 'on' } },
+    repos: [{ repo: 'acme/web', on: true }],
+  };
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), 'http://x').pathname;
     const method = init?.method ?? 'GET';
@@ -64,9 +72,6 @@ beforeEach(() => {
       view = { ...view, devices: [{ id: 'd1', name: 'Chrome en Linux', toldAt: null }] };
 
       return json({ id: 'd1', notices: view });
-    }
-    if (path === '/api/notices' && method === 'PATCH') {
-      view = { ...view, kinds: { ...view.kinds, [String(body!.kind)]: Boolean(body!.on) } };
     }
     if (path.startsWith('/api/notices/devices/') && method === 'DELETE') view = { ...view, devices: [] };
 
@@ -134,21 +139,46 @@ describe('Ajustes → Notificaciones', () => {
     vi.restoreAllMocks();
   });
 
-  it('changes what each one tells, and keeps the emails below', async () => {
+  it('changes what each one tells, by each way', async () => {
     browser('default');
     show();
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Una preview lista, o que falló' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Una preview lista, o que falló, en el navegador' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Propuestas de una reunión, por correo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Elegir repositorios' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Avisos de acme/web' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Tampoco el fin de semana' }));
 
-    await waitFor(() => expect(calls).toEqual([{ method: 'PATCH', path: '/api/notices', body: { kind: 'preview', on: true } }]));
-    expect(screen.getByText('Por correo')).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.map((call) => call.body)).toEqual([
+        { kind: 'preview', on: true },
+        { mail: 'meeting', on: true },
+        { repo: 'acme/web', on: false },
+        { quiet: { weekend: false } },
+      ]),
+    );
+    expect(screen.getByText(/como estaba elegido antes/)).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'El resumen de la mañana, por correo' })).toBeNull();
+  });
+
+  it('without an address, its switches are off and it says who adds one', async () => {
+    browser('default');
+    view = { ...view, mail: { to: null, kinds: { block: 'off', review: 'off', brief: null, request: 'off', meeting: 'off', others: 'off' } } };
+    show();
+
+    const mail = await screen.findByRole('switch', { name: 'Un trabajo tuyo se bloqueó, por correo' });
+
+    expect((mail as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Sin correo.')).toBeTruthy();
   });
 
   it('with one person, only the browser: there is no mail', async () => {
     browser('default');
+    view = { ...view, mail: null, repos: [] };
     show('one');
 
     expect(await screen.findByRole('button', { name: 'Activar' })).toBeTruthy();
-    expect(screen.queryByText('Por correo')).toBeNull();
+    expect(screen.queryByText('Correo')).toBeNull();
+    expect(screen.queryByText('Del equipo')).toBeNull();
   });
 });

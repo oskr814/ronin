@@ -85,6 +85,7 @@ export {
   saveBrief,
   takeDay,
   urgentHours,
+  briefsOf,
 } from './brief/store.js';
 export type { Brief, BriefPatch } from './brief/store.js';
 export { dropAttachments, keepAttachments } from './attachments.js';

@@ -9,6 +9,16 @@ import { noticesRoutes, type NoticesView } from '../routes.js';
 
 let db: Db;
 vi.mock('@platform/db/db.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('@platform/db/db.js')>()), getDb: () => db }));
+const ENTRIES = ['northwind/shoppingcart', 'northwind/backoffice'].map((productRepo) => ({ productRepo }));
+vi.mock('@domains/access/visible.js', () => ({ visibleRepos: async () => ENTRIES }));
+vi.mock('@platform/notify/notifier.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@platform/notify/notifier.js')>()),
+  mailEnabled: () => true,
+}));
+vi.mock('@platform/config/reach.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@platform/config/reach.js')>()),
+  install: () => ({ people: 'many' }),
+}));
 vi.mock('@platform/logger.js', () => ({ log: { error: console.error, info: vi.fn() } }));
 const key = vi.hoisted(() => ({ value: '' }));
 vi.mock('@platform/config/config.js', async (importOriginal) => {
@@ -47,7 +57,7 @@ describe.skipIf(!TEST_DATABASE_URL)('/api/notices', () => {
   beforeEach(async () => {
     forgetPushKeys();
     key.value = 'k'.repeat(40);
-    for (const table of ['push_keys', 'push_devices', 'notice_people'] as const) await db.deleteFrom(table).execute();
+    for (const table of ['push_keys', 'push_devices', 'notice_people', 'team_members', 'users'] as const) await db.deleteFrom(table).execute();
   });
 
   it('gives the public key, and everything on until they choose', async () => {
@@ -112,6 +122,62 @@ describe.skipIf(!TEST_DATABASE_URL)('/api/notices', () => {
     expect((await ask('ana', 'GET')).body).toMatchObject({ detail: false, kinds: { preview: false, block: true } });
     expect((await ask('luis', 'GET')).body).toMatchObject({ detail: true, kinds: { preview: true } });
     expect((await ask('ana', 'PATCH', '', { kind: 'otro', on: false })).status).toBe(400);
+  });
+
+  describe('by email', () => {
+    const CHOSEN = { 'northwind/shoppingcart': ['pedido-revisar', 'bloqueo'], 'northwind/backoffice': ['bloqueo'] };
+    const join = async (email: string | null = 'persona@gmail.com') => {
+      const { id } = await db.insertInto('users').values({ name: 'Ana', login: 'ana', email }).returning('id').executeTakeFirstOrThrow();
+      await db
+        .insertInto('team_members')
+        .values({ user_id: id, login: 'ana', notify: JSON.stringify(CHOSEN) } as never)
+        .execute();
+    };
+    const notify = async () => (await db.selectFrom('team_members').select('notify').where('login', '=', 'ana').executeTakeFirstOrThrow()).notify;
+
+    it('shows what was chosen by repository, and leaves it as it was until it changes', async () => {
+      await join();
+
+      const { body } = await ask('ana', 'GET');
+
+      expect(body.mail).toEqual({
+        to: 'persona@gmail.com',
+        kinds: { block: 'off', review: 'off', brief: null, request: 'some', meeting: 'off', others: 'on' },
+      });
+      expect(await notify()).toEqual(CHOSEN);
+    });
+
+    it('turns a kind on in every repository but the ones left out', async () => {
+      await join();
+
+      await ask('ana', 'PATCH', '', { repo: 'northwind/backoffice', on: false });
+      const { body } = await ask('ana', 'PATCH', '', { mail: 'meeting', on: true });
+
+      expect(body.mail!.kinds.meeting).toBe('on');
+      expect(body.repos).toEqual([
+        { repo: 'northwind/shoppingcart', on: true },
+        { repo: 'northwind/backoffice', on: false },
+      ]);
+      expect(await notify()).toEqual({ 'northwind/shoppingcart': ['pedido-revisar', 'reunion', 'bloqueo'], 'northwind/backoffice': [] });
+    });
+
+    it("asks for an address first, and doesn't take a repository they don't see", async () => {
+      await join(null);
+
+      const mail = await ask('ana', 'PATCH', '', { mail: 'block', on: true });
+      const repo = await ask('ana', 'PATCH', '', { repo: 'contoso/contoso', on: false });
+
+      expect(mail.status).toBe(409);
+      expect(repo.body.error).toMatch(/no está entre los que ves/);
+    });
+  });
+
+  it('keeps the quiet hours, each part on its own', async () => {
+    await ask('ana', 'PATCH', '', { quiet: { from: '19:30' } });
+    const { body } = await ask('ana', 'PATCH', '', { quiet: { weekend: false } });
+
+    expect(body.quiet).toMatchObject({ on: true, from: '19:30', to: '08:00', weekend: false });
+    expect((await ask('ana', 'PATCH', '', { quiet: { from: '25:00' } })).status).toBe(400);
   });
 
   it('with another secret, makes another key and the devices turn them on again', async () => {

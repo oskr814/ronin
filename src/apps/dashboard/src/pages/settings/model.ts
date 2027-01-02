@@ -31,7 +31,6 @@ export interface Notifications {
 export interface Page {
   me: { login: string; admin: boolean };
   perfil: { name?: string; email?: string; linear?: WhoTheyAre; jira?: WhoTheyAre };
-  notificaciones: Notifications[];
   notifyTo?: string;
   // Who they can be in Linear (#713) and in JIRA (#1371): one per workspace that has it.
   linear: TrackerPlace[];

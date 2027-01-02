@@ -15,7 +15,7 @@ import { Settings } from './Settings.js';
 // at is right after it: a balloon that can't find it fails here.
 
 type Agent = 'claude' | 'codex';
-const PAGE = { me: { login: 'ana-dev', admin: true }, perfil: {}, notificaciones: [], linear: [], valores: [], fixed: {}, agente: { models: [], efforts: [] } };
+const PAGE = { me: { login: 'ana-dev', admin: true }, perfil: {}, linear: [], valores: [], fixed: {}, agente: { models: [], efforts: [] } };
 const TODAY = {
   today: { runs: 0, finished: 0, ok: 0, failed: 0, usageLimit: 0, medianMs: null, p90Ms: null },
   yesterday: { runs: 0 },
