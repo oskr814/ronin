@@ -39,7 +39,7 @@ import { itemViewed, seen, viewed, type Viewer } from './viewed.js';
 //   POST /api/chat/<id>/read            { n } the person read up to there
 //   GET  /api/chat/<id>/files/<n>/<i>   a file attached to a message
 //   POST /api/chat/actions/<id>/confirm a card of ronin's (#1081): done in the name of who asked for it;
-//        { other: true }, with its second button;
+//        { other: true }, with its second button; { user?, credential }, a tool's (#1670), by an administrator;
 //        …/cancel, …/retry             left undone; a new card for one that failed or went stale.
 //                                       Only who asked for it; each answers the card as it is now
 //   POST /api/chat/<id>/messages/<n>/withdraw  Editar (#1356): their message out, before ronin reads it
@@ -50,6 +50,10 @@ import { itemViewed, seen, viewed, type Viewer } from './viewed.js';
 
 const NOT_THERE = { error: MISSING } as const;
 const MAX_BODY = 1024;
+// With a tool's credential (#1670).
+const MAX_CONFIRM = 8 * 1024;
+
+const confirmed = z.object({ other: z.boolean().optional(), user: z.string().optional(), credential: z.string().optional() });
 
 const positive = (value: string | undefined): number | undefined => (value !== undefined && /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined);
 
@@ -83,9 +87,11 @@ const person = (c: Context<DashboardEnv>) => personFrom(c.env.session, c.env.acc
 export function chatRoutes({ wake }: { wake?: Wake } = {}) {
   return new Hono<DashboardEnv>()
     .onError(onError)
-    .post('/actions/:id/confirm', onlyJson, jsonBody(MAX_BODY, 'falta la respuesta'), body(z.object({ other: z.boolean().optional() })), async (c) =>
-      card(c, await confirmChatAction(person(c), c.req.param('id'), wake, c.req.valid('json').other)),
-    )
+    .post('/actions/:id/confirm', onlyJson, jsonBody(MAX_CONFIRM, 'falta la respuesta'), body(confirmed), async (c) => {
+      const { other, ...typed } = c.req.valid('json');
+
+      return card(c, await confirmChatAction(person(c), c.req.param('id'), wake, other, typed));
+    })
     .post('/actions/:id/cancel', onlyJson, async (c) => card(c, await cancelChatAction(person(c), c.req.param('id'))))
     .post('/actions/:id/retry', onlyJson, async (c) => card(c, await retryChatAction(person(c), c.req.param('id'), wake)))
     .get('/', async (c) => {

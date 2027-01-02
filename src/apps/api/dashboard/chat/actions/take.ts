@@ -18,6 +18,7 @@ import { isPrChange, prChangeCard, runPrChange } from './pr-change.js';
 import { isPartChange, partChangeCard, runPartChange } from './part-change.js';
 import { aimRequest, isRequestAct, requestCard, requestDone } from './request.js';
 import { isPlanChange, planChangeCard, runPlanChange } from './plan-change.js';
+import { isToolConnect, toolCard } from './tool-connect.js';
 import { isVars, varsCard } from './vars.js';
 import { readPreview } from './preview-read.js';
 import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
@@ -30,7 +31,7 @@ import { checkIssuesAction, failedWith, isIssuesAction, issuesCard, madeOf, runW
 // it checks it for who wrote the message, refuses what the page doesn't
 // offer them, and does the rest at once (#1334): what has a card keeps it,
 // as the record of what was done in that person's name. Only what asks the
-// person for something (the preview's variables), new issues, which the
+// person for something (the preview's variables, a tool's credential), new issues, which the
 // person reads whole before they're made, and merging another person's pull
 // request (#1667) wait on their card. Every
 // step is conditional (store.ts): taken twice, by the notice and by the
@@ -76,6 +77,13 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
 
   const of = chatCardOf(row.name, row.action);
   if (!of) return moveChatAction(db, row.id, ['asking'], 'refused', { error: NOT_A_CHAT_ACTION });
+  // A tool of the workspace (#1670): its card waits for an administrator, with its credential.
+  if (isToolConnect(row)) {
+    const asked = await toolCard(db, row, person);
+
+    return 'why' in asked ? moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why }) : leaveCard(db, row.id, asked.card, null);
+  }
+
   // An issue the workspace's chat names, to delegate it, for its spec or its plan: from here on, that issue's.
   const aimed = namesItem(row) ? await aimItem(db, row, person) : await aimIssue(db, row, person);
   if (!aimed) return null;

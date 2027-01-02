@@ -51,6 +51,8 @@ export function LiveCard({ card, here, dashboard, onAnswered }: { card: ChatActi
       ) : (
         <span className="tot">Se confirma en el tablero</span>
       );
+    // A tool of the workspace (#1670): never its credential from the page of the PR's code.
+    if (card.status === 'pending' && card.asks) return <span className="tot">Un administrador la confirma en el tablero</span>;
     if (card.status === 'pending') return <span className="tot">Espera que {card.askedBy} la confirme</span>;
 
     return (

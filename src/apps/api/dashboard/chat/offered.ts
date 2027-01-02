@@ -29,6 +29,7 @@ const MARK = 'mark';
 const PUBLISH = 'publish-findings';
 const UNDO = 'undo-change';
 const PREVIEW_VARS = 'preview-vars';
+const TOOL_CONNECT = 'tool-connect';
 
 // The conversation's items, and the PR an issue's page shows.
 async function itemsOf(who: Viewer, items: string[]): Promise<Ctx[]> {
@@ -59,6 +60,8 @@ export async function itemOffered(who: Viewer, items: string[]): Promise<ChatOff
   if (ctxs[0]) for (const name of READ_ACTIONS) offered.set(name, idOf(ctxs[0]));
   // A new issue (#1086), as the «+» of the repo offers it on every page: it says it comes from here.
   if (ctxs[0] && can(who.access, ctxs[0].entry.productRepo, 'acciones')) offered.set(NEW_ISSUE, idOf(ctxs[0]));
+  // A tool of its workspace (#1670): asked by who may act there, confirmed by an administrator.
+  if (ctxs[0] && can(who.access, ctxs[0].entry.productRepo, 'acciones')) offered.set(TOOL_CONNECT, idOf(ctxs[0]));
   // The parts of its plan (#1241): no button of the page.
   if (ctxs[0] && can(who.access, ctxs[0].entry.productRepo, 'acciones') && (await planOfItem(ctxs[0].entry.productRepo, idOf(ctxs[0]))))
     for (const action of PLAN_ACTIONS) offered.set(action, idOf(ctxs[0]));

@@ -50,6 +50,9 @@ export interface ChatActionCard {
   theirs?: { author: string; ref: string; commit?: string };
   // What it asks the person for, by name (#1162): what they write there goes to the preview, never here.
   fields?: string[];
+  // A tool an administrator connects (#1670): what its credential is called,
+  // and whether its user is missing too. What they write goes to the tool, never here.
+  asks?: { credential: string; user: boolean };
 }
 
 export interface ChatAction {

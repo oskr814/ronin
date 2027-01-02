@@ -2,7 +2,8 @@ import type { VarsDraft } from '@apps/dashboard/src/lib/preview-vars.js';
 import { ValueField } from './ValueField.js';
 
 // The variables a preview lacks, by name, with a field for each (#1162): on
-// ronin's card in the chat, and under a preview that didn't come up.
+// ronin's card in the chat, and under a preview that didn't come up. Also what
+// a tool's card asks for (#1670), where `shown`, its user, isn't masked.
 
 export type NamedValues = Record<string, string>;
 
@@ -14,11 +15,13 @@ export const draftOf = (names: string[], values: NamedValues): VarsDraft => ({
 
 export function NamedVars({
   names,
+  shown,
   values,
   onChange,
   disabled,
 }: {
   names: string[];
+  shown?: string;
   values: NamedValues;
   onChange: (values: NamedValues) => void;
   disabled: boolean;
@@ -28,7 +31,13 @@ export function NamedVars({
       {names.map((name) => (
         <li key={name}>
           <span className="mono var-name">{name}</span>
-          <ValueField label={`Valor de ${name}`} value={values[name] ?? ''} disabled={disabled} onChange={(value) => onChange({ ...values, [name]: value })} />
+          <ValueField
+            label={`Valor de ${name}`}
+            shown={name === shown}
+            value={values[name] ?? ''}
+            disabled={disabled}
+            onChange={(value) => onChange({ ...values, [name]: value })}
+          />
         </li>
       ))}
     </ul>

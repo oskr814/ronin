@@ -29,13 +29,17 @@ export interface ChatActionView {
   theirs?: ChatActionCard['theirs'];
   // The variables it asks for (#1162), each with a masked field.
   fields?: string[];
+  // A tool to connect (#1670): an administrator confirms it, whoever asked, with its credential.
+  asks?: ChatActionCard['asks'];
+  // Once it's connected: its page in Ajustes.
+  tool?: { workspace: string; slug: string; name: string };
   // How it ended: «Hecho», «Sin hacer», or why it failed.
   outcome?: string;
   url?: string;
   // What it made, to go on there: «Seguir en #12 →» (#1083).
   links?: Array<{ id: string; label: string }>;
   askedBy: string;
-  // Only who asked for it confirms it, while it waits.
+  // Only who asked for it confirms it, while it waits; not a tool's (`asks`).
   canConfirm: boolean;
   // Where it goes among the messages: when, and after which one.
   at: string;
@@ -94,6 +98,12 @@ function outcomeOf(action: ChatAction): string | undefined {
 const partAsked = (action: ChatAction) =>
   action.status === 'done' && typeof action.result?.part === 'number' ? `Pedido en la parte ${action.result.part}` : undefined;
 
+function toolOf(made: unknown): ChatActionView['tool'] {
+  const { workspace, slug, name } = (made ?? {}) as Record<string, unknown>;
+
+  return typeof workspace === 'string' && typeof slug === 'string' && typeof name === 'string' ? { workspace, slug, name } : undefined;
+}
+
 function linksOf(created: unknown): Array<{ id: string; label: string }> {
   if (!Array.isArray(created)) return [];
 
@@ -108,6 +118,7 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
   const outcome = partAsked(action) ?? outcomeOf(action);
   const url = typeof action.result?.url === 'string' && action.result.url ? action.result.url : undefined;
   const links = linksOf(action.result?.created);
+  const tool = toolOf(action.result?.tool);
 
   return {
     id: action.id,
@@ -123,11 +134,13 @@ export function chatActionView(row: ChatAction, login: string): ChatActionView {
     ...(card.item ? { item: card.item } : {}),
     ...(card.theirs ? { theirs: card.theirs } : {}),
     ...(card.fields ? { fields: card.fields } : {}),
+    ...(card.asks ? { asks: card.asks } : {}),
+    ...(tool ? { tool } : {}),
     ...(outcome ? { outcome } : {}),
     ...(url ? { url } : {}),
     ...(links.length ? { links } : {}),
     askedBy: action.askedBy,
-    canConfirm: action.status === 'pending' && action.askedBy === login,
+    canConfirm: action.status === 'pending' && action.askedBy === login && !card.asks,
     at: action.createdAt,
     after: action.messageN,
     ...(isElsewhere(action) ? { on: action.item } : {}),

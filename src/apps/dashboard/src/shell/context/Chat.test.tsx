@@ -923,6 +923,46 @@ describe("ronin's cards in the chat (#1081)", () => {
     expect(cardOf('k1')!.textContent).toContain('API_TOKEN, OTHER');
   });
 
+  const connects = { action: 'tool-connect', title: 'Conectar Jenkins', button: 'Conectar', text: undefined, canConfirm: false };
+
+  it('sends what an administrator writes on a tool’s card, and links to its page (#1670)', async () => {
+    // Arrange
+    chat = withCards(card('k1', { ...connects, askedBy: 'luis-qa', asks: { credential: 'API token', user: true } }));
+    const tool = { workspace: 'tienda', slug: 'jenkins', name: 'Jenkins' };
+    cardAnswer = () => json(card('k1', { ...connects, status: 'done', outcome: 'Conectada.', tool }));
+    const k1 = await shownCard('k1');
+    const connect = within(k1).getByRole<HTMLButtonElement>('button', { name: 'Conectar' });
+    const user = within(k1).getByLabelText<HTMLInputElement>('Valor de Usuario');
+    const token = within(k1).getByLabelText<HTMLInputElement>('Valor de API token');
+    const before = { disabled: connect.disabled, types: [user.type, token.type] };
+
+    // Act
+    fireEvent.change(user, { target: { value: 'lector' } });
+    fireEvent.change(token, { target: { value: 'valor-reconocible' } });
+    fireEvent.click(connect);
+
+    // Assert
+    await waitFor(() => expect(cardOf('k1')!.dataset.status).toBe('done'));
+    expect(before).toEqual({ disabled: true, types: ['text', 'password'] });
+    expect(posts.map((p) => [p.path, JSON.parse(String(p.body))])).toEqual([
+      ['/api/chat/actions/k1/confirm', { user: 'lector', credential: 'valor-reconocible' }],
+    ]);
+    expect(within(cardOf('k1')!).getByRole('link', { name: 'Ver Jenkins' }).getAttribute('href')).toBe('/ajustes/workspaces/tienda/herramientas/jenkins');
+  });
+
+  it('leaves a tool’s card waiting for an administrator, with no field for anyone else (#1670)', async () => {
+    // Arrange
+    SNAP.access.admin = false;
+    chat = withCards(card('k1', { ...connects, asks: { credential: 'API token', user: false } }));
+
+    // Act
+    const k1 = await shownCard('k1').finally(() => void (SNAP.access.admin = true));
+
+    // Assert
+    expect(k1.textContent).toContain('Espera que un administrador la confirme');
+    expect(k1.querySelector('input')).toBeNull();
+  });
+
   it('cancels through the route', async () => {
     // Arrange
     chat = withCards(card('k1'));
