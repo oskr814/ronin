@@ -4,7 +4,7 @@ import { MoreActions } from '@apps/dashboard/src/lib/MoreActions.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { ago, useNow } from '@ui/time.js';
-import { Row, Sec, SectionLink, useChange } from '../../parts.js';
+import { Row, Sec, SectionLink, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
 import { isKnown, KNOWN, type Kind, type ToolText } from './catalog.js';
 import { Connect } from './Connect.js';
 import { PageLink } from './PageLink.js';

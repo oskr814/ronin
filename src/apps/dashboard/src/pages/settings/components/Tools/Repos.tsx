@@ -1,6 +1,6 @@
 import { client, ok } from '@apps/dashboard/src/api.js';
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
-import { onCommit, Row, Sec, Switch, useChange } from '../../parts.js';
+import { onCommit, Row, Sec, Switch, useChange } from '@apps/dashboard/src/pages/settings/parts.js';
 import { isKnown, KNOWN } from './catalog.js';
 import { useReload, type Tool } from './query.js';
 
