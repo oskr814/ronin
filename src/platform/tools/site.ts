@@ -1,13 +1,16 @@
+import { grafana } from './grafana.js';
 import type { ToolAuth, ToolKind, ToolKindId } from './kind.js';
 import { jenkins } from './jenkins.js';
 import type { ToolAnswer, ToolGet, ToolRequest } from './request.js';
 import { sentry } from './sentry.js';
+import { sonarqube } from './sonarqube.js';
+import { tsuga } from './tsuga.js';
 
 // A tool's server, asked with its credential (#1670). Nobody else builds its
 // headers, and nothing of them goes back to who asked.
 
 // «Otra» has its paths and no more: it isn't here.
-export const KINDS: Partial<Record<ToolKindId, ToolKind>> = { sentry, jenkins };
+export const KINDS: Partial<Record<ToolKindId, ToolKind>> = { sentry, sonarqube, grafana, tsuga, jenkins };
 
 export interface ToolSite {
   baseUrl: string;
@@ -22,7 +25,7 @@ function headersOf({ auth, credential }: ToolSite): Record<string, string> {
   return { authorization: `Bearer ${credential}` };
 }
 
-export const askSite = (site: ToolSite, path: string, get: ToolGet, more: Pick<ToolRequest, 'tail'> = {}): Promise<ToolAnswer> =>
+export const askSite = (site: ToolSite, path: string, get: ToolGet, more: Pick<ToolRequest, 'tail' | 'body'> = {}): Promise<ToolAnswer> =>
   get({ url: `${site.baseUrl}${path}`, headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.5', ...headersOf(site) }, ...more });
 
 export type ToolProblem = 'credential' | 'forbidden' | 'missing' | 'redirect' | 'other';

@@ -229,4 +229,32 @@ describe.skipIf(!TEST_DATABASE_URL)("a workspace's tools", () => {
     expect((await toolsView('tienda')).tools).toEqual([]);
     expect(at.log.at(-1)).toMatchObject({ from: 'Sentry', to: 'quitada' });
   });
+
+  it("asks Grafana only a panel's saved query, after checking its folder", async () => {
+    const calls: ToolRequest[] = [];
+    const dashboard = {
+      uid: 'ventas',
+      panels: [{ id: 1, title: 'Pedidos', datasource: { uid: 'base', type: 'postgres' }, targets: [{ refId: 'A', rawSql: 'select 1' }] }],
+    };
+    const get: ToolGet = async (asked) => {
+      calls.push(asked);
+      const { pathname, search } = new URL(asked.url);
+      const found = pathname.endsWith('/uid/ventas')
+        ? { meta: { folderUid: 'fe1x2' }, dashboard }
+        : search.includes('dash-folder')
+          ? [{ uid: 'fe1x2', title: 'Tienda' }]
+          : [];
+
+      return asked.body
+        ? { status: 400, headers: {}, text: '{"results":{"A":{"error":"la base no responde"}}}' }
+        : { status: 200, headers: {}, text: JSON.stringify(found) };
+    };
+    const { id, options } = await connectTool('ana', 'tienda', { kind: 'grafana', url: 'https://grafana.example.com', credential: TOKEN }, get);
+    await setToolRepos('ana', 'tienda', id, { repos: [{ repo: SHOP, resource: options[0]! }] });
+
+    await expect(useTool({ tool: 'grafana', path: '/dashboards/ventas/panels/1' }, run, get)).rejects.toThrow('error 400: la base no responde');
+
+    expect(calls.at(-1)).toMatchObject({ url: 'https://grafana.example.com/api/ds/query', body: { queries: [{ rawSql: 'select 1' }] } });
+    expect(calls.filter((call) => call.body)).toHaveLength(1);
+  });
 });

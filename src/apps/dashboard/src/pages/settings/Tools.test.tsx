@@ -86,7 +86,13 @@ describe('Ajustes → a workspace → Herramientas (#1670)', () => {
         .getAllByRole('link')
         .map((a) => a.textContent),
     ).toEqual(['Sentryshoppingcart● Conectada', 'LogsTodo el workspace○ Sin acceso']);
-    expect([...document.querySelectorAll('.int-cards [data-tool]')].map((a) => a.getAttribute('data-tool'))).toEqual(['jenkins', 'otra']);
+    expect([...document.querySelectorAll('.int-cards [data-tool]')].map((a) => a.getAttribute('data-tool'))).toEqual([
+      'sonarqube',
+      'grafana',
+      'tsuga',
+      'jenkins',
+      'otra',
+    ]);
     expect(shell.openSettings).toHaveBeenCalledWith('workspaces', 'default/herramientas/jenkins');
   });
 

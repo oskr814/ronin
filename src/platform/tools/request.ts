@@ -5,7 +5,8 @@ import { request as https } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { networkInterfaces } from 'node:os';
 
-// One GET to a tool a person connected (#1670). Its address may be one of a
+// One request to a tool a person connected (#1670): a GET, or a POST with what
+// ronin itself writes (ToolRead.body, #1671). Its address may be one of a
 // company's network, and it's ronin that calls: so never itself nor what runs
 // next to it, and a redirect isn't followed, which would take the credential
 // to another server. The address is checked as it connects, not before: a
@@ -38,6 +39,7 @@ export interface ToolRequest {
   headers: Record<string, string>;
   // Only its last characters, however long it is.
   tail?: number;
+  body?: object;
 }
 
 export type ToolGet = (asked: ToolRequest) => Promise<ToolAnswer>;
@@ -88,7 +90,7 @@ function guardedLookup(refused: (address: string) => boolean): LookupFunction {
   };
 }
 
-export async function toolGet({ url, headers, tail }: ToolRequest, refused: (address: string) => boolean = isOwnAddress): Promise<ToolAnswer> {
+export async function toolGet({ url, headers, tail, body }: ToolRequest, refused: (address: string) => boolean = isOwnAddress): Promise<ToolAnswer> {
   const target = new URL(url);
   const literal = target.hostname.replace(/^\[|\]$/g, '');
   // An address written as such is never looked up.
@@ -104,10 +106,16 @@ export async function toolGet({ url, headers, tail }: ToolRequest, refused: (add
 
       return reject(new ToolRequestError(`no responde en esa dirección (${(error as NodeJS.ErrnoException).code ?? error.message})`, 'unreachable'));
     };
+    const sent = body && JSON.stringify(body);
     const send = target.protocol === 'https:' ? https : http;
     const call = send(
       target,
-      { method: 'GET', headers: { ...headers, 'accept-encoding': 'identity', 'user-agent': 'ronin' }, lookup: guardedLookup(refused), signal },
+      {
+        method: sent ? 'POST' : 'GET',
+        headers: { ...headers, ...(sent ? { 'content-type': 'application/json' } : {}), 'accept-encoding': 'identity', 'user-agent': 'ronin' },
+        lookup: guardedLookup(refused),
+        signal,
+      },
       (res) => {
         const chunks: Buffer[] = [];
         let kept = 0;
@@ -128,6 +136,6 @@ export async function toolGet({ url, headers, tail }: ToolRequest, refused: (add
       },
     );
     call.on('error', fail);
-    call.end();
+    call.end(sent);
   });
 }
