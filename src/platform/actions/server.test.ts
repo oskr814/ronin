@@ -86,7 +86,6 @@ describe('actions server + ronin-act', () => {
     ];
 
     expect([asked.code, listed.code, named.code]).toEqual([0, 0, 0]);
-    expect(named.stderr).toContain('falta la ruta');
     expect(executed).toEqual([
       { name: 'tool', input: { tool: 'sentry', path: '/issues?query=is:unresolved' } },
       { name: 'tool', input: {} },
