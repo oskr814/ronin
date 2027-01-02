@@ -4,6 +4,7 @@ import { ChangeContext, makeChange } from '@apps/dashboard/src/pages/settings/pa
 import { useShell } from '@apps/dashboard/src/shell/hooks.js';
 import { Mine } from './components/Following/Mine.js';
 import { Rules } from './components/Following/Rules.js';
+import { Tasks } from './components/Following/Tasks.js';
 import { Sources } from './components/Following/Sources.js';
 
 // Seguimiento (#961): what's looked at without asking, and when each person is told.
@@ -31,6 +32,7 @@ export function Following() {
           <ChangeContext.Provider value={change}>
             <Mine key={drawn} brief={brief} mailTo={view.mailTo} />
             <Rules rules={view.rules} />
+            <Tasks />
             <Sources sources={view.sources} admin={view.admin} />
           </ChangeContext.Provider>
         )}

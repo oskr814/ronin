@@ -72,7 +72,7 @@ export interface ShellActions {
   // A tracker's project (#954), by its id: `project:12`.
   openProject(id: string): void;
   // Seguimiento (#961).
-  openFollowing(): void;
+  openFollowing(task?: string): void;
   // Reuniones (#62): the list, or a meeting's page.
   openMeetings(): void;
   openMeeting(n: number): void;

@@ -22,6 +22,8 @@ export interface BriefJob {
   since: string | null;
   // What's urgent, when that's what it tells.
   signals?: Array<{ repo: string; facts: string }>;
+  // A task at its hour, and which of its runs.
+  task?: { id: string; run: string };
 }
 
 export const ATTEMPTS = 3;
@@ -48,7 +50,33 @@ export async function briefPending(db: Db, workspaceId: string, login: string): 
   return row !== undefined;
 }
 
-// The ones whose last attempt failed, once it's time: a day's isn't asked for on the next.
+interface LastJob {
+  status: string;
+  conversation: string;
+  attempt: number;
+  day: string;
+}
+
+export async function lastJob(db: Db, ref: string): Promise<LastJob | null> {
+  const row = await db
+    .selectFrom('jobs')
+    .select(['status', 'payload'])
+    .where('kind', '=', 'brief')
+    .where('dedupe_key', '=', ref)
+    .orderBy('id', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+  if (!row) return null;
+  const { conversation, attempt, day } = row.payload as BriefJob;
+
+  return { status: row.status, conversation, attempt, day };
+}
+
+// Whether it failed and goes again: a day's isn't asked for on the next.
+export const retriable = ({ status, attempt, day }: Pick<LastJob, 'status' | 'attempt' | 'day'>, now: Date) =>
+  (status === 'failed' || status === 'lost') && attempt < ATTEMPTS && day === wallClock(now, config.timezone).day;
+
+// The ones whose last attempt failed, once it's time.
 export async function retryBriefs(db: Db, now = new Date()): Promise<string[]> {
   const last = await db
     .selectFrom('jobs')
@@ -59,11 +87,10 @@ export async function retryBriefs(db: Db, now = new Date()): Promise<string[]> {
     .orderBy('dedupe_key')
     .orderBy('id', 'desc')
     .execute();
-  const { day } = wallClock(now, config.timezone);
   const again: string[] = [];
   for (const { status, payload, finished_at } of last) {
     const job = payload as BriefJob;
-    if ((status !== 'failed' && status !== 'lost') || job.attempt >= ATTEMPTS || job.day !== day) continue;
+    if (!retriable({ ...job, status }, now)) continue;
     if (!finished_at || now.getTime() - finished_at.getTime() < waitAfter(job.attempt)) continue;
 
     await queueBrief(db, { ...job, attempt: job.attempt + 1 });

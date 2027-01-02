@@ -131,7 +131,7 @@ export function drawing({
         <div key={entry.m.id} className="chat-mark">
           {entry.m.brief.urgent && <Dot cls="crit" />}
           <b>
-            {entry.m.brief.urgent ? 'Aviso urgente' : 'Resumen'} · {when(entry.m.at)}
+            {entry.m.brief.urgent ? 'Aviso urgente' : (entry.m.brief.task?.title ?? 'Resumen')} · {when(entry.m.at)}
           </b>
         </div>
       );

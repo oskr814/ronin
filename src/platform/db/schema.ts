@@ -1537,6 +1537,36 @@ export interface BriefRulesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+// What a person asks for at its hour (0150, #961).
+export interface BriefTasksTable {
+  id: Generated<string>;
+  workspace_id: string;
+  login: string;
+  title: string;
+  ask: string;
+  days: number[];
+  at: string;
+  repo: string | null;
+  proposes: Generated<boolean>;
+  tell: Generated<string>;
+  mail: Generated<boolean>;
+  enabled: Generated<boolean>;
+  last_day: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+// Each time one ran (0150, #961).
+export interface BriefTaskRunsTable {
+  id: Generated<string>;
+  task_id: string;
+  status: Generated<string>;
+  summary: string | null;
+  message_n: number | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  started_at: MaybeStamp;
+  ended_at: MaybeStamp;
+}
+
 // What no brief of the workspace looks at (0149, #961).
 export interface BriefSourcesOffTable {
   workspace_id: string;
@@ -1747,6 +1777,8 @@ export interface Database {
   proposed_issues: ProposedIssuesTable;
   brief_rules: BriefRulesTable;
   brief_sources_off: BriefSourcesOffTable;
+  brief_tasks: BriefTasksTable;
+  brief_task_runs: BriefTaskRunsTable;
   urgent_signals: UrgentSignalsTable;
   urgent_notices: UrgentNoticesTable;
 }

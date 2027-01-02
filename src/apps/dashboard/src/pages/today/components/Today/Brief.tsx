@@ -13,28 +13,37 @@ import { since } from '@ui/time.js';
 let opened = '';
 
 const says = (b: BriefView) =>
-  b.hot ? 'Sin leer' : b.open.length ? `${b.open.length} ${b.open.length === 1 ? 'issue' : 'issues'} por decidir` : b.unread ? 'Sin leer' : `De las ${b.at}`;
+  b.hot || b.task
+    ? 'Sin leer'
+    : b.open.length
+      ? `${b.open.length} ${b.open.length === 1 ? 'issue' : 'issues'} por decidir`
+      : b.unread
+        ? 'Sin leer'
+        : `De las ${b.at}`;
 
 export function BriefRow() {
   const { data: brief } = useBrief();
-  const ready = (brief?.today || brief?.hot) && brief.unread ? brief.conversation : null;
+  const ready = (brief?.today || brief?.hot || brief?.task) && brief.unread ? brief.conversation : null;
   useEffect(() => {
-    const key = `${ready} ${brief?.next} ${brief?.hot}`;
+    const key = `${ready} ${brief?.next} ${brief?.hot} ${brief?.task}`;
     if (!ready || opened === key) return;
     opened = key;
     if (!S.chat.conversation) openBrief(ready, false);
-  }, [ready, brief?.next, brief?.hot]);
+  }, [ready, brief?.next, brief?.hot, brief?.task]);
 
-  if (!brief?.can || (!brief.enabled && brief.dismissed)) return null;
-  const { conversation } = brief;
-  if (brief.enabled && (!conversation || !(brief.today || brief.hot || brief.open.length))) return null;
+  if (!brief?.can) return null;
+  const { conversation, task } = brief;
+  // What a task left is there also without a brief.
+  const on = brief.enabled || task !== null;
+  if (!on && brief.dismissed) return null;
+  if (on && (!conversation || !(brief.today || brief.hot || task || brief.open.length))) return null;
 
   return (
-    <button type="button" className="bf-row" onClick={() => (brief.enabled && conversation ? openBrief(conversation) : revealChat())}>
-      {brief.enabled && brief.unread && <Dot cls={brief.hot ? 'crit' : 'warn'} />}
+    <button type="button" className="bf-row" onClick={() => (on && conversation ? openBrief(conversation) : revealChat())}>
+      {on && brief.unread && <Dot cls={brief.hot ? 'crit' : 'warn'} />}
       <span className="t">
-        {brief.enabled ? (brief.hot ? 'Aviso urgente' : brief.today ? 'Resumen de hoy' : 'Resumen') : 'Un resumen cada mañana'}
-        <small>{brief.enabled ? says(brief) : 'Sin activar'}</small>
+        {on ? (brief.hot ? 'Aviso urgente' : task ? task : brief.today ? 'Resumen de hoy' : 'Resumen') : 'Un resumen cada mañana'}
+        <small>{on ? says(brief) : 'Sin activar'}</small>
       </span>
     </button>
   );

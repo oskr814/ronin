@@ -132,10 +132,11 @@ export function openMeeting(n: number, run: string | null = null) {
   shown();
 }
 
-// What the brief looks at and tells (#961).
-export function openFollowing() {
+// What the brief looks at and tells (#961), or one of the person's tasks (`nueva`: to write one).
+export function openFollowing(task?: string) {
   toPage('seguimiento');
-  go('/seguimiento');
+  S.task = task ?? null;
+  go(task ? `/seguimiento/${task}` : '/seguimiento');
   changed();
   shown();
 }

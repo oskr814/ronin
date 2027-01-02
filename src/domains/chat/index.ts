@@ -27,12 +27,32 @@ export { TAKE_TIMEOUT_MS } from './actions/wait.js';
 export { chatOriginOf } from './actions/origin.js';
 // The morning's brief, and the issues it proposes (#961).
 export { startAnew } from './brief/context.js';
-export { briefText, urgentText } from './brief/prompt.js';
+export { briefText, taskText, urgentText } from './brief/prompt.js';
 export { addRules, MAIN, MAX_RULES, removeRules, rulesOf, sourcesOff, switchSource, WORK } from './brief/following.js';
 export type { BriefRule } from './brief/following.js';
 export { keepSignals, noteNotices, toldLately, untold } from './brief/signals.js';
 export type { Seen } from './brief/signals.js';
 export { startMails, takeMails } from './brief/mails.js';
+export {
+  addRun,
+  addTask,
+  dropTask,
+  editTask,
+  enabledTasks,
+  endRun,
+  getTask,
+  lastRuns,
+  MAX_TASKS,
+  nextDue,
+  openRuns,
+  runsOf,
+  startRun,
+  takeTaskDay,
+  taskDue,
+  tasksOf,
+  TELLS,
+} from './brief/tasks.js';
+export type { BriefTask, RunStatus, TaskRun, TaskText } from './brief/tasks.js';
 export type { BriefMail } from './brief/mails.js';
 export {
   addProposal,
@@ -50,6 +70,8 @@ export {
 export type { ProposalText, ProposedIssue } from './brief/proposals.js';
 export {
   BRIEF_EVENT,
+  briefOf,
+  TASK_EVENT,
   URGENT_EVENT,
   briefDue,
   DEFAULT_AT,

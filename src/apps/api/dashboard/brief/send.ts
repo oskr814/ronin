@@ -5,14 +5,14 @@ import { can } from '@domains/access/team.js';
 import type { Access } from '@domains/access/types.js';
 import { MAIN, sourcesOff, WORK } from '@domains/chat/brief/following.js';
 import { PROPOSE_ISSUES } from '@domains/chat/brief/proposals.js';
-import { briefDue, enabledBriefs, isBrief, isUrgent, keepConversation, takeDay, type Brief } from '@domains/chat/brief/store.js';
+import { BRIEF_EVENT, briefDue, enabledBriefs, isUrgent, keepConversation, takeDay, type Brief } from '@domains/chat/brief/store.js';
 import { addMessage, getConversation, hasQueued, listMessages, startConversation } from '@domains/chat/store.js';
-import type { Conversation } from '@domains/chat/types.js';
+import type { ChatMessage, Conversation } from '@domains/chat/types.js';
 import { personOf } from '@apps/api/dashboard/chat/actions/check.js';
 import { READ_ACTIONS } from '@apps/api/dashboard/chat/actions/reads.js';
 import { workspaceItem, workspaceRepos } from '@apps/api/dashboard/chat/workspace.js';
 import { toolsOf } from '@platform/tools/store.js';
-import { queueBrief } from './queue.js';
+import { briefPending, queueBrief } from './queue.js';
 
 // The morning's brief (#961), asked for at each person's hour: a turn of
 // their own chat, with what they see now, that only reads and proposes
@@ -36,10 +36,11 @@ export async function briefConversation(db: Db, brief: Brief, access: Access): P
 // What ronin said in the last one, if it's still near, and of what was urgent since.
 export async function previousOf(db: Db, conversation: Conversation, login: string): Promise<string | null> {
   const asked = (await listMessages(db, conversation.id, login)).messages;
-  const last = asked.filter((m) => isBrief(m) && !isUrgent(m)).at(-1);
+  const isMorning = (m: ChatMessage) => m.event?.code === BRIEF_EVENT;
+  const last = asked.filter(isMorning).at(-1);
   if (!last) return null;
   const since = asked.filter((m) => m.n >= last.n);
-  const ours = new Set(since.filter(isBrief).map((m) => m.n));
+  const ours = new Set(since.filter((m) => isMorning(m) || isUrgent(m)).map((m) => m.n));
 
   return (
     since
@@ -54,8 +55,9 @@ export async function addTurn(
   db: Db,
   brief: Pick<Brief, 'workspaceId' | 'login'>,
   conversation: Conversation,
-  event: { code: string; data: { day: string; ref: string } },
+  event: { code: string; data: { day: string; ref: string; task?: { id: string; title: string } } },
   text: string,
+  proposes = true,
 ): Promise<number> {
   const item = workspaceItem(brief.workspaceId);
   const { n } = await addMessage(db, conversation, {
@@ -65,7 +67,7 @@ export async function addTurn(
     status: 'queued',
     mode: 'ask',
     event,
-    offered: [...READ_ACTIONS, PROPOSE_ISSUES].map((action) => ({ action, item })),
+    offered: [...READ_ACTIONS, ...(proposes ? [PROPOSE_ISSUES] : [])].map((action) => ({ action, item })),
   });
 
   return n;
@@ -84,6 +86,8 @@ export async function unlooked(db: Db, workspaceId: string, repos: string[]): Pr
 }
 
 async function askToday(db: Db, brief: Brief, day: string): Promise<boolean> {
+  // After a task or a notice under way: in the next pass.
+  if (await briefPending(db, brief.workspaceId, brief.login)) return false;
   const { access } = await personOf(brief.login);
   const conversation = await briefConversation(db, brief, access);
   // Without access now, or with something still waiting for an answer (no quota), today's doesn't go.

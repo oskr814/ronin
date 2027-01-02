@@ -123,6 +123,8 @@ export const S = {
   reu: { n: null as number | null, run: null as string | null },
   // A tracker's project open (#954): its id, `project:12`.
   proj: null as string | null,
+  // A scheduled task open in Seguimiento (#961): its id, or `nueva`.
+  task: null as string | null,
   mt: { tab: 'trabajo' as MetricsTab },
   aj: {
     sec: 'perfil',

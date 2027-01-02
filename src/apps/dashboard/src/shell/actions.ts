@@ -52,7 +52,7 @@ export const shellActions: ShellActions = {
   openRequests: () => openRequests(),
   openConversation,
   openProject: (id) => openProject(id),
-  openFollowing: () => openFollowing(),
+  openFollowing: (task) => openFollowing(task),
   openMeetings: () => openMeetings(),
   openMeeting: (n) => openMeeting(n),
   movePr,

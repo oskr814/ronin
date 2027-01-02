@@ -12,6 +12,12 @@ import type { ChatMessageView, ChatView } from './types.js';
 // What's said in a conversation, as `login` sees it: a page of its messages, and the cards among them.
 export type Talk = Pick<ChatView, 'messages' | 'actions' | 'more'>;
 
+function markOf(m: ChatMessage): NonNullable<ChatMessageView['brief']> {
+  const { day, task } = m.event!.data as { day?: unknown; task?: { id: string; title: string } };
+
+  return { day: String(day), ...(isUrgent(m) ? { urgent: true as const } : {}), ...(task ? { task } : {}) };
+}
+
 export function shown(conversation: string, m: ChatMessage): ChatMessageView {
   const preview = previewFailureOf(m);
   const findings = findingsLeftOfMessage(m);
@@ -40,7 +46,7 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
     ...(m.skill ? { skill: m.skill } : {}),
     ...(m.refs.length ? { refs: m.refs } : {}),
     ...(m.card ? { card: m.card } : {}),
-    ...(brief ? { brief: { day: String((m.event!.data as { day?: unknown }).day), ...(isUrgent(m) ? { urgent: true as const } : {}) } } : {}),
+    ...(brief ? { brief: markOf(m) } : {}),
     ...(preview ? { preview } : {}),
     ...(findings ? { findings } : {}),
     ...(data ? { data } : {}),

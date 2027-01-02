@@ -40,6 +40,7 @@ La página *Seguimiento*, en la barra lateral, junta lo que se revisa solo y cu�
 
 - **Tu resumen:** si llega cada mañana y a qué hora, si te avisa lo urgente y si también va por correo. Solo para ti. El correo aparece si la instalación puede enviarlos y tu cuenta tiene uno; un día sin novedades no envía nada.
 - **Lo que pediste:** el resumen se ajusta conversando, desde cualquier conversación de *Hoy*: «no me avises de dependencias», «los builds, solo si fallan dos veces seguidas», «pásalo a las 9». Queda guardado en el momento, con una tarjeta, y vale desde el siguiente. Aquí se ve todo lo que pediste, y **Quitar** lo saca.
+- **Tareas programadas:** lo que pediste que se haga solo a su hora. Ver [Tareas programadas](#tareas-programadas).
 - **Qué se revisa:** el trabajo detenido, la rama principal y cada herramienta conectada. Vale para todo el workspace y lo cambia un administrador.
 
 Para los avisos urgentes se mira cada 5 minutos, sin usar un agente, de lunes a viernes, desde la hora de tu resumen hasta las 20:00. El agente corre solo si hay algo, y lo comprueba antes de escribir. Cada cosa se avisa una vez, y como máximo llegan 3 avisos por día. Cuenta como urgente:
@@ -49,6 +50,18 @@ Para los avisos urgentes se mira cada 5 minutos, sin usar un agente, de lunes a 
 - **Una alerta de Grafana:** está activa desde hace menos de un día y su etiqueta `severity` o `priority` dice que es crítica (`critical`, `p1`, `page`).
 
 Jenkins, SonarQube y las demás API se miran solo en el resumen de la mañana.
+
+### Tareas programadas
+
+Una tarea es un pedido concreto que se hace solo, los días y a la hora que elijas: «los lunes a las 9, revisa qué cambios llevan más de tres días sin movimiento». Son solo tuyas, leen lo que ves tú y el resultado llega a la conversación de tu resumen, aunque no tengas el resumen activado.
+
+- **Crear una:** con **Nueva tarea** en *Seguimiento*, donde hay ejemplos para empezar, o pidiéndola en el chat («todos los viernes a las 4 revisa los builds que fallan»). Desde el chat queda creada en el momento, con una tarjeta que lleva a ella. También desde ahí se cambia, se pausa o se elimina. Son 20 como máximo por workspace.
+- **Dónde mira:** todo el workspace, o uno solo de los repositorios donde tienes permiso de acciones. Si pierdes ese permiso, la ejecución falla y lo dice.
+- **Qué puede hacer:** solo informar, o también proponer hasta 3 issues, que se deciden en su tarjeta como los del resumen. No cambia código, no comenta, no mergea y no despliega.
+- **Avisar:** si encuentra algo, siempre o nunca, y si quieres, también por correo. Lo que no avisa queda en la conversación, ya leído.
+- **Su página** dice cuándo es la próxima y cómo terminó cada ejecución. **Ejecutar ahora** no espera la hora y sirve para probarla. En **Acciones** se edita, se pausa o se elimina.
+- **Una a la vez:** si coinciden varias tuyas, o una con tu resumen, van una detrás de otra. Si falla, se vuelve a intentar ese mismo día, hasta 3 veces en total.
+- **Si pasó la hora** con la computadora en reposo o la instalación detenida, corre una vez al volver, aunque se haya perdido varias veces.
 
 ## Reviews (experimental)
 

@@ -24,6 +24,7 @@ import { readPreview } from './preview-read.js';
 import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
 import { runChatAction } from './execute.js';
 import { isAdjust, runAdjust } from '@apps/api/dashboard/brief/adjust.js';
+import { isTaskChange, runTaskChange } from '@apps/api/dashboard/brief/tasks/chat.js';
 import { isPropose, runPropose } from '@apps/api/dashboard/brief/propose.js';
 import { isReadAction, readFor } from './reads.js';
 import { allPending, repliesText } from './replies.js';
@@ -95,9 +96,9 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
       : moveChatAction(db, row.id, ['asking'], 'done', { decidedBy: row.askedBy, card: proposed.card, result: proposed.result });
   }
 
-  // The person's own brief (#961); asked only how it is, without a card.
-  if (isAdjust(row)) {
-    const adjusted = await runAdjust(db, row, person);
+  // The person's own brief and tasks (#961); asked only how they are, without a card.
+  if (isAdjust(row) || isTaskChange(row)) {
+    const adjusted = await (isAdjust(row) ? runAdjust : runTaskChange)(db, row, person);
 
     return 'why' in adjusted
       ? moveChatAction(db, row.id, ['asking'], 'refused', { error: adjusted.why })

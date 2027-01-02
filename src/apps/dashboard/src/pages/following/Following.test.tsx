@@ -8,6 +8,20 @@ import { Following } from './Following.js';
 // Seguimiento (#961): the person's brief, what they asked of it and what's looked at. Invented data.
 
 const SNAP = { me: 'ana-dev', repos: [], items: [], access: { admin: true, repos: [] }, workspaces: { current: 'tienda', list: [] } } as never;
+const TASKS = {
+  tasks: [
+    {
+      id: 't-1',
+      title: 'Builds que fallan',
+      days: [5],
+      at: '16:00',
+      enabled: false,
+      last: { id: 'r1', status: 'none', summary: 'Los checks de la semana', at: '2026-12-28T18:00:00Z', took: null },
+    },
+  ],
+  repos: [],
+  mailTo: null,
+};
 let brief: Partial<BriefView>;
 let following: FollowingView;
 const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -32,7 +46,10 @@ beforeEach(() => {
       if (method !== 'GET') sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null });
       if (method === 'DELETE') following = { ...following, rules: [] };
 
-      return new Response(JSON.stringify(path === '/api/brief' ? brief : following), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify(path === '/api/brief' ? brief : path === '/api/brief/tasks' ? TASKS : following), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     }),
   );
 });
@@ -43,6 +60,17 @@ afterEach(() => {
 });
 
 describe('Seguimiento', () => {
+  it('lists the person’s tasks, each with when and what it left', async () => {
+    // Act
+    showPage(<Following />, { snap: SNAP });
+    const row = await screen.findByRole('button', { name: /Builds que fallan/ });
+
+    // Assert
+    expect(row.textContent).toContain('Cada viernes, 16:00');
+    expect(row.textContent).toContain('En pausa');
+    expect(row.textContent).toContain('Los checks de la semana');
+  });
+
   it('shows what the person asked for, and takes it back', async () => {
     // Arrange
     showPage(<Following />, { snap: SNAP });
