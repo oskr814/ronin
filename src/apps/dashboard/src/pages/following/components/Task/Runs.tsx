@@ -17,10 +17,12 @@ export function Runs({ task }: { task: TaskPageView }) {
         <Dot cls={dot} />
         <span className="t">{runText(run)}</span>
         <span className="w">{ago(run.at, now)}</span>
-        <small>
-          {label}
-          {run.took !== null && ` · ${duration(run.took)}`}
-        </small>
+        {run.summary && (
+          <small>
+            {label}
+            {run.took !== null && ` · ${duration(run.took)}`}
+          </small>
+        )}
       </button>
     );
   });

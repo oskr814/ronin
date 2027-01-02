@@ -75,7 +75,7 @@ export function Form({ task, repos, mailTo, onDone }: { task?: TaskPageView; rep
       </div>
       <div className="f" role="group" aria-label="Cuándo">
         <b>Cuándo</b>
-        <div className="tk-pills">
+        <div className="tk-pills tk-days">
           {DAYS.map((name, i) => (
             <button key={name} type="button" aria-pressed={f.days.includes(i + 1)} onClick={() => toggle(i + 1)}>
               {name}

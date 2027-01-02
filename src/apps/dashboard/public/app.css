@@ -14525,6 +14525,15 @@ html.ws-change .bar-s {
   .tk-facts dd {
     margin-bottom: var(--s-3);
   }
+  .tk-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--s-1);
+    width: 100%;
+  }
+  .tk-days button {
+    padding: 0;
+  }
   .tk-pills button,
   .tk-form .aj-seg button,
   .tk-radio {
