@@ -29,6 +29,20 @@ describe('the addresses of the workspaces', () => {
     expect([S.aj.sec, S.aj.workspace, S.aj.integration, location.pathname]).toEqual(['workspaces', 'contoso', 'github', '/ajustes/workspaces/contoso/github']);
   });
 
+  it('opens the page of a tool, which is not a repo (#1670)', () => {
+    admin();
+    history.replaceState(null, '', '/ajustes/workspaces/contoso/herramientas/logs-2');
+
+    openPortalPath();
+
+    expect([S.aj.workspace, S.aj.integration, S.aj.repo, location.pathname]).toEqual([
+      'contoso',
+      'herramientas/logs-2',
+      null,
+      '/ajustes/workspaces/contoso/herramientas/logs-2',
+    ]);
+  });
+
   it('takes the addresses of Integraciones, and of the sections before it, to the workspace', () => {
     admin();
     const at = (path: string) => {

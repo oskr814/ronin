@@ -4,7 +4,11 @@ import { ActionRefused } from '../actions/refused.js';
 // What ronin knows of a tool (#1670): how it's asked, what an agent may read
 // of it and how that's said to the agent. The agent writes short paths of its
 // own (`/issues/12`), and the tool says which one of its API each is: inside
-// the repository's resource (its project, its job) and nowhere else.
+// one of its resources (a project, a job) and nowhere else.
+
+// Who may ask: the whole workspace, whatever the credential sees, or each one
+// only what its repositories have of it.
+export type ToolAccess = 'workspace' | 'repos';
 
 export type ToolKindId = 'sentry' | 'jenkins' | 'api';
 

@@ -2,10 +2,10 @@ import { getDb, type Db } from '../db/db.js';
 import { config } from '../config/config.js';
 import { unseal } from '../crypto/sealed.js';
 import { workspaceToolPurpose } from '../integrations/registry/purpose.js';
-import type { ToolAuth, ToolKindId } from './kind.js';
+import type { ToolAccess, ToolAuth, ToolKindId } from './kind.js';
 
-// The tools of a repository, as the database has them (#1670): those of its
-// workspace that someone gave it, each with its resource there.
+// The tools of a repository, as the database has them (#1670): those its whole
+// workspace uses, and those someone gave it; each with its resource there, if it has one.
 
 export interface RepoTool {
   id: string;
@@ -17,6 +17,7 @@ export interface RepoTool {
   sealed: string;
   purpose: string | null;
   paths: string[];
+  access: ToolAccess;
   repo: string;
   resource: string;
   paused: boolean;
@@ -25,18 +26,19 @@ export interface RepoTool {
 export async function toolsOf(repos: readonly string[], db: Db = getDb()): Promise<RepoTool[]> {
   if (!repos.length) return [];
   const rows = await db
-    .selectFrom('workspace_tool_repos')
-    .innerJoin('workspace_tools', 'workspace_tools.id', 'workspace_tool_repos.tool_id')
-    // Still of that workspace: a repository can move to another.
-    .innerJoin('projects', (join) =>
-      join.onRef('projects.repo', '=', 'workspace_tool_repos.repo').onRef('projects.workspace_id', '=', 'workspace_tools.workspace_id'),
+    .selectFrom('workspace_tools')
+    // Of the workspace each repository is in now: it can move to another.
+    .innerJoin('projects', 'projects.workspace_id', 'workspace_tools.workspace_id')
+    .leftJoin('workspace_tool_repos', (join) =>
+      join.onRef('workspace_tool_repos.tool_id', '=', 'workspace_tools.id').onRef('workspace_tool_repos.repo', '=', 'projects.repo'),
     )
     .selectAll('workspace_tools')
-    .select(['workspace_tool_repos.repo', 'workspace_tool_repos.resource'])
+    .select(['projects.repo', 'workspace_tool_repos.resource'])
     .where('projects.archived_at', 'is', null)
-    .where('workspace_tool_repos.repo', 'in', [...repos])
+    .where('projects.repo', 'in', [...repos])
+    .where((eb) => eb.or([eb('workspace_tools.access', '=', 'workspace'), eb('workspace_tool_repos.repo', 'is not', null)]))
     .orderBy('workspace_tools.slug')
-    .orderBy('workspace_tool_repos.repo')
+    .orderBy('projects.repo')
     .execute();
 
   return rows.map((row) => ({
@@ -49,8 +51,9 @@ export async function toolsOf(repos: readonly string[], db: Db = getDb()): Promi
     sealed: row.credential_sealed,
     purpose: row.purpose,
     paths: row.paths,
+    access: row.access as ToolAccess,
     repo: row.repo,
-    resource: row.resource,
+    resource: row.resource ?? '',
     paused: row.paused_at !== null,
   }));
 }

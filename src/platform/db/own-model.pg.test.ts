@@ -282,7 +282,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the own model', () => {
     const runChanges = await import('./migrations/0127_run_changes.js');
     const workGroups = await import('./migrations/0129_work_groups.js');
     const tools = await import('./migrations/0146_workspace_tools.js');
+    const toolAccess = await import('./migrations/0147_workspace_tool_access.js');
 
+    await changingSchema(() => toolAccess.down(db as never));
     await changingSchema(() => tools.down(db as never));
     await changingSchema(() => workGroups.down(db as never));
     await changingSchema(() => runChanges.down(db as never));

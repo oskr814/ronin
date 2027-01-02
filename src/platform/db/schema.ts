@@ -1488,6 +1488,8 @@ export interface WorkspaceToolsTable {
   credential_sealed: string;
   purpose: string | null;
   paths: Json<string[]>;
+  // 'workspace' | 'repos'.
+  access: Generated<string>;
   paused_at: ColumnType<Date | null, string | null | undefined, string | null>;
   refused_at: ColumnType<Date | null, string | null | undefined, string | null>;
   created_by: string;

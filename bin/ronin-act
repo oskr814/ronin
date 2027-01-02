@@ -81,11 +81,11 @@ function parseArgs(argv, action) {
     if (!input.path) throw new Error('falta la ruta');
     argv = others;
   }
-  // A tool's (#1670): which one, and the path.
+  // A tool's (#1670): which one, and the path; without it, what there is to ask of.
   if (props.tool && props.path && argv.length && !argv[0].startsWith('--')) {
-    const [tool, path, ...others] = argv;
-    if (!path || path.startsWith('--')) throw new Error('falta la ruta');
-    input = { tool, path };
+    const [tool, ...others] = argv;
+    const path = others.length && !others[0].startsWith('--') ? others.shift() : undefined;
+    input = { tool, ...(path ? { path } : {}) };
     argv = others;
   }
   for (let i = 0; i < argv.length; i++) {

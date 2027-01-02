@@ -11,11 +11,12 @@ vi.mock('../settings.js', async (original) => ({
   record: async (entry: { what: string; from: string; to: string }) => void at.log.push({ what: entry.what, from: entry.from, to: entry.to }),
 }));
 
-const { checkTool, connectTool, editTool, pauseTool, removeTool, setToolRepos, toolsView } = await import('../tools.js');
+const { checkTool, connectTool, editTool, pauseTool, removeTool, setToolAccess, setToolRepos, toolsView } = await import('../tools.js');
 const { useTool } = await import('@platform/tools/use.js');
 
 const SHOP = 'northwind/shoppingcart';
 const OFFICE = 'northwind/backoffice';
+const API = 'northwind/api';
 const TOKEN = 'sntrys_prueba';
 const mutable = config as unknown as { connectionsKey: string };
 
@@ -129,12 +130,49 @@ describe.skipIf(!TEST_DATABASE_URL)("a workspace's tools", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it('lists what there is, and only to the repositories that have it', async () => {
+  it('lists what there is, and not to another workspace', async () => {
     await connected();
 
-    expect(await useTool({}, run)).toMatchObject({ tools: [{ name: 'sentry', repo: SHOP, resource: 'northwind/web' }] });
+    expect(await useTool({}, run)).toMatchObject({ tools: [{ name: 'sentry', repos: [{ repo: SHOP, resource: 'northwind/web' }] }] });
     expect(await useTool({}, { ...run, repos: [OFFICE], at: OFFICE })).toEqual({ tools: [] });
     await expect(useTool({ tool: 'sentry', path: '/issues', repo: OFFICE }, run)).rejects.toThrow('no está entre');
+  });
+
+  // Another repository of the same workspace, which has nothing of it.
+  async function another() {
+    const { id } = await db.selectFrom('workspaces').select('id').where('slug', '=', 'tienda').executeTakeFirstOrThrow();
+    await db.insertInto('projects').values({ workspace_id: id, repo: API, config: '{}' }).execute();
+
+    return { repos: [API], at: API, login: 'beto', item: null };
+  }
+
+  it('is asked from any repository of the workspace, of any project', async () => {
+    await connected();
+    const beto = await another();
+    const { get, calls } = sentry({ '/api/0/projects/northwind/pagos/issues/': { body: [] } });
+
+    const there = await useTool({ tool: 'sentry' }, beto, get);
+    await useTool({ tool: 'sentry', path: '/issues', resource: 'northwind/pagos' }, beto, get);
+
+    expect(there).toEqual({ resources: ['northwind/pagos', 'northwind/web'] });
+    expect(calls.at(-1)!.url).toBe('https://sentry.example.com/api/0/projects/northwind/pagos/issues/');
+    await expect(useTool({ tool: 'sentry', path: '/issues' }, beto, get)).rejects.toThrow('--resource');
+    await expect(useTool({ tool: 'sentry', path: '/issues', resource: '../x' }, beto, get)).rejects.toThrow('no sirve');
+  });
+
+  it('by its repositories, gives each one only what theirs have', async () => {
+    const id = await connected();
+    const beto = await another();
+    const { get, calls } = sentry();
+    await setToolAccess('ana', 'tienda', id, { access: 'repos' });
+
+    const [listed, resources] = [await useTool({}, beto, get), await useTool({ tool: 'sentry' }, run, get)];
+
+    expect([listed, resources]).toEqual([{ tools: [] }, { resources: ['northwind/web'] }]);
+    await expect(useTool({ tool: 'sentry', path: '/issues', resource: 'northwind/web' }, beto, get)).rejects.toThrow('No hay ninguna');
+    await expect(useTool({ tool: 'sentry', path: '/issues', resource: 'northwind/pagos' }, run, get)).rejects.toThrow('no es de un repositorio');
+    expect(calls).toEqual([]);
+    expect(at.log.at(-1)).toMatchObject({ from: 'Sentry: la consulta todo el workspace', to: 'Sentry: se consulta según los repositorios' });
   });
 
   it('is refused once its repository leaves the workspace', async () => {

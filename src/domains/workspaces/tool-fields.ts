@@ -102,8 +102,12 @@ export function credentialOf(body: Record<string, unknown>): string {
   return credential;
 }
 
+// Its page's address, and the ones of those not connected yet: not for another API.
+const RESERVED = ['otra', 'sentry', 'jenkins'];
+
 // How the agent names it: short, and not one the workspace already has.
-export function slugFor(name: string, taken: readonly string[]): string {
+export function slugFor(kind: ToolKindId, name: string, used: readonly string[]): string {
+  const taken = kind === 'api' ? [...used, ...RESERVED] : used;
   const base =
     name
       .normalize('NFD')

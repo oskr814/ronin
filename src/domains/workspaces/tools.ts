@@ -7,7 +7,7 @@ import { workspaceToolPurpose } from '@platform/integrations/registry/purpose.js
 import { toolGet, type ToolGet } from '@platform/tools/request.js';
 import { KINDS, type ToolSite } from '@platform/tools/site.js';
 import { noteAnswer, openTool } from '@platform/tools/store.js';
-import type { ToolAuth, ToolKindId } from '@platform/tools/kind.js';
+import type { ToolAccess, ToolAuth, ToolKindId } from '@platform/tools/kind.js';
 import { workspaceOf } from './gateways.js';
 import { record, SettingsError } from './settings.js';
 import { probeTool } from './tool-probe.js';
@@ -29,6 +29,7 @@ export interface ToolView {
   auth: ToolAuth;
   purpose: string | null;
   paths: string[];
+  access: ToolAccess;
   // 'refused': it turned the credential down. 'locked': the credential doesn't open with this installation's key.
   state: 'ok' | 'paused' | 'refused' | 'locked';
   since: string | null;
@@ -96,6 +97,7 @@ export async function toolsView(slug: string): Promise<{ repos: string[]; tools:
         auth: row.auth as ToolAuth,
         purpose: row.purpose,
         paths: row.paths,
+        access: row.access as ToolAccess,
         ...stateOf(row),
         by: row.created_by,
         repos: chosen.filter((c) => repos.includes(c.repo)),
@@ -115,7 +117,7 @@ export async function connectTool(
   slug: string,
   body: Record<string, unknown>,
   get: ToolGet = toolGet,
-): Promise<{ id: string; options: string[] }> {
+): Promise<{ id: string; slug: string; options: string[] }> {
   const db = getDb();
   await workspaceOf(db, slug);
   const fields = fieldsOf(body);
@@ -126,16 +128,18 @@ export async function connectTool(
   const id = randomUUID();
   const { id: workspace } = await db.selectFrom('workspaces').select('id').where('slug', '=', slug).executeTakeFirstOrThrow();
   const taken = await db.selectFrom('workspace_tools').select('slug').where('workspace_id', '=', workspace).execute();
+  const named = slugFor(
+    fields.kind,
+    fields.kind === 'api' ? fields.name : fields.kind,
+    taken.map((t) => t.slug),
+  );
   await db
     .insertInto('workspace_tools')
     .values({
       id,
       workspace_id: workspace,
       kind: fields.kind,
-      slug: slugFor(
-        fields.kind === 'api' ? fields.name : fields.kind,
-        taken.map((t) => t.slug),
-      ),
+      slug: named,
       name: fields.name,
       base_url: fields.baseUrl,
       auth: JSON.stringify(site.auth),
@@ -147,7 +151,7 @@ export async function connectTool(
     .execute();
   await changed(login, slug, '—', `${fields.name} (${fields.baseUrl}), conectada`);
 
-  return { id, options };
+  return { id, slug: named, options };
 }
 
 async function changed(login: string, slug: string, from: string, to: string): Promise<void> {
@@ -218,7 +222,8 @@ export async function checkTool(slug: string, id: string, get: ToolGet = toolGet
   }
 }
 
-// Which repositories use it, the whole list each time.
+// What each repository has of it, the whole list each time: where its agents
+// look first, and with `access: 'repos'` the only thing that may be asked.
 export async function setToolRepos(login: string, slug: string, id: string, body: Record<string, unknown>): Promise<{ repos: number }> {
   const row = await rowOf(slug, id);
   const { repos } = await workspaceOf(getDb(), slug);
@@ -250,6 +255,19 @@ export async function setToolRepos(login: string, slug: string, id: string, body
   await changed(login, slug, `${row.name}: ${said(before)}`, `${row.name}: ${said([...chosen].map(([repo, at]) => ({ repo, resource: at })))}`);
 
   return { repos: chosen.size };
+}
+
+const ACCESS: Record<ToolAccess, string> = { workspace: 'la consulta todo el workspace', repos: 'se consulta según los repositorios' };
+
+export async function setToolAccess(login: string, slug: string, id: string, body: Record<string, unknown>): Promise<{ access: ToolAccess }> {
+  const row = await rowOf(slug, id);
+  const access = body.access as ToolAccess;
+  if (access !== 'workspace' && access !== 'repos') throw new SettingsError('La consulta todo el workspace, o cada quien según sus repositorios.');
+
+  await getDb().updateTable('workspace_tools').set({ access }).where('id', '=', row.id).execute();
+  await changed(login, slug, `${row.name}: ${ACCESS[row.access as ToolAccess]}`, `${row.name}: ${ACCESS[access]}`);
+
+  return { access };
 }
 
 export async function pauseTool(login: string, slug: string, id: string, body: Record<string, unknown>): Promise<{ paused: boolean }> {
