@@ -24,7 +24,7 @@ export interface AttentionEntry {
 const GITHUB_ID = /^([\w.-]+\/[\w.-]+)#(\d+)$/;
 
 // As the dashboard's itemPath: GitHub's paths, and a tracker's work under its workspace.
-function pathOf(item: Item): string {
+export function pathOf(item: Pick<Item, 'id' | 'kind' | 'pr' | 'prs' | 'slices'>): string {
   const ref = GITHUB_ID.exec(item.id);
   if (ref) return `/${ref[1]}/${item.kind === 'pr' ? 'pull' : 'issues'}/${ref[2]}`;
 

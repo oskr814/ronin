@@ -160,6 +160,13 @@ export async function boot() {
   if (fromPath) tabFromPath(fromPath);
   if (from) await select(from.id, from.kind);
   else if (!openPortalPath()) openOther();
+  // A notice's conversation, and whether this browser still gets them (#1197).
+  const login = S.snap.me;
+  void import('@apps/dashboard/src/lib/notices/open.js').then(({ openChatOfPath, listenNotices }) => {
+    listenNotices();
+    void openChatOfPath();
+  });
+  void import('@apps/dashboard/src/lib/notices/device.js').then(({ checkHere }) => checkHere(login)).catch(() => {});
   listenLive();
 }
 
@@ -302,6 +309,8 @@ function listenLive() {
 }
 
 export async function logout() {
+  // Whoever enters next in this browser doesn't get this person's notices.
+  await import('@apps/dashboard/src/lib/notices/device.js').then(({ turnOff }) => turnOff()).catch(() => {});
   await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
   showLogin();
 }

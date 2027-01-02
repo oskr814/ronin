@@ -5,6 +5,7 @@ import { setTheme, useRepoColor, useShell, useSnapshot, useWords } from '@apps/d
 import { onCommit, Row, Sec, Switch, useChange } from './parts.js';
 import { events, type Notifications as NotificationsData, type Page } from './model.js';
 import { TokenField } from './TokenField.js';
+import { Notices } from './components/Notices/Notices.js';
 import { TrackerPeople } from './components/Profile/TrackerPeople.js';
 
 // Tu cuenta: everyone's own, admin or not.
@@ -134,7 +135,7 @@ function Access() {
   );
 }
 
-// The emails ronin sends the team (#174, stage 4), each person choosing theirs repo by repo.
+// The browser's notices (#1197), and the emails ronin sends the team (#174, stage 4), each person choosing theirs repo by repo.
 export function Notifications({ d }: { d: Page }) {
   const shell = useShell();
   const repoColor = useRepoColor();
@@ -149,27 +150,29 @@ export function Notifications({ d }: { d: Page }) {
       queryClient.setQueryData<Page>(['settings'], (x) => x && { ...x, notificaciones });
       shell.toast('Guardado.');
     });
-  // Its address isn't in the sidebar there, but a link still opens it.
+  // On their own there's no mail: only the browser's.
   if (onePerson)
     return (
       <>
         <h1>Notificaciones</h1>
-        <p className="lead">En el modo personal no hay correo: lo que se bloquea o espera tu decisión está en Hoy.</p>
+        <p className="lead">Qué se te avisa en el navegador. Lo que se bloquea o espera tu decisión también está en Hoy.</p>
+        <Notices me={d.me.login} />
       </>
     );
 
   return (
     <>
       <h1>Notificaciones</h1>
-      <p className="lead">
-        Qué se te avisa, repositorio por repositorio. Lo eliges tú: nadie más lo cambia.{' '}
+      <p className="lead">Qué se te avisa y por dónde. Lo eliges tú: nadie más lo cambia.</p>
+      <Notices me={d.me.login} />
+      <h2 className="aj-part">Por correo</h2>
+      <p className="aj-d">
+        Los de cada repositorio.{' '}
         {email ? (
           <>
             Llegan a <b>{email}</b>.
           </>
-        ) : (
-          ''
-        )}
+        ) : null}
       </p>
       {email ? null : (
         <div className="aj-note warn">

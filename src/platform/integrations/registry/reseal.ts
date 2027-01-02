@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely';
 import { seal, unseal } from '@platform/crypto/sealed.js';
 import type { Database } from '@platform/db/schema.js';
-import { CONNECTION_CREDENTIAL_PURPOSE, PERSON_ACCOUNT_PURPOSE, previewVarPurpose, workspaceToolPurpose } from './purpose.js';
+import { CONNECTION_CREDENTIAL_PURPOSE, PERSON_ACCOUNT_PURPOSE, previewVarPurpose, PUSH_KEY_PURPOSE, workspaceToolPurpose } from './purpose.js';
 
 // Everything sealed with RONIN_CONNECTIONS_KEY, sealed again with another
 // (scripts/rotate-key.sh). All of it or nothing: in one transaction, with
@@ -19,7 +19,13 @@ export interface Resealed {
 export class ResealError extends Error {}
 
 // The columns it covers, for the test that finds one it doesn't.
-export const RESEALED = ['connections.credential_sealed', 'person_accounts.token_sealed', 'preview_vars.value_sealed', 'workspace_tools.credential_sealed'];
+export const RESEALED = [
+  'connections.credential_sealed',
+  'person_accounts.token_sealed',
+  'preview_vars.value_sealed',
+  'push_keys.private_sealed',
+  'workspace_tools.credential_sealed',
+];
 
 class Checked extends Error {}
 
@@ -84,6 +90,11 @@ export async function reseal(db: Kysely<Database>, from: string, to: string, { c
       for (const row of await trx.selectFrom('workspace_tools').select(['id', 'name', 'credential_sealed']).forUpdate().execute()) {
         const credential = again(row.credential_sealed, workspaceToolPurpose(row.id), `la herramienta ${row.name}`);
         if (credential) await trx.updateTable('workspace_tools').set({ credential_sealed: credential }).where('id', '=', row.id).execute();
+      }
+
+      for (const row of await trx.selectFrom('push_keys').select('private_sealed').forUpdate().execute()) {
+        const key = again(row.private_sealed, PUSH_KEY_PURPOSE, 'la clave de los avisos del navegador');
+        if (key) await trx.updateTable('push_keys').set({ private_sealed: key }).execute();
       }
 
       // Not one opens: it isn't this database's key.

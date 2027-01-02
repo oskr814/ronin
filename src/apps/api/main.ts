@@ -21,6 +21,7 @@ import { forgetLeavers } from '@domains/access/my-accounts.js';
 import { inviteFirstAdmin } from '@domains/access/first-admin.js';
 import { loadTeam } from '@domains/access/team.js';
 import { warmDashboard } from '@apps/api/dashboard/items/service.js';
+import { startNotices } from '@apps/api/dashboard/notices/pass.js';
 import { serveReads } from '@apps/api/dashboard/chat/actions/dashboard-api.js';
 import { startChatActionListener } from '@apps/api/dashboard/chat/actions/listener.js';
 import { dashboardApp, wake } from '@apps/api/routes.js';
@@ -174,5 +175,6 @@ if (missing.length > 0) {
   // What the sessions of the chat ask for (#1081): taken, checked and run or left as a card.
   startOrderListener(eventHub(), { wake });
   serveReads(dashboardApp);
+  startNotices(db);
   startChatActionListener(eventHub(), { wake }).catch((error) => log.error('chat: no se pudo escuchar lo que piden las sesiones', error));
 }

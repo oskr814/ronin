@@ -14279,6 +14279,16 @@ html.ws-change .bar-s {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+/* Ajustes → Notificaciones: the steps of an iPhone, and where the emails start. */
+.aj-steps {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+.aj-part {
+  margin: var(--s-7) 0 var(--s-1);
+}
 /* Offered where the workspace's chat starts, and its hour. */
 .bf-offer {
   text-align: left;

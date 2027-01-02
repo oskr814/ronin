@@ -3,10 +3,9 @@ import { AJ_SECTIONS, goHome, openSettings, repoColor, repoShort, S } from '../s
 
 const OWN = ['perfil', 'notificaciones'];
 
-// What a person on their own has no use for: there's no mail to choose, and
-// nobody else to let in.
+// What a person on their own has no use for: nobody else to let in.
 function unused(sec: string): boolean {
-  return (sec === 'notificaciones' || sec === 'usuarios') && S.snap?.install?.people === 'one';
+  return sec === 'usuarios' && S.snap?.install?.people === 'one';
 }
 
 // Ajustes' sections the person sees, in order. Without workspaces (no
