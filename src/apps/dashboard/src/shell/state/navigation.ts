@@ -195,10 +195,13 @@ export function openSettings(sec = 'perfil', login: string | null = null, f: str
   S.aj.sec = ajAllowed(sec) ? sec : 'perfil';
   S.aj.login = S.aj.sec === 'usuarios' && !cuenta ? login : null;
   S.aj.cuenta = S.aj.sec === 'usuarios' ? cuenta : null;
-  const [slug, page, repoName] = S.aj.sec === 'workspaces' && login ? login.split('/') : [];
+  const [slug, page, inside] = S.aj.sec === 'workspaces' && login ? login.split('/') : [];
+  // One of its tools has its page (#1670), `slug/herramientas/sentry`: not a repo's.
+  const tool = page === 'herramientas' && inside && /^[a-z0-9-]{1,60}$/.test(inside) ? `${page}/${inside}` : null;
+  const repoName = tool ? undefined : inside;
   S.aj.workspace = slug && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : null;
   S.aj.repo = S.aj.sec === 'repos' ? login : S.aj.workspace && page && repoName ? `${page}/${repoName}` : null;
-  S.aj.integration = S.aj.workspace && !repoName && page && /^[a-z]+$/.test(page) ? page : null;
+  S.aj.integration = S.aj.workspace && tool ? tool : S.aj.workspace && !repoName && page && /^[a-z]+$/.test(page) ? page : null;
   // Asked for once (Pedidos del portal → Usuarios); the page keeps the last one chosen.
   S.aj.f = f;
   const url = `/ajustes/${S.aj.sec}${S.aj.cuenta ? `/cuenta/${encodeURIComponent(S.aj.cuenta)}` : S.aj.login ? `/${encodeURIComponent(S.aj.login)}` : S.aj.workspace ? `/${S.aj.workspace}${S.aj.repo ? `/${S.aj.repo}` : S.aj.integration ? `/${S.aj.integration}` : ''}` : S.aj.repo ? `/${S.aj.repo}` : ''}`;

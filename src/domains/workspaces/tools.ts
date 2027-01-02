@@ -115,7 +115,7 @@ export async function connectTool(
   slug: string,
   body: Record<string, unknown>,
   get: ToolGet = toolGet,
-): Promise<{ id: string; options: string[] }> {
+): Promise<{ id: string; slug: string; options: string[] }> {
   const db = getDb();
   await workspaceOf(db, slug);
   const fields = fieldsOf(body);
@@ -126,16 +126,18 @@ export async function connectTool(
   const id = randomUUID();
   const { id: workspace } = await db.selectFrom('workspaces').select('id').where('slug', '=', slug).executeTakeFirstOrThrow();
   const taken = await db.selectFrom('workspace_tools').select('slug').where('workspace_id', '=', workspace).execute();
+  const named = slugFor(
+    fields.kind,
+    fields.kind === 'api' ? fields.name : fields.kind,
+    taken.map((t) => t.slug),
+  );
   await db
     .insertInto('workspace_tools')
     .values({
       id,
       workspace_id: workspace,
       kind: fields.kind,
-      slug: slugFor(
-        fields.kind === 'api' ? fields.name : fields.kind,
-        taken.map((t) => t.slug),
-      ),
+      slug: named,
       name: fields.name,
       base_url: fields.baseUrl,
       auth: JSON.stringify(site.auth),
@@ -147,7 +149,7 @@ export async function connectTool(
     .execute();
   await changed(login, slug, '—', `${fields.name} (${fields.baseUrl}), conectada`);
 
-  return { id, options };
+  return { id, slug: named, options };
 }
 
 async function changed(login: string, slug: string, from: string, to: string): Promise<void> {

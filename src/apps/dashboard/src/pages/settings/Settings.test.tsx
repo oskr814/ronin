@@ -771,6 +771,7 @@ describe('Ajustes, in React', () => {
         ['General', 'false'],
         ['Acceso', 'true'],
         ['Agente y modelos', 'false'],
+        ['Herramientas', 'false'],
         ['Runners', 'false'],
         ['Skills', 'false'],
         ['Autonomía', 'false'],

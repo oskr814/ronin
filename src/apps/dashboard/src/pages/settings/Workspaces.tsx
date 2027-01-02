@@ -15,6 +15,8 @@ import { PageTip } from './components/Tour/PageTip.js';
 import { stepsOfPage } from './components/Tour/setup.js';
 import { TourTip } from './components/Tour/TourTip.js';
 import { useWorkspaces } from './WorkspaceRepos.js';
+import { ToolPage } from './components/Tools/ToolPage.js';
+import { WorkspaceTools } from './components/Tools/WorkspaceTools.js';
 import { WorkspaceAccess } from './WorkspaceAccess.js';
 
 // Ajustes → Workspaces (#501, the plan of 15 Nov): one installation, several
@@ -150,7 +152,8 @@ export function WorkspaceList({ data }: { data: Data }) {
 
 // A workspace's tabs (#713): General, its integrations (its repos are its
 // code's), its name and Borrar; Acceso, who works in it; Skills; and
-// Agente y modelos, what its tasks run with (#1137); Runners, the machines
+// Agente y modelos, what its tasks run with (#1137); Herramientas, what
+// else its agents may look at (#1670); Runners, the machines
 // that run them (#1340); Autonomía, how much
 // review each scope of its apps needs (#739). At
 // /ajustes/workspaces/<slug>[/acceso]; an old /general is General.
@@ -158,6 +161,7 @@ export const TABS = [
   ['', 'General'],
   ['acceso', 'Acceso'],
   ['modelos', 'Agente y modelos'],
+  ['herramientas', 'Herramientas'],
   ['runners', 'Runners'],
   ['skills', 'Skills'],
   ['autonomia', 'Autonomía'],
@@ -165,6 +169,8 @@ export const TABS = [
 // Who works in it and other machines: nothing to choose for one person on theirs.
 const TEAM_TABS: readonly string[] = ['acceso', 'runners'];
 const TAB_IDS: readonly string[] = [...TABS.map(([id]) => id), 'general'];
+
+const inSight = (el: HTMLButtonElement | null) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 
 // A workspace: its tabs; or, with `page`, one of its integrations (github, claude).
 export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; slug: string; page: string | null }) {
@@ -180,7 +186,7 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
   const name = w?.name ?? slug;
   const tab =
     page === null || TAB_IDS.includes(page)
-      ? page === 'acceso' || page === 'modelos' || page === 'runners' || page === 'skills' || page === 'autonomia'
+      ? page === 'acceso' || page === 'modelos' || page === 'herramientas' || page === 'runners' || page === 'skills' || page === 'autonomia'
         ? page
         : ''
       : null;
@@ -222,6 +228,7 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
       </>
     );
 
+  if (page?.startsWith('herramientas/')) return <ToolPage slug={slug} workspace={name} tool={page.slice('herramientas/'.length)} />;
   if (tab === null)
     return (
       <>
@@ -269,6 +276,8 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
           data-ajwstab={id || 'general'}
           aria-pressed={tab === id}
           aria-selected={tab === id}
+          // On a phone the row scrolls: the one chosen is in sight.
+          ref={tab === id ? inSight : undefined}
           onClick={() => shell.openSettings('workspaces', id ? `${slug}/${id}` : slug)}
         >
           {label}
@@ -286,6 +295,8 @@ export function WorkspacePage({ d, data, slug, page }: { d: Page; data: Data; sl
         <WorkspaceAccess data={data} slug={slug} />
       ) : tab === 'modelos' ? (
         <WorkspaceModels data={data} slug={slug} />
+      ) : tab === 'herramientas' ? (
+        <WorkspaceTools slug={slug} />
       ) : tab === 'runners' ? (
         <WorkspaceRunners slug={slug} />
       ) : tab === 'skills' ? (

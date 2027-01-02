@@ -117,7 +117,13 @@ describe('Ajustes in personal mode', () => {
     show('workspaces', PERSONAL, 'mios');
 
     await waitFor(() => expect(document.querySelector('[data-ajwstab]')).not.toBeNull());
-    expect([...document.querySelectorAll('[data-ajwstab]')].map((b) => b.textContent)).toEqual(['General', 'Agente y modelos', 'Skills', 'Autonomía']);
+    expect([...document.querySelectorAll('[data-ajwstab]')].map((b) => b.textContent)).toEqual([
+      'General',
+      'Agente y modelos',
+      'Herramientas',
+      'Skills',
+      'Autonomía',
+    ]);
   });
 
   it('has auto-merge among what is experimental, off, and only for one person', async () => {
