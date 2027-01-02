@@ -98,6 +98,19 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
           )}
         </span>
         {card.tool && admin && <ToolLink tool={card.tool} />}
+        {/* Their brief adjusted (#961): all of it is there. */}
+        {card.action === 'brief-adjust' && card.status === 'done' && (
+          <a
+            className="cv-next"
+            href="/seguimiento"
+            onClick={(e) => {
+              e.preventDefault();
+              shell.openFollowing();
+            }}
+          >
+            Ver Seguimiento
+          </a>
+        )}
         {/* What it made, to go on there (#1083); also what a card that failed made before failing (#959). */}
         {(card.status === 'done' || card.status === 'failed') &&
           card.links?.map((link) => (

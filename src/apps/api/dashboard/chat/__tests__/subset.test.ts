@@ -75,7 +75,7 @@ describe('what the chat offers', () => {
     expect(chatCardOf('work.answer', 'unblock')).toEqual({ card: false });
   });
 
-  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts, deciding a request, connecting a tool on a card (#1083) and, in a brief, proposing issues (#961)', () => {
+  it('offers in the workspace only what Hoy offers: Nuevo issue, Delegar, the spec of an issue, a plan’s parts, deciding a request, connecting a tool on a card (#1083) adjusting their brief and, in one, proposing issues (#961)', () => {
     // Act
     const all = chatActionsFor([...WORKSPACE_ACTION_IDS]);
     const onAnItem = chatActionsFor(['approve', 'merge', 'close-pr']);
@@ -90,6 +90,7 @@ describe('what the chat offers', () => {
       'request.decide',
       'tool.connect',
       'issues.propose',
+      'brief.adjust',
     ]);
     expect(onAnItem).not.toContain('issues.create');
     expect(onAnItem).not.toContain('work.delegate');

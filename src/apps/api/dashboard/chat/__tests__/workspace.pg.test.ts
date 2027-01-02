@@ -178,6 +178,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the workspace's chat", () => {
       { action: 'retry-spec', item: `workspace:${workspace}` },
       { action: 'request-decide', item: `workspace:${workspace}` },
       { action: 'plan-change', item: `workspace:${workspace}` },
+      { action: 'brief-adjust', item: `workspace:${workspace}` },
     ]);
   });
 

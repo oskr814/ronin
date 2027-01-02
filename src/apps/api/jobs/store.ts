@@ -12,7 +12,8 @@ import type { Db } from '@platform/db/db.js';
 
 // outbox: a pass of the outbox's dispatcher, when a write is due (#501, §7).
 // portal-progress: the portal's requests by their works, when the model moved one (#838).
-export type JobKind = 'tick' | 'event' | 'worker' | 'outbox' | 'improve' | 'portal-progress';
+// brief: a person's brief, or what's urgent told to them, until it's answered (#961).
+export type JobKind = 'tick' | 'event' | 'worker' | 'outbox' | 'improve' | 'portal-progress' | 'brief';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'lost';
 
 export interface Job {

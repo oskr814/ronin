@@ -14332,6 +14332,23 @@ html.ws-change .bar-s {
     top: 11px;
   }
 }
+/* Seguimiento (#961): a row's switch stays beside its text, in the phone too. */
+.fw .aj-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.fw .aj-row .ctl {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.fw .aj-in {
+  width: auto;
+}
+/* Seguimiento (#961), before anything was asked of it. */
+.fw-none {
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+  color: var(--muted);
+}
 /* Where the spec stands, after who asked for it (#1086). */
 .spec-mark .c {
   color: var(--run);

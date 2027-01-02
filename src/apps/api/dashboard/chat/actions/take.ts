@@ -23,6 +23,7 @@ import { isVars, varsCard } from './vars.js';
 import { readPreview } from './preview-read.js';
 import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
 import { runChatAction } from './execute.js';
+import { isAdjust, runAdjust } from '@apps/api/dashboard/brief/adjust.js';
 import { isPropose, runPropose } from '@apps/api/dashboard/brief/propose.js';
 import { isReadAction, readFor } from './reads.js';
 import { allPending, repliesText } from './replies.js';
@@ -92,6 +93,15 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     return 'why' in proposed
       ? moveChatAction(db, row.id, ['asking'], 'refused', { error: proposed.why })
       : moveChatAction(db, row.id, ['asking'], 'done', { decidedBy: row.askedBy, card: proposed.card, result: proposed.result });
+  }
+
+  // The person's own brief (#961); asked only how it is, without a card.
+  if (isAdjust(row)) {
+    const adjusted = await runAdjust(db, row, person);
+
+    return 'why' in adjusted
+      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: adjusted.why })
+      : moveChatAction(db, row.id, ['asking'], 'done', { decidedBy: row.askedBy, ...adjusted });
   }
 
   // An issue the workspace's chat names, to delegate it, for its spec or its plan: from here on, that issue's.

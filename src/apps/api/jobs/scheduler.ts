@@ -12,7 +12,10 @@ import { enqueue, lastQueuedOrStarted, pruneFinished } from './store.js';
 import { IMPROVE_EVERY_MS } from '@domains/develop/autonomy/improve.js';
 import { pruneDocker, pruneOrphanWorktrees } from './disk.js';
 import { pruneWorkshops } from '@platform/agents/workshop.js';
+import { mailBriefs } from '@apps/api/dashboard/brief/mail.js';
+import { retryBriefs } from '@apps/api/dashboard/brief/queue.js';
 import { scheduleBriefs } from '@apps/api/dashboard/brief/send.js';
+import { scheduleUrgent } from '@apps/api/dashboard/brief/urgent/send.js';
 import { pruneItemDocs } from '@apps/api/dashboard/items/doc-store.js';
 import { applySettings } from '@platform/config/settings.js';
 import { readFromDb } from '@platform/config/settings-store.js';
@@ -179,7 +182,26 @@ async function closeInterrupted(db: Db): Promise<void> {
   if (closed.length) log.error(`planificador: se cerraron pedidos cuyo proceso ya no existe: ${closed.map((c) => `${c.id} (${c.kind})`).join(', ')}`);
 }
 
+// What the briefs leave for during the day (#961): what's urgent, and the
+// emails. Apart, for a tool that's slow to answer not to hold the rest.
+function briefFollower(db: Db): () => void {
+  let busy = false;
+
+  return () => {
+    if (busy) return;
+    busy = true;
+    void scheduleUrgent(db)
+      .catch((error) => log.error('planificador: no se pudo mirar si hay algo urgente', error))
+      .then(() => mailBriefs(db))
+      .catch((error) => log.error('planificador: no se pudieron mandar los resúmenes por correo', error))
+      .finally(() => {
+        busy = false;
+      });
+  };
+}
+
 export function startScheduler(db: Db): () => void {
+  const followBriefs = briefFollower(db);
   let lastPrune = 0;
   let busy = false;
   const pass = async () => {
@@ -192,6 +214,8 @@ export function startScheduler(db: Db): () => void {
       await schedulePortalProgress(db).catch((error) => log.error('planificador: no se pudo encolar el seguimiento de los pedidos', error));
       await scheduleImprove(db).catch((error) => log.error('planificador: no se pudo encolar la revisión periódica', error));
       await scheduleBriefs(db).catch((error) => log.error('planificador: no se pudieron pedir los resúmenes', error));
+      await retryBriefs(db).catch((error) => log.error('planificador: no se pudieron volver a pedir los resúmenes que fallaron', error));
+      followBriefs();
       if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
         lastPrune = Date.now();
         const [files, jobs, docs] = await Promise.all([pruneLogs(), pruneFinished(db, RETENTION_DAYS), pruneItemDocs(db), pruneWatch(db)]);

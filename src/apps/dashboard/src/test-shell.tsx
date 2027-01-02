@@ -27,6 +27,7 @@ export function testShell(overrides: Partial<ShellActions> = {}): ShellActions {
     openConversation: vi.fn(),
     openRequests: vi.fn(),
     openProject: vi.fn(),
+    openFollowing: vi.fn(),
     openMeetings: vi.fn(),
     openMeeting: vi.fn(),
     movePr: vi.fn(),

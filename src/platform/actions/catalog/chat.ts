@@ -357,8 +357,19 @@ export function chatCardOf(name: string, action: string): { card: boolean } | nu
 // issue that exists, or asking for its spec, checked against that issue's own
 // list; deciding a person's request (#1500), checked as in its own chat; the
 // parts of a plan (#1608), as in its spec's; and, for an administrator,
-// connecting a tool (#1670). In the brief's conversation (#961), proposing issues.
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-change', 'tool-connect', 'propose-issues'] as const;
+// connecting a tool (#1670). In the brief's conversation (#961), proposing issues; and
+// anywhere, adjusting the person's own.
+export const WORKSPACE_ACTION_IDS = [
+  'new-issue',
+  'assign',
+  'spec',
+  'retry-spec',
+  'request-decide',
+  'plan-change',
+  'tool-connect',
+  'propose-issues',
+  'brief-adjust',
+] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

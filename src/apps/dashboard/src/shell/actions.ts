@@ -2,6 +2,7 @@ import type { ShellActions } from './hooks.js';
 import {
   goHome,
   movePr,
+  openFollowing,
   openMeeting,
   openMeetings,
   openMetrics,
@@ -51,6 +52,7 @@ export const shellActions: ShellActions = {
   openRequests: () => openRequests(),
   openConversation,
   openProject: (id) => openProject(id),
+  openFollowing: () => openFollowing(),
   openMeetings: () => openMeetings(),
   openMeeting: (n) => openMeeting(n),
   movePr,

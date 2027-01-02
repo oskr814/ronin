@@ -284,7 +284,9 @@ describe.skipIf(!TEST_DATABASE_URL)('the own model', () => {
     const tools = await import('./migrations/0146_workspace_tools.js');
     const toolAccess = await import('./migrations/0147_workspace_tool_access.js');
     const briefs = await import('./migrations/0148_briefs.js');
+    const following = await import('./migrations/0149_brief_following.js');
 
+    await changingSchema(() => following.down(db as never));
     await changingSchema(() => briefs.down(db as never));
     await changingSchema(() => toolAccess.down(db as never));
     await changingSchema(() => tools.down(db as never));
@@ -337,6 +339,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the own model', () => {
     await changingSchema(() => runChanges.up(db as never));
     await changingSchema(() => tools.up(db as never));
     await changingSchema(() => briefs.up(db as never));
+    await changingSchema(() => following.up(db as never));
 
     expect(await db.selectFrom('works').select('id').execute()).toEqual([]);
     // Thirty schema changes: with the whole suite at once, more than the default 5 s.

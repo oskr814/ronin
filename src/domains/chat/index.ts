@@ -27,7 +27,13 @@ export { TAKE_TIMEOUT_MS } from './actions/wait.js';
 export { chatOriginOf } from './actions/origin.js';
 // The morning's brief, and the issues it proposes (#961).
 export { startAnew } from './brief/context.js';
-export { briefText } from './brief/prompt.js';
+export { briefText, urgentText } from './brief/prompt.js';
+export { addRules, MAIN, MAX_RULES, removeRules, rulesOf, sourcesOff, switchSource, WORK } from './brief/following.js';
+export type { BriefRule } from './brief/following.js';
+export { keepSignals, noteNotices, toldLately, untold } from './brief/signals.js';
+export type { Seen } from './brief/signals.js';
+export { startMails, takeMails } from './brief/mails.js';
+export type { BriefMail } from './brief/mails.js';
 export {
   addProposal,
   claimProposal,
@@ -44,18 +50,21 @@ export {
 export type { ProposalText, ProposedIssue } from './brief/proposals.js';
 export {
   BRIEF_EVENT,
+  URGENT_EVENT,
   briefDue,
   DEFAULT_AT,
   enabledBriefs,
   getBrief,
   isBrief,
   isBriefConversation,
+  isUrgent,
   keepConversation,
   nextBrief,
   saveBrief,
   takeDay,
+  urgentHours,
 } from './brief/store.js';
-export type { Brief } from './brief/store.js';
+export type { Brief, BriefPatch } from './brief/store.js';
 export { dropAttachments, keepAttachments } from './attachments.js';
 export { sweepChatDirs, sweepChatFiles } from './cleanup.js';
 export { CHAT_EVENT, isCommand } from './constants.js';
@@ -85,6 +94,7 @@ export {
   listTogether,
   unreadAmong,
   dropConversation,
+  failWorking,
   findConversation,
   getConversation,
   getMessage,
@@ -95,6 +105,7 @@ export {
   markRead,
   nameConversation,
   openConversation,
+  requeue,
   sentInWorkspace,
   startConversation,
   unreadFor,
@@ -109,6 +120,7 @@ export type {
   ChatMode,
   ChatOffer,
   ChatRef,
+  ChatStatus,
   CommentRef,
   FindingRef,
   Conversation,

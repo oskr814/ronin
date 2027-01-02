@@ -132,6 +132,14 @@ export function openMeeting(n: number, run: string | null = null) {
   shown();
 }
 
+// What the brief looks at and tells (#961).
+export function openFollowing() {
+  toPage('seguimiento');
+  go('/seguimiento');
+  changed();
+  shown();
+}
+
 // Ajustes (#174): its own sidebar (Tu cuenta, and Administración for
 // admins) and one page per section.
 export const AJ_SECTIONS: Record<string, { name: string; icon: string; admin?: boolean }> = {
