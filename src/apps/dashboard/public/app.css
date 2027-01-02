@@ -14533,6 +14533,27 @@ html.ws-change .bar-s {
   }
   .tk-days button {
     padding: 0;
+    text-align: center;
+  }
+  .tk-acts {
+    position: relative;
+  }
+  .tk-acts > .btn-s,
+  .tk-acts > .actions {
+    flex: 1 1 0;
+  }
+  .tk-acts > .btn-s,
+  .tk-acts > .actions > .btn-s {
+    justify-content: center;
+    width: 100%;
+  }
+  .tk-acts > .actions {
+    position: static;
+  }
+  .tk-acts .menu.start {
+    left: 0;
+    right: 0;
+    width: auto;
   }
   .tk-pills button,
   .tk-form .aj-seg button,
