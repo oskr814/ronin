@@ -56,6 +56,7 @@ import { editRepo, reposView } from './repos.js';
 import { prepareRepoBase, repoBaseData } from './repo-base-data.js';
 import { checkIntegrations } from './integration-checks.js';
 import { reachableRepos, repoBranchesView } from './repo-branch.js';
+import { checkTool, connectTool, editTool, pauseTool, removeTool, setToolRepos, toolsView } from './tools.js';
 import { saveSkillInstruction, skillsView } from './skills.js';
 import { visibleRepos } from '../access/visible.js';
 import { adminsOnly, anyObject, jsonBody, onError, onlyJson, repoParam } from '@platform/http/middleware.js';
@@ -123,6 +124,8 @@ const toCheck = zValidator(
 //   GET  /codex                   the installation's Codex accounts; GET|POST /codex/<account>/login[/callback|/cancel], POST /codex/<account>/quota
 //   GET|POST /workspaces/<slug>/models      its Agente y modelos (#1137): its level; POST …/models/task an exception (workspaces/model-levels.ts)
 //   GET  /workspaces/<slug>/skills          ronin's skills and the workspace's instructions for each, every version (#739); POST { skill, text } adds one
+//   GET  /workspaces/<slug>/tools           its optional tools (#1670, workspaces/tools.ts); POST connects one, checked
+//   POST /workspaces/<slug>/tools/<id>      { credential?, … }: edits it; …/check asks it again, …/repos which repos use it, …/pause { paused }, …/remove
 //   GET|POST /workspaces/<slug>/autonomy  its Autonomía (#739): develop/autonomy/routes.ts, mounted next to these
 //   GET  /workspaces/<slug>/access          its Acceso: access/routes.ts, mounted next to these
 //   GET  /connections             Instalación: the signatures, the key, the mail
@@ -300,6 +303,24 @@ export function settingsRoutes() {
       .get('/workspaces/:slug/skills', workspaces, async (c) => c.json(await skillsView(c.req.param('slug') ?? ''), 200))
       .post('/workspaces/:slug/skills', workspaces, onlyJson, json(), anyObject(), async (c) =>
         c.json(await saveSkillInstruction(c.env.session.login, c.req.param('slug') ?? '', c.req.valid('json')), 200),
+      )
+      // Its optional tools (#1670).
+      .get('/workspaces/:slug/tools', workspaces, async (c) => c.json(await toolsView(c.req.param('slug') ?? ''), 200))
+      .post('/workspaces/:slug/tools', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await connectTool(c.env.session.login, c.req.param('slug') ?? '', c.req.valid('json')), 200),
+      )
+      .post('/workspaces/:slug/tools/:id/check', workspaces, onlyJson, async (c) => c.json(await checkTool(c.req.param('slug') ?? '', c.req.param('id')), 200))
+      .post('/workspaces/:slug/tools/:id/repos', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await setToolRepos(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),
+      )
+      .post('/workspaces/:slug/tools/:id/pause', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await pauseTool(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),
+      )
+      .post('/workspaces/:slug/tools/:id/remove', workspaces, onlyJson, async (c) =>
+        c.json(await removeTool(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id')), 200),
+      )
+      .post('/workspaces/:slug/tools/:id', workspaces, onlyJson, json(), anyObject(), async (c) =>
+        c.json(await editTool(c.env.session.login, c.req.param('slug') ?? '', c.req.param('id'), c.req.valid('json')), 200),
       )
       .get('/workspaces/:slug/models', workspaces, async (c) => c.json(await modelsPageView(c.req.param('slug') ?? ''), 200))
       .post('/workspaces/:slug/models', workspaces, onlyJson, json(), anyObject(), async (c) =>

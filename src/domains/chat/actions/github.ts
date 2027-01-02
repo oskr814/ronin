@@ -1,5 +1,6 @@
 import { loadRepos } from '@platform/config/repos.js';
 import { readGithub, type GithubAsk } from '@platform/actions/github-read.js';
+import { useTool, type ToolAsk } from '@platform/tools/use.js';
 import { teamAccess } from '@domains/access/team.js';
 import { visibleRepos } from '@domains/access/visible.js';
 
@@ -10,4 +11,11 @@ export async function readGithubAs(login: string, asked: GithubAsk): Promise<{ r
   const repos = await visibleRepos(await teamAccess({ login }, await loadRepos()));
 
   return readGithub(asked, async (repo) => repos.find((r) => r.productRepo.toLowerCase() === repo.toLowerCase())?.productRepo ?? null);
+}
+
+// And the tools of those repositories (#1670), as whoever wrote the message.
+export async function readToolAs(login: string, asked: ToolAsk & { repo?: string }, at: string, item: string | null): Promise<object> {
+  const repos = await visibleRepos(await teamAccess({ login }, await loadRepos()));
+
+  return useTool(asked, { repos: repos.map((r) => r.productRepo), at, login, item });
 }

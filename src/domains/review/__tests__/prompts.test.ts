@@ -104,7 +104,9 @@ vi.mock('../criteria.js', () => ({ loadReviewCriteria: (...args: unknown[]) => l
 
 const { runAgentTask: run } = await import('@platform/agents/agent-task.js');
 const { GITHUB_READS_RULE } = await import('@platform/agents/prompts.js');
-const { RUN_READS } = await import('@platform/actions/catalog/reads.js');
+const { RUN_READS: ALL_READS, TOOL } = await import('@platform/actions/catalog/reads.js');
+// Its repository has no tools connected (#1670).
+const RUN_READS = ALL_READS.filter((name) => name !== TOOL);
 const { reviewTask } = await import('../prompts.js');
 const { reviewAgentDefinitions } = await import('../workers.js');
 // Each task runs through the real runAgentTask, with its checkout and

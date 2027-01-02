@@ -37,7 +37,12 @@ function aboutOf(raw: unknown): string | null {
   if (Array.isArray(input.services)) return line(input.services.join(', '));
   if (typeof input.number === 'number') return `#${input.number}`;
 
-  return line(input.title) ?? line(input.item) ?? line(input.query) ?? line([input.method, input.path].filter((part) => part && part !== 'GET').join(' '));
+  return (
+    line(input.title) ??
+    line(input.item) ??
+    line(input.query) ??
+    line([input.tool, input.method, input.path].filter((part) => part && part !== 'GET').join(' '))
+  );
 }
 
 export function traceOf({ name, outcome, error }: ActionCall, raw: unknown, result?: object): ActionTrace {

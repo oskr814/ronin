@@ -1476,6 +1476,41 @@ export interface AgentActionsTable {
   url: string | null;
 }
 
+// The optional tools of a workspace (#1670, platform/tools/).
+export interface WorkspaceToolsTable {
+  id: string;
+  workspace_id: string;
+  kind: string;
+  slug: string;
+  name: string;
+  base_url: string;
+  auth: Json<unknown>;
+  credential_sealed: string;
+  purpose: string | null;
+  paths: Json<string[]>;
+  paused_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  refused_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_by: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+export interface WorkspaceToolReposTable {
+  tool_id: string;
+  repo: string;
+  resource: Generated<string>;
+}
+
+export interface WorkspaceToolUsesTable {
+  id: Generated<string>;
+  tool_id: string;
+  at: ColumnType<Date, string | undefined, never>;
+  repo: string;
+  login: string | null;
+  item: string | null;
+  path: string;
+  error: string | null;
+}
+
 // What a run going on has changed so far (#1345): its last look at its checkout.
 export interface RunChangesTable {
   run_id: string;
@@ -1633,4 +1668,7 @@ export interface Database {
   runner_run_calls: RunnerRunCallsTable;
   run_changes: RunChangesTable;
   agent_actions: AgentActionsTable;
+  workspace_tools: WorkspaceToolsTable;
+  workspace_tool_repos: WorkspaceToolReposTable;
+  workspace_tool_uses: WorkspaceToolUsesTable;
 }

@@ -7,3 +7,6 @@ export const PERSON_ACCOUNT_PURPOSE = 'person-account';
 // A variable of a preview (domains/runtime/preview-vars.ts), for its PR and
 // its name: moved to another row, it doesn't open.
 export const previewVarPurpose = (repo: string, pr: number, name: string) => `preview-var:${repo}#${pr}:${name}`;
+
+// The credential of a workspace's tool (platform/tools/), for that one alone.
+export const workspaceToolPurpose = (id: string) => `workspace-tool:${id}`;
