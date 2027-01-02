@@ -118,11 +118,18 @@ function Table({ group: { title, kinds }, view, children }: { group: Group; view
   );
 }
 
+// Each change draws the page again (parts.tsx): the list stays open to go on choosing.
+let choosing = false;
+
 // Of which repositories the team's are, by either way.
 function Repos({ repos }: { repos: NoticesView['repos'] }) {
   const change = useChange();
   const repoColor = useRepoColor();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(choosing);
+  const toggle = () => {
+    choosing = !open;
+    setOpen(choosing);
+  };
   const on = repos.filter((one) => one.on);
   const said = on.length === repos.length ? 'Todos' : on.map((one) => repoShort(one.repo)).join(', ') || 'Ninguno';
 
@@ -134,7 +141,7 @@ function Repos({ repos }: { repos: NoticesView['repos'] }) {
           <small>{said}</small>
         </div>
         <div className="ctl">
-          <button type="button" className="btn-s" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button type="button" className="btn-s" aria-expanded={open} onClick={toggle}>
             {open ? 'Listo' : 'Elegir repositorios'}
           </button>
         </div>

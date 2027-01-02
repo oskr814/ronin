@@ -14337,7 +14337,7 @@ html.ws-change .bar-s {
   gap: var(--s-2);
 }
 .av-hours .aj-in {
-  width: 104px;
+  width: 128px;
   min-width: 0;
 }
 @media (max-width: 600px) {
@@ -14350,7 +14350,7 @@ html.ws-change .bar-s {
   }
   .av-t th:first-child,
   .av-t tbody td:first-child {
-    padding-left: var(--s-4);
+    padding-left: var(--s-5);
   }
 }
 /* Offered where the workspace's chat starts, and its hour. */

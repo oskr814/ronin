@@ -46,6 +46,5 @@ export type {
   WorkspaceRef,
 } from './types.js';
 export { readMember, withMember } from './team-store.js';
-export { notificationsOf } from './users.js';
 export { PERM_REFUSAL, refusal, visibleRepos, visibleRuns } from './visible.js';
 export { NO_SCOPE, forgetWorkspaces, scopeRequest } from './workspace-scope.js';

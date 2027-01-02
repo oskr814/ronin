@@ -157,6 +157,7 @@ describe('Ajustes → Notificaciones', () => {
         { quiet: { weekend: false } },
       ]),
     );
+    expect(screen.getByRole('button', { name: 'Listo' })).toBeTruthy();
     expect(screen.getByText(/como estaba elegido antes/)).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'El resumen de la mañana, por correo' })).toBeNull();
   });
