@@ -29,6 +29,8 @@ export interface ToolAsker {
   at: string;
   login: string | null;
   item: string | null;
+  // ronin's own look, every few minutes (#961): it isn't noted among the tool's uses.
+  quiet?: true;
 }
 
 export async function useTool(asked: ToolAsk & { repo?: string }, who: ToolAsker, get: ToolGet = toolGet): Promise<object> {
@@ -46,8 +48,9 @@ export async function useTool(asked: ToolAsk & { repo?: string }, who: ToolAsker
     // tone: keep, an answer to the agent.
     throw new ActionRefused("falta la ruta: ronin-act tool <nombre> '<ruta>'");
 
-  const note = (error: string | null) =>
-    noteUse({
+  const note = async (error: string | null) => {
+    if (who.quiet) return;
+    await noteUse({
       toolId: tool.id,
       repo: tool.repo,
       login: who.login,
@@ -55,6 +58,7 @@ export async function useTool(asked: ToolAsk & { repo?: string }, who: ToolAsker
       path: [asked.resource, asked.path ?? '/'].filter(Boolean).join(' '),
       error,
     }).catch((cause: unknown) => log.error(`no se pudo anotar el uso de ${tool.name}`, cause));
+  };
   try {
     const answer = asked.path ? { raw: await readTool(tool, resourceOf(rows, asked.resource), asked.path, get) } : { resources: await resourcesOf(rows, get) };
     await note(null);

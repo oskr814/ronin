@@ -15,12 +15,22 @@ export interface Brief {
   conversationId: string | null;
   lastDay: string | null;
   lastAt: string | null;
+  // Whether something urgent is told during the day, and both also by email.
+  urgent: boolean;
+  mail: boolean;
+  mailedN: number;
 }
 
-// What a brief's message has in its `event`: its turn only reads and proposes.
+// What a brief's message has in its `event`, and something urgent's: their turn only reads and proposes.
 export const BRIEF_EVENT = 'brief';
+export const URGENT_EVENT = 'urgent';
 
-export const isBrief = (m: { event?: { code: string } | null }) => m.event?.code === BRIEF_EVENT;
+type Told = { event?: { code: string } | null };
+
+export const isUrgent = (m: Told) => m.event?.code === URGENT_EVENT;
+
+// The morning's, or something urgent: nobody wrote it.
+export const isBrief = (m: Told) => m.event?.code === BRIEF_EVENT || isUrgent(m);
 
 export const DEFAULT_AT = '08:00';
 
@@ -33,6 +43,9 @@ type Row = {
   conversation_id: string | null;
   last_day: string | null;
   last_at: Date | null;
+  urgent: boolean;
+  mail: boolean;
+  mailed_n: number;
 };
 
 const toBrief = (row: Row): Brief => ({
@@ -44,6 +57,9 @@ const toBrief = (row: Row): Brief => ({
   conversationId: row.conversation_id,
   lastDay: row.last_day,
   lastAt: row.last_at?.toISOString() ?? null,
+  urgent: row.urgent,
+  mail: row.mail,
+  mailedN: row.mailed_n,
 });
 
 export async function getBrief(db: Db, workspaceId: string, login: string): Promise<Brief | null> {
@@ -65,6 +81,15 @@ export function briefDue(brief: Pick<Brief, 'at' | 'lastDay'>, now: Date, timezo
   return works(day) && brief.lastDay !== day && minutes >= minutesOf(brief.at) ? day : null;
 }
 
+// Until when something urgent is told, in the team's time zone: from the brief's hour, on a working day.
+const URGENT_UNTIL = 20 * 60;
+
+export function urgentHours(brief: Pick<Brief, 'at'>, now: Date, timezone: string): boolean {
+  const { day, minutes } = wallClock(now, timezone);
+
+  return works(day) && minutes >= minutesOf(brief.at) && minutes < URGENT_UNTIL;
+}
+
 // The day of the next one.
 export function nextBrief(brief: Pick<Brief, 'at' | 'lastDay'>, now: Date, timezone: string): string {
   const { day: today } = wallClock(now, timezone);
@@ -78,6 +103,8 @@ export interface BriefPatch {
   enabled?: boolean;
   dismissed?: boolean;
   at?: string;
+  urgent?: boolean;
+  mail?: boolean;
 }
 
 // Turned on, or moved to an hour that's gone by, it starts on the next day, not at once.
@@ -90,6 +117,8 @@ export async function saveBrief(db: Db, workspaceId: string, login: string, patc
     at,
     ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
     ...(patch.dismissed !== undefined ? { dismissed: patch.dismissed } : {}),
+    ...(patch.urgent !== undefined ? { urgent: patch.urgent } : {}),
+    ...(patch.mail !== undefined ? { mail: patch.mail } : {}),
     ...(gone ? { last_day: gone } : {}),
   };
   const row = await db

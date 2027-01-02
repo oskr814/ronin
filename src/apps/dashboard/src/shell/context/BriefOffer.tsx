@@ -18,7 +18,7 @@ export function BriefOffer() {
     try {
       const now = await changeBrief(patch);
       if (now.enabled && now.conversation) openBrief(now.conversation);
-      else shell.toast('Se puede activar después en Ajustes → Perfil.');
+      else shell.toast('Se puede activar después en Seguimiento.');
     } catch (e) {
       shell.toast(`No se pudo guardar: ${(e as Error).message}`);
     } finally {
@@ -44,6 +44,7 @@ export function BriefOffer() {
     >
       <p>
         Hasta 3 puntos con lo que conviene mirar: errores nuevos, builds que fallan y trabajo detenido. Si algo amerita un issue, llega escrito para decidirlo.
+        Durante el día, solo un aviso si algo es urgente.
       </p>
       <label className="bf-at">
         De lunes a viernes, a las

@@ -13,27 +13,27 @@ import { since } from '@ui/time.js';
 let opened = '';
 
 const says = (b: BriefView) =>
-  b.open.length ? `${b.open.length} ${b.open.length === 1 ? 'issue' : 'issues'} por decidir` : b.unread ? 'Sin leer' : `De las ${b.at}`;
+  b.hot ? 'Sin leer' : b.open.length ? `${b.open.length} ${b.open.length === 1 ? 'issue' : 'issues'} por decidir` : b.unread ? 'Sin leer' : `De las ${b.at}`;
 
 export function BriefRow() {
   const { data: brief } = useBrief();
-  const ready = brief?.today && brief.unread ? brief.conversation : null;
+  const ready = (brief?.today || brief?.hot) && brief.unread ? brief.conversation : null;
   useEffect(() => {
-    const key = `${ready} ${brief?.next}`;
+    const key = `${ready} ${brief?.next} ${brief?.hot}`;
     if (!ready || opened === key) return;
     opened = key;
     if (!S.chat.conversation) openBrief(ready, false);
-  }, [ready, brief?.next]);
+  }, [ready, brief?.next, brief?.hot]);
 
   if (!brief?.can || (!brief.enabled && brief.dismissed)) return null;
   const { conversation } = brief;
-  if (brief.enabled && (!conversation || !(brief.today || brief.open.length))) return null;
+  if (brief.enabled && (!conversation || !(brief.today || brief.hot || brief.open.length))) return null;
 
   return (
     <button type="button" className="bf-row" onClick={() => (brief.enabled && conversation ? openBrief(conversation) : revealChat())}>
-      {brief.enabled && brief.unread && <Dot cls="warn" />}
+      {brief.enabled && brief.unread && <Dot cls={brief.hot ? 'crit' : 'warn'} />}
       <span className="t">
-        {brief.enabled ? (brief.today ? 'Resumen de hoy' : 'Resumen') : 'Un resumen cada mañana'}
+        {brief.enabled ? (brief.hot ? 'Aviso urgente' : brief.today ? 'Resumen de hoy' : 'Resumen') : 'Un resumen cada mañana'}
         <small>{brief.enabled ? says(brief) : 'Sin activar'}</small>
       </span>
     </button>

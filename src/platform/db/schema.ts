@@ -1513,7 +1513,7 @@ export interface WorkspaceToolUsesTable {
   error: string | null;
 }
 
-// A person's brief of a workspace (0148, #961).
+// A person's brief of a workspace (0148, 0149, #961).
 export interface BriefsTable {
   workspace_id: string;
   login: string;
@@ -1523,6 +1523,45 @@ export interface BriefsTable {
   conversation_id: string | null;
   last_day: string | null;
   last_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  urgent: Generated<boolean>;
+  mail: Generated<boolean>;
+  mailed_n: Generated<number>;
+}
+
+// What a person asked of their briefs, in their words (0149, #961).
+export interface BriefRulesTable {
+  id: Generated<string>;
+  workspace_id: string;
+  login: string;
+  text: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+// What no brief of the workspace looks at (0149, #961).
+export interface BriefSourcesOffTable {
+  workspace_id: string;
+  source: string;
+  login: string;
+  at: ColumnType<Date, string | undefined, never>;
+}
+
+// Something urgent, from when it was seen until it's over (0149, #961).
+export interface UrgentSignalsTable {
+  id: Generated<string>;
+  workspace_id: string;
+  repo: string;
+  key: string;
+  facts: string;
+  opened_at: ColumnType<Date, string | undefined, never>;
+  seen_at: ColumnType<Date, string | undefined, string>;
+  ended_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
+// Who was told of it.
+export interface UrgentNoticesTable {
+  signal_id: string;
+  login: string;
+  at: ColumnType<Date, string | undefined, never>;
 }
 
 // An issue a brief proposes, decided once for the whole workspace (0148, #961).
@@ -1706,4 +1745,8 @@ export interface Database {
   workspace_tool_uses: WorkspaceToolUsesTable;
   briefs: BriefsTable;
   proposed_issues: ProposedIssuesTable;
+  brief_rules: BriefRulesTable;
+  brief_sources_off: BriefSourcesOffTable;
+  urgent_signals: UrgentSignalsTable;
+  urgent_notices: UrgentNoticesTable;
 }

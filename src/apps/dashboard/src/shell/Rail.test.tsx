@@ -95,6 +95,7 @@ describe('the sidebar, folded (#1077)', () => {
       'Hoy',
       'Pedidos',
       'Reuniones (2)',
+      'Seguimiento',
       'Métricas',
       'El total no suma el envío',
       'Cobrar en cuotas',

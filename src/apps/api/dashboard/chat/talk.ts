@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@domains/chat/types.js';
 import type { AnswerMark } from '@domains/review/findings/answers.js';
-import { isBrief } from '@domains/chat/brief/store.js';
+import { isBrief, isUrgent } from '@domains/chat/brief/store.js';
 import { findingsLeftOfMessage } from './analysis-note.js';
 import { dataRowsOf } from './preview-data.js';
 import { previewFailureOf } from './preview-failed.js';
@@ -40,7 +40,7 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
     ...(m.skill ? { skill: m.skill } : {}),
     ...(m.refs.length ? { refs: m.refs } : {}),
     ...(m.card ? { card: m.card } : {}),
-    ...(brief ? { brief: { day: String((m.event!.data as { day?: unknown }).day) } } : {}),
+    ...(brief ? { brief: { day: String((m.event!.data as { day?: unknown }).day), ...(isUrgent(m) ? { urgent: true as const } : {}) } } : {}),
     ...(preview ? { preview } : {}),
     ...(findings ? { findings } : {}),
     ...(data ? { data } : {}),

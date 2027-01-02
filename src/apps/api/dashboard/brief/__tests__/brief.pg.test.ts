@@ -7,6 +7,8 @@ import { getBrief } from '@domains/chat/brief/store.js';
 import { addMessage, getConversation, listMessages } from '@domains/chat/store.js';
 import type { BriefView } from '../routes.js';
 import type { Decided } from '../decide.js';
+import type { FollowingView } from '../following.js';
+import type { MainState } from '@platform/integrations/github/main-branch.js';
 
 // The morning's brief by the API (#961): asked for at each person's hour
 // with what they see, and the issues it proposes, decided once for everyone.
@@ -34,10 +36,10 @@ vi.mock('@domains/model/tracker-work.js', async (importOriginal) => ({
 // Ana acts in both; Luis, only in the shop; whoever else, only looks.
 const accessOf = vi.hoisted(() => (login: string): Access => {
   const perms = (acciones: boolean) => ({ notas: true, aprobar: acciones, acciones, desplegar: false });
-  const acts = login === 'ana-dev' || login === 'luis-dev';
+  const acts = login === 'ana-dev' || login === 'luis-dev' || login === 'admin-dev';
 
   return {
-    admin: false,
+    admin: login === 'admin-dev',
     repos: [
       { repo: 'northwind/shoppingcart', role: 'todo', perms: perms(acts) },
       ...(login === 'ana-dev' ? [{ repo: 'northwind/backoffice', role: 'todo' as const, perms: perms(true) }] : []),
@@ -64,8 +66,21 @@ vi.mock('@apps/api/dashboard/items/create-issue.js', () => made);
 const wakes = vi.hoisted(() => ({ wake: vi.fn(async () => true) }));
 vi.mock('@domains/chat/lifecycle.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('@domains/chat/lifecycle.js')>()), ...wakes }));
 
+const mails = vi.hoisted(() => ({ to: undefined as string | undefined, sendMail: vi.fn(async (_mail: { to: string; subject: string }) => {}) }));
+vi.mock('@platform/notify/notifier.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@platform/notify/notifier.js')>()),
+  mailEnabled: () => true,
+  sendMail: mails.sendMail,
+}));
+vi.mock('@domains/access/team-store.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@domains/access/team-store.js')>()),
+  readMember: async () => (mails.to ? { email: mails.to } : undefined),
+}));
+
 const { config } = await import('@platform/config/config.js');
 const { scheduleBriefs } = await import('../send.js');
+const { scheduleUrgent, forgetLooks } = await import('../urgent/send.js');
+const { mailBriefs } = await import('../mail.js');
 const { briefRoutes } = await import('../routes.js');
 const { takeChatAction } = await import('@apps/api/dashboard/chat/actions/take.js');
 const { chatRoutes } = await import('@apps/api/dashboard/chat/routes.js');
@@ -306,5 +321,184 @@ describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
 
     // Assert
     expect(offered.map((list) => list!.some((o) => o.action === 'propose-issues'))).toEqual([true, false]);
+  });
+
+  // What they ask of their brief, from a conversation of the workspace.
+  async function adjusts(login: string, conversation: string, input: Record<string, unknown>) {
+    const row = await askChatAction(db!, {
+      conversationId: conversation,
+      messageN: null,
+      repo: SHOP,
+      item: `workspace:${workspace}`,
+      name: 'brief.adjust',
+      action: 'brief-adjust',
+      input,
+      askedBy: login,
+    });
+    await takeChatAction(row.id);
+
+    return (await getChatAction(db!, row.id))!;
+  }
+
+  it('keeps what each one asks of theirs, tells the next brief, and takes it back from the chat or the page', async () => {
+    // Arrange
+    const conversation = await on(ANA);
+    await on(LUIS);
+
+    // Act
+    const made = await adjusts(ANA, conversation, { add: ['Sin dependencias', 'Builds: solo si fallan dos veces'], at: '09:00' });
+    await db!.updateTable('briefs').set({ last_day: null, at: '08:00' }).execute();
+    await scheduleBriefs(db!, WEDNESDAY);
+    const told = (await listMessages(db!, conversation, ANA)).messages.at(-1)!.text;
+    const his = await call<FollowingView>(LUIS, 'GET', '/following');
+    const [first, second] = (made.result as { rules: Array<{ id: string }> }).rules;
+    const theirs = await adjusts(LUIS, conversation, { remove: [first!.id] });
+    await adjusts(ANA, conversation, { remove: [first!.id] });
+    const left = await call<FollowingView>(ANA, 'DELETE', `/rules/${second!.id}`);
+
+    // Assert
+    expect(made).toMatchObject({ status: 'done', card: { title: 'Ajustar tu resumen', text: { value: expect.stringContaining('- A las 09:00') } } });
+    expect(told).toContain('- Sin dependencias');
+    expect(his.body.rules).toEqual([]);
+    expect(theirs.status).toBe('refused');
+    expect(left.body.rules).toEqual([]);
+  });
+
+  it('only says how it is when nothing is asked, without a card', async () => {
+    // Arrange
+    const conversation = await on(ANA);
+
+    // Act
+    const asked = await adjusts(ANA, conversation, {});
+    const noMail = await adjusts(ANA, conversation, { mail: true });
+
+    // Assert
+    expect(asked).toMatchObject({ status: 'done', card: null, result: { enabled: true, rules: [] } });
+    expect(noMail).toMatchObject({ status: 'refused', error: 'No hay un correo adonde mandarlo.' });
+  });
+
+  it('lets only an administrator say what is looked at, for everyone', async () => {
+    // Arrange
+    const conversation = await on(ANA);
+
+    // Act
+    const denied = await call(ANA, 'POST', '/sources', { source: 'work', on: false });
+    const off = await call<FollowingView>('admin-dev', 'POST', '/sources', { source: 'work', on: false });
+    await scheduleBriefs(db!, WEDNESDAY);
+    const told = (await listMessages(db!, conversation, ANA)).messages.at(-1)!.text;
+    await call('admin-dev', 'POST', '/sources', { source: 'work', on: true });
+
+    // Assert
+    expect(denied.status).toBe(403);
+    expect(off.body.sources).toMatchObject([
+      { id: 'work', on: false },
+      { id: 'main', on: true },
+    ]);
+    expect(told).toContain('no se revisa, aunque las reglas lo nombren: el trabajo detenido');
+  });
+
+  describe('something urgent', () => {
+    const broken: MainState = {
+      branch: 'main',
+      state: 'failing',
+      since: { sha: 'b8e3781aa', title: 'feat: cupones', at: '2026-12-16T17:30:00Z' },
+      last: null,
+    };
+    const passing: MainState = { branch: 'main', state: 'passing', since: null, last: null };
+    const looking = (backoffice: MainState, shop: MainState = passing) => ({
+      main: vi.fn(async (repo: string) => (repo === ADMIN ? backoffice : shop)),
+      ask: vi.fn(async () => null),
+    });
+    const at = (time: string) => new Date(`2026-12-16T${time}Z`);
+    const urgentOf = async (conversation: string, login: string) =>
+      (await listMessages(db!, conversation, login)).messages.filter((m) => m.event?.code === 'urgent');
+
+    beforeEach(async () => {
+      forgetLooks();
+      await db!.deleteFrom('urgent_signals').execute();
+    });
+
+    it('is told once to who sees that repository, only in the hours and to who wants it', async () => {
+      // Arrange
+      const ana = await on(ANA);
+      const luis = await on(LUIS);
+      const deps = looking(broken);
+
+      // Act
+      const early = await scheduleUrgent(db!, at('13:00:00'), deps);
+      const asked = deps.main.mock.calls.length;
+      const told = await scheduleUrgent(db!, at('18:00:00'), deps);
+      const soon = await scheduleUrgent(db!, at('18:01:00'), deps);
+      await db!.updateTable('conversation_messages').set({ status: 'done' }).execute();
+      const later = await scheduleUrgent(db!, at('18:10:00'), deps);
+
+      // Assert
+      expect([early, asked]).toEqual([[], 0]);
+      expect([told, soon, later]).toEqual([[ANA], [], []]);
+      expect(deps.main).toHaveBeenCalledTimes(4);
+      expect(await urgentOf(ana, ANA)).toMatchObject([{ status: 'queued', text: expect.stringContaining('b8e3781') }].map(({ text }) => ({ text })));
+      expect(await urgentOf(luis, LUIS)).toEqual([]);
+    });
+
+    it('is another one when it breaks again after passing, and none for who turned it off', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      await scheduleUrgent(db!, at('18:00:00'), looking(broken));
+      await db!.updateTable('conversation_messages').set({ status: 'done' }).execute();
+
+      // Act
+      await scheduleUrgent(db!, at('18:10:00'), looking(passing));
+      const again = await scheduleUrgent(db!, at('18:20:00'), looking(broken));
+      await db!.updateTable('conversation_messages').set({ status: 'done' }).execute();
+      await adjusts(ANA, conversation, { urgent: false });
+      const off = await scheduleUrgent(db!, at('18:30:00'), looking(broken, broken));
+
+      // Assert
+      expect([again, off]).toEqual([[ANA], []]);
+      expect(await urgentOf(conversation, ANA)).toHaveLength(2);
+    });
+
+    it('does not look at what an administrator switched off, nor repeats what the brief has just read', async () => {
+      // Arrange
+      await on(ANA);
+      await call('admin-dev', 'POST', '/sources', { source: 'main', on: false });
+      const deps = looking(broken);
+
+      // Act
+      const off = await scheduleUrgent(db!, at('18:00:00'), deps);
+      const asked = deps.main.mock.calls.length;
+      await call('admin-dev', 'POST', '/sources', { source: 'main', on: true });
+      await db!.updateTable('briefs').set({ last_at: new Date().toISOString() }).execute();
+      const covered = await scheduleUrgent(db!, at('18:10:00'), deps);
+
+      // Assert
+      expect([off, asked, covered]).toEqual([[], 0, []]);
+    });
+  });
+
+  it('mails each answer once to who wants it, from when they turned it on', async () => {
+    // Arrange
+    const conversation = await on(ANA);
+    const opened = (await getConversation(db!, conversation))!;
+    await scheduleBriefs(db!, WEDNESDAY);
+    const answer = async (text: string) => {
+      const asked = (await listMessages(db!, conversation, ANA)).messages.filter((m) => m.kind === 'person').at(-1)!;
+      await addMessage(db!, opened, { kind: 'ronin', sessionLogin: ANA, replyTo: asked.n, text, status: 'done' });
+      await db!.updateTable('conversation_messages').set({ status: 'done' }).where('n', '=', asked.n).execute();
+    };
+    await answer('**El de antes.**');
+    mails.to = 'persona@gmail.com';
+    await call(ANA, 'PATCH', '/', { mail: true });
+
+    // Act
+    await mailBriefs(db!);
+    await scheduleBriefs(db!, THURSDAY);
+    await answer('**Un punto para hoy**');
+    await mailBriefs(db!);
+    await mailBriefs(db!);
+    mails.to = undefined;
+
+    // Assert
+    expect(mails.sendMail.mock.calls.map(([mail]) => mail)).toMatchObject([{ to: 'persona@gmail.com', subject: 'Resumen: Un punto para hoy' }]);
   });
 });

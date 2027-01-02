@@ -27,7 +27,7 @@ export const METRICS_PATH: Record<MetricsTab, string> = {
 
 export type Page =
   // 'perdida': an address that opens nothing.
-  null | 'perdida' | 'pedidos' | 'pedido' | 'reuniones' | 'reunion' | 'reviews' | 'despliegues' | 'metricas' | 'ajustes' | 'proyecto';
+  null | 'perdida' | 'pedidos' | 'pedido' | 'reuniones' | 'reunion' | 'reviews' | 'despliegues' | 'metricas' | 'ajustes' | 'proyecto' | 'seguimiento';
 export interface NewIssue {
   repo: string;
   title: string;

@@ -4,15 +4,17 @@ import { log } from '@platform/logger.js';
 import { can } from '@domains/access/team.js';
 import type { Access } from '@domains/access/types.js';
 import { startAnew } from '@domains/chat/brief/context.js';
+import { MAIN, rulesOf, sourcesOff, WORK } from '@domains/chat/brief/following.js';
 import { briefText } from '@domains/chat/brief/prompt.js';
 import { listProposals, PROPOSE_ISSUES } from '@domains/chat/brief/proposals.js';
-import { BRIEF_EVENT, briefDue, enabledBriefs, isBrief, keepConversation, takeDay, type Brief } from '@domains/chat/brief/store.js';
+import { BRIEF_EVENT, briefDue, enabledBriefs, isBrief, isUrgent, keepConversation, takeDay, type Brief } from '@domains/chat/brief/store.js';
 import { wake } from '@domains/chat/lifecycle.js';
 import { addMessage, getConversation, hasQueued, listMessages, startConversation } from '@domains/chat/store.js';
 import type { Conversation } from '@domains/chat/types.js';
 import { personOf } from '@apps/api/dashboard/chat/actions/check.js';
 import { READ_ACTIONS } from '@apps/api/dashboard/chat/actions/reads.js';
 import { workspaceItem, workspaceRepos } from '@apps/api/dashboard/chat/workspace.js';
+import { toolsOf } from '@platform/tools/store.js';
 
 // The morning's brief (#961), asked for at each person's hour: a turn of
 // their own chat, with what they see now, that only reads and proposes
@@ -33,12 +35,47 @@ export async function briefConversation(db: Db, brief: Brief, access: Access): P
   return made;
 }
 
-// What ronin said in the last one, if it's still near.
+// What ronin said in the last one, if it's still near, and of what was urgent since.
 async function previousOf(db: Db, conversation: Conversation, login: string): Promise<string | null> {
-  const { messages } = await listMessages(db, conversation.id, login);
-  const last = messages.filter(isBrief).at(-1);
+  const asked = (await listMessages(db, conversation.id, login)).messages;
+  const last = asked.filter((m) => isBrief(m) && !isUrgent(m)).at(-1);
+  if (!last) return null;
+  const since = asked.filter((m) => m.n >= last.n);
+  const ours = new Set(since.filter(isBrief).map((m) => m.n));
 
-  return (last && messages.find((m) => m.kind === 'ronin' && m.replyTo === last.n && m.status === 'done')?.text) || null;
+  return (
+    since
+      .filter((m) => m.kind === 'ronin' && m.status === 'done' && m.replyTo !== null && ours.has(m.replyTo))
+      .map((m) => m.text)
+      .join('\n\n') || null
+  );
+}
+
+// A turn nobody wrote, in the person's name: it reads with what they see, and only proposes.
+export async function askBrief(db: Db, brief: Brief, conversation: Conversation, event: { code: string; data: { day: string } }, text: string): Promise<void> {
+  const item = workspaceItem(brief.workspaceId);
+  await addMessage(db, conversation, {
+    kind: 'person',
+    author: brief.login,
+    text,
+    status: 'queued',
+    mode: 'ask',
+    event,
+    offered: [...READ_ACTIONS, PROPOSE_ISSUES].map((action) => ({ action, item })),
+  });
+  await wake(db, conversation, brief.login, null);
+}
+
+// What the workspace left out of it, as the agent knows it.
+async function unlooked(db: Db, workspaceId: string, repos: string[]): Promise<string[]> {
+  const off = await sourcesOff(db, workspaceId);
+  if (!off.size) return [];
+  const tools = new Map((await toolsOf(repos, db)).map((tool) => [tool.id, tool.slug]));
+
+  // tone: keep, the agent reads it.
+  return [...off].flatMap((id) =>
+    id === WORK ? 'el trabajo detenido' : id === MAIN ? 'la rama principal' : tools.has(id) ? `la herramienta ${tools.get(id)}` : [],
+  );
 }
 
 async function sendBrief(db: Db, brief: Brief, day: string): Promise<boolean> {
@@ -51,18 +88,10 @@ async function sendBrief(db: Db, brief: Brief, day: string): Promise<boolean> {
   const repos = (await workspaceRepos(db, brief.workspaceId, access)).map((e) => e.productRepo);
   const proposals = await listProposals(db, brief.workspaceId, repos, { decided: true });
   const previous = await previousOf(db, conversation, brief.login);
-  const item = workspaceItem(brief.workspaceId);
+  const rules = await rulesOf(db, brief.workspaceId, brief.login);
+  const skip = await unlooked(db, brief.workspaceId, repos);
   await startAnew(db, conversation, brief.login);
-  await addMessage(db, conversation, {
-    kind: 'person',
-    author: brief.login,
-    text: briefText({ repos, since: brief.lastAt, previous, proposals }),
-    status: 'queued',
-    mode: 'ask',
-    event: { code: BRIEF_EVENT, data: { day } },
-    offered: [...READ_ACTIONS, PROPOSE_ISSUES].map((action) => ({ action, item })),
-  });
-  await wake(db, conversation, brief.login, null);
+  await askBrief(db, brief, conversation, { code: BRIEF_EVENT, data: { day } }, briefText({ repos, since: brief.lastAt, previous, proposals, rules, skip }));
 
   return true;
 }

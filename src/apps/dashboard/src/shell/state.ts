@@ -64,6 +64,7 @@ export {
   openProject,
   openDeploys,
   openMetrics,
+  openFollowing,
   openMeetings,
   openReviews,
   openMeeting,

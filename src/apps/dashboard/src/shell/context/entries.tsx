@@ -6,6 +6,7 @@ import { editSent, isHeld } from '@apps/dashboard/src/lib/chat/held.js';
 import { retryData } from '@apps/dashboard/src/lib/chat/api.js';
 import { Glyph } from '@ui/components/Glyph.js';
 import { when } from '@apps/dashboard/src/lib/format.js';
+import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { useLiveText } from '@apps/dashboard/src/lib/spec-live.js';
 import { asMessage, waitNote, type ThreadEntry } from '@ui/components/conversation/entries.js';
 import { MessageView, type ThreadParts } from '@ui/components/conversation/Thread.js';
@@ -128,7 +129,10 @@ export function drawing({
     if (entry.kind === 'message' && entry.m.brief)
       return (
         <div key={entry.m.id} className="chat-mark">
-          <b>Resumen · {when(entry.m.at)}</b>
+          {entry.m.brief.urgent && <Dot cls="crit" />}
+          <b>
+            {entry.m.brief.urgent ? 'Aviso urgente' : 'Resumen'} · {when(entry.m.at)}
+          </b>
         </div>
       );
     if (entry.kind === 'message') return <MessageView key={entry.m.id} m={asMessage(entry.m, me)} parts={parts} />;

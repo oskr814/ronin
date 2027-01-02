@@ -22,13 +22,30 @@ Una página con lo que está haciendo ronin. Desde ahí se le pide todo, se deci
 
 De lunes a viernes, el chat puede escribirte primero: hasta tres puntos con lo que conviene mirar en el workspace (errores nuevos, builds que fallan, trabajo detenido), cada uno con a quién afecta, desde cuándo y qué espera. Si no hay nada, lo dice en una línea.
 
-- **Viene apagado.** Se activa en *Hoy*, en la tarjeta **Un resumen cada mañana** del chat, donde se elige la hora. Con **Ahora no**, la tarjeta no vuelve a aparecer. Después se prende, se apaga y se cambia de hora en [*Ajustes → Perfil*](/ronin/operar/ajustes/#tu-cuenta). Hace falta el permiso de acciones en algún repositorio del workspace.
+- **Viene apagado.** Se activa en *Hoy*, en la tarjeta **Un resumen cada mañana** del chat, donde se elige la hora. Con **Ahora no**, la tarjeta no vuelve a aparecer. Después se cambia en [*Seguimiento*](#seguimiento). Hace falta el permiso de acciones en algún repositorio del workspace.
 - **Es tuyo:** la hora y la conversación son de cada persona, y mira solo los repositorios donde tienes ese permiso. Todos los días llega a la misma conversación, que se abre sola en *Hoy* si tiene algo sin leer. En el teléfono, la fila **Resumen de hoy** lleva a ella.
 - **Qué mira:** lo que necesita tu atención, los pull requests sin movimiento, la rama principal y sus checks, y las [herramientas del workspace](/ronin/operar/ajustes/#herramientas). Sin herramientas, sale solo de los repositorios. Los pasos de la respuesta dicen qué revisó.
 - **Los issues propuestos:** si algo necesita un cambio en el código y no tiene un issue, llega escrito en una tarjeta. **Ver el issue completo** lo muestra, **Crear** crea los marcados a tu nombre y los demás se descartan; **Descartar** los descarta todos. No se crea nada sin que alguien lo decida.
 - **Se deciden una vez para todo el workspace:** si dos personas reciben la misma propuesta, vale lo que decide la primera, y la otra ve quién lo decidió. Uno descartado no se propone de nuevo, salvo que haya empeorado. Los que siguen sin decidir están también en *Necesitan tu atención*.
 - **Se le puede responder** como a cualquier respuesta: «cuéntame más del segundo», «agrega al issue cómo reproducirlo». Lo que escribes mientras lo prepara se responde después.
 - **Solo lee:** mientras lo prepara no cambia, comenta ni mergea nada, y no busca en internet.
+- **Durante el día, solo lo urgente:** si la rama principal se rompe, un error pasa de pronto a afectar a muchas personas o se activa una alerta crítica, llega un **Aviso urgente** a la misma conversación, con qué pasa, desde cuándo y qué se podría hacer. Propone, no actúa.
+
+### Seguimiento
+
+La página *Seguimiento*, en la barra lateral, junta lo que se revisa solo y cuándo te lo cuenta. La ve quien tiene el permiso de acciones en algún repositorio del workspace.
+
+- **Tu resumen:** si llega cada mañana y a qué hora, si te avisa lo urgente y si también va por correo. Solo para ti. El correo aparece si la instalación puede enviarlos y tu cuenta tiene uno; un día sin novedades no envía nada.
+- **Lo que pediste:** el resumen se ajusta conversando, desde cualquier conversación de *Hoy*: «no me avises de dependencias», «los builds, solo si fallan dos veces seguidas», «pásalo a las 9». Queda guardado en el momento, con una tarjeta, y vale desde el siguiente. Aquí se ve todo lo que pediste, y **Quitar** lo saca.
+- **Qué se revisa:** el trabajo detenido, la rama principal y cada herramienta conectada. Vale para todo el workspace y lo cambia un administrador.
+
+Para los avisos urgentes se mira cada 5 minutos, sin usar un agente, de lunes a viernes, desde la hora de tu resumen hasta las 20:00. El agente corre solo si hay algo, y lo comprueba antes de escribir. Cada cosa se avisa una vez, y como máximo llegan 3 avisos por día. Cuenta como urgente:
+
+- **La rama principal:** sus checks fallan desde un commit de las últimas 24 horas, y antes pasaban. Si ya llevaba días rota, no avisa.
+- **Un error de Sentry o de Tsuga:** pasa al menos cinco veces más que en el resto del día. En Sentry, 50 veces en dos horas y 10 personas afectadas, o 200 veces; en Tsuga, 200 veces en una hora.
+- **Una alerta de Grafana:** está activa desde hace menos de un día y su etiqueta `severity` o `priority` dice que es crítica (`critical`, `p1`, `page`).
+
+Jenkins, SonarQube y las demás API se miran solo en el resumen de la mañana.
 
 ## Reviews (experimental)
 

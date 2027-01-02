@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { chooseFilter, goHome, openDeploys, openMetrics, openMeetings, openRequests, openReviews, queryClient, S } from '../state.js';
+import { canDo, chooseFilter, goHome, openDeploys, openFollowing, openMetrics, openMeetings, openRequests, openReviews, queryClient, S } from '../state.js';
 import { AjNav } from './AjNav.js';
 import { QuickList, REQUESTS_ICON, type QuickEntry } from './QuickList.js';
 
@@ -76,6 +76,14 @@ export function quickEntries(): QuickEntry[] {
       on: at('reuniones', 'reunion'),
       go: () => openMeetings(),
       count: snap.reunionesPorRevisar || '',
+    },
+    // The brief of who acts somewhere (#961).
+    snap.repos.some((repo) => canDo(repo, 'acciones')) && {
+      name: 'Seguimiento',
+      icon: icon(<path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5M12 8v4.5l3 1.5" />),
+      data: { 'data-following': 'true' },
+      on: at('seguimiento'),
+      go: () => openFollowing(),
     },
     Boolean(snap.despliegues) && {
       name: 'Despliegues',

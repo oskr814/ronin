@@ -17,6 +17,7 @@ import { back, closeTab, togglePin, itemById, queryClient, S, select } from './s
 // Hoy and an item's page come with the dashboard; the rest, each when it's
 // first shown (lazy.ts, #504).
 const Deploys = lazyNamed(() => import('../pages/deploys/Deploys.js'), 'Deploys');
+const Following = lazyNamed(() => import('../pages/following/Following.js'), 'Following');
 const Meeting = lazyNamed(() => import('../pages/meetings/Meeting.js'), 'Meeting');
 const Meetings = lazyNamed(() => import('../pages/meetings/Meetings.js'), 'Meetings');
 const Subscription = lazyNamed(() => import('../pages/metrics/Subscription.js'), 'Subscription');
@@ -31,6 +32,7 @@ const Settings = lazyNamed(() => import('../pages/settings/Settings.js'), 'Setti
 
 export const PAGES: Record<string, ComponentType<any>> = {
   deploys: Deploys,
+  following: Following,
   item: Item,
   lost: NotFound,
   meetings: Meetings,
@@ -74,6 +76,7 @@ export function route(): Route {
       ? { page: 'meeting', props: { n: S.reu.n, run: S.reu.run }, title: `Reunión R-${S.reu.n}`, wide: true }
       : { page: 'meetings', props: {}, title: 'Reuniones', wide: false };
   }
+  if (!item && S.page === 'seguimiento') return { page: 'following', props: {}, title: 'Seguimiento', wide: false };
   if (!item && S.page === 'reviews') return { page: 'reviews', props: {}, title: 'Reviews', wide: false };
   // A tracker's project (#954).
   if (!item && S.page === 'proyecto' && S.proj) {
