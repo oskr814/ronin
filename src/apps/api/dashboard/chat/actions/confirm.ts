@@ -4,12 +4,13 @@ import { askChatAction, getChatAction, moveChatAction, type ChatAction } from '@
 import type { Wake } from '@apps/api/dashboard/items/types.js';
 import type { Person } from '@apps/api/dashboard/items/service/acts.js';
 import { seen } from '../viewed.js';
-import { checkChatAction } from './check.js';
+import { checkChatAction, failureOf } from './check.js';
 import { runChatAction } from './execute.js';
 import { takeChatAction } from './take.js';
 import { isPartChange, runPartChange } from './part-change.js';
 import { isRequestAct, runRequestAct } from './request.js';
 import { isPlanChange, PLAN_MOVED, planMoved, runPlanChange } from './plan-change.js';
+import { isToolConnect, runToolConnect, type Typed } from './tool-connect.js';
 import { isVars, varsGiven } from './vars.js';
 import { checkIssuesAction, failedWith, isIssuesAction, retriedIssuesInput, runWorkspaceAction } from './workspace.js';
 import { chatActionView, type ChatActionView } from './view.js';
@@ -20,7 +21,8 @@ import { chatActionView, type ChatActionView } from './view.js';
 // person's pull request (#1667). The rest of what
 // the chat asks for is done at once (#1334): a card of it still pending was
 // left before that, and is confirmed as it was. Only who
-// asked for it, since it goes in their name (doubt 4).
+// asked for it, since it goes in their name (doubt 4); a tool of the
+// workspace (#1670), an administrator, whoever asked.
 
 export interface Answered {
   status: 200 | 409;
@@ -30,15 +32,17 @@ export interface Answered {
 
 const NOT_THERE = 'Esa tarjeta no existe.';
 const NOT_YOURS = 'Solo quien la pidió puede confirmarla o cancelarla.';
+const NOT_ADMIN = 'Solo un administrador puede conectar una herramienta.';
 const NOT_PENDING = 'Esa tarjeta ya no espera una respuesta.';
 const MOVED = 'Llegaron commits nuevos desde que se pidió: no se hizo nada.';
 
-// The card, for who may see its conversation; theirs, to act on it.
+// The card, for who may see its conversation; theirs, to act on it, or a tool's for an administrator.
 async function cardFor(person: Person, id: string): Promise<ChatAction> {
   const row = await getChatAction(getDb(), id);
   const visible = row?.card && (await seen({ access: person.access, login: person.session.login }, row.conversationId));
   if (!row || !visible) throw new DomainError(NOT_THERE, { status: 404 });
-  if (row.askedBy !== person.session.login) throw new DomainError(NOT_YOURS, { status: 403 });
+  const toConnect = isToolConnect(row) && person.access.admin;
+  if (row.askedBy !== person.session.login && !toConnect) throw new DomainError(NOT_YOURS, { status: 403 });
 
   return row;
 }
@@ -55,8 +59,8 @@ async function asItIs(id: string, login: string, error: string): Promise<Answere
   return answered(row, login, error);
 }
 
-// `other`: with the card's second button.
-export async function confirmChatAction(person: Person, id: string, wake?: Wake, other = false): Promise<Answered> {
+// `other`: with the card's second button. `typed`: what a tool's card asks for, which is kept nowhere but with the tool.
+export async function confirmChatAction(person: Person, id: string, wake?: Wake, other = false, typed: Typed = {}): Promise<Answered> {
   const db = getDb();
   const login = person.session.login;
   const row = await cardFor(person, id);
@@ -72,6 +76,7 @@ export async function confirmChatAction(person: Person, id: string, wake?: Wake,
     return saved ? answered(saved, login) : asItIs(id, login, NOT_PENDING);
   }
 
+  if (isToolConnect(row)) return connect(person, row, typed);
   // How a person's request is done (#1467), or the message to them.
   if (isRequestAct(row)) return confirmOwn(person, row, (running) => runRequestAct(running, person, wake), other ? row.card?.other?.input : undefined);
   // The person's message in the part in progress (#1209).
@@ -126,6 +131,29 @@ async function confirmOwn(person: Person, row: ChatAction, run: typeof runPartCh
     const failed = await moveChatAction(db, row.id, ['running'], 'failed', failedWith(error, `confirmar ${row.id}`));
 
     return failed ? answered(failed, login) : asItIs(row.id, login, NOT_PENDING);
+  }
+}
+
+// A tool's (#1670): one that doesn't answer leaves the card as it was, to type its credential again.
+async function connect(person: Person, row: ChatAction, typed: Typed): Promise<Answered> {
+  if (!person.access.admin) throw new DomainError(NOT_ADMIN, { status: 403 });
+
+  const db = getDb();
+  const login = person.session.login;
+  const running = await moveChatAction(db, row.id, ['pending'], 'running', { decidedBy: login });
+  if (!running) return asItIs(row.id, login, NOT_PENDING);
+
+  try {
+    const result = await runToolConnect(db, running, person, typed);
+    const done = await moveChatAction(db, row.id, ['running'], 'done', { result });
+
+    return done ? answered(done, login) : asItIs(row.id, login, NOT_PENDING);
+  } catch (error) {
+    const why = failureOf(error, `conectar ${row.id}`);
+    // Another one left meanwhile takes its place: only one waits at a time (leaveCard).
+    const again = await moveChatAction(db, row.id, ['running'], 'pending').catch(() => moveChatAction(db, row.id, ['running'], 'replaced'));
+
+    return again ? answered(again, login, why) : asItIs(row.id, login, NOT_PENDING);
   }
 }
 

@@ -136,6 +136,7 @@ const USE = {
   merge: 'mergear se pide con pr.merge',
   actions: 'los botones de la página se piden con item.act, y delegar, con work.delegate',
   vars: 'las variables de la preview se piden con preview.vars: la persona escribe los valores en su tarjeta',
+  tools: 'una herramienta se conecta con tool.connect: un administrador escribe la credencial en su tarjeta. Cambiarla, pausarla o quitarla se hace en Ajustes',
   settings: 'los ajustes y el equipo no se cambian desde el chat: se hace en Ajustes',
   deploys: 'los despliegues no se piden desde el chat: se hace en su página',
   none: 'esa ruta no se escribe desde aquí: `ronin-act ronin --help` dice cuáles sí',
@@ -147,6 +148,7 @@ function insteadOf(path: string, body: unknown): string {
   if (asked === 'merge') return USE.merge;
   if (/\/actions$/.test(path) && !path.endsWith('/files/actions')) return USE.actions;
   if (path.includes('/preview-vars')) return USE.vars;
+  if (/^\/api\/settings\/workspaces\/[^/]+\/tools\b/.test(path)) return USE.tools;
   if (/^\/api\/(?:settings|portal-admin|version|programs)\b/.test(path)) return USE.settings;
   if (path.startsWith('/api/deploys')) return USE.deploys;
 

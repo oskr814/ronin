@@ -6,7 +6,7 @@ import { chatKey } from './api.js';
 import { apiFetch } from '@apps/dashboard/src/lib/fresh.js';
 
 // ronin's cards in the chat (#1081): what it asked for from the page, which
-// only who asked confirms. Each answer is the card as it is now, a 409 too:
+// only who asked confirms, or an administrator a tool's (#1670). Each answer is the card as it is now, a 409 too:
 // the conversation draws it at once, before the bus says so.
 
 export type { ChatActionView };
@@ -27,12 +27,13 @@ const isCard = (out: unknown): out is ChatActionView =>
   typeof (out as { id?: unknown } | null)?.id === 'string' && typeof (out as { status?: unknown }).status === 'string';
 
 // Why nothing was done, when it wasn't: the API's words.
-export async function answerCard(item: string | null, id: string, answer: CardAnswer): Promise<string | null> {
+// `typed`: what a tool's card asks for (#1670), which goes only there.
+export async function answerCard(item: string | null, id: string, answer: CardAnswer, typed: Record<string, string> = {}): Promise<string | null> {
   const response = await apiFetch(`/api/chat/actions/${encodeURIComponent(id)}/${answer === 'other' ? 'confirm' : answer}`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     // Its second button confirms it too, the other way (#1467).
-    body: JSON.stringify(answer === 'other' ? { other: true } : {}),
+    body: JSON.stringify(answer === 'other' ? { other: true } : typed),
   });
   const out = (await response.json().catch(() => null)) as (ChatActionView & { error?: string }) | null;
   if (isCard(out)) keep(item, out);

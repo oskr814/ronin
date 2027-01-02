@@ -13025,6 +13025,11 @@ select.aj-in {
   font-size: inherit;
   padding: var(--s-2);
 }
+@media (max-width: 760px) {
+  .vars input {
+    min-height: 40px;
+  }
+}
 .vars .going .var-name {
   text-decoration: line-through;
   color: var(--muted);

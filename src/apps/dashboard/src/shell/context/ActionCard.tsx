@@ -4,8 +4,10 @@ import { answerCard, type CardAnswer, type ChatActionView } from '@apps/dashboar
 import { ActionIcon } from '@ui/components/conversation/ActionIcon.js';
 import { Card } from '@ui/components/conversation/Card.js';
 import { changeVars } from '@apps/dashboard/src/lib/preview-vars.js';
+import { S } from '../state.js';
 import { useShell } from '../hooks.js';
 import { draftOf, NamedVars, type NamedValues } from '../vars/NamedVars.js';
+import { ToolLink } from '../vars/ToolLink.js';
 import { itemPath } from '../state/paths.js';
 import { FindingRows } from './FindingRows.js';
 
@@ -13,7 +15,11 @@ import { FindingRows } from './FindingRows.js';
 // card with what was done, whole what went out in the person's name, and how
 // it ended, with Volver a intentar when it failed. Only new issues, read
 // whole before they're made, and the variables of a preview (#1162) wait on
-// it, for who asked for them to confirm or write them.
+// it, for who asked for them to confirm or write them; and a tool of the
+// workspace (#1670), for an administrator to write its credential.
+
+// What a tool's card calls its user.
+const USER = 'Usuario';
 
 const ENDED = new Set(['done', 'cancelled', 'replaced', 'stale', 'failed']);
 
@@ -22,8 +28,11 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
   const [error, setError] = useState<string | null>(null);
   // The variables it asks for (#1162): they go to the preview, not with the card.
   const [values, setValues] = useState<NamedValues>({});
-  const asking = card.status === 'pending' && card.canConfirm ? card.fields : undefined;
-  const unwritten = Boolean(asking) && !asking!.some((name) => values[name]);
+  const admin = Boolean(S.snap?.access.admin);
+  const can = card.status === 'pending' && (card.asks ? admin : card.canConfirm);
+  const asking = can ? card.fields : undefined;
+  const connecting = can && card.asks ? [...(card.asks.user ? [USER] : []), card.asks.credential] : undefined;
+  const unwritten = asking ? !asking.some((name) => values[name]) : Boolean(connecting?.some((name) => !values[name]?.trim()));
   const mine = card.askedBy === me;
   const shell = useShell();
 
@@ -36,7 +45,11 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
         await changeVars(on, draftOf(asking, values));
         setValues({});
       }
-      setError(await answerCard(item, card.id, what));
+      const typed =
+        connecting && what === 'confirm' ? { credential: values[card.asks!.credential]!, ...(card.asks!.user ? { user: values[USER]! } : {}) } : undefined;
+      const refused = await answerCard(item, card.id, what, typed);
+      if (!refused) setValues({});
+      setError(refused);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -45,11 +58,11 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
   };
 
   const foot = () => {
-    if (card.status === 'pending' && card.canConfirm)
+    if (can)
       return (
         <>
           <button type="button" className="btn-s primary" disabled={busy !== null || unwritten} onClick={() => void answer('confirm')}>
-            {busy === 'confirm' ? `${card.button}…` : card.button}
+            {busy === 'confirm' ? (connecting ? 'Probando la conexión…' : `${card.button}…`) : card.button}
           </button>
           {/* Two ways to go on (#1467): neither is undone, so there's nothing to cancel. */}
           <button type="button" className="btn-s" disabled={busy !== null} onClick={() => void answer(card.other ? 'other' : 'cancel')}>
@@ -57,7 +70,7 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
           </button>
         </>
       );
-    if (card.status === 'pending') return <span className="tot">Espera que {card.askedBy} la confirme</span>;
+    if (card.status === 'pending') return <span className="tot">Espera que {card.asks ? 'un administrador' : card.askedBy} la confirme</span>;
     // An answer waiting for the changes to be sent (#1080): it goes then, with no click; who asked it can still stop it.
     if (card.status === 'held')
       return (
@@ -84,6 +97,7 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
             </>
           )}
         </span>
+        {card.tool && admin && <ToolLink tool={card.tool} />}
         {/* What it made, to go on there (#1083); also what a card that failed made before failing (#959). */}
         {(card.status === 'done' || card.status === 'failed') &&
           card.links?.map((link) => (
@@ -137,8 +151,8 @@ export function ActionCard({ card, item, me, repo }: { card: ChatActionView; ite
         </div>
       )}
       {card.findings && <FindingRows findings={card.findings} item={card.on ?? item} />}
-      {asking ? (
-        <NamedVars names={asking} values={values} onChange={setValues} disabled={busy !== null} />
+      {asking || connecting ? (
+        <NamedVars names={asking ?? connecting!} shown={connecting && USER} values={values} onChange={setValues} disabled={busy !== null} />
       ) : (
         card.fields && <p className="mono cv-fields">{card.fields.join(', ')}</p>
       )}

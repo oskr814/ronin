@@ -259,7 +259,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
   });
 
   // Nuevo issue isn't in the item's list but the «+» of its repo: workspace.pg.test.ts (#1086). The reads are no button: reads.pg.test.ts (#959).
-  // Nor the parts of a plan (#1241): plan-change.pg.test.ts. Nor is analyzing a PR or marking its code (#1149): below. Nor publishing its findings: publish-findings.pg.test.ts. Nor its preview's variables: preview-vars.pg.test.ts (#1162). Nor a change for another part: thread.pg.test.ts (#1209), or another pull request: below (#1667). Nor undoing the last change: undo.test.ts (#1146). Nor deciding a person's request (#1467): requests.pg.test.ts.
+  // Nor the parts of a plan (#1241): plan-change.pg.test.ts. Nor is analyzing a PR or marking its code (#1149): below. Nor publishing its findings: publish-findings.pg.test.ts. Nor its preview's variables: preview-vars.pg.test.ts (#1162). Nor connecting a tool: tool-connect.pg.test.ts (#1670). Nor a change for another part: thread.pg.test.ts (#1209), or another pull request: below (#1667). Nor undoing the last change: undo.test.ts (#1146). Nor deciding a person's request (#1467): requests.pg.test.ts.
   it.each(
     [...Object.keys(CHAT_ACTION_OF), ...ITEM_ACT_IDS, ...Object.keys(WRITE_CARDS)].filter(
       (name) =>
@@ -268,7 +268,7 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
         // Aprobar el spec doesn't look at the page's list: spec-acts.pg.test.ts.
         name !== 'spec.approve' &&
         (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
-        !/^(plan\.|read\.plan|request\.)/.test(name) &&
+        !/^(plan\.|read\.plan|request\.|tool\.)/.test(name) &&
         !['issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'pr.change', 'undo-change'].includes(name),
     ) as Asked[],
   )('refuses %s with the reason when the page doesn’t offer it', async (name) => {

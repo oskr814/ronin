@@ -82,6 +82,7 @@ const KIND_OF: Record<string, Kind> = {
   'finish-work': 'approve',
   'request-decide': 'approve',
   'new-issue': 'create',
+  'tool-connect': 'create',
   'edit-pr': 'edit',
   'edit-issue': 'edit',
   'plan-change': 'edit',

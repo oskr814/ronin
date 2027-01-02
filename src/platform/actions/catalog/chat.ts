@@ -11,6 +11,7 @@ import { PAGE_CHAT_ACTION_OF, PAGE_CHAT_ACTIONS } from './chat/page.js';
 import { PLAN_CHAT_ACTION_OF, PLAN_CHAT_ACTIONS } from './chat/plan.js';
 import { PREVIEW_READ_ACTION_OF, PREVIEW_READ_ACTIONS } from './chat/preview.js';
 import { REQUEST_CHAT_ACTION_OF, REQUEST_CHAT_ACTIONS } from './chat/requests.js';
+import { TOOL_CHAT_ACTION_OF, TOOL_CHAT_ACTIONS } from './chat/tools.js';
 
 // What ronin may ask for from the chat (#1081): the same as the buttons of
 // the item's page, never more. A session asks with `ronin-act`; the API
@@ -263,6 +264,7 @@ export const CHAT_ACTIONS = {
     input: z.object({ item: readRef }).strict(),
   },
   ...REQUEST_CHAT_ACTIONS,
+  ...TOOL_CHAT_ACTIONS,
   ...DASHBOARD_API_ACTIONS,
   // What ronin couldn't do (#1143): kept in `chat_gaps` by the session
   // itself. No card, no step, and no page offers it.
@@ -318,6 +320,8 @@ export const CHAT_ACTION_OF = {
   // Reads of what the person sees (#959): no button of the page.
   'read.item': null,
   ...REQUEST_CHAT_ACTION_OF,
+  // No button of the page: the workspace's tools, in Ajustes, have their own form.
+  ...TOOL_CHAT_ACTION_OF,
   ...DASHBOARD_API_ACTION_OF,
   // The session keeps it (chat/actions/gaps.ts): the API never sees it.
   'gap.note': null,
@@ -347,9 +351,10 @@ export function chatCardOf(name: string, action: string): { card: boolean } | nu
 
 // What Hoy's page offers in the workspace's chat (#1083), and delegating an
 // issue that exists, or asking for its spec, checked against that issue's own
-// list; deciding a person's request (#1500), checked as in its own chat; and
-// the parts of a plan (#1608), as in its spec's.
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-change'] as const;
+// list; deciding a person's request (#1500), checked as in its own chat; the
+// parts of a plan (#1608), as in its spec's; and, for an administrator,
+// connecting a tool (#1670).
+export const WORKSPACE_ACTION_IDS = ['new-issue', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-change', 'tool-connect'] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

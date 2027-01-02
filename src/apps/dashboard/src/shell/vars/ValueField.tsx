@@ -1,9 +1,21 @@
 // A variable's value as it's written (#1162): masked, and nothing of the
 // browser's to remember it.
-export function ValueField({ label, value, onChange, disabled }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+export function ValueField({
+  label,
+  shown,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  shown?: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}) {
   return (
     <input
-      type="password"
+      type={shown ? 'text' : 'password'}
       className="var-value"
       aria-label={label}
       placeholder="Valor"
