@@ -27,6 +27,7 @@ Si no está aquí y parece un error de ronin, se puede [reportar desde el tabler
 - **«Tu cuenta no entra a este tablero»:** la cuenta no está en el equipo. Un administrador la agrega en Ajustes → Usuarios.
 - **«No tienes permiso para …» al pedir algo:** tus permisos en ese repositorio no lo incluyen. Un administrador los cambia en Ajustes → Usuarios.
 - **Un comentario en una línea vuelve con «line must be part of the diff»:** el pull request cambió mientras lo revisabas. Espera a que la página lea el diff nuevo, o recarga, y comenta de nuevo.
+- **No te llegan los avisos del navegador:** en *Ajustes → Notificaciones*, **Probar** dice si se pudo entregar. Si se entregó y no aparece, revisa que el sistema le permita notificaciones al navegador y que no esté activado «No molestar». Si se cambió `RONIN_CONNECTIONS_KEY` a mano, sin `scripts/rotate-key.sh`, hay que activarlos otra vez en cada dispositivo.
 - **No te llegan correos:** revisa que tu Perfil tenga correo y qué elegiste en Notificaciones. *Ajustes → Instalación → Avisos → Mandar prueba* dice si el correo sale.
 - **Un cambio en Ajustes → Workspaces → el repositorio no se guardó:** el aviso dice qué regla de la [configuración del repositorio](/ronin/referencia/repositorio/) no pasaba, y el repositorio queda como estaba.
 - **«GitHub no deja crear el issue con la cuenta conectada» al reportar un error:** tu token solo escribe en los repositorios elegidos al crearlo, y el de ronin no está entre ellos. **Abrir GitHub** abre el formulario con todo ya escrito.

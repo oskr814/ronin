@@ -20,6 +20,7 @@ import { AnalyzeSeed, Analyzing, NewCommits, ReviewFirst, useChatFindings } from
 import { aroundSpec } from './spec-place.js';
 import { SpecComposer, SpecMessages, specGoesOn, type SpecShown } from '@apps/dashboard/src/pages/item/SpecThread.js';
 
+const NoticeOffer = lazyNamed(() => import('./NoticeOffer.js'), 'NoticeOffer');
 const BriefOffer = lazyNamed(() => import('./BriefOffer.js'), 'BriefOffer');
 
 // The conversation in the right column (#1078), in the conversation every
@@ -164,6 +165,11 @@ export function ChatThread({
       {placed && placed.after.map(draw)}
       {coming}
       {newCommits}
+      {view.session.working !== null && (
+        <Suspense fallback={null}>
+          <NoticeOffer key={view.session.working} />
+        </Suspense>
+      )}
       {seed && <div className="spec-chips cv-seeds hz-seeds">{seed}</div>}
     </Conversation>
   );

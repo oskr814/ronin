@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seal, unseal } from '@platform/crypto/sealed.js';
 import type { Db } from '@platform/db/db.js';
 import { TEST_DATABASE_URL, testDb } from '@platform/db/testing.js';
-import { CONNECTION_CREDENTIAL_PURPOSE as CONNECTION, PERSON_ACCOUNT_PURPOSE as PERSON, previewVarPurpose, workspaceToolPurpose } from './purpose.js';
+import {
+  CONNECTION_CREDENTIAL_PURPOSE as CONNECTION,
+  PERSON_ACCOUNT_PURPOSE as PERSON,
+  previewVarPurpose,
+  PUSH_KEY_PURPOSE,
+  workspaceToolPurpose,
+} from './purpose.js';
 import { reseal, RESEALED } from './reseal.js';
 
 const OLD = 'clave-de-antes';
@@ -45,6 +51,7 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
     const vars = await db.selectFrom('preview_vars').select('value_sealed').execute();
 
     const tools = await db.selectFrom('workspace_tools').select(['id', 'credential_sealed']).execute();
+    const push = await db.selectFrom('push_keys').select('private_sealed').execute();
 
     return [
       ...connections.map((c) => c.credential_sealed && unseal(c.credential_sealed, key, CONNECTION)),
@@ -55,6 +62,7 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
       ...accounts.map((a) => unseal(a.token_sealed, key, PERSON)),
       ...vars.map((v) => unseal(v.value_sealed, key, VAR)),
       ...tools.map((t) => unseal(t.credential_sealed, key, workspaceToolPurpose(t.id))),
+      ...push.map((p) => unseal(p.private_sealed, key, PUSH_KEY_PURPOSE)),
     ];
   }
 
@@ -64,8 +72,12 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
   afterAll(async () => drop());
 
   beforeEach(async () => {
-    for (const table of ['workspace_tools', 'workspaces', 'preview_vars', 'person_accounts', 'connections', 'users'] as const)
+    for (const table of ['push_keys', 'workspace_tools', 'workspaces', 'preview_vars', 'person_accounts', 'connections', 'users'] as const)
       await db.deleteFrom(table).execute();
+    await db
+      .insertInto('push_keys')
+      .values({ public_key: 'pública', private_sealed: seal('push', OLD, PUSH_KEY_PURPOSE) })
+      .execute();
     await connection('a', seal('gh-token', OLD, CONNECTION), { disabled_at: new Date().toISOString() });
     await connection('b', null, { config: JSON.stringify({ login: 'ronin', pendingApp: { slug: 'app', sealed: seal('pem', OLD, CONNECTION) } }) });
     const { id } = await db.insertInto('users').values({ name: 'Ana', login: 'ana' }).returning('id').executeTakeFirstOrThrow();
@@ -103,10 +115,10 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
     const first = await reseal(db, OLD, NEW);
     const again = await reseal(db, OLD, NEW);
 
-    expect(first).toEqual({ moved: 5, already: 0, lost: [] });
-    expect(again).toEqual({ moved: 0, already: 5, lost: [] });
-    expect(await openedWith(NEW)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys']);
-    expect(await openedWith(OLD)).toEqual([null, null, null, null, null, null]);
+    expect(first).toEqual({ moved: 6, already: 0, lost: [] });
+    expect(again).toEqual({ moved: 0, already: 6, lost: [] });
+    expect(await openedWith(NEW)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys', 'push']);
+    expect(await openedWith(OLD)).toEqual([null, null, null, null, null, null, null]);
     expect((await db.selectFrom('connections').select('config').where('name', '=', 'b').executeTakeFirstOrThrow()).config).toMatchObject({
       login: 'ronin',
       pendingApp: { slug: 'app' },
@@ -116,8 +128,8 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
   it('only says it with check', async () => {
     const said = await reseal(db, OLD, NEW, { check: true });
 
-    expect(said.moved).toBe(5);
-    expect(await openedWith(OLD)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys']);
+    expect(said.moved).toBe(6);
+    expect(await openedWith(OLD)).toEqual(['gh-token', null, 'pem', 'ghp_ana', 'v', 'sntrys', 'push']);
   });
 
   it('names what neither opens and leaves it, but refuses a key that opens nothing', async () => {
@@ -126,7 +138,7 @@ describe.skipIf(!TEST_DATABASE_URL)('sealing again with another key', () => {
     await expect(reseal(db, 'equivocada', NEW)).rejects.toThrow(/no abre ninguna/);
     const done = await reseal(db, OLD, NEW);
 
-    expect(done).toEqual({ moved: 5, already: 0, lost: ['la conexión c'] });
+    expect(done).toEqual({ moved: 6, already: 0, lost: ['la conexión c'] });
   });
 
   it('refuses the same key, or none', async () => {

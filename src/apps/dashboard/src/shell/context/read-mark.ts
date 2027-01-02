@@ -46,7 +46,8 @@ export function useReadMark(
 
     const check = () => {
       const news = marks.filter(([id, n]) => (sent.current.get(id) ?? 0) < n);
-      if (!shown || !news.length || !thread.current || !atEnd(el, thread.current)) return;
+      // In a tab out of sight nobody reads it: once it's back.
+      if (document.hidden || !shown || !news.length || !thread.current || !atEnd(el, thread.current)) return;
 
       for (const [id, n] of news) {
         sent.current.set(id, n);
@@ -56,7 +57,11 @@ export function useReadMark(
     };
     check();
     el.addEventListener('scroll', check, { passive: true });
+    document.addEventListener('visibilitychange', check);
 
-    return () => el.removeEventListener('scroll', check);
+    return () => {
+      el.removeEventListener('scroll', check);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [item, own, unread, messages, shown, scroller, thread]);
 }

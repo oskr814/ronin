@@ -10,3 +10,6 @@ export const previewVarPurpose = (repo: string, pr: number, name: string) => `pr
 
 // The credential of a workspace's tool (platform/tools/), for that one alone.
 export const workspaceToolPurpose = (id: string) => `workspace-tool:${id}`;
+
+// The key the browser's notices are signed with (#1197).
+export const PUSH_KEY_PURPOSE = 'push-key';

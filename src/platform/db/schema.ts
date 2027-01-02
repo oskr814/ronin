@@ -1555,6 +1555,42 @@ export interface BriefTasksTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+// The key the browser's notices are signed with: a single row (0151, #1197).
+export interface PushKeysTable {
+  id: Generated<boolean>;
+  public_key: string;
+  private_sealed: string;
+}
+
+// The browsers each person turned the notices on in.
+export interface PushDevicesTable {
+  id: Generated<string>;
+  login: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  name: string;
+  created_at: Stamp;
+  told_at: MaybeStamp;
+}
+
+// What each person chose of them.
+export interface NoticePeopleTable {
+  login: string;
+  off: Generated<string[]>;
+  detail: Generated<boolean>;
+  started_at: MaybeStamp;
+}
+
+// What was told, or wasn't going to be.
+export interface NoticesTable {
+  login: string;
+  key: string;
+  status: string;
+  tries: Generated<number>;
+  created_at: Stamp;
+}
+
 // Each time one ran (0150, #961).
 export interface BriefTaskRunsTable {
   id: Generated<string>;
@@ -1779,6 +1815,10 @@ export interface Database {
   brief_sources_off: BriefSourcesOffTable;
   brief_tasks: BriefTasksTable;
   brief_task_runs: BriefTaskRunsTable;
+  push_keys: PushKeysTable;
+  push_devices: PushDevicesTable;
+  notice_people: NoticePeopleTable;
+  notices: NoticesTable;
   urgent_signals: UrgentSignalsTable;
   urgent_notices: UrgentNoticesTable;
 }
