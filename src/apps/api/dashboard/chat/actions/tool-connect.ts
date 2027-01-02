@@ -31,6 +31,8 @@ const SENTRY = 'https://sentry.io';
 
 const READS: Record<string, string> = {
   sentry: 'Solo para consultar: errores, sus eventos y versiones. Basta un token con event:read, project:read y org:read.',
+  sonarqube: 'Solo para consultar: hallazgos del análisis, quality gate, cobertura y duplicación. Hace falta un token de usuario, no uno de análisis.',
+  grafana: 'Solo para consultar: los paneles, con su consulta guardada, y las alertas. Basta el token de una cuenta de servicio con el rol Viewer.',
   jenkins: 'Solo para consultar: builds, el final de su log y las pruebas que fallaron.',
 };
 
@@ -71,7 +73,9 @@ function placeOf(row: ChatAction, kind: string, workspace: Workspace): Plan['at'
   // tone: keep, answers to the agent.
   if (!repo || !workspace.repos.includes(repo)) return { why: `Falta \`repo\`, de cuál es \`resource\`: uno de ${workspace.repos.join(', ')}.` };
   if (!resource.valid(given))
-    return { why: `«${given}» no sirve como \`resource\`. En Sentry va como organización/proyecto; en Jenkins, con las carpetas del job.` };
+    return {
+      why: `«${given}» no sirve como \`resource\`. En Sentry va como organización/proyecto; en SonarQube, la clave del proyecto; en Jenkins, con las carpetas del job. En Grafana no lo pongas: se elige en su página.`,
+    };
 
   return { repo, resource: given };
 }

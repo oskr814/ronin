@@ -11,8 +11,8 @@ function leadOf(one: string | undefined, limited: boolean): string {
   if (!one) return 'Quien ve alguno de estos puede consultar todas sus rutas.';
 
   return limited
-    ? `Qué ${one} le toca a cada uno: desde ahí no se consulta otro.`
-    : `Qué ${one} mira primero el agente en cada uno. Puede consultar los demás si le sirven.`;
+    ? `Qué ${one} le toca a cada uno: desde ahí no se consulta nada más.`
+    : `Qué ${one} mira primero el agente en cada uno. Puede consultar lo demás si le sirve.`;
 }
 
 export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool; repos: string[]; options: string[] }) {
@@ -42,7 +42,7 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
     if (!resource)
       return <Switch on={now !== undefined} label={`Usar ${tool.name} en ${repo}`} onToggle={() => void save(repo, now === undefined ? '' : null)} />;
 
-    const label = `El ${resource.one} de ${repo}`;
+    const label = `${resource.the} de ${repo}`;
     // Nothing to choose from: the credential may not list them, and it's written.
     if (!options.length)
       return (
@@ -58,7 +58,7 @@ export function Repos({ slug, tool, repos, options }: { slug: string; tool: Tool
 
     return (
       <select className="aj-in" aria-label={label} value={now ?? ''} onChange={(event) => void save(repo, event.target.value || null)}>
-        <option value="">{limited ? 'No la usa' : 'Ninguno'}</option>
+        <option value="">{limited ? 'No la usa' : 'Sin elegir'}</option>
         {[...new Set([...(now ? [now] : []), ...options])].map((one) => (
           <option key={one}>{one}</option>
         ))}

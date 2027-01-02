@@ -5,7 +5,7 @@ import { SettingsError } from './settings.js';
 // What an admin types of a tool (#1670), checked one by one: what's wrong is
 // said, never the credential.
 
-export const NAMES: Record<ToolKindId, string | null> = { sentry: 'Sentry', jenkins: 'Jenkins', api: null };
+export const NAMES: Record<ToolKindId, string | null> = { sentry: 'Sentry', sonarqube: 'SonarQube', grafana: 'Grafana', jenkins: 'Jenkins', api: null };
 const MAX_NAME = 60;
 const MAX_PURPOSE = 500;
 const MAX_CREDENTIAL = 4_000;
@@ -73,7 +73,7 @@ function pathsOf(given: unknown): string[] {
 const NOT_TO_SIGN = /^(host|connection|content-.*|transfer-encoding|te|upgrade|expect|accept.*|user-agent|proxy-.*)$/i;
 
 export function authOf(kind: ToolKindId, body: Record<string, unknown>): ToolAuth {
-  const type = kind === 'jenkins' ? 'basic' : kind === 'sentry' ? 'bearer' : text(body.auth) || 'bearer';
+  const type = kind === 'jenkins' ? 'basic' : kind === 'api' ? text(body.auth) || 'bearer' : 'bearer';
   if (type === 'bearer') return { type };
   if (type === 'basic') {
     const user = text(body.user);
@@ -103,7 +103,7 @@ export function credentialOf(body: Record<string, unknown>): string {
 }
 
 // Its page's address, and the ones of those not connected yet: not for another API.
-const RESERVED = ['otra', 'sentry', 'jenkins'];
+const RESERVED = ['otra', ...Object.keys(NAMES)];
 
 // How the agent names it: short, and not one the workspace already has.
 export function slugFor(kind: ToolKindId, name: string, used: readonly string[]): string {

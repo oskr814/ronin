@@ -8,11 +8,17 @@ import { isOwnAddress, toolGet } from './request.js';
 let server: Server;
 let base: string;
 const asked: Array<{ url?: string; auth?: string }> = [];
+let posted = '';
 const any = () => false;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     asked.push({ url: req.url, auth: req.headers.authorization });
+    if (req.method === 'POST') {
+      req.on('data', (chunk: Buffer) => (posted += chunk.toString()));
+
+      return void req.on('end', () => res.end(req.headers['content-type']));
+    }
     if (req.url === '/moved') return void res.writeHead(302, { location: `${base}/elsewhere` }).end();
     if (req.url === '/log') return void res.end(`${'x'.repeat(100_000)}\nel final`);
     if (req.url === '/huge') return void res.end('x'.repeat(9_000_000));
@@ -30,6 +36,12 @@ describe("a request to a tool's server", () => {
 
     expect(answer).toMatchObject({ status: 200, text: '{"ok":true}' });
     expect(asked.at(-1)).toEqual({ url: '/v1', auth: 'Bearer abc' });
+  });
+
+  it('sends what ronin writes as JSON', async () => {
+    const answer = await toolGet({ url: `${base}/query`, headers: {}, body: { from: 'now-1h', texto: 'sesión' } }, any);
+
+    expect([answer.text, JSON.parse(posted)]).toEqual(['application/json', { from: 'now-1h', texto: 'sesión' }]);
   });
 
   it("doesn't reach this machine, by its address or by a name", async () => {

@@ -2,7 +2,7 @@ import { ActionRefused } from '../actions/refused.js';
 import { log } from '../logger.js';
 import { maskCredentials } from '../mask-credentials.js';
 import { readApi } from './api.js';
-import { askedPath, type ToolRead } from './kind.js';
+import { askedPath, NOT_THERE, type ToolRead } from './kind.js';
 import { toolGet, ToolRequestError, type ToolAnswer, type ToolGet } from './request.js';
 import { askSite, KINDS, problemOf, type ToolSite } from './site.js';
 import { noteAnswer, noteUse, openTool, toolsOf, type RepoTool } from './store.js';
@@ -158,7 +158,7 @@ function siteOf(tool: RepoTool): ToolSite {
 async function readTool(tool: RepoTool, resource: string, path: string, get: ToolGet): Promise<string> {
   const asked = askedPath(path);
   const kind = KINDS[tool.kind];
-  const plan: ToolRead = kind ? kind.read(resource, asked) : readApi(tool.paths, asked);
+  let plan: ToolRead = kind ? kind.read(resource, asked) : readApi(tool.paths, asked);
   const site = siteOf(tool);
   const { credential } = site;
   if (plan.only) {
@@ -166,7 +166,8 @@ async function readTool(tool: RepoTool, resource: string, path: string, get: Too
     // As one that isn't there: what's in another project isn't told.
     if (!plan.only.passes(jsonOf(first.text))) throw new ActionRefused(NOT_THERE);
   }
-  const answer = await ask(tool, site, plan.path, get, plan.tail);
+  if (plan.then) plan = plan.then(jsonOf((await ask(tool, site, plan.path, get)).text));
+  const answer = await ask(tool, site, plan.path, get, plan);
   const json = plan.tail ? undefined : jsonOf(answer.text);
   if (json === undefined) return textOf(answer.text, credential, plan.tail);
 
@@ -179,11 +180,8 @@ async function readTool(tool: RepoTool, resource: string, path: string, get: Too
   return text;
 }
 
-// tone: keep, an answer to the agent.
-const NOT_THERE = 'no existe, o no es del recurso que se consultó';
-
-async function ask(tool: RepoTool, site: ToolSite, path: string, get: ToolGet, tail?: number): Promise<ToolAnswer> {
-  const answer = await askSite(site, path, get, tail ? { tail } : {}).catch((error: unknown) => {
+async function ask(tool: RepoTool, site: ToolSite, path: string, get: ToolGet, { tail, body }: Pick<ToolRead, 'tail' | 'body'> = {}): Promise<ToolAnswer> {
+  const answer = await askSite(site, path, get, { ...(tail ? { tail } : {}), ...(body ? { body } : {}) }).catch((error: unknown) => {
     if (error instanceof ToolRequestError) throw new ActionRefused(`${tool.name}: ${error.message}`);
     throw error;
   });
@@ -194,9 +192,19 @@ async function ask(tool: RepoTool, site: ToolSite, path: string, get: ToolGet, t
   if (problem === 'forbidden') throw new ActionRefused(`la credencial de ${tool.name} no tiene permiso para leer eso`);
   if (problem === 'missing') throw new ActionRefused(NOT_THERE);
   if (problem === 'redirect') throw new ActionRefused(`${tool.name} manda a otra dirección, y no se sigue: un administrador tiene que revisar su URL`);
-  if (problem) throw new ActionRefused(`${tool.name} respondió con un error ${answer.status}`);
+  if (problem) throw new ActionRefused(`${tool.name} respondió con un error ${answer.status}${saidOf(answer.text, site.credential)}`);
 
   return answer;
+}
+
+const MAX_SAID = 300;
+
+// What the service says went wrong: a value it doesn't take, a query that fails.
+function saidOf(text: string, credential: string): string {
+  const json = (jsonOf(text) ?? {}) as { message?: unknown; errors?: Array<{ msg?: unknown }>; results?: Record<string, { error?: unknown }> };
+  const said = [json.message, json.errors?.[0]?.msg, ...Object.values(json.results ?? {}).map((one) => one?.error)].find((one) => typeof one === 'string');
+
+  return typeof said === 'string' && said ? `: ${masked(said, credential).slice(0, MAX_SAID)}` : '';
 }
 
 function jsonOf(text: string): unknown {

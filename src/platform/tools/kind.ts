@@ -10,7 +10,7 @@ import { ActionRefused } from '../actions/refused.js';
 // only what its repositories have of it.
 export type ToolAccess = 'workspace' | 'repos';
 
-export type ToolKindId = 'sentry' | 'jenkins' | 'api';
+export type ToolKindId = 'sentry' | 'sonarqube' | 'grafana' | 'jenkins' | 'api';
 
 export type ToolAuth = { type: 'bearer' } | { type: 'basic'; user: string } | { type: 'header'; header: string };
 
@@ -21,6 +21,11 @@ export interface ToolRead {
   tail?: number;
   // Something to read first that says it's the resource's: an error is asked by its number alone.
   only?: { path: string; passes: (json: unknown) => boolean };
+  // Sent as a POST. Only what the tool itself writes, never the agent: a
+  // panel's saved query, which its service only takes that way.
+  body?: object;
+  // Another read, made of this one's answer. What goes to the agent is that one's.
+  then?: (json: unknown) => Omit<ToolRead, 'then' | 'only'>;
   // What of the answer goes to the agent.
   shape?: (json: unknown, headers: IncomingHttpHeaders) => unknown;
 }
@@ -77,6 +82,9 @@ export function queryOf(query: URLSearchParams, known: readonly string[]): strin
 
   return text ? `?${text}` : '';
 }
+
+// tone: keep, an answer to the agent. What's in another resource isn't told apart.
+export const NOT_THERE = 'no existe, o no es del recurso que se consultó';
 
 export const unknownPath = (guide: string) =>
   // tone: keep, an answer to the agent.
