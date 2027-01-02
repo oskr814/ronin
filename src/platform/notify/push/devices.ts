@@ -10,6 +10,7 @@ export interface Device {
   p256dh: string;
   auth: string;
   name: string;
+  addedAt: string;
   toldAt: string | null;
 }
 
@@ -25,8 +26,12 @@ export function isPushService(endpoint: string): boolean {
   return protocol === 'https:' && !port && !username && SERVICES.some((service) => service.test(hostname));
 }
 
-const COLUMNS = ['id', 'login', 'endpoint', 'p256dh', 'auth', 'name', 'told_at'] as const;
-const toDevice = ({ told_at, ...row }: Omit<Device, 'toldAt'> & { told_at: Date | null }): Device => ({ ...row, toldAt: told_at?.toISOString() ?? null });
+const COLUMNS = ['id', 'login', 'endpoint', 'p256dh', 'auth', 'name', 'created_at', 'told_at'] as const;
+const toDevice = ({ created_at, told_at, ...row }: Omit<Device, 'addedAt' | 'toldAt'> & { created_at: Date; told_at: Date | null }): Device => ({
+  ...row,
+  addedAt: created_at.toISOString(),
+  toldAt: told_at?.toISOString() ?? null,
+});
 
 export async function devicesOf(db: Db, login: string): Promise<Device[]> {
   const rows = await db.selectFrom('push_devices').select(COLUMNS).where('login', '=', login).orderBy('created_at').execute();

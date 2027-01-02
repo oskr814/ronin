@@ -231,9 +231,16 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     const tries = sent.length;
     answer = 'gone';
     await pass(blocked());
+    const fresh = (await devicesOf(db, 'ana')).length;
+    await db
+      .updateTable('push_devices')
+      .set({ created_at: minutesAgo(10) } as never)
+      .execute();
+    await pass(blocked());
 
     // Assert
     expect(tries).toBe(3);
+    expect(fresh).toBe(1);
     expect(await devicesOf(db, 'ana')).toEqual([]);
   });
 

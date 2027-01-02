@@ -22,5 +22,10 @@ export async function removeNoticesIn(id: string): Promise<void> {
 }
 
 export async function testNotices(id: string): Promise<void> {
-  await ok(client.api.notices.devices[':id'].test.$post({ param: { id } }, { headers: { 'Content-Type': 'application/json' } }));
+  try {
+    await ok(client.api.notices.devices[':id'].test.$post({ param: { id } }, { headers: { 'Content-Type': 'application/json' } }));
+  } finally {
+    // One the browser took off is no longer in the list.
+    void queryClient.invalidateQueries({ queryKey: KEY });
+  }
 }

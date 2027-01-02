@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getDb, type Db } from '@platform/db/db.js';
@@ -26,6 +27,7 @@ export interface NoticesView {
 
 const MAX_BODY = 4 * 1024;
 const MOST_DEVICES = 20;
+const AGAIN_MS = 3_000;
 const code = (most: number) =>
   z
     .string()
@@ -89,7 +91,9 @@ export function noticesRoutes() {
     .post('/devices/:id/test', onlyJson, async (c) => {
       const id = c.req.param('id');
       const notice = { title: 'Así se ve un aviso', body: 'Este dispositivo ya los recibe.', path: '/ajustes/notificaciones', tag: 'test', urgent: true };
-      const sent = isId(id) && (await tellDevices(getDb(), c.env.session.login, notice, { only: id }));
+      const send = () => tellDevices(getDb(), c.env.session.login, notice, { only: id });
+      // Tried right after turning them on, it may take a few seconds to be known.
+      const sent = isId(id) && ((await send()) || (await setTimeout(AGAIN_MS).then(send)));
       if (!sent) return c.json({ error: 'No se pudo entregar. Quita este dispositivo y vuelve a activarlo.' }, 502);
 
       return c.json({ ok: true as const }, 200);
