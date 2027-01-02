@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useKnownItem, useSession, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import type { ChatPartRead } from '@apps/api/dashboard/chat/types.js';
 import { sayInChat, showEarlier, type ChatBlockView, type ChatView } from '@apps/dashboard/src/lib/chat/api.js';
 import type { ChatActionView } from '@apps/dashboard/src/lib/chat/cards.js';
 import { interleave } from '@apps/dashboard/src/lib/chat/cards.js';
 import { Conversation } from '@ui/components/conversation/Conversation.js';
+import { lazyNamed } from '../lazy.js';
 import { ActionCard } from './ActionCard.js';
 import { BlockNotice } from './BlockNotice.js';
 import { ChatBox } from './ChatBox.js';
@@ -18,6 +19,8 @@ import { partHere, refOf } from './Where.js';
 import { AnalyzeSeed, Analyzing, NewCommits, ReviewFirst, useChatFindings } from './Findings.js';
 import { aroundSpec } from './spec-place.js';
 import { SpecComposer, SpecMessages, specGoesOn, type SpecShown } from '@apps/dashboard/src/pages/item/SpecThread.js';
+
+const BriefOffer = lazyNamed(() => import('./BriefOffer.js'), 'BriefOffer');
 
 // The conversation in the right column (#1078), in the conversation every
 // talk with ronin shares (#964): with nothing written, a title that says
@@ -90,7 +93,17 @@ export function ChatThread({
         label="Mensajes"
         start={{
           title: item ? `¿Qué hacemos con ${refOf(item, known, words(repo))}?` : '¿En qué trabajamos?',
-          ...(origin ? { mark: origin } : {}),
+          ...(origin
+            ? { mark: origin }
+            : item
+              ? {}
+              : {
+                  mark: (
+                    <Suspense fallback={null}>
+                      <BriefOffer />
+                    </Suspense>
+                  ),
+                }),
           ...(coming || seed || newCommits ? { suggestions: coming ?? seed ?? newCommits } : {}),
         }}
         composer={box}

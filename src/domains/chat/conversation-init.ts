@@ -1,5 +1,6 @@
 import type { Db } from '@platform/db/db.js';
 import type { TurnHooks, TurnResult } from '@platform/integrations/contract/agent.js';
+import { isBrief } from './brief/store.js';
 import type { ChatAsked } from './actions/session.js';
 import type { ChangeOps } from './change.js';
 import type { ChatMessage, ChatMode, ChatSession, Conversation } from './types.js';
@@ -71,5 +72,7 @@ export type TurnOutcome = 'nothing' | 'answered' | 'failed' | 'quota';
 export function askedOf(taken: ChatMessage[], login: string, change = false): ChatAsked | null {
   const last = [...taken].reverse().find((m) => m.kind === 'person');
 
-  return last ? { messageN: last.n, by: last.author ?? login, offered: last.offered ?? [], ...(change ? { change } : {}) } : null;
+  return last
+    ? { messageN: last.n, by: last.author ?? login, offered: last.offered ?? [], ...(change ? { change } : {}), ...(isBrief(last) ? { brief: true as const } : {}) }
+    : null;
 }

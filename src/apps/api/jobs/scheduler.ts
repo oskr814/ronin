@@ -12,6 +12,7 @@ import { enqueue, lastQueuedOrStarted, pruneFinished } from './store.js';
 import { IMPROVE_EVERY_MS } from '@domains/develop/autonomy/improve.js';
 import { pruneDocker, pruneOrphanWorktrees } from './disk.js';
 import { pruneWorkshops } from '@platform/agents/workshop.js';
+import { scheduleBriefs } from '@apps/api/dashboard/brief/send.js';
 import { pruneItemDocs } from '@apps/api/dashboard/items/doc-store.js';
 import { applySettings } from '@platform/config/settings.js';
 import { readFromDb } from '@platform/config/settings-store.js';
@@ -190,6 +191,7 @@ export function startScheduler(db: Db): () => void {
       await scheduleOutbox(db).catch((error) => log.error('planificador: no se pudo encolar el despacho del outbox', error));
       await schedulePortalProgress(db).catch((error) => log.error('planificador: no se pudo encolar el seguimiento de los pedidos', error));
       await scheduleImprove(db).catch((error) => log.error('planificador: no se pudo encolar la revisión periódica', error));
+      await scheduleBriefs(db).catch((error) => log.error('planificador: no se pudieron pedir los resúmenes', error));
       if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
         lastPrune = Date.now();
         const [files, jobs, docs] = await Promise.all([pruneLogs(), pruneFinished(db, RETENTION_DAYS), pruneItemDocs(db), pruneWatch(db)]);

@@ -5,7 +5,7 @@ import { Md } from '@apps/dashboard/src/lib/markdown.js';
 import { useSpec, useSpecFiles, type SpecMessage } from '@apps/dashboard/src/lib/spec.js';
 import { changedSections, draftOf, sectionAnchor, sectionKey, SLICES_SECTION, SPEC_FILE, UNDEFINED_YET } from '@apps/dashboard/src/lib/spec-draft.js';
 import { Skeleton } from '@apps/dashboard/src/lib/runs.js';
-import { addedText } from './files/SpecFiles.js';
+import { addedText } from './files/diff.js';
 import { Slices } from './components/Doc/Slices.js';
 
 // The Spec tab (#1086): the draft ronin writes as the conversation goes,

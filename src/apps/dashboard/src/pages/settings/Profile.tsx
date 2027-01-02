@@ -5,6 +5,7 @@ import { setTheme, useRepoColor, useShell, useSnapshot, useWords } from '@apps/d
 import { onCommit, Row, Sec, Switch, useChange } from './parts.js';
 import { events, type Notifications as NotificationsData, type Page } from './model.js';
 import { TokenField } from './TokenField.js';
+import { BriefSettings } from './components/Profile/Brief.js';
 import { TrackerPeople } from './components/Profile/TrackerPeople.js';
 
 // Tu cuenta: everyone's own, admin or not.
@@ -81,6 +82,7 @@ export function Profile({ d }: { d: Page }) {
         mine={p.jira}
         onChoose={(key, id) => void save({ jira: { key, id } })}
       />
+      <BriefSettings />
       <Sec title="Interfaz">
         <Row
           label="Tema"

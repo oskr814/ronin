@@ -19,6 +19,7 @@ import { FailedText, PreviewFailed } from './PreviewFailed.js';
 import { RefChips } from './RefChips.js';
 import { gather } from './together.js';
 
+const ProposedIssues = lazyNamed(() => import('./ProposedIssues.js'), 'ProposedIssues');
 const TogetherCard = lazyNamed(() => import('./TogetherCard.js'), 'TogetherCard');
 
 // How each thing of the chat is drawn: a message with what it points at and
@@ -123,11 +124,24 @@ export function drawing({
   };
 
   return function draw(entry) {
+    // Where the brief of a day starts (#961).
+    if (entry.kind === 'message' && entry.m.brief)
+      return (
+        <div key={entry.m.id} className="chat-mark">
+          <b>Resumen · {when(entry.m.at)}</b>
+        </div>
+      );
     if (entry.kind === 'message') return <MessageView key={entry.m.id} m={asMessage(entry.m, me)} parts={parts} />;
     if (entry.kind === 'together')
       return (
         <Suspense key={`card-${entry.cards[0]!.id}`} fallback={null}>
           <TogetherCard cards={entry.cards} item={item} me={me} repo={repo} />
+        </Suspense>
+      );
+    if (entry.kind === 'card' && entry.card.proposals)
+      return (
+        <Suspense key={`card-${entry.card.id}`} fallback={null}>
+          <ProposedIssues card={entry.card} me={me} />
         </Suspense>
       );
     if (entry.kind === 'card') return <ActionCard key={`card-${entry.card.id}`} card={entry.card} item={item} me={me} repo={repo} />;

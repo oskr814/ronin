@@ -25,6 +25,37 @@ export { readsOf } from './turn.js';
 export { TAKE_TIMEOUT_MS } from './actions/wait.js';
 // The workspace's conversation an issue was created from (#1146).
 export { chatOriginOf } from './actions/origin.js';
+// The morning's brief, and the issues it proposes (#961).
+export { startAnew } from './brief/context.js';
+export { briefText } from './brief/prompt.js';
+export {
+  addProposal,
+  claimProposal,
+  discardProposal,
+  listProposals,
+  noteTry,
+  PROPOSE_ISSUES,
+  proposalsById,
+  proposalsOfCards,
+  rewriteProposal,
+  settleProposal,
+  tellProposals,
+} from './brief/proposals.js';
+export type { ProposalText, ProposedIssue } from './brief/proposals.js';
+export {
+  BRIEF_EVENT,
+  briefDue,
+  DEFAULT_AT,
+  enabledBriefs,
+  getBrief,
+  isBrief,
+  isBriefConversation,
+  keepConversation,
+  nextBrief,
+  saveBrief,
+  takeDay,
+} from './brief/store.js';
+export type { Brief } from './brief/store.js';
 export { dropAttachments, keepAttachments } from './attachments.js';
 export { sweepChatDirs, sweepChatFiles } from './cleanup.js';
 export { CHAT_EVENT, isCommand } from './constants.js';

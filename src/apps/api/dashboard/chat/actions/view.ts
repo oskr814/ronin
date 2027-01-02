@@ -1,6 +1,7 @@
 import type { ChatAction, ChatActionCard, ChatActionStatus } from '@domains/chat/actions/store.js';
 import type { WorkspaceActionId } from '@platform/actions/catalog/chat.js';
 import { isElsewhere } from './delegate.js';
+import type { ProposedIssueView } from '@apps/api/dashboard/brief/propose.js';
 import type { ActionId } from '@apps/api/dashboard/items/types.js';
 
 // A card of the chat (#1081, 3.7), as whoever looks sees it: the page draws
@@ -33,6 +34,8 @@ export interface ChatActionView {
   asks?: ChatActionCard['asks'];
   // Once it's connected: its page in Ajustes.
   tool?: { workspace: string; slug: string; name: string };
+  // The issues a brief proposes (#961), each as it is now: they're decided on the card.
+  proposals?: ProposedIssueView[];
   // How it ended: «Hecho», «Sin hacer», or why it failed.
   outcome?: string;
   url?: string;

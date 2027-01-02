@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { addedText } from './files/SpecFiles.js';
+import { addedText } from './files/diff.js';
 
 describe("a new file of a spec's draft", () => {
   it('is the lines its patch adds', () => {

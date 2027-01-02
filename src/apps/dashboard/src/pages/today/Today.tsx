@@ -15,6 +15,9 @@ import { attention, EVERY_MS, ownReviews } from './model.js';
 // Only with a tracker that has cycles: whoever has none doesn't wait for it.
 const Cycles = lazyNamed(() => import('./Cycle.js'), 'Cycles');
 
+// The brief (#961), and what it proposed.
+const BriefRow = lazyNamed(() => import('./components/Today/Brief.js'), 'BriefRow');
+
 const MIN = 60e3;
 
 // Hoy, the dashboard's home: the day's numbers, what waits on a person, each
@@ -81,6 +84,9 @@ export function Today() {
     <div className="today">
       {head}
       {card}
+      <Suspense fallback={null}>
+        <BriefRow />
+      </Suspense>
       <Tiles t={t} />
       {snap.reviews && <ReposCard reviews={snap.reviews} />}
       <div className={`hgrid ${cycles.length ? '' : 'one'}`}>

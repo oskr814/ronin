@@ -161,6 +161,7 @@ const POST: Record<string, (body: Record<string, never>) => unknown> = {
 };
 const GET: Record<string, () => unknown> = {
   '/api/today': () => TODAY,
+  '/api/brief': () => ({ can: false, open: [] }),
   '/api/programs': programs,
   '/api/settings': () => PAGE,
   '/api/settings/accounts': () => ({

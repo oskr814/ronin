@@ -47,7 +47,7 @@ const NOT_OFFERED = 'Aquí no se ofrece eso.';
 const NO_ISSUES = 'Falta el issue que se crea.';
 const SPEC_OR_SPIKE = 'se pide un spec o un spike, no los dos.';
 
-interface AskedIssue {
+export interface AskedIssue {
   title: string;
   body: string;
   repo?: string;
@@ -82,7 +82,7 @@ async function typeOf(asked: AskedIssue, repo: string): Promise<PlannedIssue['ty
   return { id: found.id, name: found.name, asked: true };
 }
 
-async function planned(asked: AskedIssue, entries: RepoEntry[], may: string[]): Promise<PlannedIssue | string> {
+export async function planned(asked: AskedIssue, entries: RepoEntry[], may: string[]): Promise<PlannedIssue | string> {
   const repo = asked.repo ?? (may.length === 1 ? may[0] : undefined);
   if (!repo) return `Falta el repositorio de «${asked.title}»: uno de ${may.join(', ')}.`;
   const entry = entries.find((e) => e.productRepo === repo);
@@ -238,7 +238,7 @@ export interface Made {
   spec?: boolean;
 }
 
-const refOf = (created: CreatedIssue) => (created.number !== undefined ? `#${created.number}` : (created.key ?? created.id));
+export const refOf = (created: CreatedIssue) => (created.number !== undefined ? `#${created.number}` : (created.key ?? created.id));
 
 // What a card made before failing: the card's failed result keeps it, and
 // a retry carries it on (#959).

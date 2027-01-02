@@ -1,4 +1,6 @@
 import { CHAT_ACTION_IDS, isRequestItem, PREVIEW_EXEC, PREVIEW_LOGS, PREVIEW_RESTART } from '@platform/actions/catalog/chat.js';
+import { isBriefConversation } from '@domains/chat/brief/store.js';
+import { PROPOSE_ISSUES } from '@domains/chat/brief/proposals.js';
 import { log } from '@platform/logger.js';
 import { getDb } from '@platform/db/db.js';
 import { can } from '@domains/access/team.js';
@@ -103,7 +105,11 @@ export async function offeredFor(who: Viewer, conversation: Conversation, items:
       const item = offered[0]?.item;
 
       // And reading an item or a repository (#959), when it offers anything: the person sees one of its repositories.
-      return item ? [...offered, ...[...READ_ACTIONS].map((action) => ({ action, item }))] : offered;
+      if (!item) return offered;
+      // Where their brief is (#961), its proposed issues are also adjusted.
+      const proposes = offered.some((o) => o.action === NEW_ISSUE) && (await isBriefConversation(getDb(), conversation.id));
+
+      return [...offered, ...[...READ_ACTIONS, ...(proposes ? [PROPOSE_ISSUES] : [])].map((action) => ({ action, item }))];
     } catch (error) {
       log.error(`chat: no se pudo leer qué ofrece el workspace en ${conversation.id}`, error);
 

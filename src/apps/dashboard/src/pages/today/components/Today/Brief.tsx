@@ -1,0 +1,61 @@
+import { useEffect } from 'react';
+import { openBrief, useBrief, type BriefView } from '@apps/dashboard/src/lib/brief.js';
+import { Dot } from '@apps/dashboard/src/lib/runs.js';
+import { S } from '@apps/dashboard/src/shell/state.js';
+import { revealChat } from '@apps/dashboard/src/shell/state/chat.js';
+import { since } from '@ui/time.js';
+
+// The brief in Hoy (#961): its conversation opens in the chat when today's
+// is there to read, once; where the chat is hidden (the phone), a row leads
+// to it. And the issues it proposed, among what waits on a person.
+
+// The one already opened: whoever starts another conversation isn't brought back.
+let opened = '';
+
+const says = (b: BriefView) =>
+  b.open.length ? `${b.open.length} ${b.open.length === 1 ? 'issue' : 'issues'} por decidir` : b.unread ? 'Sin leer' : `De las ${b.at}`;
+
+export function BriefRow() {
+  const { data: brief } = useBrief();
+  const ready = brief?.today && brief.unread ? brief.conversation : null;
+  useEffect(() => {
+    const key = `${ready} ${brief?.next}`;
+    if (!ready || opened === key) return;
+    opened = key;
+    if (!S.chat.conversation) openBrief(ready, false);
+  }, [ready, brief?.next]);
+
+  if (!brief?.can || (!brief.enabled && brief.dismissed)) return null;
+  const { conversation } = brief;
+  if (brief.enabled && (!conversation || !(brief.today || brief.open.length))) return null;
+
+  return (
+    <button type="button" className="bf-row" onClick={() => (brief.enabled && conversation ? openBrief(conversation) : revealChat())}>
+      {brief.enabled && brief.unread && <Dot cls="warn" />}
+      <span className="t">
+        {brief.enabled ? (brief.today ? 'Resumen de hoy' : 'Resumen') : 'Un resumen cada mañana'}
+        <small>{brief.enabled ? says(brief) : 'Sin activar'}</small>
+      </span>
+    </button>
+  );
+}
+
+export function BriefIssues({ now }: { now: number }) {
+  const { data: brief } = useBrief();
+  const first = brief?.open[0];
+  const conversation = brief?.conversation;
+  if (!first || !conversation) return null;
+  const more = brief.open.length - 1;
+
+  return (
+    <>
+      <div className="ag">Issues propuestos, esperan una decisión</div>
+      <button type="button" className="arow" onClick={() => openBrief(conversation)}>
+        <Dot cls="warn" />
+        <span className="t">{first.title}</span>
+        <span className="w">{since(now - Date.parse(first.at))}</span>
+        <span className="s">{more ? `Y ${more === 1 ? 'otro más' : `otros ${more}`} · del resumen` : 'Del resumen'}</span>
+      </button>
+    </>
+  );
+}

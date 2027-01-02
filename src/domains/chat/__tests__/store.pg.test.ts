@@ -436,8 +436,10 @@ describe.skipIf(!TEST_DATABASE_URL)('what the chat keeps', () => {
     const actions = await import('@platform/db/migrations/0086_chat_actions.js');
     const offered = await import('@platform/db/migrations/0087_chat_offered.js');
     const gaps = await import('@platform/db/migrations/0091_chat_gaps.js');
+    const briefs = await import('@platform/db/migrations/0148_briefs.js');
 
     // Act
+    await changingSchema(() => briefs.down(db as never));
     await changingSchema(() => gaps.down(db as never));
     await changingSchema(() => offered.down(db as never));
     await changingSchema(() => actions.down(db as never));
@@ -446,6 +448,7 @@ describe.skipIf(!TEST_DATABASE_URL)('what the chat keeps', () => {
     await changingSchema(() => actions.up(db as never));
     await changingSchema(() => offered.up(db as never));
     await changingSchema(() => gaps.up(db as never));
+    await changingSchema(() => briefs.up(db as never));
 
     // Assert
     expect(await db.selectFrom('conversations').select('id').execute()).toEqual([]);
