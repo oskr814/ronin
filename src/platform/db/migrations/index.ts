@@ -145,6 +145,7 @@ import * as m0144 from './0144_command_workers.js';
 import * as m0145 from './0145_agent_actions.js';
 import * as m0146 from './0146_workspace_tools.js';
 import * as m0147 from './0147_workspace_tool_access.js';
+import * as m0148 from './0148_briefs.js';
 
 // Every migration, in order, by name. Listed here rather than read from the
 // folder: they're compiled into dist like the rest, and a missing one is a
@@ -297,4 +298,5 @@ export const migrations: Record<string, Migration> = {
   '0145_agent_actions': m0145,
   '0146_workspace_tools': m0146,
   '0147_workspace_tool_access': m0147,
+  '0148_briefs': m0148,
 };

@@ -66,6 +66,8 @@ export interface ChatAsked {
   // and ronin's answer in the spec that asks. `asked`: the person's message there.
   conversation?: string;
   spec?: ChatActionSpec & { asked: number };
+  // The morning's brief (#961), which nobody is looking at: it only reads and proposes issues.
+  brief?: true;
   // A turn in Cambiar (#1190): it may bring up the repository's services for its tests.
   change?: boolean;
 }
@@ -124,6 +126,7 @@ const DONE_STEPS: Record<string, string> = {
   // Without a card: into the person's pending review (#1080).
   'reply-comment': 'Sumó las respuestas a tu revisión pendiente',
   // Its findings come later: ronin says how many when the analysis ends (#1149).
+  'propose-issues': 'Propuso issues',
   analyze: 'Pidió el análisis del pull request',
   // Up, resumed, or its data adjusted when it was up already (#1073).
   preview: 'Pidió la preview',
@@ -150,7 +153,7 @@ const offers = (asked: ChatAsked, name: string) => {
 const ONLY_BY_REQUEST = new Set<string>(['work.delegate', 'work.spec']);
 
 function namingOf(asked: ChatAsked): ChatActionName[] {
-  if (asked.spec || !offers(asked, DASHBOARD_API)) return [];
+  if (asked.spec || asked.brief || !offers(asked, DASHBOARD_API)) return [];
   const onRequest = asked.offered.some((o) => o.action === 'request-decide' && isRequestItem(o.item));
 
   return CHAT_ACTION_NAMES.filter((name) => NAMES_ITEM.has(name) && !(onRequest && ONLY_BY_REQUEST.has(name)));
@@ -159,6 +162,9 @@ function namingOf(asked: ChatAsked): ChatActionName[] {
 // tone: keep, answers to the agent.
 const NO_ITEM = 'di en `item` cuál es: aquí no hay una página de la que tomarlo';
 const NOT_UP = 'la preview de esta página no está arriba; la de otro pull request se nombra con `item`';
+
+// tone: keep, an answer to the agent.
+const ONLY_READS = 'mientras haces el resumen solo se lee: proponlo en el resumen, y la persona decide';
 
 // What the agent hears: done, a card waiting, or why not.
 function answerOf(action: ChatAction): Record<string, unknown> {
@@ -225,6 +231,8 @@ export async function startChatActions(opts: ChatActionsOptions): Promise<ChatAc
       await keepGap({ asked: null, why: 'rejected', would: null, action: name });
     },
     execute: async (action) => {
+      if (asked?.brief && (action.name === GITHUB || action.name === DASHBOARD_API) && action.input.method !== 'GET') throw new ActionRefused(ONLY_READS);
+
       // Its tests' services (#1190): only in a turn in Cambiar, which the scope already checked.
       if (action.name === 'services.up' || action.name === 'services.run') {
         // tone: keep, an answer to the agent.

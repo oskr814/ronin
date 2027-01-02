@@ -5,24 +5,31 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Snapshot } from '@apps/dashboard/src/api.js';
 import { setProject } from '@apps/dashboard/src/shell/hooks.js';
-import { queryClient, SNAPSHOT_KEY } from '@apps/dashboard/src/shell/state.js';
+import { queryClient, S, SNAPSHOT_KEY } from '@apps/dashboard/src/shell/state.js';
 import { resetShell, showPage } from '@apps/dashboard/src/test-shell.js';
 import { Today } from './Today.js';
 
 // Invented data: two repos, a day of runs, a Linear cycle each.
 const DATA = JSON.parse(readFileSync(join(import.meta.dirname, 'fixture.test.json'), 'utf8'));
 
+// Its brief (#961): off, and nothing proposed.
+const BRIEF = { can: true, enabled: false, dismissed: true, at: '08:00', next: '2026-10-22', conversation: null, today: false, unread: false, open: [] };
+
 let today: unknown;
+let brief: object = BRIEF;
 const asked: string[] = [];
 beforeEach(() => {
   asked.length = 0;
   today = DATA.today;
+  brief = BRIEF;
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(DATA.now) });
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input), 'http://x');
+      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.pathname === '/api/brief') return json(brief);
       asked.push(url.pathname);
       return new Response(JSON.stringify(today), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }),
@@ -180,5 +187,30 @@ describe('Hoy, in React', () => {
     expect(container.querySelector('.hgrid.one')).not.toBeNull();
     expect(screen.getByText('Ninguna corrida de agentes en las últimas 12 horas.')).toBeTruthy();
     expect(screen.getAllByText('Ninguno.')).toHaveLength(2);
+  });
+
+  it('has the issues its brief proposed among what waits, and a row that leads to it (#961)', async () => {
+    // Arrange
+    const proposal = (id: string, title: string) => ({
+      id,
+      title,
+      repo: 'northwind/shoppingcart',
+      body: '',
+      reason: '',
+      status: 'open',
+      at: DATA.now,
+      canDecide: true,
+    });
+    const conversation = '0c000000-0000-4000-8000-000000000001';
+    brief = { ...BRIEF, enabled: true, conversation, today: true, unread: true, open: [proposal('a', 'El pago falla'), proposal('b', 'El reporte se corta')] };
+
+    // Act
+    const { container } = show();
+    const row = await waitFor(() => screen.getByText('El pago falla').closest('button')!);
+
+    // Assert
+    expect(row.textContent).toContain('Y otro más · del resumen');
+    expect(container.querySelector('.bf-row')?.textContent).toBe('Resumen de hoy2 issues por decidir');
+    await waitFor(() => expect(S.chat.conversation).toBe(conversation));
   });
 });

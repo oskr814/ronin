@@ -3,6 +3,7 @@ import { useWords, type SnapshotItem } from '@apps/dashboard/src/shell/hooks.js'
 import { when } from '@apps/dashboard/src/lib/format.js';
 import { Dot } from '@apps/dashboard/src/lib/runs.js';
 import { lastAnswerN, useSpec, useSpecFiles, useSpecVersionFiles, useSpecVersions, type SpecSession } from '@apps/dashboard/src/lib/spec.js';
+import { addedText } from './diff.js';
 import { DraftFiles, type DraftFile } from './LiveFiles.js';
 import { SourceSwitch, type RunOption } from './SourceSwitch.js';
 import { SpecVersionPicker } from './components/SpecVersionPicker.js';
@@ -109,12 +110,3 @@ const asDraft = (f: { path: string; status: string; additions: number; deletions
   deletions: f.deletions,
   patch: f.patch,
 });
-
-// A new file's text, from its patch: every line it adds.
-export function addedText(patch: string): string {
-  return patch
-    .split('\n')
-    .filter((l) => l.startsWith('+'))
-    .map((l) => l.slice(1))
-    .join('\n');
-}

@@ -1513,6 +1513,37 @@ export interface WorkspaceToolUsesTable {
   error: string | null;
 }
 
+// A person's brief of a workspace (0148, #961).
+export interface BriefsTable {
+  workspace_id: string;
+  login: string;
+  enabled: Generated<boolean>;
+  dismissed: Generated<boolean>;
+  at: Generated<string>;
+  conversation_id: string | null;
+  last_day: string | null;
+  last_at: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
+// An issue a brief proposes, decided once for the whole workspace (0148, #961).
+export interface ProposedIssuesTable {
+  id: Generated<string>;
+  workspace_id: string;
+  repo: string;
+  title: string;
+  body: string;
+  reason: string;
+  type: string | null;
+  status: Generated<string>;
+  proposed_by: string;
+  decided_by: string | null;
+  decided_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  tried_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  issue: ColumnType<{ id: string; ref: string; url: string } | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: Stamp;
+}
+
 // What a run going on has changed so far (#1345): its last look at its checkout.
 export interface RunChangesTable {
   run_id: string;
@@ -1673,4 +1704,6 @@ export interface Database {
   workspace_tools: WorkspaceToolsTable;
   workspace_tool_repos: WorkspaceToolReposTable;
   workspace_tool_uses: WorkspaceToolUsesTable;
+  briefs: BriefsTable;
+  proposed_issues: ProposedIssuesTable;
 }

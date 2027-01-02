@@ -322,7 +322,7 @@ describe.skipIf(!TEST_DATABASE_URL)("delegating an issue that exists from the wo
 
     // Assert
     // Connecting a tool is an administrator's (tool-connect.pg.test.ts).
-    expect(offered.map((o) => o.action)).toEqual(WORKSPACE_ACTION_IDS.filter((id) => id !== 'tool-connect'));
+    expect(offered.map((o) => o.action)).toEqual(WORKSPACE_ACTION_IDS.filter((id) => id !== 'tool-connect' && id !== 'propose-issues'));
   });
 
   it("finds an issue of the tracker by its key and keeps the item's card, naming it with a link to its page", async () => {

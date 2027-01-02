@@ -18,6 +18,18 @@ Una página con lo que está haciendo ronin. Desde ahí se le pide todo, se deci
 - **El ciclo actual**, si los issues del workspace están en [Linear](/ronin/operar/linear/): cuántos issues están hechos, en review, bloqueados o sin empezar, el avance día por día, el desglose por proyecto y quién tiene lo que falta.
 - **Las últimas 12 horas**, con cada corrida de agente. Un clic abre esa corrida.
 
+### El resumen de la mañana
+
+De lunes a viernes, el chat puede escribirte primero: hasta tres puntos con lo que conviene mirar en el workspace (errores nuevos, builds que fallan, trabajo detenido), cada uno con a quién afecta, desde cuándo y qué espera. Si no hay nada, lo dice en una línea.
+
+- **Viene apagado.** Se activa en *Hoy*, en la tarjeta **Un resumen cada mañana** del chat, donde se elige la hora. Con **Ahora no**, la tarjeta no vuelve a aparecer. Después se prende, se apaga y se cambia de hora en [*Ajustes → Perfil*](/ronin/operar/ajustes/#tu-cuenta). Hace falta el permiso de acciones en algún repositorio del workspace.
+- **Es tuyo:** la hora y la conversación son de cada persona, y mira solo los repositorios donde tienes ese permiso. Todos los días llega a la misma conversación, que se abre sola en *Hoy* si tiene algo sin leer. En el teléfono, la fila **Resumen de hoy** lleva a ella.
+- **Qué mira:** lo que necesita tu atención, los pull requests sin movimiento, la rama principal y sus checks, y las [herramientas del workspace](/ronin/operar/ajustes/#herramientas). Sin herramientas, sale solo de los repositorios. Los pasos de la respuesta dicen qué revisó.
+- **Los issues propuestos:** si algo necesita un cambio en el código y no tiene un issue, llega escrito en una tarjeta. **Ver el issue completo** lo muestra, **Crear** crea los marcados a tu nombre y los demás se descartan; **Descartar** los descarta todos. No se crea nada sin que alguien lo decida.
+- **Se deciden una vez para todo el workspace:** si dos personas reciben la misma propuesta, vale lo que decide la primera, y la otra ve quién lo decidió. Uno descartado no se propone de nuevo, salvo que haya empeorado. Los que siguen sin decidir están también en *Necesitan tu atención*.
+- **Se le puede responder** como a cualquier respuesta: «cuéntame más del segundo», «agrega al issue cómo reproducirlo». Lo que escribes mientras lo prepara se responde después.
+- **Solo lee:** mientras lo prepara no cambia, comenta ni mergea nada, y no busca en internet.
+
 ## Reviews (experimental)
 
 Está en prueba y viene apagada: un administrador la enciende en *Ajustes → General → Experimental*, y vale para toda la instalación. Apagada, no aparece en la barra lateral ni en *Hoy*.

@@ -99,3 +99,12 @@ export function linesForSuggestion(file: PrFile, c: { startLine?: number; line: 
   for (const h of hunksOf(file)) for (const l of h.lines) if (l.n !== undefined && l.n >= (c.startLine ?? c.line) && l.n <= c.line) out.push(l.text);
   return out;
 }
+
+// A new file's text, from its patch: every line it adds.
+export function addedText(patch: string): string {
+  return patch
+    .split('\n')
+    .filter((l) => l.startsWith('+'))
+    .map((l) => l.slice(1))
+    .join('\n');
+}

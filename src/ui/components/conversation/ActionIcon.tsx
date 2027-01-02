@@ -53,6 +53,12 @@ const KINDS = {
     </>
   ),
   again: <path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v4.5h-4.5" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
   screen: <path d="M3 5h18v14H3zM3 9h18" />,
 } satisfies Record<string, ReactNode>;
 
@@ -83,6 +89,8 @@ const KIND_OF: Record<string, Kind> = {
   'request-decide': 'approve',
   'new-issue': 'create',
   'tool-connect': 'create',
+  'propose-issues': 'create',
+  brief: 'clock',
   'edit-pr': 'edit',
   'edit-issue': 'edit',
   'plan-change': 'edit',

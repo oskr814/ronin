@@ -24,6 +24,8 @@ import { runWorker, withProductRepo, workerRequest } from '@platform/workers/run
 import { failChatChanges } from '@domains/review/companion/chat-changes.js';
 import { runServices } from '@domains/runtime/services.js';
 import { aboutOf } from './about.js';
+import { BRIEF_RULES } from './brief/prompt.js';
+import { isBriefConversation } from './brief/store.js';
 import { partsTalk, placeOfTurn } from './parts-talk.js';
 import { approvedSpecText, specTalk } from './spec.js';
 import { changeOps } from './change-ops.js';
@@ -211,6 +213,10 @@ async function converse(
     restartPreview: (asked: PreviewRestart) => restartOnItem(entry, asked),
     ...(services ? { services } : {}),
   });
+  // The morning's brief (#961) is written with nobody looking, out of what it
+  // reads from outside: no web nor commands of its own to send any of it anywhere.
+  const brief = await isBriefConversation(db, conversation.id);
+  const free = runsAnything(checkout) && !brief;
   // Where the turn under way goes: Preguntar in the conversation's clone,
   // Cambiar in the workshop. The agent's session is in its home, and goes on
   // in either (real-agents.pg.test.ts).
@@ -234,9 +240,9 @@ async function converse(
           pluginDir: PLUGIN_DIR,
           label: `chat ${conversation.id}`,
           access: choice.mode === 'change' ? 'edit' : 'read',
-          commands: choice.mode === 'change' || runsAnything(checkout) ? 'any' : CHAT_COMMANDS,
+          commands: choice.mode === 'change' || free ? 'any' : CHAT_COMMANDS,
           // In Preguntar, also the web: to answer, not to change anything.
-          web: choice.mode !== 'change',
+          web: choice.mode !== 'change' && !brief,
           env: acting.env,
           onSpawn: acting.server.bind,
           textSteps: true,
@@ -259,16 +265,19 @@ async function converse(
         return checkout.refresh(folder.mode);
       },
     },
-    intro: async () =>
-      introOf({
+    intro: async () => {
+      const intro = introOf({
         repo,
         branch,
         base: baseBranch(),
         about: await aboutOf(db, conversation, branch),
         acts: true,
-        free: runsAnything(checkout),
+        free,
         workspace: conversation.kind === 'workspace',
-      }),
+      });
+
+      return brief ? `${intro}\n\n${BRIEF_RULES}` : intro;
+    },
     actions: { asking: acting.asking, news: (since) => chatActionNews(db, conversation.id, since, { heard: acting.heard }) },
     // A work's block is said in its own chat, never in the workspace's (#1083).
     ...(conversation.kind === 'item'

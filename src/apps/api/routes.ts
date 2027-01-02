@@ -16,6 +16,7 @@ import { mdImageRoutes } from '@apps/api/dashboard/md-images.js';
 import { evidenceRoutes, runsRoutes } from '@apps/api/dashboard/runs.js';
 import { eventsRoutes } from './dashboard/events.js';
 import { liveRoutes } from '@apps/api/dashboard/live-edit.js';
+import { briefRoutes } from '@apps/api/dashboard/brief/routes.js';
 import { chatRoutes } from '@apps/api/dashboard/chat/routes.js';
 import { specRoutes } from '@apps/api/dashboard/spec.js';
 import { specLiveRoutes } from '@apps/api/dashboard/spec-live.js';
@@ -68,6 +69,7 @@ export const dashboardApp = new Hono<DashboardEnv>()
   .route('/api/md-images', mdImageRoutes())
   .route('/api/live', liveRoutes())
   .route('/api/chat', chatRoutes({ wake }))
+  .route('/api/brief', briefRoutes({ wake }))
   .route('/api/spec', specRoutes())
   .route('/api/spec', specLiveRoutes())
   .route('/api/version', versionRoutes())

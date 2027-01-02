@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import type { Snapshot } from '@apps/dashboard/src/api.js';
+import { useQuery } from '@tanstack/react-query';
+import { Suspense, type ReactNode } from 'react';
+import { client, ok, type Snapshot } from '@apps/dashboard/src/api.js';
 import { useCommonWords, useShell, useWords } from '@apps/dashboard/src/shell/hooks.js';
 import { itemRef } from '@apps/dashboard/src/shell/sidebar/itemText.js';
 import { capital } from '@apps/dashboard/src/lib/words.js';
@@ -10,7 +11,10 @@ import { useViewState } from '@apps/dashboard/src/lib/view-state.js';
 import { short, since } from '@ui/time.js';
 import { AskedRows } from '@apps/dashboard/src/pages/reviews/components/Reviews/Rows.js';
 import { lateText } from '@apps/dashboard/src/pages/reviews/model.js';
+import { lazyNamed } from '@apps/dashboard/src/shell/lazy.js';
 import type { Attention, Item } from './model.js';
+
+const BriefIssues = lazyNamed(() => import('./components/Today/Brief.js'), 'BriefIssues');
 
 // What waits on a person, by kind; ronin's PRs, the first four until asked for all.
 export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; now: number }) {
@@ -33,7 +37,9 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
     </button>
   );
   const none = <div className="none">Ninguno.</div>;
-  const total = a.asked.length + a.blocked.length + a.failing.length + a.review.length + a.previews.length;
+  // What a brief proposed (#961): its own rows read it.
+  const proposed = useQuery({ queryKey: ['brief'], queryFn: () => ok(client.api.brief.$get()) }).data?.open.length ?? 0;
+  const total = proposed + a.asked.length + a.blocked.length + a.failing.length + a.review.length + a.previews.length;
   const shownReview = all ? a.review : a.review.slice(0, 4);
   return (
     <div className="card">
@@ -41,6 +47,9 @@ export function AttentionCard({ a, snap, now }: { a: Attention; snap: Snapshot; 
       <div className="att">
         {a.asked.length ? <div className="ag">Reviews que te pidieron, la que más espera primero. {lateText(a.asked, now)}</div> : null}
         <AskedRows rows={a.asked} now={now} />
+        <Suspense fallback={null}>
+          <BriefIssues now={now} />
+        </Suspense>
         <div className="ag">Bloqueados, esperan una respuesta</div>
         {a.blocked.length
           ? a.blocked.map((i) =>

@@ -4,6 +4,7 @@ import { newKey } from '@platform/agents/conversation/team-key.js';
 import type { TurnHooks, TurnResult } from '@platform/integrations/contract/agent.js';
 import { USAGE_LIMIT_PATTERN } from '@platform/integrations/claude/process.js';
 import { ASK_AGAIN_TEXT, CHANGE_TEXT, modeOf, type ChangeWork } from './change.js';
+import { isBrief } from './brief/store.js';
 import { runCommand } from './commands.js';
 import { isCommand } from './constants.js';
 import { ChatSessionState } from './conversation-base.js';
@@ -35,6 +36,8 @@ export class ChatConversation extends ChatSessionState {
   private readonly inbox: Inbox<ChatMessage>;
   // The mode of the turn under way: what reaches it meanwhile is of the same.
   private mode: ChatMode = 'ask';
+  // The turn under way is the morning's brief (#961): what they write meanwhile waits for one of its own.
+  private briefing = false;
   // Rings when a message just sent can be read.
   private holding: NodeJS.Timeout | undefined;
 
@@ -43,7 +46,7 @@ export class ChatConversation extends ChatSessionState {
     const { db, conversation } = init;
     this.inbox = new Inbox({
       store: {
-        take: () => takeQueued(db, conversation.id, this.login, { commands: false, mode: this.mode }),
+        take: async () => (this.briefing ? [] : takeQueued(db, conversation.id, this.login, { commands: false, mode: this.mode })),
         mark: (n, status) => updateMessage(db, conversation, n, { status }),
         requeue: (numbers) => requeue(db, conversation.id, numbers),
       },
@@ -92,7 +95,8 @@ export class ChatConversation extends ChatSessionState {
       // What they asked of the session is done in its place, and a turn is
       // of one mode: what came after waits for it.
       const mode = modeOf(taken[0]!);
-      const at = taken.findIndex((m) => isCommand(m) || modeOf(m) !== mode);
+      const brief = isBrief(taken[0]!);
+      const at = taken.findIndex((m) => isCommand(m) || modeOf(m) !== mode || isBrief(m) !== brief);
       if (at === 0) {
         await this.requeue(taken.slice(1));
 
@@ -108,12 +112,14 @@ export class ChatConversation extends ChatSessionState {
       if (mode === 'change') return await this.changing(taken);
 
       await this.rechoose('ask');
+      this.briefing = brief;
 
       return await this.answers(taken);
     } finally {
       // Between turns, nobody asked for anything.
       this.init.actions?.asking(null);
       this.turning = false;
+      this.briefing = false;
       this.mode = 'ask';
     }
   }

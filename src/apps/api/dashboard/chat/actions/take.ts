@@ -23,6 +23,7 @@ import { isVars, varsCard } from './vars.js';
 import { readPreview } from './preview-read.js';
 import { approveSpecCard, holdApproval, isApproveSpec } from './approve-spec.js';
 import { runChatAction } from './execute.js';
+import { isPropose, runPropose } from '@apps/api/dashboard/brief/propose.js';
 import { isReadAction, readFor } from './reads.js';
 import { allPending, repliesText } from './replies.js';
 import { checkIssuesAction, failedWith, isIssuesAction, issuesCard, madeOf, runWorkspaceAction } from './workspace.js';
@@ -82,6 +83,15 @@ async function take(db: Db, asked: ChatAction, wake?: Wake, again = false): Prom
     const asked = await toolCard(db, row, person);
 
     return 'why' in asked ? moveChatAction(db, row.id, ['asking'], 'refused', { error: asked.why }) : leaveCard(db, row.id, asked.card, null);
+  }
+
+  // The brief's proposed issues (#961): nothing is made, and each one is decided on its card.
+  if (isPropose(row)) {
+    const proposed = await runPropose(db, row, person);
+
+    return 'why' in proposed
+      ? moveChatAction(db, row.id, ['asking'], 'refused', { error: proposed.why })
+      : moveChatAction(db, row.id, ['asking'], 'done', { decidedBy: row.askedBy, card: proposed.card, result: proposed.result });
   }
 
   // An issue the workspace's chat names, to delegate it, for its spec or its plan: from here on, that issue's.

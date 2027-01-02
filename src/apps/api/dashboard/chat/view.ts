@@ -15,6 +15,9 @@ import { chatActionView, type ChatActionView } from './actions/view.js';
 import { blockedOf } from './blocked.js';
 import { chatModelName, modelsOf } from './models.js';
 import { agentsOf, sessionEntry, withKeeps } from './agents.js';
+import { proposalsById, proposalsOfCards, PROPOSE_ISSUES } from '@domains/chat/brief/proposals.js';
+import { sees } from '@domains/access/access.js';
+import { proposalView } from '@apps/api/dashboard/brief/propose.js';
 import { handoverTokens } from '@domains/chat/switch.js';
 import { marksOfConversation } from '@domains/review/findings/answers.js';
 import { shown, withMarks, type Talk } from './talk.js';
@@ -118,6 +121,16 @@ export async function talkOf(db: Db, conversation: Conversation | null, login: s
   };
 }
 
+// The cards of a brief (#961), with each issue it proposed as it is now, of the repositories they see.
+async function withProposals(db: Db, talk: Talk, conversation: Conversation | null, access: Access): Promise<Talk> {
+  if (!conversation || !talk.actions?.some((a) => a.action === PROPOSE_ISSUES)) return talk;
+  const byCard = await proposalsOfCards(db, conversation.id);
+  const all = (await proposalsById(db, [...new Set([...byCard.values()].flat())])).filter((p) => sees(access, p.repo));
+  const of = (card: string) => all.filter((p) => byCard.get(card)?.includes(p.id)).map((p) => proposalView(p, access));
+
+  return { ...talk, actions: talk.actions.map((a) => (a.action === PROPOSE_ISSUES ? { ...a, proposals: of(a.id) } : a)) };
+}
+
 // The data on its way in this conversation: a spec's chat has several.
 const loadingAmong = (messages: ChatMessageView[], conversation: string | undefined): number | undefined =>
   [...messages].reverse().find((m) => m.data && m.status === 'working' && (m.conversation ?? conversation) === conversation)?.n;
@@ -130,7 +143,9 @@ export async function viewOf(db: Db, asked: Viewed, login: string, access: Acces
   const canWrite = entry !== null && can(access, entry.productRepo, 'acciones');
   const items = [...new Set([...(conversation?.items ?? []), ...(viewed.items ?? []), ...(thread ? [thread.spec.item] : [])])];
   const [talk, unread, frame, [session, models], blocked, agents] = await Promise.all([
-    thread ? threadTalk(db, thread, login, readMessageId(before)) : talkOf(db, conversation, login, Number(before) || undefined),
+    thread
+      ? threadTalk(db, thread, login, readMessageId(before))
+      : talkOf(db, conversation, login, Number(before) || undefined).then((t) => withProposals(db, t, conversation, access)),
     thread ? unreadAmong(db, listedIn(thread), login) : conversation ? unreadFor(db, conversation.id, login) : false,
     thread && entry ? threadView(db, entry.productRepo, thread, login) : null,
     sessionOf(db, viewed, login, canWrite).then(async (s) => [s, await modelsOf(entry, s.model)] as const),

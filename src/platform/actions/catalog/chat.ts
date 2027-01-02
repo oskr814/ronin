@@ -11,6 +11,7 @@ import { PAGE_CHAT_ACTION_OF, PAGE_CHAT_ACTIONS } from './chat/page.js';
 import { PLAN_CHAT_ACTION_OF, PLAN_CHAT_ACTIONS } from './chat/plan.js';
 import { PREVIEW_READ_ACTION_OF, PREVIEW_READ_ACTIONS } from './chat/preview.js';
 import { REQUEST_CHAT_ACTION_OF, REQUEST_CHAT_ACTIONS } from './chat/requests.js';
+import { BRIEF_CHAT_ACTION_OF, BRIEF_CHAT_ACTIONS } from './chat/briefs.js';
 import { TOOL_CHAT_ACTION_OF, TOOL_CHAT_ACTIONS } from './chat/tools.js';
 
 // What ronin may ask for from the chat (#1081): the same as the buttons of
@@ -265,6 +266,7 @@ export const CHAT_ACTIONS = {
   },
   ...REQUEST_CHAT_ACTIONS,
   ...TOOL_CHAT_ACTIONS,
+  ...BRIEF_CHAT_ACTIONS,
   ...DASHBOARD_API_ACTIONS,
   // What ronin couldn't do (#1143): kept in `chat_gaps` by the session
   // itself. No card, no step, and no page offers it.
@@ -322,6 +324,8 @@ export const CHAT_ACTION_OF = {
   ...REQUEST_CHAT_ACTION_OF,
   // No button of the page: the workspace's tools, in Ajustes, have their own form.
   ...TOOL_CHAT_ACTION_OF,
+  // Only in the conversation of a person's brief (#961).
+  ...BRIEF_CHAT_ACTION_OF,
   ...DASHBOARD_API_ACTION_OF,
   // The session keeps it (chat/actions/gaps.ts): the API never sees it.
   'gap.note': null,
@@ -353,8 +357,8 @@ export function chatCardOf(name: string, action: string): { card: boolean } | nu
 // issue that exists, or asking for its spec, checked against that issue's own
 // list; deciding a person's request (#1500), checked as in its own chat; the
 // parts of a plan (#1608), as in its spec's; and, for an administrator,
-// connecting a tool (#1670).
-export const WORKSPACE_ACTION_IDS = ['new-issue', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-change', 'tool-connect'] as const;
+// connecting a tool (#1670). In the brief's conversation (#961), proposing issues.
+export const WORKSPACE_ACTION_IDS = ['new-issue', 'assign', 'spec', 'retry-spec', 'request-decide', 'plan-change', 'tool-connect', 'propose-issues'] as const;
 
 export type WorkspaceActionId = (typeof WORKSPACE_ACTION_IDS)[number];
 

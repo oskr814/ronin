@@ -14202,6 +14202,136 @@ html.ws-change .bar-s {
   color: var(--ink-2);
   font-weight: 500;
 }
+/* The issues a brief proposes (#961), each with its mark. */
+.bf-props {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bf-props > li {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3) 0 var(--s-3) var(--s-5);
+  border-top: 1px solid var(--rule);
+}
+.bf-props > li:first-child {
+  border-top: 0;
+}
+.bf-props b {
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.bf-props label,
+.bf-props .st {
+  position: relative;
+}
+.bf-props label {
+  cursor: pointer;
+}
+.bf-props input {
+  position: absolute;
+  left: -24px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.bf-props .st .glyph {
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 15px;
+  height: 15px;
+  color: var(--ok);
+}
+.bf-props .out .glyph,
+.bf-props .out b {
+  color: var(--muted);
+}
+.bf-props small,
+.bf-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.bf-more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: var(--s-1);
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bf-props .whole {
+  min-width: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+/* Offered where the workspace's chat starts, and its hour. */
+.bf-offer {
+  text-align: left;
+}
+.bf-offer p {
+  margin: 0;
+}
+.bf-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.bf-at .aj-in {
+  width: 110px;
+}
+/* In Hoy, where the chat isn't beside it. */
+.bf-row {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .bf-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    width: 100%;
+    min-height: 56px;
+    margin: 0 0 var(--s-4);
+    padding: var(--s-3) var(--s-4);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .bf-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+  .bf-more {
+    min-height: 36px;
+  }
+  .bf-props label {
+    display: block;
+    padding: var(--s-2) 0;
+  }
+  .bf-props input {
+    top: 11px;
+  }
+}
 /* Where the spec stands, after who asked for it (#1086). */
 .spec-mark .c {
   color: var(--run);

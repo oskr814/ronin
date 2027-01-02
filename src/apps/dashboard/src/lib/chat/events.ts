@@ -21,6 +21,8 @@ export function chatChanged(e: { conversation?: string; items?: string[] }): voi
     predicate: (q) => {
       // A part of a spec's that's unfolded (#1209): its summary may have come.
       if (q.queryKey[0] === 'chat-part') return (q.state.data as ChatPartRead | undefined)?.messages.some((m) => m.conversation === e.conversation) ?? false;
+      // Its brief (#961): one more to read, or an issue decided.
+      if (q.queryKey[0] === 'brief') return (q.state.data as { conversation?: string | null } | undefined)?.conversation === e.conversation;
       if (q.queryKey[0] !== 'chat') return false;
 
       const view = q.state.data as ChatView | undefined;

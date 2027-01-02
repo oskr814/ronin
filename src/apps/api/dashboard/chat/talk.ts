@@ -1,5 +1,6 @@
 import type { ChatMessage } from '@domains/chat/types.js';
 import type { AnswerMark } from '@domains/review/findings/answers.js';
+import { isBrief } from '@domains/chat/brief/store.js';
 import { findingsLeftOfMessage } from './analysis-note.js';
 import { dataRowsOf } from './preview-data.js';
 import { previewFailureOf } from './preview-failed.js';
@@ -15,6 +16,8 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
   const preview = previewFailureOf(m);
   const findings = findingsLeftOfMessage(m);
   const data = dataRowsOf(m);
+  // What the agent was asked for it isn't anybody's message.
+  const brief = isBrief(m);
 
   return {
     id: String(m.n),
@@ -25,7 +28,7 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
     at: m.createdAt,
     ...(m.endedAt ? { endedAt: m.endedAt } : {}),
     // A skill asked for shows as it was written: «/review-pr» and the rest.
-    text: m.kind === 'person' && m.skill ? [`/${m.skill}`, m.text].filter(Boolean).join(' ') : m.text,
+    text: brief ? '' : m.kind === 'person' && m.skill ? [`/${m.skill}`, m.text].filter(Boolean).join(' ') : m.text,
     status: m.status,
     replyTo: m.replyTo,
     ...(m.steps.length ? { steps: m.steps } : {}),
@@ -37,6 +40,7 @@ export function shown(conversation: string, m: ChatMessage): ChatMessageView {
     ...(m.skill ? { skill: m.skill } : {}),
     ...(m.refs.length ? { refs: m.refs } : {}),
     ...(m.card ? { card: m.card } : {}),
+    ...(brief ? { brief: { day: String((m.event!.data as { day?: unknown }).day) } } : {}),
     ...(preview ? { preview } : {}),
     ...(findings ? { findings } : {}),
     ...(data ? { data } : {}),
