@@ -4,11 +4,12 @@ import type { Notice } from '@platform/notify/push/send.js';
 import type { Access } from '@domains/access/types.js';
 import { attention } from '@ui/attention.js';
 import { pathOf } from '@apps/api/dashboard/chat/attention.js';
-import type { Item } from '@apps/api/dashboard/items/list.js';
 import { endsOf, type ItemEnds } from '@apps/api/dashboard/items/news.js';
 import { askingTeams, reviewsOf } from '@apps/api/dashboard/items/reviews.js';
 import { askedOf } from '@apps/api/dashboard/items/team-asks.js';
 import { answersFor } from './answers.js';
+import { blockText, placeOf } from './text.js';
+import { meetingsOf, othersOf, requestsOf } from './team.js';
 import type { NoticeKind } from './kinds.js';
 import type { World } from './world.js';
 
@@ -19,15 +20,13 @@ export interface Found extends Notice {
   kind: NoticeKind;
   key: string;
   at: string;
+  // Of the team's: the repository, which they may leave out.
+  repo?: string;
+  // When they asked for it, if they're waiting.
+  asked?: string;
+  // A block already goes by email to who gets the repository's.
+  blocked?: string;
 }
-
-// The last part of the repository's name, as the sidebar has it, and its number or key.
-const placeOf = (item: Pick<Item, 'id' | 'repo'>, number?: number) => {
-  const repo = item.repo.split('/').at(-1)!;
-  const key = /\/([A-Za-z][A-Za-z0-9_]*-\d+)$/.exec(item.id)?.[1];
-
-  return number !== undefined ? `${repo} #${number}` : `${repo} ${key ?? `#${item.id.split('#').at(-1)}`}`;
-};
 
 function blockOf({ item, work, seenAt }: ItemEnds): Found[] {
   if (!work || (work.kind !== 'blocked' && work.kind !== 'failed') || (seenAt && seenAt >= work.at)) return [];
@@ -39,10 +38,11 @@ function blockOf({ item, work, seenAt }: ItemEnds): Found[] {
       key: `block:${item.id}:${work.at}`,
       at: work.at,
       title: `${blocked ? 'Se bloqueó' : 'No se pudo terminar'}: ${item.title}`,
-      body: (blocked && (item.block?.questions?.[0]?.text ?? item.block?.reason)) || placeOf(item),
+      body: blocked ? blockText(item) : placeOf(item),
       path: pathOf(item),
       tag: item.id,
       urgent: true,
+      ...(blocked ? { blocked: item.repo } : {}),
     },
   ];
 }
@@ -79,6 +79,7 @@ function previewsOf({ item, previews, seenAt }: ItemEnds): Found[] {
       body: placeOf(item, item.pr?.number),
       path: pathOf(item),
       tag: `preview:${item.id}`,
+      asked: last.asked,
     },
   ];
 }
@@ -100,11 +101,21 @@ function asksOf(login: string, { github, reviews }: World): Found[] {
   }));
 }
 
-export async function foundFor(db: Db, login: string, access: Access, world: World): Promise<Found[]> {
-  const [ends, answers] = await Promise.all([
+// `wants`: the team's are looked for only when they're wanted.
+export async function foundFor(db: Db, login: string, access: Access, world: World, wants: (kind: NoticeKind) => boolean): Promise<Found[]> {
+  const [ends, answers, requests, meetings] = await Promise.all([
     endsOf(db, { ...world, login, onePerson: install().people === 'one' }),
     answersFor(db, login, access, world.items),
+    wants('request') ? world.requests().then((list) => requestsOf(access, list)) : [],
+    wants('meeting') ? world.meetings().then((list) => meetingsOf(access, list)) : [],
   ]);
 
-  return [...ends.flatMap((one) => [...blockOf(one), ...reviewOf(one), ...previewsOf(one)]), ...asksOf(login, world), ...answers];
+  return [
+    ...ends.flatMap((one) => [...blockOf(one), ...reviewOf(one), ...previewsOf(one)]),
+    ...asksOf(login, world),
+    ...answers,
+    ...(wants('others') ? othersOf(ends) : []),
+    ...requests,
+    ...meetings,
+  ];
 }

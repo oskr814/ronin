@@ -13,6 +13,7 @@ export const FROM_NAME = 'Resumen';
 
 // Nothing to tell: as the prompt has them written (domains/chat/brief/prompt.ts).
 const QUIET = /^\W*(nada nuevo desde|no es urgente)/i;
+export const nothingNew = (text: string) => QUIET.test(text);
 
 // Its Markdown as plain text, with each link's address whole.
 export const plain = (markdown: string, base: string) =>
@@ -26,7 +27,7 @@ export const plain = (markdown: string, base: string) =>
     .replace(/`([^`]+)`/g, '$1');
 
 export function briefMail({ urgent, text }: BriefMail, to: string, base: string): Mail | null {
-  if (QUIET.test(text)) return null;
+  if (nothingNew(text)) return null;
   const said = plain(text, base).trim();
   const first = (said.split('\n')[0] ?? '').replace(/[.:]$/, '').slice(0, 120);
 

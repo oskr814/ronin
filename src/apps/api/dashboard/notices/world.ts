@@ -5,6 +5,10 @@ import { listRuns } from '@platform/agents/runs.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { sees } from '@domains/access/access.js';
 import type { Access } from '@domains/access/types.js';
+import { listMeetings } from '@domains/meetings/meetings.js';
+import type { Meeting } from '@domains/meetings/types.js';
+import { listRequests } from '@domains/portal/requests.js';
+import type { PortalRequest } from '@domains/portal/types.js';
 import { repoGithub } from '@apps/api/dashboard/items/github.js';
 import { buildItems, type Item } from '@apps/api/dashboard/items/list.js';
 import type { RepoGithub } from '@apps/api/dashboard/items/types.js';
@@ -24,6 +28,15 @@ export interface World {
   runs: RunSummary[];
   // Whether the pages have reviews (Ajustes → General).
   reviews: boolean;
+  // Read the first time someone wants them.
+  requests: () => Promise<PortalRequest[]>;
+  meetings: () => Promise<Meeting[]>;
+}
+
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let kept: Promise<T> | undefined;
+
+  return () => (kept ??= read());
 }
 
 export async function readWorld(): Promise<World> {
@@ -43,6 +56,8 @@ export async function readWorld(): Promise<World> {
     github,
     runs,
     reviews: config.reviewsEnabled,
+    requests: once(listRequests),
+    meetings: once(listMeetings),
   };
 }
 

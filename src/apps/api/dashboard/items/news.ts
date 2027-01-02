@@ -34,7 +34,8 @@ export interface NewsOf {
   runs: RunSummary[];
 }
 
-type Finished = { keys: string[]; news: ItemNews };
+// `asked`: when they asked for it.
+type Finished = { keys: string[]; news: ItemNews; asked: string };
 
 const newest = (list: ItemNews[]): ItemNews | undefined => list.reduce<ItemNews | undefined>((a, b) => (a && a.at >= b.at ? a : b), undefined);
 
@@ -61,7 +62,7 @@ const PREVIEWS = ['preview', 'preview-restart'];
 async function commandsEnded(db: Db, login: string, kinds?: string[]): Promise<Finished[]> {
   const rows = await db
     .selectFrom('commands')
-    .select(['repo', 'number', 'work_id', 'status', 'finished_at'])
+    .select(['repo', 'number', 'work_id', 'status', 'created_at', 'finished_at'])
     .where('requested_by', '=', login)
     .where('status', 'in', ['done', 'failed'])
     .where('finished_at', '>', sql<Date>`now() - make_interval(days => ${COMMAND_DAYS})`)
@@ -73,6 +74,7 @@ async function commandsEnded(db: Db, login: string, kinds?: string[]): Promise<F
   return rows.map((row) => ({
     keys: [...(row.number !== null ? [`${row.repo}#${row.number}`] : []), ...(row.work_id !== null ? [`work:${row.work_id}`] : [])],
     news: { kind: row.status === 'failed' ? 'failed' : 'done', at: row.finished_at!.toISOString() },
+    asked: row.created_at.toISOString(),
   }));
 }
 
@@ -119,6 +121,8 @@ interface Shown {
   item: Item;
   own: Set<string>;
   work?: ItemNews;
+  // Or someone else's, blocked.
+  others?: ItemNews;
 }
 
 async function shownOf(db: Db, { login, onePerson, items, github, runs }: NewsOf): Promise<Shown[]> {
@@ -133,15 +137,14 @@ async function shownOf(db: Db, { login, onePerson, items, github, runs }: NewsOf
       const work = gh?.issues.find((w) => w.id === item.id);
       const own = new Set([...itemRunKeys(item.id, gh), ...(work?.workId ? [`work:${work.workId}`] : [])]);
       const mine = onePerson || (me !== null && work?.responsible === me);
-      const news = mine
-        ? workNews(
-            item,
-            work,
-            [...own].flatMap((key) => byKey.get(key) ?? []),
-          )
-        : undefined;
+      const news = workNews(
+        item,
+        work,
+        [...own].flatMap((key) => byKey.get(key) ?? []),
+      );
+      const others = !mine && news?.kind === 'blocked';
 
-      return { item, own, ...(news ? { work: news } : {}) };
+      return { item, own, ...(mine && news ? { work: news } : {}), ...(others ? { others: news } : {}) };
     });
 }
 
@@ -149,7 +152,8 @@ export interface ItemEnds {
   item: Item;
   // How their own work on it stands, and the previews they asked for on it.
   work?: ItemNews;
-  previews: ItemNews[];
+  others?: ItemNews;
+  previews: Array<ItemNews & { asked: string }>;
   seenAt: string | null;
 }
 
@@ -165,10 +169,11 @@ export async function endsOf(db: Db, of: NewsOf): Promise<ItemEnds[]> {
     ),
   ]);
 
-  return shown.map(({ item, own, work }) => ({
+  return shown.map(({ item, own, work, others }) => ({
     item,
     ...(work ? { work } : {}),
-    previews: previews.filter((c) => c.keys.some((key) => own.has(key))).map((c) => c.news),
+    ...(others ? { others } : {}),
+    previews: previews.filter((c) => c.keys.some((key) => own.has(key))).map((c) => ({ ...c.news, asked: c.asked })),
     seenAt: seen.get(item.id) ?? null,
   }));
 }

@@ -2,20 +2,18 @@ import { sql } from 'kysely';
 import type { Db } from '@platform/db/db.js';
 import { sees } from '@domains/access/access.js';
 import type { Access } from '@domains/access/types.js';
-import { isUrgent } from '@domains/chat/brief/store.js';
+import { BRIEF_EVENT, TASK_EVENT, URGENT_EVENT } from '@domains/chat/brief/store.js';
 import type { ChatMessage } from '@domains/chat/types.js';
-import { plain } from '@apps/api/dashboard/brief/mail.js';
+import { nothingNew, plain } from '@apps/api/dashboard/brief/mail.js';
 import { workspaceRepos } from '@apps/api/dashboard/chat/workspace.js';
 import { pathOf } from '@apps/api/dashboard/chat/attention.js';
 import type { Item } from '@apps/api/dashboard/items/list.js';
 import type { Found } from './found.js';
 
 // What the chat answered and the person hasn't read (#1197): what they asked
-// for, and something urgent. The brief and the tasks have their own hour.
+// for, something urgent, the morning's brief and what a task found.
 
-const HOURS = 24;
-// The brief's words for a notice that, once looked at, wasn't one (domains/chat/brief/prompt.ts).
-const NOT_URGENT = /^\W*no es urgente/i;
+const DAYS = 4;
 
 interface OpenedBy {
   id: string;
@@ -23,28 +21,48 @@ interface OpenedBy {
 }
 
 async function unread(db: Db, login: string) {
-  return db
-    .selectFrom('conversation_messages as m')
-    .innerJoin('conversations as c', 'c.id', 'm.conversation_id')
-    .innerJoin('conversation_messages as q', (join) => join.onRef('q.conversation_id', '=', 'm.conversation_id').onRef('q.n', '=', 'm.reply_to'))
-    .leftJoin('conversation_sessions as s', (join) => join.onRef('s.conversation_id', '=', 'c.id').on('s.login', '=', login))
-    .leftJoin('workspaces as w', 'w.id', 'c.workspace_id')
-    .select(['c.id', 'c.kind', 'c.title', 'c.repo', 'c.workspace_id', 'm.n', 'm.text', 'm.status', 'm.ended_at', 'q.event', 'q.text as asked', 'w.slug'])
-    .select((eb) =>
-      eb
-        .selectFrom('conversation_items as i')
-        .select(sql<OpenedBy[]>`json_agg(json_build_object('id', i.item, 'kind', i.kind) order by i.kind)`.as('opened'))
-        .whereRef('i.conversation_id', '=', 'c.id')
-        .as('opened'),
-    )
-    .where('m.kind', '=', 'ronin')
-    .where('m.status', 'in', ['done', 'failed'])
-    .where('m.session_login', '=', login)
-    .where('m.ended_at', '>', sql<Date>`now() - make_interval(hours => ${HOURS})`)
-    .where(sql<boolean>`m.n > greatest(coalesce(s.read_n, 0), coalesce(c.closed_n, 0))`)
-    .where('q.kind', '=', 'person')
-    .orderBy('m.ended_at')
-    .execute();
+  return (
+    db
+      .selectFrom('conversation_messages as m')
+      .innerJoin('conversations as c', 'c.id', 'm.conversation_id')
+      .innerJoin('conversation_messages as q', (join) => join.onRef('q.conversation_id', '=', 'm.conversation_id').onRef('q.n', '=', 'm.reply_to'))
+      .leftJoin('conversation_sessions as s', (join) => join.onRef('s.conversation_id', '=', 'c.id').on('s.login', '=', login))
+      .leftJoin('workspaces as w', 'w.id', 'c.workspace_id')
+      // A task's turn names its run.
+      .leftJoin('brief_task_runs as r', (join) => join.on(sql<boolean>`q.event->'data'->>'ref' = 'task:' || r.id::text`))
+      .leftJoin('brief_tasks as t', 't.id', 'r.task_id')
+      .select([
+        'c.id',
+        'c.kind',
+        'c.title',
+        'c.repo',
+        'c.workspace_id',
+        'm.n',
+        'm.text',
+        'm.status',
+        'm.ended_at',
+        'q.event',
+        'q.text as asked',
+        'q.created_at as asked_at',
+        'w.slug',
+      ])
+      .select(['r.status as run', 'r.ended_at as run_ended_at', 't.title as task', 't.tell'])
+      .select((eb) =>
+        eb
+          .selectFrom('conversation_items as i')
+          .select(sql<OpenedBy[]>`json_agg(json_build_object('id', i.item, 'kind', i.kind) order by i.kind)`.as('opened'))
+          .whereRef('i.conversation_id', '=', 'c.id')
+          .as('opened'),
+      )
+      .where('m.kind', '=', 'ronin')
+      .where('m.status', 'in', ['done', 'failed'])
+      .where('m.session_login', '=', login)
+      .where('m.ended_at', '>', sql<Date>`now() - make_interval(days => ${DAYS})`)
+      .where(sql<boolean>`m.n > greatest(coalesce(s.read_n, 0), coalesce(c.closed_n, 0))`)
+      .where('q.kind', '=', 'person')
+      .orderBy('m.ended_at')
+      .execute()
+  );
 }
 
 const linesOf = (text: string) =>
@@ -76,26 +94,44 @@ async function placeOf(db: Db, row: Row, access: Access, items: Item[]): Promise
   return gone ? { path: `${pathOf({ id: gone.id, kind: gone.kind === 'change' ? 'pr' : 'issue' })}?chat=${row.id}` } : null;
 }
 
+type Said = Pick<Found, 'kind' | 'title' | 'body' | 'urgent' | 'asked'> & { at?: string };
+
+// What each kind of answer says; null when there's nothing to tell.
+function saidOf(row: Row, about: string | undefined): Said | null {
+  const event = row.event as ChatMessage['event'] | null;
+  const failed = row.status === 'failed';
+  const lines = linesOf(row.text);
+  const [first = '', ...rest] = lines;
+  if (!event) {
+    const title = `${failed ? 'No se pudo responder' : 'Terminó'}: ${row.title ?? about ?? linesOf(row.asked)[0] ?? 'tu pregunta'}`;
+
+    return { kind: 'answer', title, ...(first ? { body: first } : {}), asked: row.asked_at.toISOString() };
+  }
+  if (event.code === TASK_EVENT) return taskOf(row, first);
+  if (failed || nothingNew(row.text)) return null;
+  if (event.code === URGENT_EVENT) return { kind: 'urgent', title: first, body: rest.join(' ') || 'Urgente', urgent: true };
+
+  return event.code === BRIEF_EVENT ? { kind: 'brief', title: 'Resumen de la mañana', body: lines.join(' ') } : null;
+}
+
+// Once its run is settled (brief/tasks/settle.ts), and as its person wants to be told.
+function taskOf(row: Row, first: string): Said | null {
+  const { run, tell, task } = row;
+  if (!task || !row.run_ended_at || !run || !['found', 'none', 'failed'].includes(run)) return null;
+  if (tell === 'never' || (tell === 'found' && run === 'none')) return null;
+  const at = row.run_ended_at.toISOString();
+
+  return run === 'failed' ? { kind: 'task', title: `No se pudo hacer: ${task}`, at } : { kind: 'task', title: task, ...(first ? { body: first } : {}), at };
+}
+
 export async function answersFor(db: Db, login: string, access: Access, items: Item[]): Promise<Found[]> {
   const found: Found[] = [];
   for (const row of await unread(db, login)) {
-    const event = row.event as ChatMessage['event'] | null;
-    const urgent = isUrgent({ event: event ?? undefined } as Parameters<typeof isUrgent>[0]);
-    if (event && !urgent) continue;
     const place = await placeOf(db, row, access, items);
-    if (!place || (urgent && (row.status === 'failed' || NOT_URGENT.test(row.text)))) continue;
+    const said = place && saidOf(row, place.title);
+    if (!said) continue;
 
-    const [first = '', ...rest] = linesOf(row.text);
-    const about = row.title ?? place.title ?? linesOf(row.asked)[0] ?? 'tu pregunta';
-    found.push({
-      kind: urgent ? 'urgent' : 'answer',
-      key: `answer:${row.id}:${row.n}`,
-      at: row.ended_at!.toISOString(),
-      title: urgent ? first : `${row.status === 'failed' ? 'No se pudo responder' : 'Terminó'}: ${about}`,
-      ...(urgent ? { body: rest.join(' ') || 'Urgente', urgent: true } : first ? { body: first } : {}),
-      path: place.path,
-      tag: `chat:${row.id}`,
-    });
+    found.push({ at: row.ended_at!.toISOString(), ...said, key: `answer:${row.id}:${row.n}`, path: place.path, tag: `chat:${row.id}` });
   }
 
   return found;

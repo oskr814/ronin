@@ -113,8 +113,11 @@ Parte del épico #959. En **Preguntar** ronin responde y pide lo que la página 
   - **Cómo terminó** sale de la primera línea de la respuesta: «Sin novedades» es `none`, y lo demás, `found`. Si no toca avisar, se marca leída, salvo que haya algo anterior sin leer. El correo de la tarea sale al cerrarla, aparte del que tiene el resumen.
   - **Desde el chat,** `tasks.change` (`tasks/chat.ts`), en el momento y con su tarjeta. Los turnos que nadie escribió no la tienen: lo que leen no puede programar nada.
 - **Los avisos del navegador** (#1197, `platform/notify/push/`, `apps/api/dashboard/notices/`, tablas `push_keys`, `push_devices`, `notice_people` y `notices`, 0151): Web Push, en cada navegador donde una persona los activa.
-  - **Qué se avisa** sale de cómo están las cosas, no de eventos: cada 15 segundos, el proceso de la API (`startNotices`, en `main.ts`) lee una vez los repositorios y busca, para cada persona con algún dispositivo y solo en lo que ve, lo que no se le avisó (`foundFor`). Así un reinicio no pierde nada, y lo que se vio mientras tanto no se avisa. Sin ningún dispositivo no lee nada.
+  - **Qué se avisa** sale de cómo están las cosas, no de eventos: cada 15 segundos, el proceso de la API (`startNotices`, en `main.ts`) lee una vez los repositorios y busca, para cada persona con algún dispositivo, o que los quiere por correo, y solo en lo que ve, lo que no se le avisó (`foundFor`). Así un reinicio no pierde nada, y lo que se vio mientras tanto no se avisa. Sin ningún dispositivo no lee nada.
   - **Una sola vez:** cada aviso tiene una clave con lo que nombra y cuándo pasó, y `notices` guarda las que ya salieron. Lo que no se pudo entregar se intenta tres veces. Lo de un tipo apagado, o de antes de activarlos, no sale después.
+  - **Los del equipo** (`request`, `meeting`, `others`) empiezan apagados (`wanted`) y dejan fuera los repositorios de `repos_off`. Los pedidos y las reuniones se leen solo si alguien los quiere.
+  - **Las horas sin avisos** (`quiet.ts`, 0152): lo que no es urgente no se marca como avisado, así que sale en la primera vuelta después, junto si es más de uno. Lo que se vio mientras tanto ya no aparece. Lo pedido dentro de esas horas (`asked`) llega en el momento.
+  - **Por correo:** los del equipo siguen guardados por repositorio en `team_members.notify` y los sigue mandando cada proceso (`recipientsFor`); la página los cambia por tipo (`team-mail.ts`). El del resumen es `briefs.mail`. Solo el de un trabajo propio sale de esta misma vuelta (`own-mail.ts`), también sin ningún dispositivo.
   - **Las claves** (VAPID) se crean la primera vez y quedan en la base, la privada sellada con `RONIN_CONNECTIONS_KEY`. `scripts/rotate-key.sh` la pasa a la nueva; si se cambia a mano, se crean otras y hay que activar los avisos otra vez.
   - **La dirección de un dispositivo** la da su navegador y la API le escribe, así que solo se aceptan las de los servicios conocidos (`isPushService`). Nunca sale en la API ni en el log: quien la tiene puede escribirle al navegador.
   - **El service worker** (`public/sw.js`) solo muestra avisos y abre lo que nombran. No responde ningún pedido de la página: no guarda nada del tablero.
@@ -311,7 +314,7 @@ La misma cuenta manda otros dos correos, cada uno solo cuando alguien tiene algo
 - **Los de los pedidos** (§16.7): a la persona que pidió y al equipo del repo.
 - **Los de las reuniones** (§17.5): al equipo del repo, cuando ronin propone trabajo que revisar.
 
-Cada persona del equipo elige, repo por repo, qué le llega (Ajustes → Notificaciones, §19.5). Mientras no elige, vale la lista `portal.notifyTo` de la configuración del repo; sin nadie, `NOTIFY_TO`. Un repo nunca recibe lo de otro.
+Cada persona del equipo elige qué le llega y de qué repos (Ajustes → Notificaciones, §19.5), y se guarda repo por repo. Mientras no elige, vale la lista `portal.notifyTo` de la configuración del repo; sin nadie, `NOTIFY_TO`. Un repo nunca recibe lo de otro.
 
 ### 7. Identidad del agente en GitHub
 
@@ -1879,7 +1882,7 @@ El engranaje junto a _ronin_, arriba de la barra lateral, abre `/ajustes/<secci�
 
 - **Tu cuenta**, para todos: _Perfil_ (nombre, correo, quién eres en el equipo de Linear y en el proyecto de JIRA de cada workspace, tema: `GET /api/settings` dice solo en qué workspaces se elige, con lo que hay en la base (`trackerPlaces` en `domains/workspaces/tracker-people.ts`), y las personas se piden aparte, por workspace, en `GET /api/settings/profile/people`: la lista del equipo, o las que encuentra la búsqueda en un proyecto de JIRA sin equipo. Guardado en `users.linear` y `users.jira` por slug; en Linear, o por repo donde el workspace no eligió equipo; lo elegido antes por repo vale hasta que se elige en el workspace, #713) y _Notificaciones_ (19.5).
 - **Administración**, solo admins: _General_, _Workspaces_ (19.14), con sus integraciones (19.13) y una entrada por workspace, _Usuarios_ (19.3, 19.4), _Repos_ (19.6) con una entrada por repo, _Previews_, _Instalación_ (19.7) y _Registro_ (19.8). Las direcciones de las secciones de antes (`integraciones`, `cuentas`, `agentes`, `conexiones`) llevan a la que las tiene ahora.
-- **Lo que es de un equipo** no aparece en una instalación de una persona (`install.people` en `one`): _Notificaciones_, _Usuarios_, los pedidos en _General_, y las pestañas _Acceso_ y _Runners_ de un workspace. Lo decide `ajSections` (`lib/install.ts`).
+- **Lo que es de un equipo** no aparece en una instalación de una persona (`install.people` en `one`): los correos de _Notificaciones_, _Usuarios_, los pedidos en _General_, y las pestañas _Acceso_ y _Runners_ de un workspace. Lo decide `ajSections` (`lib/install.ts`).
 
 Cada campo se guarda al salir de él. Lo que ronin necesita del servidor (secretos, rutas, puertos, `RUNNER_ID`, `PREVIEW_PORT_RANGE`) solo se ve.
 
@@ -1916,7 +1919,7 @@ Las cuentas de quienes piden (§16.2) están en la misma lista, con el rol **Ped
 
 #### 19.5 Notificaciones (`platform/notify/notifications.ts`)
 
-Cada persona del equipo elige, repo por repo, qué correos de ronin le llegan, al correo de su Perfil. Nadie más los cambia; un admin los ve en la página de la persona. Son los cuatro correos al equipo:
+Cada persona del equipo elige qué correos de ronin le llegan, al correo de su Perfil: por tipo y con los repos que deja, junto a los avisos del navegador (#1197, `apps/api/dashboard/notices/`). Se guarda repo por repo. Nadie más los cambia; un admin los ve en la página de la persona. Son los cuatro correos al equipo:
 
 | Aviso                     | De dónde sale                                                      |
 | ------------------------- | ------------------------------------------------------------------ |

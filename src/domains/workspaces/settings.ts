@@ -12,9 +12,7 @@ import {
   type SettingsLogEntry,
 } from '@platform/config/settings-store.js';
 import { sendMail } from '@platform/notify/notifier.js';
-import { notificationsOf } from '../access/users.js';
 import { profileOf } from '../access/profile.js';
-import { readMember } from '../access/team-store.js';
 import { trackerPlaces } from './tracker-people.js';
 
 // The dashboard's Ajustes (#174), stage 1:
@@ -37,12 +35,11 @@ const currentSettings = () => readSettings();
 // Only what the database has: every section waits for it, so it never asks
 // Linear or JIRA. Perfil reads their people on its own (tracker-people.ts).
 export async function settingsPageView(login: string, admin: boolean, entries: RepoEntry[]): Promise<unknown> {
-  const [member, linear, jira] = await Promise.all([readMember(login), trackerPlaces('linear', entries), trackerPlaces('jira', entries)]);
+  const [linear, jira] = await Promise.all([trackerPlaces('linear', entries), trackerPlaces('jira', entries)]);
 
   return {
     me: { login, admin },
     perfil: await profileOf(login),
-    notificaciones: notificationsOf(member, entries),
     // The address itself, only to an admin.
     ...(admin ? { notifyTo: config.notifyTo } : {}),
     linear,

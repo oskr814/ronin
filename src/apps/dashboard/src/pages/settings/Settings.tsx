@@ -4,7 +4,8 @@ import { ApiError, client, ok } from '@apps/dashboard/src/api.js';
 import { type SettingsView, useSession, useSettingsView, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
 import { Installation, Log } from './Connections.js';
 import { WorkspaceList, WorkspacePage } from './Workspaces.js';
-import { Notifications, Profile } from './Profile.js';
+import { Profile } from './Profile.js';
+import { Notices } from './components/Notices/Notices.js';
 import { Account } from './PortalAccount.js';
 import { Repo, RepoList } from './Repos.js';
 import { User, Users } from './Users.js';
@@ -223,7 +224,7 @@ function Section({ d, data }: { d: Page; data: Data }) {
   const { section, login, repo, account } = data.view;
   switch (section) {
     case 'notificaciones':
-      return <Notifications d={d} />;
+      return <Notices d={d} />;
     case 'general':
       return <General d={d} />;
     case 'repos':

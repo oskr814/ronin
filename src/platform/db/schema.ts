@@ -1580,6 +1580,15 @@ export interface NoticePeopleTable {
   off: Generated<string[]>;
   detail: Generated<boolean>;
   started_at: MaybeStamp;
+  // The team's, the hours without them, and by email (0152).
+  wanted: Generated<string[]>;
+  repos_off: Generated<string[]>;
+  quiet: Generated<boolean>;
+  quiet_from: Generated<string>;
+  quiet_to: Generated<string>;
+  quiet_weekend: Generated<boolean>;
+  mail: Generated<string[]>;
+  mail_started_at: MaybeStamp;
 }
 
 // What was told, or wasn't going to be.

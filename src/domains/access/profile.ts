@@ -1,16 +1,14 @@
 import { log } from '@platform/logger.js';
 import type { RepoEntry } from '@platform/agents/repo-context.js';
 import { recordChange, SettingsError } from '@platform/config/settings-store.js';
-import { EVENTS, eventsOf, isEvent } from '@platform/notify/notifications.js';
+import { EVENTS, eventsOf, type NotifyEvent } from '@platform/notify/notifications.js';
 import type { Member } from './types.js';
 import { readMember, withMember } from './team-store.js';
 import { renameAccount } from './dashboard-accounts.js';
-import { notificationsOf } from './users.js';
 
 // Mi perfil (#834, from Ajustes in workspaces): what each person says about
 // themselves and which emails they get, only their own.
 //   POST /api/settings/profile        { name?, linear?: { key, id }, jira?: { key, id } }: `key`, a workspace's slug
-//   POST /api/settings/notifications  { repo, event, on }: one of their own emails
 
 export type Profile = Pick<Member, 'name' | 'email' | 'linear' | 'jira'>;
 
@@ -145,29 +143,28 @@ const EVENT_NAME: Record<string, string> = {
   bloqueo: 'bloqueos',
 };
 
-// POST /api/settings/notifications: only the person's own, only a repo they
-// see. The first change in a repo saves their defaults with it.
-export async function saveNotifications(login: string, body: Record<string, unknown>, entries: RepoEntry[]): Promise<unknown> {
-  const entry = entries.find((e) => e.productRepo === body.repo);
-  if (!entry) throw new SettingsError('Ese repositorio no está entre los que ves.');
-  if (!isEvent(body.event)) throw new SettingsError('Ese aviso no existe.');
-  if (typeof body.on !== 'boolean') throw new SettingsError('Falta si lo quieres o no.');
-
-  const event = body.event;
-  const on = body.on;
+// The team's emails the person gets from each of those repos (#174), changed
+// in the notices' page (#1197): only their own. The first change in a repo
+// saves their defaults with it.
+export async function saveTeamMail(login: string, entries: RepoEntry[], change: (repo: string, before: NotifyEvent[]) => NotifyEvent[]): Promise<void> {
   const done = await withMember(
     login,
     (m) => {
-      const before = eventsOf(m, entry.productRepo, entry);
-      const after = EVENTS.filter((e) => (e === event ? on : before.includes(e)));
-      m.notify = { ...(m.notify ?? {}), [entry.productRepo]: after };
+      const changed = entries.flatMap((entry) => {
+        const repo = entry.productRepo;
+        const before = eventsOf(m, repo, entry);
+        const wanted = change(repo, before);
+        const after = EVENTS.filter((event) => wanted.includes(event));
+        const flipped = EVENTS.filter((event) => before.includes(event) !== after.includes(event));
+        if (flipped.length) m.notify = { ...(m.notify ?? {}), [repo]: after };
 
-      return { changed: before.includes(event) !== on, member: m };
+        return flipped.map((event) => ({ repo, event, on: after.includes(event) }));
+      });
+
+      return changed;
     },
     { create: true },
   );
-  if (done!.result.changed)
-    await recordChange({ login, what: `Notificaciones · ${entry.productRepo} · ${EVENT_NAME[event]}`, from: on ? 'no' : 'sí', to: on ? 'sí' : 'no' });
-
-  return { notificaciones: notificationsOf(done!.result.member, entries) };
+  for (const { repo, event, on } of done!.result)
+    await recordChange({ login, what: `Notificaciones · ${repo} · ${EVENT_NAME[event]}`, from: on ? 'no' : 'sí', to: on ? 'sí' : 'no' });
 }

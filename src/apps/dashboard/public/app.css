@@ -14286,8 +14286,72 @@ html.ws-change .bar-s {
   margin: 0;
   padding-left: var(--s-5);
 }
-.aj-part {
-  margin: var(--s-7) 0 var(--s-1);
+.av-t {
+  width: 100%;
+  border-collapse: collapse;
+}
+.av-t th {
+  width: 84px;
+  padding: var(--s-2) var(--s-3);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.av-t th:first-child {
+  width: auto;
+  padding-left: var(--s-5);
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.av-t tbody td {
+  padding: var(--s-3);
+  border-top: 1px solid var(--rule);
+  text-align: center;
+}
+.av-t tbody td:first-child {
+  padding-left: var(--s-5);
+  text-align: left;
+}
+.av-t td b {
+  display: block;
+  font-weight: 500;
+}
+.av-t td small {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.av-t .aj-sw {
+  vertical-align: middle;
+}
+.av-t + .aj-row {
+  border-top: 1px solid var(--rule);
+}
+.av-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+.av-hours .aj-in {
+  width: 128px;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .av-t th {
+    width: 68px;
+    padding: var(--s-2) var(--s-1);
+  }
+  .av-t tbody td {
+    padding: var(--s-3) var(--s-1);
+  }
+  .av-t th:first-child,
+  .av-t tbody td:first-child {
+    padding-left: var(--s-5);
+  }
 }
 /* Offered where the workspace's chat starts, and its hour. */
 .bf-offer {

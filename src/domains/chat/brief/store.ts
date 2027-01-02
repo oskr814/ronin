@@ -145,6 +145,9 @@ export async function enabledBriefs(db: Db): Promise<Brief[]> {
   return (await db.selectFrom('briefs').selectAll().where('enabled', '=', true).orderBy('workspace_id').orderBy('login').execute()).map(toBrief);
 }
 
+// Those the person has on, in each workspace.
+export const briefsOf = async (db: Db, login: string) => (await enabledBriefs(db)).filter((brief) => brief.login === login);
+
 // Theirs, made off when there's none: where its conversation is kept.
 export async function briefOf(db: Db, workspaceId: string, login: string): Promise<Brief> {
   const had = await getBrief(db, workspaceId, login);

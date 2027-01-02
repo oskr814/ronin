@@ -4,7 +4,7 @@ import { adminsOnly, anyObject, jsonBody, onError, onlyJson } from '@platform/ht
 import type { DashboardEnv, WorkspaceRef } from './types.js';
 import { visibleRepos } from './visible.js';
 import { connectGithub, disconnectGithub, myAccounts } from './my-accounts.js';
-import { saveNotifications, saveProfile, type Tracker, type TrackerPlace } from './profile.js';
+import { saveProfile, type Tracker, type TrackerPlace } from './profile.js';
 import { addUser, giveUserAccount, removeUser, sendUserLink, takeUserAccount, updateTeamUser, usersView, userView } from './users.js';
 import { setRepoRole, setWorkspaceDefault, setWorkspaceRole, workspaceAccessView } from './workspace-access.js';
 import { zValidator } from '@hono/zod-validator';
@@ -78,9 +78,6 @@ export function accessRoutes(deps: AccessRoutesDeps) {
 
         return c.json({ people: await deps.trackers.people(tracker, await visibleRepos(c.env.access), key, q) }, 200);
       })
-      .post('/notifications', onlyJson, json(), anyObject(), async (c) =>
-        c.json(await saveNotifications(c.env.session.login, c.req.valid('json'), await visibleRepos(c.env.access)), 200),
-      )
       // «Mis cuentas» (#617): the person's own accounts, to act as them.
       .get('/my-accounts', async (c) => c.json({ cuentas: await myAccounts(c.env.session.login) }, 200))
       .post('/my-accounts/github', onlyJson, json(), anyObject(), async (c) =>

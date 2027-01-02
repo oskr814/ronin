@@ -10,9 +10,14 @@ import type { Access } from '@domains/access/types.js';
 import { buildItems } from '@apps/api/dashboard/items/list.js';
 import { markSeen } from '@apps/api/dashboard/items/news.js';
 import type { IssueView, OpenPr, RepoGithub } from '@apps/api/dashboard/items/types.js';
+import { config } from '@platform/config/config.js';
+import { instantAt } from '@platform/config/timezone.js';
 import { noticesPass } from '../pass.js';
-import { chooseDetail, chooseKind } from '../store.js';
+import { chooseDetail, chooseKind, chooseOwnMail, chooseRepo } from '../store.js';
 import type { World } from '../world.js';
+import type { Mail } from '@platform/notify/notifier.js';
+import type { Meeting } from '@domains/meetings/types.js';
+import type { PortalRequest } from '@domains/portal/types.js';
 
 // What each person who turned the browser's notices on is told (#1197), against a real Postgres.
 
@@ -31,6 +36,12 @@ vi.mock('@platform/config/config.js', async (importOriginal) => {
   return { ...real, config: { ...real.config, connectionsKey: 'k'.repeat(40) } };
 });
 const sees = vi.hoisted(() => ({ repos: ['northwind/shoppingcart'] }));
+vi.mock('@apps/api/dashboard/requests/rows.js', () => ({ teamTurn: async (_: Access, r: PortalRequest) => r.status === 'awaiting-dev' }));
+vi.mock('@domains/access/team.js', async (importOriginal) => ({ ...(await importOriginal<typeof import('@domains/access/team.js')>()), can: () => true }));
+vi.mock('@apps/api/dashboard/brief/mail.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@apps/api/dashboard/brief/mail.js')>()),
+  mailOf: async () => 'persona@gmail.com',
+}));
 vi.mock('@apps/api/dashboard/chat/workspace.js', () => ({ workspaceRepos: async () => sees.repos }));
 vi.mock('@apps/api/dashboard/chat/actions/check.js', () => ({
   personOf: async (login: string) => ({
@@ -60,6 +71,9 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
   let ana: string;
   let sent: Array<{ to: string; notice: Notice }>;
   let answer: Sent;
+  let requests: PortalRequest[];
+  let meetings: Meeting[];
+  let mails: Mail[];
 
   beforeAll(async () => {
     forgetPushKeys();
@@ -71,6 +85,9 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     for (const table of ['push_devices', 'notice_people', 'notices', 'item_seen', 'commands', 'conversations'] as const) await db.deleteFrom(table).execute();
     sent = [];
     answer = 'sent';
+    requests = [];
+    meetings = [];
+    mails = [];
     sees.repos = [REPO];
   });
 
@@ -102,12 +119,22 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     };
     const github = [{ repo: REPO, fetchedAt: '', issues: [issue], openIssues: [], prs: [change], prIssue: {}, previews: [], blocks: {} } as RepoGithub];
 
-    return { entries: [], items: buildItems([REPO], runs, github), github, runs, reviews: false };
+    return {
+      entries: [],
+      items: buildItems([REPO], runs, github),
+      github,
+      runs,
+      reviews: false,
+      requests: async () => requests,
+      meetings: async () => meetings,
+    };
   };
   const quiet = () => world({}, { checks: [{ name: 'test', outcome: 'pending' }] });
   const blocked = () => world({ status: 'blocked', block: { reason: 'Falta una respuesta', url: 'u', at: minutesAgo(3) } });
-  const pass = (of: World) =>
+  const pass = (of: World, now = Date.now()) =>
     noticesPass(db, {
+      now,
+      mail: async (mail) => void mails.push(mail),
       world: async () => of,
       send: async (to: Device, notice: Notice) => {
         sent.push({ to: to.name, notice });
@@ -121,7 +148,7 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     await pass(quiet());
     await db
       .updateTable('notice_people')
-      .set({ started_at: minutesAgo(60) })
+      .set({ started_at: minutesAgo(60), quiet: false, quiet_weekend: false })
       .execute();
   };
 
@@ -282,9 +309,55 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     const tag = `chat:${talk.id}`;
     expect(first).toEqual([
       { title: 'Terminó: ¿Por qué tarda el reporte?', body: 'Lee todo de una vez.', path, tag },
+      { title: 'Resumen de la mañana', body: 'Tres puntos para hoy.', path, tag },
       { title: 'El pago falla con cualquier cupón.', body: '340 errores.', path, tag, urgent: true },
     ]);
-    expect(sent).toHaveLength(2);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('tells what a task found once its run is settled, and not one that found nothing', async () => {
+    // Arrange
+    await started();
+    const space = await db.insertInto('workspaces').values({ slug: 'contoso', name: 'Contoso', issues_scope: '{}' }).returning('id').executeTakeFirstOrThrow();
+    const talk = await db
+      .insertInto('conversations')
+      .values({ kind: 'workspace', workspace_id: space.id, owner: 'ana' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const task = await db
+      .insertInto('brief_tasks')
+      .values({ workspace_id: space.id, login: 'ana', title: 'Dependencias viejas', ask: 'x', days: [1], at: '08:00' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const runs = await db
+      .insertInto('brief_task_runs')
+      .values([{ task_id: task.id }, { task_id: task.id, status: 'none', ended_at: minutesAgo(1) }])
+      .returning('id')
+      .execute();
+    const said = { conversation_id: talk.id, session_login: 'ana', status: 'done' };
+    await db
+      .insertInto('conversation_messages')
+      .values(
+        runs.flatMap(({ id }, i) => [
+          { ...said, n: i * 2 + 1, kind: 'person', author: 'ana', text: '', event: JSON.stringify({ code: 'task', data: { ref: `task:${id}` } }) },
+          { ...said, n: i * 2 + 2, kind: 'ronin', reply_to: i * 2 + 1, text: i ? 'Sin novedades.' : 'Hay dos por actualizar.', ended_at: minutesAgo(1) },
+        ]),
+      )
+      .execute();
+
+    // Act
+    await pass(quiet());
+    const going = sent.length;
+    await db
+      .updateTable('brief_task_runs')
+      .set({ status: 'found', ended_at: minutesAgo(1) })
+      .where('id', '=', runs[0]!.id)
+      .execute();
+    await pass(quiet());
+
+    // Assert
+    expect(going).toBe(0);
+    expect(sent.map((one) => one.notice)).toMatchObject([{ title: 'Dependencias viejas', body: 'Hay dos por actualizar.' }]);
   });
 
   it('tells the answer on an item already done, and not once its repository is not theirs', async () => {
@@ -316,6 +389,137 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
     expect(sent[0]!.notice).toMatchObject({ title: 'Terminó: ¿Por qué se cambió?', path: `/${REPO}/pull/7?chat=${talk.id}` });
   });
 
+  it("tells the team's only to who wants them, and of the repositories they didn't leave out", async () => {
+    // Arrange
+    await started();
+    requests = [{ number: 3, repo: REPO, title: 'Un filtro por fecha', status: 'awaiting-dev', updatedAt: minutesAgo(2) } as PortalRequest];
+    meetings = [{ number: 5, repo: REPO, title: 'Semanal', status: 'review', updatedAt: minutesAgo(2) } as Meeting];
+    const theirs = blocked();
+    const of = { ...theirs, github: theirs.github.map((gh) => ({ ...gh, issues: gh.issues.map((issue) => ({ ...issue, responsible: '999' })) })) };
+
+    // Act
+    await pass(of);
+    const before = sent.length;
+    for (const kind of ['request', 'meeting', 'others'] as const) await chooseKind(db, 'ana', kind, true);
+    await pass(of);
+    const wanted = sent.map((one) => one.notice.title);
+    await chooseRepo(db, 'ana', REPO, false);
+    requests = [{ ...requests[0]!, number: 4 }];
+    await pass(of);
+
+    // Assert
+    expect(before).toBe(0);
+    expect(wanted.sort()).toEqual(['Propuestas por revisar: Semanal', 'Se bloqueó: Exporta los pedidos', 'Un pedido espera al equipo: Un filtro por fecha']);
+    expect(sent).toHaveLength(3);
+  });
+
+  describe('in the quiet hours', () => {
+    // Wednesday, in the team's time zone.
+    const at = (time: string, day = '2027-01-06') => instantAt(day, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), config.timezone).getTime();
+    const iso = (ms: number) => new Date(ms).toISOString();
+    const blockedAt = (ms: number) => world({ status: 'blocked', block: { reason: 'Falta una respuesta', url: 'u', at: iso(ms) } });
+    const quietly = async () => {
+      await started();
+      await db
+        .updateTable('notice_people')
+        .set({ started_at: iso(at('12:00', '2027-01-04')), quiet: true, quiet_weekend: true })
+        .execute();
+    };
+
+    it('keeps what can wait until they end', async () => {
+      await quietly();
+      const of = blockedAt(at('21:00'));
+
+      await pass(of, at('21:10'));
+      const during = sent.length;
+      await pass(of, at('08:00', '2027-01-07'));
+
+      expect(during).toBe(0);
+      expect(sent.map((one) => one.notice.title)).toEqual(['Se bloqueó: Exporta los pedidos']);
+    });
+
+    it('tells on Monday what came on Friday night', async () => {
+      await quietly();
+      const of = blockedAt(at('21:00', '2027-01-08'));
+
+      await pass(of, at('10:00', '2027-01-09'));
+      const weekend = sent.length;
+      await pass(of, at('08:01', '2027-01-11'));
+
+      expect(weekend).toBe(0);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('tells at once a preview asked for within them, and all that waited as one', async () => {
+      // Arrange
+      await quietly();
+      const command = { repo: REPO, kind: 'preview', status: 'failed', requested_by: 'ana', run_ids: '[]', number: 12 };
+      const of = blockedAt(at('21:00'));
+      const others = [13, 14].map((number) => ({ ...of.items[0]!, id: `${REPO}#${number}`, number, slices: undefined, status: 'waiting' as const }));
+      const add = (number: number, asked: string, ended: string) =>
+        db
+          .insertInto('commands')
+          .values({ ...command, number, created_at: iso(at(asked)), finished_at: iso(at(ended)) } as never)
+          .execute();
+      vi.useFakeTimers({ now: at('21:10'), toFake: ['Date'] });
+
+      // Act
+      await add(13, '19:50', '20:05');
+      await add(14, '20:50', '21:05');
+      await pass({ ...of, items: [...of.items, ...others] }, at('21:10'));
+      const during = sent.map((one) => one.notice.tag);
+      await pass({ ...of, items: [...of.items, ...others] }, at('08:00', '2027-01-07'));
+      vi.useRealTimers();
+
+      // Assert
+      expect(during).toEqual([`preview:${REPO}#14`]);
+      expect(sent.slice(1).map((one) => one.notice)).toMatchObject([{ title: '2 avisos mientras no estabas', tag: 'together' }]);
+    });
+  });
+
+  describe('by email', () => {
+    const wants = async () => {
+      await chooseOwnMail(db, 'ana', 'block', true);
+      await pass(quiet());
+      await db.updateTable('notice_people').set({ quiet: false, quiet_weekend: false }).execute();
+    };
+
+    it('sends a block once, without a browser, and not what was there before', async () => {
+      // Arrange
+      await chooseOwnMail(db, 'ana', 'block', true);
+      const old = blocked();
+      await pass(old);
+      const before = mails.length;
+
+      // Act
+      const of = world({ status: 'blocked', block: { reason: 'Otra duda', url: 'u', at: minutesAgo(1) } });
+      await pass(of);
+      await pass(of);
+
+      // Assert
+      expect(before).toBe(0);
+      expect(sent).toEqual([]);
+      expect(mails).toHaveLength(1);
+      expect(mails[0]).toMatchObject({ to: 'persona@gmail.com', subject: 'Se bloqueó: Exporta los pedidos', team: true });
+      expect(mails[0]!.text).toContain('Otra duda');
+    });
+
+    it("doesn't repeat one that already goes to who gets the repository's", async () => {
+      await wants();
+      await db.deleteFrom('team_members').execute();
+      const user = await db.selectFrom('users').select('id').where('login', '=', 'ana').executeTakeFirstOrThrow();
+      await db
+        .insertInto('team_members')
+        .values({ user_id: user.id, login: 'ana', notify: JSON.stringify({ [REPO]: ['bloqueo'] }) } as never)
+        .execute();
+
+      await pass(blocked());
+      await db.deleteFrom('team_members').execute();
+
+      expect(mails).toEqual([]);
+    });
+  });
+
   it('tells more than three at once as one', async () => {
     await started();
     const command = { repo: REPO, kind: 'preview', status: 'failed', requested_by: 'ana', run_ids: '[]' };
@@ -328,6 +532,6 @@ describe.skipIf(!TEST_DATABASE_URL)('noticesPass', () => {
 
     await pass({ ...of, items });
 
-    expect(sent.map((one) => one.notice)).toEqual([{ title: '4 avisos nuevos', path: '/', tag: 'together' }]);
+    expect(sent.map((one) => one.notice)).toEqual([{ title: '4 avisos nuevos', body: expect.any(String), path: '/', tag: 'together' }]);
   });
 });

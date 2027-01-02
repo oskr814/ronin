@@ -13,7 +13,15 @@ export const useNotices = () => useQuery({ queryKey: KEY, queryFn: () => ok(clie
 
 export const setNotices = (view: NoticesView) => void queryClient.setQueryData(KEY, view);
 
-export async function changeNotices(json: { kind: keyof NoticesView['kinds']; on: boolean } | { detail: boolean }): Promise<void> {
+type Mail = NonNullable<NoticesView['mail']>['kinds'];
+export type NoticesChange =
+  | { kind: keyof NoticesView['kinds']; on: boolean }
+  | { mail: keyof Mail; on: boolean }
+  | { repo: string; on: boolean }
+  | { detail: boolean }
+  | { quiet: Partial<Omit<NoticesView['quiet'], 'timezone'>> };
+
+export async function changeNotices(json: NoticesChange): Promise<void> {
   setNotices((await ok(client.api.notices.$patch({ json }))) as NoticesView);
 }
 

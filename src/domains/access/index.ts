@@ -28,7 +28,7 @@ export { accountsByLogin, alignWithAccounts, giveAccount, linkByEmail, resendAcc
 export { inviteFirstAdmin } from './first-admin.js';
 export { connectedGithubToken, forgetLeavers } from './my-accounts.js';
 export { burnPasswordCheck, hashPassword, PasswordBusyError, passwordProblem, verifyPassword } from './password.js';
-export { profileOf } from './profile.js';
+export { profileOf, saveTeamMail } from './profile.js';
 export { accessRoutes } from './routes.js';
 export { can, loadTeam, readTeam, teamAccess, touchSeen } from './team.js';
 export type {
@@ -37,6 +37,7 @@ export type {
   DashboardEnv,
   LinkKind,
   MailTopic,
+  Member,
   PortalGrant,
   PortalUser,
   Send,
@@ -45,6 +46,5 @@ export type {
   WorkspaceRef,
 } from './types.js';
 export { readMember, withMember } from './team-store.js';
-export { notificationsOf } from './users.js';
 export { PERM_REFUSAL, refusal, visibleRepos, visibleRuns } from './visible.js';
 export { NO_SCOPE, forgetWorkspaces, scopeRequest } from './workspace-scope.js';

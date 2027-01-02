@@ -17,7 +17,7 @@ Para todos:
 
 - **Perfil:** tu nombre (el de tu cuenta también), tu correo, *Tu acceso* (los repositorios que ves y tu rol en cada uno), quién eres en el Linear o el JIRA de cada workspace ([para qué sirve](#quién-eres-en-linear-o-jira)) y el tema. El resumen de la mañana se cambia en [*Seguimiento*](/ronin/empezar/el-tablero/#seguimiento). El correo es uno solo: con el que entras y al que te escribe ronin. No lo cambias tú: lo cambia un administrador, en *Usuarios*.
 - **Mis cuentas:** tu propia cuenta de GitHub, conectada con un token tuyo (clásico con el scope `repo`, o fine-grained con acceso a los repositorios). Tu usuario de ronin y tu login de GitHub pueden ser distintos: al conectarla, lo que ronin trae de esa cuenta de GitHub (sus issues y comentarios) queda a tu nombre. Con ella ronin aprueba, mergea, comenta y revisa a tu nombre desde el tablero, y mergea los pull requests que apruebas. Una cuenta de GitHub la conecta una sola persona. ronin prueba el token contra GitHub antes de guardarlo, lo guarda cifrado y avisa cuando le quedan menos de 7 días. Conectada, tiene *Quitar*: para cambiar el token, se quita, se pega el nuevo y se pulsa *Conectar*. Sin conectarla, no puedes aprobar, mergear ni comentar en GitHub desde el tablero, y ves solo los repositorios que te dio un administrador.
-- **Notificaciones:** los [avisos del navegador](#los-avisos-del-navegador) y, *Por correo*, cuáles te llegan de cada repositorio: *Pedido para el equipo*, *Pedido para revisar*, *Pedido prioritario*, *Propuestas de una reunión* y *Bloqueos*. Las eliges tú y nadie más las cambia. Lo que no le llega a nadie va a `NOTIFY_TO`.
+- **Notificaciones:** qué se te avisa, en el [navegador](#los-avisos-del-navegador) y [por correo](#los-avisos-por-correo). Lo eliges tú y nadie más lo cambia. Un correo del equipo que no le llega a nadie va a `NOTIFY_TO`.
 
 ### Los avisos del navegador
 
@@ -30,8 +30,15 @@ Avisan en la computadora o en el teléfono, aunque el tablero esté cerrado. En 
 | **Un aviso urgente** | Lo que se activa en [*Seguimiento*](/ronin/empezar/el-tablero/#seguimiento). |
 | **Una respuesta del chat** | La que pediste, si no la leíste. Las del spec todavía no avisan. |
 | **Una preview lista, o que falló** | La que pediste, si no volviste a mirar el issue o el pull request. |
+| **El resumen de la mañana** | Cuando está escrito. Sin novedades, no avisa. |
+| **Una tarea programada** | Cuando termina, si la tarea dice que avise. |
+| **Un pedido que espera al equipo** | Por decidir, o con una respuesta de quien lo pidió. Empieza apagado. |
+| **Propuestas de una reunión** | Cuando se terminan de leer las notas. Empieza apagado. |
+| **Un trabajo de otra persona se bloqueó** | Empieza apagado. |
 
 - **Cada aviso se apaga por separado,** para todos tus dispositivos. Al pulsarlo, se abre en lo que nombra.
+- **Los del equipo** son de los repositorios que dejes en *Repositorios*, también por correo.
+- **Fuera de horario no llegan:** de 20:00 a 08:00 y el fin de semana, en la hora del equipo. Lo urgente llega igual, y también lo que pidas a esa hora. Lo demás se junta en un solo aviso cuando termina. Las horas se cambian en *Cuándo y cómo*.
 - **Lo que ya había** al activarlos no se avisa. Si aparecen más de tres a la vez, llega uno solo.
 - **Mostrar el detalle:** apagado, el aviso no dice el título ni de qué repositorio es. Sirve si otros ven tu pantalla bloqueada.
 - **Probar** manda uno al dispositivo, y **Quitar** deja de avisar en él. Cerrar la sesión también lo quita.
@@ -39,6 +46,17 @@ Avisan en la computadora o en el teléfono, aunque el tablero esté cerrado. En 
 - **El tablero tiene que abrirse con `https`** o en `localhost`: los navegadores no los permiten de otra forma.
 
 Los entrega el servicio de cada navegador (Google, Apple, Mozilla o Microsoft), al que llega cifrado: no puede leerlo. La instalación necesita salida a Internet hacia ese servicio; no hay nada que configurar.
+
+### Los avisos por correo
+
+La columna *Correo* de *Notificaciones* dice cuáles llegan también a tu correo, a cualquier hora:
+
+- **Un trabajo tuyo se bloqueó** y **Un cambio espera tu review o tu merge** empiezan apagados.
+- **El resumen de la mañana** lleva también los avisos urgentes, y vale para todos los workspaces donde lo tengas activado.
+- **Un pedido que espera al equipo** reúne los correos de un pedido para el equipo, para revisar y prioritario.
+- **Un trabajo de otra persona se bloqueó** incluye los tuyos: es el correo de bloqueos del repositorio, y no se repite con el primero.
+
+Lo que ya estaba elegido por repositorio sigue igual hasta que se cambie. Si era solo una parte, la fila lo dice.
 
 ### Quién eres en Linear o JIRA
 

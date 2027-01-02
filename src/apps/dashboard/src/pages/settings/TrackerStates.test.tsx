@@ -12,7 +12,6 @@ import { Settings } from './Settings.js';
 const PAGE = {
   me: { login: 'ana-dev', admin: true },
   perfil: {},
-  notificaciones: [],
   linear: [],
   valores: [],
   tareas: [],

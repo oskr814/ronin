@@ -1,11 +1,10 @@
 import { useOnePerson } from '@apps/dashboard/src/lib/install.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { client, ok } from '@apps/dashboard/src/api.js';
-import { setTheme, useRepoColor, useShell, useSnapshot, useWords } from '@apps/dashboard/src/shell/hooks.js';
-import { onCommit, Row, Sec, Switch, useChange } from './parts.js';
-import { events, type Notifications as NotificationsData, type Page } from './model.js';
+import { setTheme, useRepoColor, useShell, useSnapshot } from '@apps/dashboard/src/shell/hooks.js';
+import { onCommit, Row, Sec, useChange } from './parts.js';
+import { type Page } from './model.js';
 import { TokenField } from './TokenField.js';
-import { Notices } from './components/Notices/Notices.js';
 import { TrackerPeople } from './components/Profile/TrackerPeople.js';
 
 // Tu cuenta: everyone's own, admin or not.
@@ -132,86 +131,6 @@ function Access() {
         />
       ))}
     </Sec>
-  );
-}
-
-// The browser's notices (#1197), and the emails ronin sends the team (#174, stage 4), each person choosing theirs repo by repo.
-export function Notifications({ d }: { d: Page }) {
-  const shell = useShell();
-  const repoColor = useRepoColor();
-  const wordsOf = useWords();
-  const queryClient = useQueryClient();
-  const change = useChange();
-  const onePerson = useOnePerson();
-  const email = d.perfil.email;
-  const toggle = (repo: string, event: string, on: boolean) =>
-    change(async () => {
-      const { notificaciones } = (await ok(client.api.settings.notifications.$post({ json: { repo, event, on } }))) as { notificaciones: NotificationsData[] };
-      queryClient.setQueryData<Page>(['settings'], (x) => x && { ...x, notificaciones });
-      shell.toast('Guardado.');
-    });
-  // On their own there's no mail: only the browser's.
-  if (onePerson)
-    return (
-      <>
-        <h1>Notificaciones</h1>
-        <p className="lead">Qué se te avisa en el navegador. Lo que se bloquea o espera tu decisión también está en Hoy.</p>
-        <Notices me={d.me.login} />
-      </>
-    );
-
-  return (
-    <>
-      <h1>Notificaciones</h1>
-      <p className="lead">Qué se te avisa y por dónde. Lo eliges tú: nadie más lo cambia.</p>
-      <Notices me={d.me.login} />
-      <h2 className="aj-part">Por correo</h2>
-      <p className="aj-d">
-        Los de cada repositorio.{' '}
-        {email ? (
-          <>
-            Llegan a <b>{email}</b>.
-          </>
-        ) : null}
-      </p>
-      {email ? null : (
-        <div className="aj-note warn">
-          <b>Sin correo.</b> Pídele a un administrador que lo agregue en Usuarios para recibir algo.
-        </div>
-      )}
-      {d.notificaciones.map((n) => (
-        <section className="aj-sec" key={n.repo}>
-          <h2>
-            <i className="aj-sq" style={{ background: repoColor(n.repo) }} />
-            {n.repo}
-          </h2>
-          {n.chosen ? null : <p className="aj-d">Todavía no elegiste: es lo que te llegaba antes (los correos de los pedidos del repositorio y NOTIFY_TO).</p>}
-          <div className="aj-card">
-            {events(wordsOf(n.repo)).map(([id, name, desc]) => (
-              <Row
-                key={id}
-                label={name}
-                desc={desc}
-                ctl={
-                  <Switch
-                    on={n.events.includes(id)}
-                    data-ajev={n.repo}
-                    data-e={id}
-                    disabled={!email}
-                    label={`${name} de ${n.repo}`}
-                    onToggle={() => void toggle(n.repo, id, !n.events.includes(id))}
-                  />
-                }
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-      <p className="aj-foot">
-        Si nadie del equipo recibe un aviso de un repositorio, va a <code>NOTIFY_TO</code>
-        {d.notifyTo ? ` (${d.notifyTo})` : ''}, para que nunca se pierda.
-      </p>
-    </>
   );
 }
 
