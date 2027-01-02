@@ -31,8 +31,9 @@ export { briefText, urgentText } from './brief/prompt.js';
 export { addRules, MAIN, MAX_RULES, removeRules, rulesOf, sourcesOff, switchSource, WORK } from './brief/following.js';
 export type { BriefRule } from './brief/following.js';
 export { keepSignals, noteNotices, toldLately, untold } from './brief/signals.js';
-export type { Seen, UrgentSignal } from './brief/signals.js';
+export type { Seen } from './brief/signals.js';
 export { startMails, takeMails } from './brief/mails.js';
+export type { BriefMail } from './brief/mails.js';
 export {
   addProposal,
   claimProposal,
@@ -63,7 +64,7 @@ export {
   takeDay,
   urgentHours,
 } from './brief/store.js';
-export type { Brief } from './brief/store.js';
+export type { Brief, BriefPatch } from './brief/store.js';
 export { dropAttachments, keepAttachments } from './attachments.js';
 export { sweepChatDirs, sweepChatFiles } from './cleanup.js';
 export { CHAT_EVENT, isCommand } from './constants.js';
