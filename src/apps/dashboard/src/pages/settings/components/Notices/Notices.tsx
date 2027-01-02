@@ -42,11 +42,11 @@ const HERE: Record<Exclude<Support, 'on'>, { label: string; desc: string }> = {
 function Here({ me, view, support, onChange }: { me: string; view: NoticesView; support: Support; onChange: () => void }) {
   const shell = useShell();
   const change = useChange();
-  const [busy, setBusy] = useState(false);
-  const during = async (run: () => Promise<void>) => {
-    setBusy(true);
+  const [busy, setBusy] = useState<'test' | 'change' | null>(null);
+  const during = async (run: () => Promise<void>, doing: 'test' | 'change' = 'change') => {
+    setBusy(doing);
     await change(run, (message) => message);
-    setBusy(false);
+    setBusy(null);
     onChange();
   };
   const own = view.devices.find((device) => device.id === keptHere()?.id);
@@ -58,13 +58,13 @@ function Here({ me, view, support, onChange }: { me: string; view: NoticesView; 
         desc="Este dispositivo"
         ctl={
           <>
-            <button type="button" className="btn-s" disabled={busy} onClick={() => void during(() => testNotices(own.id))}>
-              Probar
+            <button type="button" className="btn-s" disabled={busy !== null} onClick={() => void during(() => testNotices(own.id), 'test')}>
+              {busy === 'test' ? 'Probando…' : 'Probar'}
             </button>
             <button
               type="button"
               className="btn-s"
-              disabled={busy}
+              disabled={busy !== null}
               onClick={() =>
                 void during(async () => {
                   const now = await turnOff();
@@ -92,7 +92,7 @@ function Here({ me, view, support, onChange }: { me: string; view: NoticesView; 
       desc={desc}
       ctl={
         support === 'ask' || support === 'on' ? (
-          <button type="button" className="btn-s primary" disabled={busy || !view.key} onClick={() => void during(activate)}>
+          <button type="button" className="btn-s primary" disabled={busy !== null || !view.key} onClick={() => void during(activate)}>
             Activar
           </button>
         ) : null

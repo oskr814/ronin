@@ -27,6 +27,7 @@ export interface NoticesView {
 
 const MAX_BODY = 4 * 1024;
 const MOST_DEVICES = 20;
+const TEST_TRIES = 5;
 const AGAIN_MS = 3_000;
 const code = (most: number) =>
   z
@@ -91,9 +92,12 @@ export function noticesRoutes() {
     .post('/devices/:id/test', onlyJson, async (c) => {
       const id = c.req.param('id');
       const notice = { title: 'Así se ve un aviso', body: 'Este dispositivo ya los recibe.', path: '/ajustes/notificaciones', tag: 'test', urgent: true };
-      const send = () => tellDevices(getDb(), c.env.session.login, notice, { only: id });
-      // Tried right after turning them on, it may take a few seconds to be known.
-      const sent = isId(id) && ((await send()) || (await setTimeout(AGAIN_MS).then(send)));
+      // Tried right after turning them on, it may take some seconds to be known.
+      let sent = false;
+      for (let tries = 0; isId(id) && !sent && tries < TEST_TRIES; tries++) {
+        if (tries) await setTimeout(AGAIN_MS);
+        sent = await tellDevices(getDb(), c.env.session.login, notice, { only: id });
+      }
       if (!sent) return c.json({ error: 'No se pudo entregar. Quita este dispositivo y vuelve a activarlo.' }, 502);
 
       return c.json({ ok: true as const }, 200);

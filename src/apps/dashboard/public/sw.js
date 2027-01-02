@@ -20,7 +20,8 @@ async function looking(path) {
 }
 
 async function show({ title, body, path, tag }) {
-  if (await looking(path)) return;
+  // The one of Probar is asked for from the page itself.
+  if (tag !== 'test' && (await looking(path))) return;
 
   await self.registration.showNotification(title, { body, tag, renotify: true, icon: '/icons/app-192.png', badge: '/icons/badge-96.png', data: { path } });
 }
