@@ -8,8 +8,8 @@ import type { ToolFields } from './tool-fields.js';
 
 const refuse = (message: string, details: Record<string, unknown> = {}) => new SettingsError(message, { status: 409, details });
 
-async function ask(site: ToolSite, path: string, get: ToolGet): Promise<ToolAnswer> {
-  const answer = await askSite(site, path, get).catch((error: unknown) => {
+async function ask(site: ToolSite, path: string, get: ToolGet, body?: object): Promise<ToolAnswer> {
+  const answer = await askSite(site, path, get, body ? { body } : {}).catch((error: unknown) => {
     if (!(error instanceof ToolRequestError)) throw error;
     if (error.reason === 'blocked') throw refuse('Esa dirección es de la propia instalación, y no se puede conectar.');
     throw refuse('No responde en esa URL. Hay que revisarla, y que la instalación pueda llegar a ese servidor.');
@@ -31,8 +31,8 @@ export async function probeTool({ kind, paths }: Pick<ToolFields, 'kind' | 'path
     return [];
   }
 
-  return known.probe(async (path) => {
-    const answer = await ask(site, path, get);
+  return known.probe(async (path, body) => {
+    const answer = await ask(site, path, get, body);
     const problem = problemOf(answer);
     if (problem === 'forbidden') throw refuse('La credencial no tiene los permisos de lectura que hacen falta.');
     if (problem === 'missing') throw refuse('En esa URL no está el servicio. Hay que revisarla.');

@@ -5,7 +5,14 @@ import { SettingsError } from './settings.js';
 // What an admin types of a tool (#1670), checked one by one: what's wrong is
 // said, never the credential.
 
-export const NAMES: Record<ToolKindId, string | null> = { sentry: 'Sentry', sonarqube: 'SonarQube', grafana: 'Grafana', jenkins: 'Jenkins', api: null };
+export const NAMES: Record<ToolKindId, string | null> = {
+  sentry: 'Sentry',
+  sonarqube: 'SonarQube',
+  grafana: 'Grafana',
+  tsuga: 'Tsuga',
+  jenkins: 'Jenkins',
+  api: null,
+};
 const MAX_NAME = 60;
 const MAX_PURPOSE = 500;
 const MAX_CREDENTIAL = 4_000;

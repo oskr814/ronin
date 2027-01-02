@@ -1,6 +1,7 @@
 import { ActionRefused } from '../actions/refused.js';
 import { framesOf, jsonList, optionsOf, panelQuery, panelsOf, variablesOf } from './grafana-panel.js';
 import { NOT_THERE, queryOf, unknownPath, type AskedPath, type ToolJson, type ToolKind, type ToolRead } from './kind.js';
+import { momentOf } from './time.js';
 
 // Grafana (#1671): the dashboards of one folder, the data their panels show
 // and its alerts. The resource is the folder, by its name and its identifier:
@@ -45,21 +46,12 @@ const described = (dashboard: Json) => ({
   panels: panelsOf(dashboard).map(({ id, title, type, description }) => ({ id, title, type, ...(description ? { description } : {}) })),
 });
 
-// A moment of Grafana's (`now-6h`) or its milliseconds.
-function moment(query: URLSearchParams, key: string, otherwise: string): string {
-  const given = query.get(key) ?? otherwise;
-  // tone: keep, an answer to the agent.
-  if (!/^(now(-\d{1,5}[smhdwMy])?(\/[smhdwMy])?|\d{10,13})$/.test(given)) throw new ActionRefused(`\`${key}\` va como now-6h, o en milisegundos`);
-
-  return given;
-}
-
 function panel(folder: string, uid: string, id: string, query: URLSearchParams): ToolRead {
   const names = [...query.keys()].filter((key) => key.startsWith('var-'));
   queryOf(query, ['from', 'to', ...names]);
   const asked = {
-    from: moment(query, 'from', 'now-6h'),
-    to: moment(query, 'to', 'now'),
+    from: momentOf(query, 'from', 'now-6h'),
+    to: momentOf(query, 'to', 'now'),
     chosen: new Map(names.map((key) => [key.slice(4), query.get(key)!])),
   };
 

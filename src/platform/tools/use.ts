@@ -142,7 +142,7 @@ async function resourcesOf(rows: RepoTool[], get: ToolGet): Promise<string[]> {
   if (tool.access === 'repos') return [...new Set(rows.map((row) => row.resource).filter(Boolean))];
 
   const site = siteOf(tool);
-  const found = await KINDS[tool.kind]!.probe(async (path) => jsonOf((await ask(tool, site, path, get)).text));
+  const found = await KINDS[tool.kind]!.probe(async (path, body) => jsonOf((await ask(tool, site, path, get, { body })).text));
 
   return found.slice(0, MAX_RESOURCES);
 }
@@ -201,8 +201,15 @@ const MAX_SAID = 300;
 
 // What the service says went wrong: a value it doesn't take, a query that fails.
 function saidOf(text: string, credential: string): string {
-  const json = (jsonOf(text) ?? {}) as { message?: unknown; errors?: Array<{ msg?: unknown }>; results?: Record<string, { error?: unknown }> };
-  const said = [json.message, json.errors?.[0]?.msg, ...Object.values(json.results ?? {}).map((one) => one?.error)].find((one) => typeof one === 'string');
+  const json = (jsonOf(text) ?? {}) as {
+    message?: unknown;
+    errors?: Array<{ msg?: unknown }>;
+    error?: { message?: unknown };
+    results?: Record<string, { error?: unknown }>;
+  };
+  const said = [json.message, json.errors?.[0]?.msg, json.error?.message, ...Object.values(json.results ?? {}).map((one) => one?.error)].find(
+    (one) => typeof one === 'string',
+  );
 
   return typeof said === 'string' && said ? `: ${masked(said, credential).slice(0, MAX_SAID)}` : '';
 }

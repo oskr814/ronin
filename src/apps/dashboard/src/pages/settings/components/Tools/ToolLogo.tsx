@@ -1,6 +1,6 @@
 import { Logo } from '@apps/dashboard/src/lib/logos.js';
 import { JenkinsLogo } from './JenkinsLogo.js';
-import { PATHS } from './paths.js';
+import { BOXES, PATHS } from './paths.js';
 
 // A tool's logo; any other API's, two braces.
 export function ToolLogo({ kind, name }: { kind: string; name: string }) {
@@ -8,7 +8,7 @@ export function ToolLogo({ kind, name }: { kind: string; name: string }) {
   if (kind === 'sentry') return <Logo name="sentry" title={name} />;
   if (Object.hasOwn(PATHS, kind))
     return (
-      <svg className="int-logo" viewBox="0 0 24 24" role="img" aria-label={name} fill="currentColor">
+      <svg className="int-logo" viewBox={BOXES[kind] ?? '0 0 24 24'} role="img" aria-label={name} fill="currentColor">
         <path d={PATHS[kind]} />
       </svg>
     );

@@ -89,6 +89,7 @@ describe('Ajustes → a workspace → Herramientas (#1670)', () => {
     expect([...document.querySelectorAll('.int-cards [data-tool]')].map((a) => a.getAttribute('data-tool'))).toEqual([
       'sonarqube',
       'grafana',
+      'tsuga',
       'jenkins',
       'otra',
     ]);

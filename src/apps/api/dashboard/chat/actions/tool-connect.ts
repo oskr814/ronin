@@ -27,12 +27,17 @@ export interface Typed {
   credential?: string;
 }
 
-const SENTRY = 'https://sentry.io';
+// Where it is, when nobody says.
+const URLS: Record<string, string> = { sentry: 'https://sentry.io', tsuga: 'https://api.tsuga.com' };
+
+const CREDENTIALS: Record<string, string> = { jenkins: 'API token', tsuga: 'Operation API key' };
 
 const READS: Record<string, string> = {
   sentry: 'Solo para consultar: errores, sus eventos y versiones. Basta un token con event:read, project:read y org:read.',
   sonarqube: 'Solo para consultar: hallazgos del análisis, quality gate, cobertura y duplicación. Hace falta un token de usuario, no uno de análisis.',
   grafana: 'Solo para consultar: los paneles, con su consulta guardada, y las alertas. Basta el token de una cuenta de servicio con el rol Viewer.',
+  tsuga:
+    'Solo para consultar: logs, trazas, errores y métricas. Basta una operation API key con permiso de lectura en logs, traces, metrics, service, issue y documentation.',
   jenkins: 'Solo para consultar: builds, el final de su log y las pruebas que fallaron.',
 };
 
@@ -74,7 +79,7 @@ function placeOf(row: ChatAction, kind: string, workspace: Workspace): Plan['at'
   if (!repo || !workspace.repos.includes(repo)) return { why: `Falta \`repo\`, de cuál es \`resource\`: uno de ${workspace.repos.join(', ')}.` };
   if (!resource.valid(given))
     return {
-      why: `«${given}» no sirve como \`resource\`. En Sentry va como organización/proyecto; en SonarQube, la clave del proyecto; en Jenkins, con las carpetas del job. En Grafana no lo pongas: se elige en su página.`,
+      why: `«${given}» no sirve como \`resource\`. En Sentry va como organización/proyecto; en SonarQube, la clave del proyecto; en Tsuga, el nombre del servicio; en Jenkins, con las carpetas del job. En Grafana no lo pongas: se elige en su página.`,
     };
 
   return { repo, resource: given };
@@ -91,7 +96,7 @@ async function plan(db: Db, row: ChatAction, person: Person): Promise<Plan | { w
 
   const { resource: _, repo: __, ...given } = row.input;
   const kind = String(given.kind);
-  const body = { ...given, ...(kind === 'sentry' && !given.url ? { url: SENTRY } : {}) };
+  const body = { ...given, ...(URLS[kind] && !given.url ? { url: URLS[kind] } : {}) };
   const basic = kind === 'jenkins' || (kind === 'api' && given.auth === 'basic');
   const asksUser = basic && !given.user;
   try {
@@ -109,7 +114,7 @@ async function plan(db: Db, row: ChatAction, person: Person): Promise<Plan | { w
       .executeTakeFirst();
     if (same) return { why: `${same.name} ya está conectada a este workspace. Se cambia en Ajustes → Workspaces → Herramientas.` };
 
-    const credential = auth.type === 'header' ? auth.header : kind === 'jenkins' ? 'API token' : 'Token';
+    const credential = auth.type === 'header' ? auth.header : (CREDENTIALS[kind] ?? 'Token');
 
     return { workspace, body, fields, asksUser, credential, at };
   } catch (error) {

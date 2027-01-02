@@ -1,7 +1,7 @@
 // What Ajustes says of each tool there is to connect (#1670): its fields, what
 // a repository gets of it and what may be read. The rest, in platform/tools/.
 
-export type Kind = 'sentry' | 'sonarqube' | 'grafana' | 'jenkins' | 'api';
+export type Kind = 'sentry' | 'sonarqube' | 'grafana' | 'tsuga' | 'jenkins' | 'api';
 
 export interface ToolText {
   name: string;
@@ -51,6 +51,18 @@ export const KNOWN: Record<Exclude<Kind, 'api'>, ToolText> = {
     reads: [
       ['Paneles', 'Los datos que muestran, con su consulta guardada. El agente no escribe consultas a las fuentes de datos.'],
       ['Alertas', 'Cuáles están activas y desde cuándo.'],
+    ],
+  },
+  tsuga: {
+    name: 'Tsuga',
+    what: 'Logs, trazas y métricas',
+    url: { value: 'https://api.tsuga.com', placeholder: 'https://api.tsuga.com', help: 'La de su API. Normalmente no cambia.' },
+    credential: { label: 'Operation API key', help: 'Con permiso de lectura en logs, traces, metrics, service, issue y documentation.' },
+    resource: { the: 'El servicio', one: 'servicio', many: 'servicios', example: 'checkout' },
+    reads: [
+      ['Logs y trazas', 'Los del servicio. Un log puede traer datos de una persona.'],
+      ['Errores', 'Las excepciones agrupadas, cuántas veces pasaron y desde cuándo.'],
+      ['Métricas', 'Un número en el tiempo, del servicio.'],
     ],
   },
   jenkins: {

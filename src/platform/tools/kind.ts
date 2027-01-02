@@ -10,7 +10,7 @@ import { ActionRefused } from '../actions/refused.js';
 // only what its repositories have of it.
 export type ToolAccess = 'workspace' | 'repos';
 
-export type ToolKindId = 'sentry' | 'sonarqube' | 'grafana' | 'jenkins' | 'api';
+export type ToolKindId = 'sentry' | 'sonarqube' | 'grafana' | 'tsuga' | 'jenkins' | 'api';
 
 export type ToolAuth = { type: 'bearer' } | { type: 'basic'; user: string } | { type: 'header'; header: string };
 
@@ -21,8 +21,8 @@ export interface ToolRead {
   tail?: number;
   // Something to read first that says it's the resource's: an error is asked by its number alone.
   only?: { path: string; passes: (json: unknown) => boolean };
-  // Sent as a POST. Only what the tool itself writes, never the agent: a
-  // panel's saved query, which its service only takes that way.
+  // Sent as a POST, for a service that only takes its queries that way. The
+  // tool writes it, for one of its reads: the agent never says what's sent.
   body?: object;
   // Another read, made of this one's answer. What goes to the agent is that one's.
   then?: (json: unknown) => Omit<ToolRead, 'then' | 'only'>;
@@ -35,7 +35,7 @@ export interface AskedPath {
   query: URLSearchParams;
 }
 
-export type ToolJson = (path: string) => Promise<unknown>;
+export type ToolJson = (path: string, body?: object) => Promise<unknown>;
 
 export interface ToolKind {
   id: ToolKindId;

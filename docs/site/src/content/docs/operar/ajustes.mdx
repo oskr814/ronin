@@ -140,7 +140,7 @@ Una instalación puede atender a varios equipos, cada uno con su fuente de issue
   - **General:** sus [integraciones](#integraciones), con lo que le falta; debajo, el nombre, que se cambia, y *Borrar*, solo si no tiene repositorios ni trabajos de antes.
   - **Acceso** (`…/acceso`): quién trabaja en él y qué puede hacer. Ver [Acceso](#acceso).
   - **Agente y modelos** (`…/modelos`): con qué agente, qué nivel y qué modelo corren sus tareas. Ver [Agente y modelos](#agente-y-modelos).
-  - **Herramientas** (`…/herramientas`): servicios que el agente puede consultar, como Sentry, SonarQube, Grafana o Jenkins. Ver [Herramientas](#herramientas).
+  - **Herramientas** (`…/herramientas`): servicios que el agente puede consultar, como Sentry, SonarQube, Grafana, Tsuga o Jenkins. Ver [Herramientas](#herramientas).
   - **Runners** (`…/runners`): las máquinas del workspace, su estado y el comando para sumar otra. Ver [Runners en otras máquinas](/ronin/operar/runners/).
   - **Skills** (`…/skills`): qué hace ronin en cada tarea y lo que el workspace le suma. Ver [Skills](#skills).
   - **Autonomía** (`…/autonomia`): cuánta revisión necesita cada alcance de cada aplicación de sus repositorios. Ver [Autonomía](#autonomía).
@@ -182,12 +182,13 @@ Para investigar un problema, el agente lee el código, los issues y los checks. 
 | **Sentry** | Los errores de un proyecto, sus eventos y las versiones publicadas | Un token con `event:read`, `project:read` y `org:read` |
 | **SonarQube** | Los hallazgos del análisis con su archivo y su línea, el quality gate, la cobertura y la duplicación de un proyecto | La URL y un token de usuario. En SonarQube Cloud, la URL es `https://sonarcloud.io` |
 | **Grafana** | Los datos que muestran los paneles de una carpeta y sus alertas activas | La URL y el token de una cuenta de servicio con el rol *Viewer* |
+| **Tsuga** | Los logs, las trazas, los errores y las métricas de un servicio | Una *operation API key* con permiso de lectura en `logs`, `traces`, `metrics`, `service`, `issue` y `documentation` |
 | **Jenkins** | Los builds de un job, el final de su log y las pruebas que fallaron | La URL, un usuario y su API token |
 | **Otra** | Cualquier API, en las rutas que se permitan | La URL y un token, un usuario con su token, o un encabezado |
 
 - **Conectar:** ronin prueba la conexión antes de guardarla. Desde ahí ya se puede usar en todo el workspace: el chat, los pull requests y las corridas.
 - **Desde el chat:** «agrega Sentry a este repositorio» deja una tarjeta con la URL, lo que se podrá consultar y un campo enmascarado para la credencial. La conecta un administrador, aunque la haya pedido otra persona ([Desde el chat](/ronin/referencia/acciones/#desde-el-chat)). Antes de escribir la credencial conviene mirar la URL: es a donde se manda.
-- **Repositorios:** se puede decir cuál es el de cada repositorio: su proyecto en Sentry y SonarQube, su job en Jenkins y su carpeta en Grafana. Es lo que el agente mira primero; puede consultar otro si le sirve.
+- **Repositorios:** se puede decir cuál es el de cada repositorio: su proyecto en Sentry y SonarQube, su job en Jenkins, su carpeta en Grafana y su servicio en Tsuga. Es lo que el agente mira primero; puede consultar otro si le sirve.
 - **Quién puede consultarla:**
   - **Todo el workspace** (por defecto): en el chat, cualquiera puede ver todo lo que ve la credencial.
   - **Según sus repositorios:** cada persona consulta solo lo de los repositorios que puede ver, según la pestaña [Acceso](#acceso), y una corrida, solo lo del suyo. Hace falta elegir qué repositorios la usan.
@@ -196,7 +197,7 @@ Para investigar un problema, el agente lee el código, los issues y los checks. 
 - **En el chat** basta con preguntar: «¿Por qué falla el pago desde ayer?». Una corrida también las usa si le sirven, salvo la que lee el código de un fork.
 - **Su página** dice si responde y qué se consultó en los últimos tres meses. En *Acciones* se cambia la conexión, se pausa o se quita. Si el servicio rechaza la credencial, la lista dice *Sin acceso*.
 
-**La credencial** se guarda cifrada con `RONIN_CONNECTIONS_KEY` y no se vuelve a mostrar. El agente no la recibe: pide la consulta y ronin le devuelve la respuesta, sin lo que parece una credencial. De Sentry tampoco salen los datos de la persona a la que le pasó el error, aunque el texto de un error puede traer alguno. Aun así, conviene una credencial de solo lectura.
+**La credencial** se guarda cifrada con `RONIN_CONNECTIONS_KEY` y no se vuelve a mostrar. El agente no la recibe: pide la consulta y ronin le devuelve la respuesta, sin lo que parece una credencial. De Sentry tampoco salen los datos de la persona a la que le pasó el error, aunque el texto de un error puede traer alguno, igual que un log de Tsuga. Aun así, conviene una credencial de solo lectura.
 
 **La red:** el servidor de ronin tiene que llegar a esa URL. Puede ser de la red interna, como suele estar un Jenkins, pero no de la propia instalación.
 

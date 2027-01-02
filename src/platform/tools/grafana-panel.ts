@@ -1,4 +1,5 @@
 import { ActionRefused } from '../actions/refused.js';
+import { millisOf } from './time.js';
 
 // The data of a Grafana panel (#1671). A Grafana token may ask anything of any
 // data source, also a database, so the agent never writes a query: it names a
@@ -93,20 +94,12 @@ const NO_QUERY = 'ese panel no tiene una consulta propia que se pueda pedir: es 
 const NO_SOURCE = 'ese panel no dice su fuente de datos, usa la que Grafana tiene por defecto: no se puede consultar desde aquí';
 
 const POINTS = 100;
-const SECONDS: Record<string, number> = { s: 1, m: 60, h: 3_600, d: 86_400, w: 604_800, M: 2_592_000, y: 31_536_000 };
-
-const millis = (moment: string, now: number): number => {
-  if (/^\d+$/.test(moment)) return Number(moment);
-  const [, count, unit] = /^now-(\d+)(\w)/.exec(moment) ?? [];
-
-  return now - Number(count ?? 0) * (SECONDS[unit ?? 's'] ?? 0) * 1_000;
-};
 
 // How far apart its points are, for the whole time to fit in them.
 function intervalOf(from: string, to: string): number {
   const now = Date.now();
 
-  return Math.max(Math.ceil((millis(to, now) - millis(from, now)) / POINTS), 1_000);
+  return Math.max(Math.ceil((millisOf(to, now) - millisOf(from, now)) / POINTS), 1_000);
 }
 
 export interface Asked {

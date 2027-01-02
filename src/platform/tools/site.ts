@@ -4,12 +4,13 @@ import { jenkins } from './jenkins.js';
 import type { ToolAnswer, ToolGet, ToolRequest } from './request.js';
 import { sentry } from './sentry.js';
 import { sonarqube } from './sonarqube.js';
+import { tsuga } from './tsuga.js';
 
 // A tool's server, asked with its credential (#1670). Nobody else builds its
 // headers, and nothing of them goes back to who asked.
 
 // «Otra» has its paths and no more: it isn't here.
-export const KINDS: Partial<Record<ToolKindId, ToolKind>> = { sentry, sonarqube, grafana, jenkins };
+export const KINDS: Partial<Record<ToolKindId, ToolKind>> = { sentry, sonarqube, grafana, tsuga, jenkins };
 
 export interface ToolSite {
   baseUrl: string;

@@ -9,14 +9,14 @@ const line = (max: number) => z.string().trim().min(1).max(max);
 export const TOOL_CHAT_ACTIONS = {
   'tool.connect': {
     summary:
-      'Pide conectar una herramienta al workspace (Sentry, SonarQube, Grafana, Jenkins u otra API), para consultarla después con `ronin-act tool`. Queda una tarjeta con un campo enmascarado, donde un administrador escribe la credencial: nunca la ves, y no la pidas en un mensaje. Solo cuando la persona pide conectarla.',
+      'Pide conectar una herramienta al workspace (Sentry, SonarQube, Grafana, Tsuga, Jenkins u otra API), para consultarla después con `ronin-act tool`. Queda una tarjeta con un campo enmascarado, donde un administrador escribe la credencial: nunca la ves, y no la pidas en un mensaje. Solo cuando la persona pide conectarla.',
     input: z
       .object({
-        kind: z.enum(['sentry', 'sonarqube', 'grafana', 'jenkins', 'api']).describe('"api": cualquier otra, con name, purpose y paths'),
+        kind: z.enum(['sentry', 'sonarqube', 'grafana', 'tsuga', 'jenkins', 'api']).describe('"api": cualquier otra, con name, purpose y paths'),
         url: line(500)
           .optional()
           .describe(
-            'La dirección del servidor, la que dio la persona. De Sentry, solo si no es https://sentry.io; la de SonarQube Cloud es https://sonarcloud.io',
+            'La dirección del servidor, la que dio la persona. De Sentry y de Tsuga, solo si no es https://sentry.io o https://api.tsuga.com; la de SonarQube Cloud es https://sonarcloud.io',
           ),
         user: line(200).optional().describe('El usuario, si la persona lo dijo: en Jenkins, o con auth "basic". Sin él, lo pide la tarjeta'),
         name: line(60).optional().describe('De "api": cómo se llama'),
@@ -32,7 +32,7 @@ export const TOOL_CHAT_ACTIONS = {
         resource: line(500)
           .optional()
           .describe(
-            'Lo del repositorio en ella, solo si la persona lo dijo: el proyecto de Sentry (organización/proyecto), la clave del proyecto de SonarQube o el job de Jenkins. La carpeta de Grafana se elige después, en su página',
+            'Lo del repositorio en ella, solo si la persona lo dijo: el proyecto de Sentry (organización/proyecto), la clave del proyecto de SonarQube, el servicio de Tsuga o el job de Jenkins. La carpeta de Grafana se elige después, en su página',
           ),
         repo: line(200).optional().describe('De qué repositorio es `resource` (dueño/nombre), si no es el de esta conversación'),
       })
