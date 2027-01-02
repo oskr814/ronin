@@ -13,6 +13,7 @@ import { IMPROVE_EVERY_MS } from '@domains/develop/autonomy/improve.js';
 import { pruneDocker, pruneOrphanWorktrees } from './disk.js';
 import { pruneWorkshops } from '@platform/agents/workshop.js';
 import { mailBriefs } from '@apps/api/dashboard/brief/mail.js';
+import { retryBriefs } from '@apps/api/dashboard/brief/queue.js';
 import { scheduleBriefs } from '@apps/api/dashboard/brief/send.js';
 import { scheduleUrgent } from '@apps/api/dashboard/brief/urgent/send.js';
 import { pruneItemDocs } from '@apps/api/dashboard/items/doc-store.js';
@@ -213,6 +214,7 @@ export function startScheduler(db: Db): () => void {
       await schedulePortalProgress(db).catch((error) => log.error('planificador: no se pudo encolar el seguimiento de los pedidos', error));
       await scheduleImprove(db).catch((error) => log.error('planificador: no se pudo encolar la revisión periódica', error));
       await scheduleBriefs(db).catch((error) => log.error('planificador: no se pudieron pedir los resúmenes', error));
+      await retryBriefs(db).catch((error) => log.error('planificador: no se pudieron volver a pedir los resúmenes que fallaron', error));
       followBriefs();
       if (Date.now() - lastPrune > PRUNE_EVERY_MS) {
         lastPrune = Date.now();

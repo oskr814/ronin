@@ -7,6 +7,7 @@ import { getBrief } from '@domains/chat/brief/store.js';
 import { addMessage, getConversation, listMessages } from '@domains/chat/store.js';
 import type { BriefView } from '../routes.js';
 import type { Decided } from '../decide.js';
+import type { BriefJob } from '../queue.js';
 import type { FollowingView } from '../following.js';
 import type { MainState } from '@platform/integrations/github/main-branch.js';
 
@@ -78,8 +79,10 @@ vi.mock('@domains/access/team-store.js', async (importOriginal) => ({
 }));
 
 const { config } = await import('@platform/config/config.js');
-const { scheduleBriefs } = await import('../send.js');
-const { scheduleUrgent, forgetLooks } = await import('../urgent/send.js');
+const { scheduleBriefs: queueBriefs } = await import('../send.js');
+const { askFor, runBrief } = await import('../run.js');
+const { retryBriefs } = await import('../queue.js');
+const { scheduleUrgent: queueUrgent, forgetLooks } = await import('../urgent/send.js');
 const { mailBriefs } = await import('../mail.js');
 const { briefRoutes } = await import('../routes.js');
 const { takeChatAction } = await import('@apps/api/dashboard/chat/actions/take.js');
@@ -89,6 +92,30 @@ const { offeredFor } = await import('@apps/api/dashboard/chat/offered.js');
 // Wednesday and Thursday, at 8 there.
 const WEDNESDAY = new Date('2026-12-16T14:00:00Z');
 const THURSDAY = new Date('2026-12-17T14:00:00Z');
+
+// The jobs in the queue, up to their turn in the conversation: nobody answers it here.
+async function askQueued(): Promise<void> {
+  const jobs = await db!.selectFrom('jobs').select(['id', 'payload']).where('kind', '=', 'brief').where('status', '=', 'queued').orderBy('id').execute();
+  for (const { id, payload } of jobs) {
+    const job = payload as BriefJob;
+    await askFor(db!, job, (await getConversation(db!, job.conversation))!);
+    await db!.updateTable('jobs').set({ status: 'done' }).where('id', '=', id).execute();
+  }
+}
+
+async function scheduleBriefs(on: Db, now: Date): Promise<string[]> {
+  const sent = await queueBriefs(on, now);
+  await askQueued();
+
+  return sent;
+}
+
+async function scheduleUrgent(...args: Parameters<typeof queueUrgent>): Promise<string[]> {
+  const told = await queueUrgent(...args);
+  await askQueued();
+
+  return told;
+}
 
 describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
   let drop: () => Promise<void>;
@@ -115,6 +142,7 @@ describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    await db!.deleteFrom('jobs').execute();
     await db!.deleteFrom('proposed_issues').execute();
     await db!.deleteFrom('briefs').execute();
     await db!.deleteFrom('conversations').execute();
@@ -184,7 +212,6 @@ describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
 
     // Assert
     expect(sent).toEqual([[ANA, LUIS], []]);
-    expect(wakes.wake).toHaveBeenCalledTimes(2);
     const asked = [hers, his].map(({ messages }) => messages.at(-1)!);
     expect(asked.map((m) => m.text.includes(ADMIN))).toEqual([true, false]);
     expect(asked[0]).toMatchObject({ status: 'queued', event: { code: 'brief', data: { day: '2026-12-16' } } });
@@ -500,5 +527,123 @@ describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
 
     // Assert
     expect(mails.sendMail.mock.calls.map(([mail]) => mail)).toMatchObject([{ to: 'persona@gmail.com', subject: 'Resumen: Un punto para hoy' }]);
+  });
+
+  describe('its job', () => {
+    const jobs = () => db!.selectFrom('jobs').select(['id', 'status', 'payload']).where('kind', '=', 'brief').orderBy('id').execute();
+    const queued = async () => {
+      await queueBriefs(db!, WEDNESDAY);
+
+      return (await jobs()).at(-1)!.payload as BriefJob;
+    };
+    const turns = async (conversation: string) => (await listMessages(db!, conversation, ANA)).messages.filter((m) => m.kind !== 'system');
+    // The chat's process, which ends the turn as it's told.
+    const answers = (status: 'done' | 'failed' | 'notice') =>
+      wakes.wake.mockImplementationOnce(async () => {
+        const conversation = (await getBrief(db!, workspace, ANA))!.conversationId!;
+        const asked = (await turns(conversation)).filter((m) => m.kind === 'person').at(-1)!;
+        await addMessage(db!, (await getConversation(db!, conversation))!, { kind: 'ronin', sessionLogin: ANA, replyTo: asked.n, text: 'x', status });
+        await db!.updateTable('conversation_messages').set({ status: 'done' }).where('n', '=', asked.n).execute();
+
+        return true;
+      });
+
+    it('goes once to the queue, and ends with its answer', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      const job = await queued();
+      await queueBriefs(db!, WEDNESDAY);
+      answers('done');
+
+      // Act
+      await runBrief(db!, job, 1);
+
+      // Assert
+      expect(await jobs()).toHaveLength(1);
+      expect(await turns(conversation)).toMatchObject([{ kind: 'person' }, { kind: 'ronin', status: 'done' }]);
+    });
+
+    it('goes again on the same turn when it fails, and says so instead of asking to write it again', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      const job = await queued();
+      answers('failed');
+      const first = await runBrief(db!, job, 1).catch((error: Error) => error.message);
+      const cut = (await turns(conversation)).at(-1)!;
+      answers('done');
+
+      // Act
+      await runBrief(db!, { ...job, attempt: 2 }, 1);
+
+      // Assert
+      expect(first).toContain('intento 1 de 3');
+      expect(cut).toMatchObject({ status: 'notice', text: 'La respuesta se cortó. Se vuelve a intentar en 5 minutos.' });
+      expect((await turns(conversation)).map((m) => `${m.kind} ${m.status}`)).toEqual(['person done', 'ronin notice', 'ronin done']);
+    });
+
+    it('leaves the last failure as it was', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      const job = await queued();
+      answers('failed');
+
+      // Act
+      const why = await runBrief(db!, { ...job, attempt: 3 }, 1).catch((error: Error) => error.message);
+
+      // Assert
+      expect(why).toContain('intento 3 de 3');
+      expect((await turns(conversation)).at(-1)).toMatchObject({ status: 'failed', text: 'x' });
+    });
+
+    it('does not ask again for what the person stopped, nor of who turned it off', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      const job = await queued();
+      answers('notice');
+
+      // Act
+      await runBrief(db!, job, 1);
+      await call(ANA, 'PATCH', '/', { enabled: false });
+      await runBrief(db!, { ...job, ref: 'otro' }, 1);
+
+      // Assert
+      expect(await turns(conversation)).toHaveLength(2);
+    });
+
+    it('lets go of its place when nobody takes the turn, which stays in the queue', async () => {
+      // Arrange
+      const conversation = await on(ANA);
+      const job = await queued();
+
+      // Act
+      await runBrief(db!, job, 1);
+
+      // Assert
+      expect(await turns(conversation)).toMatchObject([{ kind: 'person', status: 'queued' }]);
+    });
+
+    it('is queued again after a wait, the same day and up to three times', async () => {
+      // Arrange
+      await on(ANA);
+      await queued();
+      const ends = (status: string) => db!.updateTable('jobs').set({ status, finished_at: WEDNESDAY.toISOString() }).where('status', '=', 'queued').execute();
+      const after = (minutes: number) => new Date(WEDNESDAY.getTime() + minutes * 60_000);
+      await ends('lost');
+
+      // Act
+      const soon = await retryBriefs(db!, after(4));
+      const nextDay = await retryBriefs(db!, THURSDAY);
+      const second = await retryBriefs(db!, after(5));
+      const waiting = await retryBriefs(db!, after(6));
+      await ends('failed');
+      const early = await retryBriefs(db!, after(9));
+      const third = await retryBriefs(db!, after(10));
+      await ends('failed');
+      const fourth = await retryBriefs(db!, after(60));
+
+      // Assert
+      expect([soon, nextDay, second, waiting, early, third, fourth]).toEqual([[], [], [ANA], [], [], [ANA], []]);
+      expect((await jobs()).map((job) => (job.payload as BriefJob).attempt)).toEqual([1, 2, 3]);
+    });
   });
 });

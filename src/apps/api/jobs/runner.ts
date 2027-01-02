@@ -18,8 +18,9 @@ import { claimNext, finish, reapExpired, type Job, type JobKind } from './store.
 // their issue's lock. A worker the API asked for (#325) is only handed over:
 // its job ends as soon as it starts.
 // And one pass of the model's import at a time (#501), one of the outbox,
-// and one of the portal's requests (#838).
-export const CAPS: Record<JobKind, number> = { tick: 1, event: 20, worker: 20, outbox: 1, improve: 1, 'portal-progress': 1 };
+// and one of the portal's requests (#838). Two briefs, which last as long as
+// their answer (#961): a whole team's, due at the same hour, take turns.
+export const CAPS: Record<JobKind, number> = { tick: 1, event: 20, worker: 20, outbox: 1, improve: 1, 'portal-progress': 1, brief: 2 };
 
 export interface WorkerJob {
   name: string;
@@ -35,6 +36,7 @@ const SCRIPTS: Record<JobKind, (job: Job) => [string, string[]]> = {
   // The periodic review of a repo (#739).
   improve: (job) => ['apps/api/jobs/improve', [JSON.stringify({ repo: job.repo })]],
   'portal-progress': () => ['apps/api/jobs/portal-progress', ['{}']],
+  brief: (job) => ['apps/api/jobs/brief', [JSON.stringify(job.payload)]],
 };
 
 const POLL_MS = 2000;
