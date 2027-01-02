@@ -73,6 +73,12 @@ export function askedOf(taken: ChatMessage[], login: string, change = false): Ch
   const last = [...taken].reverse().find((m) => m.kind === 'person');
 
   return last
-    ? { messageN: last.n, by: last.author ?? login, offered: last.offered ?? [], ...(change ? { change } : {}), ...(isBrief(last) ? { brief: true as const } : {}) }
+    ? {
+        messageN: last.n,
+        by: last.author ?? login,
+        offered: last.offered ?? [],
+        ...(change ? { change } : {}),
+        ...(isBrief(last) ? { brief: true as const } : {}),
+      }
     : null;
 }

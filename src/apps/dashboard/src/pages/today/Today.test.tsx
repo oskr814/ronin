@@ -191,7 +191,16 @@ describe('Hoy, in React', () => {
 
   it('has the issues its brief proposed among what waits, and a row that leads to it (#961)', async () => {
     // Arrange
-    const proposal = (id: string, title: string) => ({ id, title, repo: 'northwind/shoppingcart', body: '', reason: '', status: 'open', at: DATA.now, canDecide: true });
+    const proposal = (id: string, title: string) => ({
+      id,
+      title,
+      repo: 'northwind/shoppingcart',
+      body: '',
+      reason: '',
+      status: 'open',
+      at: DATA.now,
+      canDecide: true,
+    });
     const conversation = '0c000000-0000-4000-8000-000000000001';
     brief = { ...BRIEF, enabled: true, conversation, today: true, unread: true, open: [proposal('a', 'El pago falla'), proposal('b', 'El reporte se corta')] };
 

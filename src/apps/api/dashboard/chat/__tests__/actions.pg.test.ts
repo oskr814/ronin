@@ -270,7 +270,9 @@ describe.skipIf(!TEST_DATABASE_URL)("the chat's actions, taken by the API", () =
         (!isChatAction(name) || CHAT_ACTION_OF[name] !== null) &&
         !/^(plan\.|read\.plan|request\.|tool\.)/.test(name) &&
         // Only in a brief (#961): brief.pg.test.ts.
-        !['issues.propose', 'issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'pr.change', 'undo-change'].includes(name),
+        !['issues.propose', 'issues.create', 'pr.analyze', 'pr.mark', 'findings.publish', 'preview.vars', 'part.change', 'pr.change', 'undo-change'].includes(
+          name,
+        ),
     ) as Asked[],
   )('refuses %s with the reason when the page doesn’t offer it', async (name) => {
     // Act: the page offers nothing (beforeEach).

@@ -40,7 +40,8 @@ const CARD: ChatActionCard = { title: 'Issues propuestos', button: 'Crear', note
 function rewriting(had: ProposedIssue | undefined, asked: Asked): 'open' | 'discarded' | { why: string } {
   // tone: keep, answers to the agent.
   if (!had) return { why: `no hay un issue propuesto con el id ${asked.id}` };
-  if (had.status === 'created' || had.status === 'creating') return { why: `«${had.title}» ya se creó${had.issue ? ` (${had.issue.ref})` : ''}: no lo propongas` };
+  if (had.status === 'created' || had.status === 'creating')
+    return { why: `«${had.title}» ya se creó${had.issue ? ` (${had.issue.ref})` : ''}: no lo propongas` };
   if (had.status === 'discarded' && !asked.worse)
     return { why: `«${had.title}» se descartó: vuelve a proponerlo solo si empeoró, y di qué cambió en \`worse\`` };
 
@@ -88,12 +89,15 @@ export async function runPropose(
     const list = others.map((p) => `${p.id} · ${p.repo} · ${p.title}`).join('; ');
 
     // tone: keep, an answer to the agent.
-    return { why: `mientras tanto otra persona propuso: ${list}. Si es la misma causa, no lo propongas; si los tuyos son otros, vuelve a pedirlos con "checked": true` };
+    return {
+      why: `mientras tanto otra persona propuso: ${list}. Si es la misma causa, no lo propongas; si los tuyos son otros, vuelve a pedirlos con "checked": true`,
+    };
   }
 
   const kept: string[] = [];
   for (const { text, repo, id, from } of ready) {
-    const made = id && from ? await rewriteProposal(db, id, from, text) : await addProposal(db, { ...text, repo, workspaceId: workspace, proposedBy: row.askedBy });
+    const made =
+      id && from ? await rewriteProposal(db, id, from, text) : await addProposal(db, { ...text, repo, workspaceId: workspace, proposedBy: row.askedBy });
     if (made) kept.push(made.id);
   }
   // tone: keep, an answer to the agent.

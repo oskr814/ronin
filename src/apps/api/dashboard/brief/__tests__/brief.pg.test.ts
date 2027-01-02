@@ -223,7 +223,11 @@ describe.skipIf(!TEST_DATABASE_URL)('the morning’s brief', () => {
     const decided = await call<Decided>(LUIS, 'POST', '/proposals', { create: [first!.id], discard: [second!.id] });
     const late = await call<Decided>(ANA, 'POST', '/proposals', { create: [first!.id, second!.id] });
     const chat = (await (
-      await chatRoutes().request(`/?conversation=${conversation}`, {}, { session: { login: ANA, token: 't' }, access: accessOf(ANA), scope: { current: 'tienda' } } as never)
+      await chatRoutes().request(`/?conversation=${conversation}`, {}, {
+        session: { login: ANA, token: 't' },
+        access: accessOf(ANA),
+        scope: { current: 'tienda' },
+      } as never)
     ).json()) as { actions: Array<{ proposals: unknown[] }> };
 
     // Assert

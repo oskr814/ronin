@@ -33,7 +33,10 @@ describe('when a brief is due', () => {
 
   it('comes next on the following working day', () => {
     // Act
-    const next = [nextBrief({ at: '08:00', lastDay: '2026-12-18' }, new Date('2026-12-18T20:00:00Z'), ZONE), nextBrief({ at: '08:00', lastDay: null }, BEFORE, ZONE)];
+    const next = [
+      nextBrief({ at: '08:00', lastDay: '2026-12-18' }, new Date('2026-12-18T20:00:00Z'), ZONE),
+      nextBrief({ at: '08:00', lastDay: null }, BEFORE, ZONE),
+    ];
 
     // Assert
     expect(next).toEqual(['2026-12-21', '2026-12-16']);
@@ -125,7 +128,14 @@ describe.skipIf(!TEST_DATABASE_URL)('the brief, kept and answered', () => {
         })
       ).json()) as { ok: boolean; error?: string };
     const offered = ['ronin', 'read.item', 'propose-issues'].map((action) => ({ action, item: `workspace:${workspace}` }));
-    await addMessage(db, conversation, { kind: 'person', author: ANA, text: 'Haz el resumen', status: 'queued', event: { code: BRIEF_EVENT, data: { day: '2026-12-16' } }, offered });
+    await addMessage(db, conversation, {
+      kind: 'person',
+      author: ANA,
+      text: 'Haz el resumen',
+      status: 'queued',
+      event: { code: BRIEF_EVENT, data: { day: '2026-12-16' } },
+      offered,
+    });
     await addMessage(db, conversation, { kind: 'person', author: ANA, text: 'Ya lo vi', status: 'queued', offered });
     const tried: Array<{ ok: boolean; error?: string }> = [];
     const { chat, agents } = await serving(
